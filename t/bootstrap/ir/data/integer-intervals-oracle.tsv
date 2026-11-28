@@ -1234,6 +1234,9 @@ node	chalk-found-gaps:109	main::__PROGRAM__|Constant|const_type=integer|value=0#
 node	chalk-found-gaps:109	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:109	main::__PROGRAM__|Constant|const_type=integer|value=3#0	iv,e53
 node	chalk-found-gaps:109	main::__PROGRAM__|Constant|const_type=integer|value=4#0	iv,e53
+node	chalk-found-gaps:109	main::__PROGRAM__|Constant|const_type=integer|value=0#1	iv,e53
+node	chalk-found-gaps:109	main::__PROGRAM__|Constant|const_type=integer|value=1#1	iv,e53
+node	chalk-found-gaps:109	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53
 node	chalk-found-gaps:109	main::__PROGRAM__|Count|ArrayLiteral#18|Call#14#0	iv
 node	chalk-found-gaps:109	main::__PROGRAM__|Count|ArrayLiteral#7|MemStart#0	iv
 node	chalk-found-gaps:109	main::__PROGRAM__|Count|ArrayLiteral#7|Phi#8#0	iv
