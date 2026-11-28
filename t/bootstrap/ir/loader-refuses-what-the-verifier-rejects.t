@@ -40,21 +40,49 @@ sub rules ($json) { my %r = map { ( $_->{rule} =~ s/:.*//r => 1 ) } SoN::Verify:
 my %L = ( 'read-unversioned' => 'L13', record => 'L12', 'effect-floating' => 'L14' );
 for my $case (
     [ 'record',           'our ($x, $y) = (1, 2); my ($p, $q) = ($x, $y) = ($y, $x); print "$x$y$p$q\n";' ],                 # vd84
-    [ 'record',           'our ($x, $y); my @l = ((($x, $y) = (7,8)), $x = 9); print "@l\n";' ],                               # vo41
-    [ 'record',           'our ($x, $y); sub z { $x = 9; 0 } my @l = ((($x, $y) = (7,8)), z()); print "@l\n";' ],              # vo42
-    [ 'record',           'our ($x, $y); sub z { local $x = 9; 0 } my @l = ((($x, $y) = (7,8)), z()); print "@l\n";' ],        # vo43
     [ 'read-unversioned', 'my $x = "ab"; sub f { substr($_[0], 0, 1, "z"); $_[0] } print f($x), "$x\n";' ],                    # ve46
-    [ 'read-unversioned', 'our $t = "a"; sub c { $t = "zz"; 2 } sub id { "@_" } print id(substr($t, 0, 1), c()), "\n";' ],     # vf217
     [ 'read-unversioned', 'our $s = "abc"; sub ed { substr($s, 0, 1) = "z"; 1 } my @l = ($s, ed(), $s); print "@l\n";' ],     # vi161
-    [ 'read-unversioned', 'our $t = "a"; sub c { $t = "zz"; 2 } sub id { "@_" } print id(substr($t, 0), c()), "\n";' ],        # vq112
-    [ 'read-unversioned', 'our $t = "a"; sub c { $t = "zz"; 2 } sub id { join ",", @_ } print id(substr($t, 0, 1), c()), "\n";' ],  # vq116
-    [ 'read-unversioned', 'our $t = "a"; sub id { "@_" } print id(substr($t, 0, 1), $t = "zz"), "\n";' ],                      # vq117
-    [ 'read-unversioned', 'my @t = ("abc"); sub c { $t[0] = "zzz"; 2 } sub id { "@_" } print id(substr($t[0], 0, 1), c()), "\n";' ],  # vq130
-    [ 'effect-floating',  'my $t = "abc"; sub id { "@_" } print id(pos($t), $t = "z"), "\n";' ],                               # vq139
 ) {
     my ( $rule, $src ) = @$case;
     my $w = wire($src);
     is( rules($w), $rule, "the verifier names $rule: $src" );
+    like( refused($w), qr/\AGAP: wire invariant $L{$rule}: /, "...and the loader refuses it by $L{$rule}" );
+}
+
+# THE PRODUCER NO LONGER WRITES THESE (fail-closed, branch fail-closed): the
+# wire is clean or B::SoN refuses the program by name. They were the live
+# cases for L12-L14; the rules are held below by a clean wire broken by hand,
+# so they stay tested whatever the producer writes.
+for my $src (
+    'our ($x, $y); my @l = ((($x, $y) = (7,8)), $x = 9); print "@l\n";',                               # vo41
+    'our ($x, $y); sub z { $x = 9; 0 } my @l = ((($x, $y) = (7,8)), z()); print "@l\n";',              # vo42
+    'our ($x, $y); sub z { local $x = 9; 0 } my @l = ((($x, $y) = (7,8)), z()); print "@l\n";',        # vo43
+    'our $t = "a"; sub c { $t = "zz"; 2 } sub id { "@_" } print id(substr($t, 0, 1), c()), "\n";',     # vf217
+    'our $t = "a"; sub c { $t = "zz"; 2 } sub id { "@_" } print id(substr($t, 0), c()), "\n";',        # vq112
+    'our $t = "a"; sub c { $t = "zz"; 2 } sub id { join ",", @_ } print id(substr($t, 0, 1), c()), "\n";',  # vq116
+    'our $t = "a"; sub id { "@_" } print id(substr($t, 0, 1), $t = "zz"), "\n";',                      # vq117
+    'my @t = ("abc"); sub c { $t[0] = "zzz"; 2 } sub id { "@_" } print id(substr($t[0], 0, 1), c()), "\n";',  # vq130
+    'my $t = "abc"; sub id { "@_" } print id(pos($t), $t = "z"), "\n";',                               # vq139
+) {
+    is( rules( wire($src) ), '', "B::SoN writes no wire that breaks a rule: $src" );
+}
+
+# A CLEAN WIRE BROKEN BY HAND, one per rule: the verifier names it, and the
+# loader refuses it by its L.
+sub broken ( $src, $edit ) {
+    my $w = decode_json( wire($src) );
+    $edit->( $w->{methods}{'main::__PROGRAM__'}{nodes} );
+    return JSON::PP->new->canonical->encode($w);
+}
+for my $case (
+    [ 'effect-floating', 'my $t = 1; print $t, "\n";',
+      sub ($n) { delete $_->{control_in} for grep { $_->{op} eq 'Print' } @$n } ],
+    [ 'read-unversioned', 'our $g = 1; print $g, "\n";',
+      sub ($n) { delete $_->{mem_in} for grep { $_->{op} eq 'EntryDef' && ( $_->{fields}{sigil} // '' ) eq '$' && defined $_->{mem_in} } @$n } ],
+) {
+    my ( $rule, $src, $edit ) = @$case;
+    my $w = broken( $src, $edit );
+    is( rules($w), $rule, "the verifier names $rule: $src, broken by hand" );
     like( refused($w), qr/\AGAP: wire invariant $L{$rule}: /, "...and the loader refuses it by $L{$rule}" );
 }
 
