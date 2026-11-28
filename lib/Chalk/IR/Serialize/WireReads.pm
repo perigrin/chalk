@@ -186,7 +186,7 @@ class Chalk::IR::Serialize::WireReads {
             }
             return $i < ( $f->{targets} // 1 ) if $op eq 'Assign';
             return 1 if $op =~ /\A(?:Loop|Region|Proj)\z/ || $op eq 'If' && $i == 0;
-            return $i == $#{ $c->{inputs} } if $op eq 'Slice';
+            return $i == $c->{inputs}->$#* if $op eq q{Slice};
             return 1 if $op eq 'Call' && ( ( $f->{dispatch_kind} // '' ) ne 'builtin' || defined $c->{mem_in} );
             # (pos() names the variable whose position it is, not its value)
             return 1 if $op eq 'Call' && ( fact( $f->{name}, 'effect_reads' ) // '' ) eq 'variable';

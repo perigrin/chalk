@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use experimental 'class';
 
-use Scalar::Util qw(blessed refaddr);
+use builtin qw(blessed refaddr);
 
 class Chalk::IR::Transform::UnreadPhis {
     # How many Phis the last run() removed.
