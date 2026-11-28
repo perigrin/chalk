@@ -196,7 +196,7 @@ sub make_simple_graph {
     my $ms    = $f->make(q{MemStart});
     $call->set_control_in($start); $call->set_mem_in($ms); $call->set_mem_out(1);
     my $ret   = $f->make_cfg(q{Return}, inputs => [$call, $call]);
-    $ret->set_mem_in($call);
+    $ret->set_mem_in($call); $ret->set_control_in($call);   # (an effect is on the control chain: L14)
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
     my $json   = to_json({ g7 => $graph });

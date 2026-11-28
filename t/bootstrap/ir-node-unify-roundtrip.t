@@ -49,11 +49,13 @@ sub make_effectful_loop_graph {
     # --- two sequenced statement effects, chained via genuine input edges ---
     my $msg   = $f->make('Constant', value => 'go', const_type => 'string');
     my $print = $f->make('Print', inputs => [$start, $msg]);
+    $print->set_control_in($start);   # (an effect is on the control chain: L14)
 
     my $one  = $f->make('Constant', value => '1', const_type => 'integer');
     my $call = $f->make('Call', dispatch_kind => 'builtin', name => 'unused',
         inputs => [$print, $one]);
     $call->set_stamp('Scalar');   # the producer stamps every call
+    $call->set_control_in($print);
 
     # --- loop header: entry control is the Call (last sequenced effect) ---
     my $loop = $f->make_cfg('Loop', inputs => [$call]);
@@ -78,6 +80,7 @@ sub make_effectful_loop_graph {
     # memory-producing -- its lvalue target is a 2-input Subscript, no
     # memory slot on the Assign itself; the Assign IS the new memory value).
     my $lvalue   = $f->make('Subscript', inputs => [$i_phi, $i_phi]);
+    $lvalue->set_mem_in($mem_phi);   # (the element read at the version it stores over, as B::SoN writes it: L13)
     my $i_plus_1 = $f->make('Add', inputs => [$i_phi, $one]);
     my $store    = $f->make('Assign', inputs => [$body_proj, $lvalue, $i_plus_1]);
     $mem_phi->set_backedge($store);
@@ -116,6 +119,7 @@ sub make_effectful_loop_graph {
     $read->set_mem_in($mem_phi);
 
     my $ret = $f->make_cfg('Return', inputs => [$region, $read]);
+    $ret->set_control_in($region);   # (an effect is on the control chain: L14)
     $ret->set_mem_in($mem_phi);
 
     # Stamped as B::SoN stamps this loop: a memory Phi Unknown, an element
@@ -664,6 +668,7 @@ sub make_if_else_graph {
     my $phi    = $f->make('Phi', region => $region, values => [$ten, $twenty]);
 
     my $ret = $f->make_cfg('Return', inputs => [$region, $phi]);
+    $ret->set_control_in($region);   # (an effect is on the control chain: L14)
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
     return ($graph, { if_node => $if_node, region => $region });
 }

@@ -58,8 +58,10 @@ sub _base_graph ($f, $value_node) {
         $control = $value_node;
     }
     $value_node->set_mem_in($ms) if $op =~ /\A(?:CellRead|Unwind)\z/;
+    $value_node->set_control_in($start) if $op eq q{Unwind};   # (an effect on the chain: L14)
     # (MemStart is a version, no value: the Return names it as its memory)
     my $ret   = $f->make_cfg('Return', inputs => [$control, $op eq 'MemStart' ? _const($f, '0') : $value_node]);
+    $ret->set_control_in($control);   # (an effect is on the control chain: L14)
     $ret->set_mem_in( $store ? $value_node : $ms ) if $ms;
     $ret->set_mem_in($value_node) if $op eq 'MemStart';
     return Chalk::IR::Graph->new(start => $start, returns => [$ret]);
