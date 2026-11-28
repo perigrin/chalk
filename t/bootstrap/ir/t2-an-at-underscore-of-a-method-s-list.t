@@ -46,7 +46,8 @@ for my $case (@refused) {
     my ($src, $name) = @$case;
     my $r = tap("$src\n");
     isnt $r->{verdict}, 'DIFFERS', "$name: never a wrong answer" or diag explain $r;
-    like $r->{why} // '', qr/T2: out of its slices/, "$name: refused by name" if $r->{verdict} eq 'REFUSED';
+    # (by T2, or by B::SoN where it fails closed first)
+    like $r->{why} // q{}, qr/T2: out of its slices|B::SoN: skipped main::__PROGRAM__: GAP: /, "$name: refused by name" if $r->{verdict} eq q{REFUSED};
 }
 
 done_testing;
