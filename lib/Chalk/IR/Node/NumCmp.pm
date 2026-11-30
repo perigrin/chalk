@@ -11,4 +11,6 @@ class Chalk::IR::Node::NumCmp :isa(Chalk::IR::Node::BinOp) {
     method staleness_kind() { 'transparent' }
     sub identity_kind { 'hash_consed' }
     method op_str()    { '<=>' }
+    # PERL'S <=> IS UNDEF where an operand is NaN (pp_ncmp), not 0.
+    method may_be_undef() { 1 }
 }

@@ -328,6 +328,9 @@ sub type_of {
     return '%Array*' if $op eq 'ArrayLiteral' || $v->is_array_deref || $v->is_my_array || $op eq 'ArgsSource' || $op eq 'ListAppend';
     return '%Array*' if $op eq 'Slice' || $op eq 'Range';   # a list of its own, made where it is
     return $b->_count_may_be_undef($v) ? '%Slot' : 'i64' if $op eq 'Count';   # (undef, or the count: see array_value)
+    # <=> MAY BE UNDEF (a NaN operand): a %Slot where an operand is no integer
+    # -- audit 6, U19 (uh35 ua69).
+    return '%Slot' if $op eq 'NumCmp' && $v->may_be_undef && grep { $b->type_of($_) !~ /\A(?:i64|i1)\z/ } $b->num_operands($v);
     return '%Slot' if $op eq 'Subscript';
     # A HASH REFERENCE is a %Slot (tag 5) over a %Hash: it is a scalar.
     return '%Slot' if $op eq 'HashLiteral' && ( $v->stamp // '' ) =~ /\A(?:HashRef|Hash)\z/; # static type
@@ -878,17 +881,21 @@ sub _value {
         my $t = ( grep { $_->type ne 'i64' } @in ) ? 'double' : 'i64';
         return $b->emit(op => 'Cmp', type => 'i1', inputs => [ map { $b->as($_, $t) } @in ], attr => { op => $c });
     }
-    # <=>: -1, 0 or 1, as (x > y) - (x < y).
-    # shortcut: a NaN operand gives 0, perl's undef; return a %Slot if a NaN program needs it.
+    # <=>: -1, 0 or 1, as (x > y) - (x < y); undef where neither is <, > or
+    # == (a NaN: `ne` alone holds), a %Slot's answer only -- undef as a number
+    # is the 0 the difference gives. Audit 6, U19.
     if ($op eq 'NumCmp') {
         my @in = map { $b->value($_) } $b->num_operands($v);
-        if ( grep { $_->type =~ /\A%(?:Slot|Str)\z/ } @in ) {
-            my ($gt, $lt) = map { my $c = $_; $b->as($b->emit(op => 'SlotNumCmp', type => 'i1', inputs => [ map { $b->as($_, '%Slot') } @in ], attr => { op => $c }), 'i64') } qw(gt lt);
-            return $b->as($b->emit(op => 'Arith', type => 'i64', inputs => [ $gt, $lt ], attr => { op => 'sub' }), $ty);
-        }
-        my $t = ( grep { $_->type ne 'i64' } @in ) ? 'double' : 'i64';
-        my ($gt, $lt) = map { my $c = $_; $b->as($b->emit(op => 'Cmp', type => 'i1', inputs => [ map { $b->as($_, $t) } @in ], attr => { op => $c }), 'i64') } qw(gt lt);
-        return $b->as($b->emit(op => 'Arith', type => 'i64', inputs => [ $gt, $lt ], attr => { op => 'sub' }), $ty);
+        my $slots = grep { $_->type =~ /\A%(?:Slot|Str)\z/ } @in;
+        my $t = $slots ? '%Slot' : ( grep { $_->type ne 'i64' } @in ) ? 'double' : 'i64';
+        my ($gt, $lt, $ne) = map { my $c = $_;
+            $b->as($b->emit(op => $slots ? 'SlotNumCmp' : 'Cmp', type => 'i1', inputs => [ map { $b->as($_, $t) } @in ], attr => { op => $c }), 'i64') } qw(gt lt ne);
+        my $d = $b->emit(op => 'Arith', type => 'i64', inputs => [ $gt, $lt ], attr => { op => 'sub' });
+        return $b->as($d, $ty) unless $t ne 'i64' && $ty =~ /\A%(?:Slot|Str)\z/ && $v->may_be_undef;
+        my $one = $b->emit(op => 'Const', type => 'i64', attr => { value => 1 });
+        my $nan = $b->emit(op => 'Cmp', type => 'i1', attr => { op => 'eq' },
+            inputs => [ $b->emit(op => 'Arith', type => 'i64', inputs => [ $b->emit(op => 'Arith', type => 'i64', inputs => [ $ne, $gt ], attr => { op => 'sub' }), $lt ], attr => { op => 'sub' }), $one ]);
+        return $b->as($b->emit(op => 'Select', type => '%Slot', inputs => [ $nan, $b->emit(op => 'Undef', type => '%Slot'), $b->as($d, '%Slot') ]), $ty);
     }
     # PERL'S STRING COMPARISONS: bytewise, a shorter prefix first (cmp's
     # -1, 0 or 1; the others it against 0).
