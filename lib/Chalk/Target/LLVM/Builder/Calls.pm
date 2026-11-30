@@ -1176,6 +1176,14 @@ sub func {
     # (B::SoN's `mandatory` counts every positional parameter, optional ones too)
     my $decl = !$is_method && $sub->can('signature') ? $sub->signature // {} : {};
     my @defaulted = grep { $_->operation eq 'Parameter' && blessed( $_->inputs->[0] ) } $g->component;
+    # (AN ANON SUB'S SIGNATURE RECORD may be missing: its counts then from its
+    # Parameters -- the defaulted ones trail, perl's rule. Audit 6, U1 ug06.)
+    if ( !$is_method && $an->{_args_signature} && @defaulted && !defined $decl->{mandatory}
+            && !grep { $_->operation eq 'Parameter' && ( $_->sigil // '$' ) ne '$' } $g->component ) {
+        my $all = 0;   # (not sort: a sort block's $b is the builder here)
+        $all < $_->index + 1 and $all = $_->index + 1 for grep { $_->operation eq 'Parameter' } $g->component;
+        $decl = { mandatory => $all, optional => scalar @defaulted };
+    }
     # (A DEFAULT THE BODY COMPUTES -- `($x = g())`: B::SoN tests @_'s count
     # and calls g where none was passed -- reads @_ only by counting it.)
     my $counted = grep { $_->operation eq 'ArgsSource' } $g->component;
@@ -1267,8 +1275,10 @@ sub func {
     # at each call (perl dies on another).
     my $sig = $is_method ? $margs{np} > 0 : $an->{_args_signature};
     if ($sig && !$is_method && !$optional && !$sigclosure) {
+        # (a Parameter with a default is bound only where $optional is: else
+        # dropped -- audit 6, U1 ug06)
         out("sub $name has an optional signature parameter")
-            if $decl->{optional} || ( $decl->{mandatory} // scalar @reads ) != ( $slurpy ? @positional : @reads );
+            if $decl->{optional} || @defaulted || ( $decl->{mandatory} // scalar @reads ) != ( $slurpy ? @positional : @reads );
     }
     ( my $id = $name ) =~ s/\W+/_/g;
     # Two subs one name (a method call's bare name): the second numbered.
@@ -1373,10 +1383,16 @@ sub func {
             my $v = $sg eq '$'
                 ? $b->emit(op => 'AGet', type => '%Slot', inputs => [ $argsarr, $ix ])
                 : $b->args_rest($argsarr, $p->index, $sg);
-            # (an optional one: its argument if passed, else its default)
-            $v = $b->emit(op => 'Select', type => '%Slot', inputs => [
-                $b->emit(op => 'Cmp', type => 'i1', inputs => [ $b->emit(op => 'ALen', type => 'i64', inputs => [$argsarr]), $ix ], attr => { op => 'gt' }),
-                $v, $b->as( $b->value( $p->inputs->[0] ), '%Slot' ) ]) if $sg eq '$' && blessed( $p->inputs->[0] );
+            # (an optional one: its argument if passed, else its default --
+            # by `//=` its argument if defined, by `||=` if true: an absent
+            # one reads undef. Audit 6, U1: uh01 ug01 ug02 uf26.)
+            if ( $sg eq '$' && blessed( $p->inputs->[0] ) ) {
+                my $when = $p->can('default_when') ? $p->default_when // 'absent' : 'absent';
+                my $keep = $when eq 'undef' ? $b->emit(op => 'Defined', type => 'i1', inputs => [$v])
+                         : $when eq 'false' ? $b->truth($v)
+                         : $b->emit(op => 'Cmp', type => 'i1', inputs => [ $b->emit(op => 'ALen', type => 'i64', inputs => [$argsarr]), $ix ], attr => { op => 'gt' });
+                $v = $b->emit(op => 'Select', type => '%Slot', inputs => [ $keep, $v, $b->as( $b->value( $p->inputs->[0] ), '%Slot' ) ]);
+            }
             $b->{memo}{ refaddr($p) } = $v;
         }
     }
