@@ -50,6 +50,7 @@ my $MAX_COPIES = 64;    # {n,m}: a body copied m times; past this, refused
 #   list    an array ref: the groups (undef where one took no part), or (1)
 #           with none; empty where it does not match    a match in list context
 #   all     an array ref: each match's groups, or each whole match with none  m//g in list context
+#           %o: from => 1, its first from pos() (arguments from, noempty as gscalar's)
 #   gscalar as scalar, from a position: arguments (subject, from, noempty) --
 #           where pos() is (undef: 0) and where an empty match may not be;
 #           \G matches at from                          m//g in scalar context
@@ -84,6 +85,7 @@ sub matcher ( $pattern, $flags, $flavor = 'scalar', %o ) {
     $g->{awk}    = $o{awk} ? 1 : 0;
     $g->{nrlit}  = $o{rlits} // 0;    # literals known at run time: arguments after the others
     $g->{global} = ( $flags // '' ) =~ /g/ ? 1 : 0;
+    $g->{from}   = $flavor eq 'all' && $o{from} ? 1 : 0;   # (all: from pos(), as gscalar)
     $g->{segs} = $o{percall} ? [ { kind => 'call' } ] : $o{computed} ? [ { kind => 'val' } ] : replacement( $o{replacement} // '', $p->{ngroups} ) if $flavor eq 'subst';
     $g->build($p);
     $g->prune;
@@ -411,7 +413,7 @@ sub build ( $g, $p ) {
     $g->{s}   = $g->node( 'PadAccess', f => { sigil => '$', symbol => 's' }, stamp => 'Str' );
     my @params = ( $g->{s} );
     push @params, $g->{limit} = $g->node( 'PadAccess', f => { sigil => '$', symbol => 'limit' }, stamp => 'Int' ) if $g->{flavor} eq 'split';
-    if ( $g->{flavor} eq 'gscalar' ) {
+    if ( $g->{flavor} eq 'gscalar' || $g->{from} ) {
         push @params, $g->{pfrom} = $g->node( 'PadAccess', f => { sigil => '$', symbol => 'from' }, stamp => 'Scalar' ),
                       $g->{pnoempty} = $g->node( 'PadAccess', f => { sigil => '$', symbol => 'noempty' }, stamp => 'Scalar' );
     }
@@ -457,6 +459,10 @@ sub build ( $g, $p ) {
     else {    # all: from where the last match ended; not empty again where it was
         $g->set( from => $g->int_(0) );
         $g->set( noempty => $g->int_(-1) );
+        if ( $g->{from} ) {   # (the first from pos(): undef, 0)
+            $g->if_( $g->node( 'Defined', in => [ $g->{pfrom} ], stamp => 'Boolean' ), sub { $g->set( from => $g->{pfrom} ) } );
+            $g->if_( $g->node( 'Defined', in => [ $g->{pnoempty} ], stamp => 'Boolean' ), sub { $g->set( noempty => $g->{pnoempty} ) } );
+        }
         $g->set( done => $g->int_(0) );
         $g->while_( sub { $g->eq_( $g->get('done'), $g->int_(0) ) }, sub {
             $g->search( $g->get('from'), $g->get('noempty') );

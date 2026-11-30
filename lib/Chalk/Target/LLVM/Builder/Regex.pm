@@ -126,9 +126,18 @@ sub regex_list {
         }
     }
     my @lit = map { $b->as( $b->value($_), '%Slot' ) } +($rlits // [])->@*;
-    my $fn = $b->regex_fn( $pat // '', $flags, $flags =~ /g/ ? 'all' : 'list', @lit ? ( rlits => scalar @lit ) : () );
-    my $subj = $b->as( $b->value( $m->inputs->[0] ), '%Slot' );
-    return $b->{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $subj, @lit ], attr => { fn => $fn->{name} });
+    # m//g OF A `my` SCALAR KEPT HERE starts where its pos() is, and leaves
+    # pos() undef (its last try fails). Of another, pos() is never set: a
+    # scalar m//g of it is refused (pos_cells). Audit 6, U9: un64 un65.
+    my $sn = $m->inputs->[0];
+    my $pos = $flags =~ /g/ && blessed($sn) && $sn->operation eq 'PadAccess' && ( $sn->sigil // '$' ) eq '$' && $sn->is_location;
+    out('an m//gc in list context (pos() kept at its last match)') if $pos && $flags =~ /c/;
+    my @from = $pos ? map { $b->emit(op => 'Load', type => '%Slot', inputs => [$_]) } $b->pos_cells($sn) : ();
+    my $fn = $b->regex_fn( $pat // '', $flags, $flags =~ /g/ ? 'all' : 'list', @lit ? ( rlits => scalar @lit ) : (), $pos ? ( from => 1 ) : () );
+    my $subj = $b->as( $b->value($sn), '%Slot' );
+    my $r = $b->{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $subj, @from, @lit ], attr => { fn => $fn->{name} });
+    $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $pos ? $b->pos_cells($sn) : ();
+    return $r;
 }
 
 # regex_split($Call) -> an array ref of split's fields: its pattern's graph
