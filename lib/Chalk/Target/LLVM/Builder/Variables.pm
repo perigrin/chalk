@@ -310,6 +310,9 @@ sub _needs_unmade_phi {
     return 0 unless blessed($n) && $n->can('operation') && !$seen->{ refaddr($n) }++;
     return 0 if $b->{memo}{ refaddr($n) } || $n->is_memory_version;
     return 1 if $n->operation eq 'Phi';
+    # (a node pinned on the chain, not made yet, is made where it stands --
+    # `[pos($s)]` in a loop body: audit 6, U9 ui02)
+    return 1 if $n->is_pinned;
     return scalar grep { $b->_needs_unmade_phi($_, $seen) } $n->inputs->@*;
 }
 
