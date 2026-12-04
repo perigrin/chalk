@@ -749,7 +749,7 @@ fab65	SAME
 fab66	SAME	
 fab67	SAME	
 fab68	SAME	
-fab69	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+fab69	SAME	
 fab70	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
 fab71	SAME	
 fab72	SAME	
@@ -1993,7 +1993,7 @@ reh02	SAME
 reh03	SAME	
 reh04	SAME	
 reh05	SAME	
-reh06	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+reh06	SAME	
 reh07	SAME	
 reh08	SAME	
 reh09	SAME	
@@ -5103,7 +5103,7 @@ vvd34	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 vvd35	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 vvd36	REFUSED	GAP: T2: out of its slices (a list assignment to a slice and then another target (B::SoN binds what follows a slice one place per slice))
 vvd37	SAME	
-vvd38	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+vvd38	SAME	
 vvd39	SAME	
 vvd40	SAME	
 vvd41	SAME	
@@ -6030,7 +6030,7 @@ vvj127	SAME
 vvj128	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
 vvj129	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
 vvj13	REFUSED	GAP: T2: out of its slices (Call builtin splice)
-vvj130	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+vvj130	SAME	
 vvj131	SAME	
 vvj132	SAME	
 vvj133	SAME	
@@ -7567,7 +7567,7 @@ xxg05	SAME
 xxg06	SAME	
 xxg07	SAME	
 xxg08	SAME	
-xxg09	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+xxg09	SAME	
 xxg10	SAME	
 xxg11	SAME	
 xxg12	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
@@ -8383,7 +8383,7 @@ yyc39	SAME
 yyc40	SAME	
 yyc41	SAME	
 yyc42	SAME	
-yyc43	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+yyc43	SAME	
 yyc44	SAME	
 yyc45	SAME	
 yyc46	SAME	
