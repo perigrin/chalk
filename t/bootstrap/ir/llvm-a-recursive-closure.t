@@ -53,9 +53,6 @@ for my $case (
       'at the top level' ],
     [ 'sub f { my $w; $w = sub { my $n = shift; return $n <= 0 ? 0 : $n + $w->($n - 1) }; return $w->(3) } print f(), "\n";',
       'inside a sub, summing (pvm 134)' ],
-    # (A bare `return` makes its value a list: refused by name for now.)
-    [ 'my $t = 0; my $w; $w = sub { my $n = shift; return 0 if $n <= 0; $t = $t + $n; $w->($n - 1) }; $w->(4); print "$t\n";',
-      'writing another capture as it recurses' ],
     # A signature binds its parameter as a shift does.
     [ 'use v5.38; my $w; $w = sub ($n) { return $n <= 0 ? 0 : $n + $w->($n - 1) }; print $w->(3), "\n";',
       'with a signature' ],
@@ -66,6 +63,26 @@ for my $case (
     my ($src, $name) = @$case;
     my ($got, $pl) = eval { through_llvm($src, {}) };
     is($got, perl_says($pl // write_pl($src), {}), "$name: perl's answer") or diag $@;
+}
+
+# WRITING ANOTHER CAPTURE AS IT RECURSES, ending in the tail call
+# `$w->($n - 1)` beside `return 0`: refused by name since the producer's f7-b
+# (audit 7, V4). A tail call of a code value merged with another exit returns
+# as many values as the callee does in the caller's context, and the merge
+# takes it as one: `return "t" if $x; $f->()` with `$f = sub { () }` gave a
+# list caller one item for perl's none. Here the callee is the sub itself, so
+# by induction every exit is one value -- but only if `$w` provably holds this
+# sub, and nothing proves a captured lexical is stored once (another closure,
+# `\$w`, an alias may store it; ModSets::_code_ref_of covers a sub's own
+# lexical only). Fail closed: no answer, never a wrong one.
+{
+    my $src = 'my $t = 0; my $w; $w = sub { my $n = shift; return 0 if $n <= 0; $t = $t + $n; $w->($n - 1) }; $w->(4); print "$t\n";';
+    my $pl = write_pl($src);
+    my $err = qx($^X -I$SON -MO=-q,SoN,json $pl 2>&1 >/dev/null);
+    like($err, qr/skipped \S*__ANON__\S*: GAP: a sub whose exits merge a call of an unknown callee/,
+        'writing another capture as it recurses: B::SoN refuses the closure by name');
+    eval { through_llvm($src, {}) };
+    like($@, qr/\Alower: GAP: .*a closure of no sub/, '... and chalk lowers nothing');
 }
 
 # Perl dies on a call of another arity than the signature: refused by name.
