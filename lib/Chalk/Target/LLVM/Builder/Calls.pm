@@ -993,7 +993,10 @@ sub code_value {
         my $ix = $b->emit(op => 'Const', type => 'i64', attr => { value => $i });
         $b->emit(op => 'EnvSet', type => 'void', inputs => [ $env, $ix, $cells[$i] ]);
     }
-    return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [$env], attr => { fn => $fn->{name} });
+    # ONE CODE VALUE PER SITE for a sub that closes over nothing -- no cell, no
+    # field (B::SoN puts every captured lexical in a cell): perl clones only a
+    # closure (audit 8 R20).
+    return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [$env], attr => { fn => $fn->{name}, ( !@cells && !$fn->{self_arg} ? ( once => 1 ) : () ) });
 }
 
 # code_ref($Constant) -> `\&name`: the named sub's one code value (tag 8),

@@ -3416,6 +3416,25 @@ make:
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %n)
   ret %Slot %n
 }
+; t2_code_once(cw, e) -> THE code value of an anonymous sub that closes over
+; nothing (cw its closure wrapper, e its empty cells): perl makes one CV per
+; site, not one per evaluation (audit 8 R20). Kept by cw\'s address.
+define internal %Slot @t2_code_once(i8* %cw, %Slot** %e) {
+entry:
+  %tb = call %Slot @t2_ghash(%Slot* @t2_named_codes)
+  %i = ptrtoint i8* %cw to i64
+  %k = call %Str @t2_i64_str(i64 %i)
+  %c = call %Slot @t2_hget(%Slot %tb, %Str %k)
+  %t = extractvalue %Slot %c, 0
+  %have = icmp eq i8 %t, 8
+  br i1 %have, label %done, label %make
+done:
+  ret %Slot %c
+make:
+  %n = call %Slot @t2_code_new(i8* %cw, %Slot** %e)
+  call void @t2_hset(%Slot %tb, %Str %k, %Slot %n)
+  ret %Slot %n
+}
 ; t2_unloaded_w: an unloaded sub\'s stash entry (can() finds it by name). Never
 ; called: a program that may call what can() hands back is refused.
 define internal %Slot @t2_unloaded_w(%Array* %args) {

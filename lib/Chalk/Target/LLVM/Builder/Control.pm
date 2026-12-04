@@ -153,7 +153,16 @@ sub walk {
             # array -- `my @l = (@{$h{a}}, 0); push @{$h{a}}, 3` gave `1 2 3 0`
             # -- fifth final audit, Q13. Read some other way, or both ways,
             # it is refused by name.)
-            if ( $op eq 'PostfixDeref' && ( $s->sigil // '' ) =~ /\A[\@%]\z/ && !$b->_value_read($s) ) { $b->{stood}{ refaddr($s) } = 1 }
+            # (Its die is still perl's where it stands: what it reads through
+            # is checked as a whole read is -- audit 8 R1, `my @c = @$n` of a
+            # number, @c unread, lived.)
+            if ( $op eq 'PostfixDeref' && ( $s->sigil // '' ) =~ /\A[\@%]\z/ && !$b->_value_read($s) ) {
+                $b->{stood}{ refaddr($s) } = 1;
+                if ( defined $s->line ) {
+                    my $r = $b->as( $b->value( $s->inputs->[0] ), '%Slot' );
+                    $s->sigil eq '@' ? $b->whole_deref( $s, $r ) : $b->whole_hash( $s, $r );
+                }
+            }
             elsif ( $op eq 'PostfixDeref' && $s->is_array_deref && ( my $uses = _element_uses($s) ) =~ /\A(?:elements|unknown)\z/ ) {
                 out('an array through a reference made where it stands, read whole where it is not said (its elements, or the array)')
                     if $uses eq 'unknown';
