@@ -215,6 +215,11 @@ sub _match_in_list {
         $list = 1 if $op =~ /\A(?:Print|ArrayLiteral|ListAppend)\z/ && $is_in->($n);
         $list = 1 if $op eq 'Call' && $c->is_sub_call;
         $list = 1 if $op eq 'Call' && $c->takes_a_list;
+        $list = 1 if $op eq 'Call' && $c->reorders_list;
+        $list = 1 if $op eq 'HashLiteral';
+        # (a list assign's values, not its targets: `my ($p, $q) = (m//, c())`)
+        $list = 1 if $op eq 'Assign' && $c->can('targets') && defined $c->targets
+            && grep { blessed( $args[$_] ) && refaddr( $args[$_] ) == refaddr($n) } $c->targets .. $#args;
         $list = 1 if $op eq 'Assign' && blessed( $c->inputs->[-1] ) && refaddr( $c->inputs->[-1] ) == refaddr($n)
             && ( ( $c->can('targets') && defined $c->targets ) || grep { blessed($_) && $_->can('sigil') && ( $_->sigil // '' ) =~ /\A[\@%]\z/ } $c->inputs->@[ 0 .. $c->inputs->$#* - 1 ] );
     }
@@ -307,6 +312,7 @@ sub _use_counts {
             || $op eq 'Call' && ( $u->dispatch_kind // '' ) eq 'direct'
             || $op eq 'Call' && ( $u->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ && !$at0   # not the invocant, nor the code
             || $op eq 'Call' && $u->takes_a_list && !$at0   # (push's list, join's: not its array, its separator)
+            || $op eq 'Call' && $u->reorders_list   # (sort's list, reverse's: every operand)
             || $op eq 'ListAppend' && $at1
             || $op eq 'Return' && $u->inputs->@* == 2 && $at0
             || $op eq 'Assign' && $u->can('targets') && defined $u->targets) { $list++ }   # `my ($x, $y) = f()`
