@@ -21,10 +21,12 @@ sub verdict ($src) {
     return run_probe($pl);
 }
 
+# (of a fresh literal of the other kind B::SoN refuses it by its stamp, audit 8
+# R1; of a value of no known kind it is pinned and made)
 for my $src (
-    q{use strict; my $n = {a => 1}; my @c = @$n[0]; print "lived\n";},                 # unread: perl dies, exit 255
-    q{use strict; my $n = [1]; my @c = @$n{"a"}; print "lived\n";},
-    q{use strict; my $n = {a => 1}; my @c = $n->@[0]; print "lived\n";},
+    q{use strict; my $n = $ENV{SON_NO_SUCH} // {a => 1}; my @c = @$n[0]; print "lived\n";},                 # unread: perl dies, exit 255
+    q{use strict; my $n = $ENV{SON_NO_SUCH} // [1]; my @c = @$n{"a"}; print "lived\n";},
+    q{use strict; my $n = $ENV{SON_NO_SUCH} // {a => 1}; my @c = $n->@[0]; print "lived\n";},
     q{use strict; my $n = [1, 2, 3]; for my $i (0 .. 1) { my @x = @$n[$i, $i + 1]; print "@x\n" }},
     q{use strict; my $n = {a => 1, b => 2}; my $c = 1; if ($c) { my @x = @$n{qw(a b)}; print "@x\n" } print "end\n";},
 ) {

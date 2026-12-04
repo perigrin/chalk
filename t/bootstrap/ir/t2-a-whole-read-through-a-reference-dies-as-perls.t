@@ -68,7 +68,7 @@ as_perl(
 # T2 passed it by (audit 8 R1, tri1079 tri0727 tri1608).
 as_perl(
     [ q{use strict; my $n = $ENV{NOPE} // 5; my @c = @$n; print "alive ", ref($n) || "plain", "\n";}, 'a copy of a number, unread' ],
-    [ q{use strict; my $n = $ENV{NOPE}; my @c = @$n; print "alive ", ref($n) || "undef", "\n";}, 'a copy of undef, unread' ],
+    [ q{use strict; my $n = $ENV{NOPE} ? [1] : undef; my @c = @$n; print "alive ", ref($n) || "undef", "\n";}, 'a copy of undef, unread' ],  # (of $ENV{NOPE}, a Str: refused by B::SoN)
     [ q{use strict; my $n = $ENV{NOPE} // [1]; my %c = %$n; print "alive ", ref($n), "\n";}, 'a hash copy of an array, unread' ],
     [ q{use strict; my $n = $ENV{NOPE} // [1]; my @c = @$n; print "alive ", ref($n), "\n";}, 'the right kind, unread: no die' ],
 );

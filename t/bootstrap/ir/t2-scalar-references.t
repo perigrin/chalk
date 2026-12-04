@@ -23,9 +23,11 @@ sub run ($cmd) {
 for my $case (
     [ q{my $x = 5; my $r = \$x; print $$r, "\n"; $$r = 7; print "$x ", ref($r), "\n";}, 'a reference to a variable: read, store through it, ref' ],
     [ q{use strict; my $x = 5; my $r = \$x; my $v = eval { $$r }; print "$v\n";}, 'a deref in an eval' ],
-    [ q{use strict; my $r = [1]; my $v = eval { my $t = $$r; 1 }; print defined $v ? "ok" : "died: $@";}, 'a deref of an array reference dies, caught' ],
-    [ q{use strict; my $r = "abc"; eval { my $t = $$r; 1 } or print "d: $@"; print "after\n";}, 'a deref of a string under strict refs dies, caught' ],
-    [ q{use strict; my $r = "abcdefghijklmnopqrstuvwxyz0123456789"; eval { my $t = $$r; 1 } or print "d: $@";}, 'the string in the message is cut at 32' ],
+    # (`@ARGV ? {} :` and `$ENV{SON_NO_SUCH} //` keep the kind unknown: of a literal of another kind
+    # B::SoN refuses the deref by its stamp, audit 8 R1)
+    [ q{use strict; my $r = $ENV{SON_NO_SUCH} // [1]; my $v = eval { my $t = $$r; 1 }; print defined $v ? "ok" : "died: $@";}, 'a deref of an array reference dies, caught' ],
+    [ q{use strict; my $r = @ARGV ? {} : "abc"; eval { my $t = $$r; 1 } or print "d: $@"; print "after\n";}, 'a deref of a string under strict refs dies, caught' ],
+    [ q{use strict; my $r = @ARGV ? {} : "abcdefghijklmnopqrstuvwxyz0123456789"; eval { my $t = $$r; 1 } or print "d: $@";}, 'the string in the message is cut at 32' ],
     [ q{use strict; my $r; eval { my $t = $$r; 1 } or print "d: $@"; print "a\n";}, 'a deref of undef under strict refs dies, caught' ],
     [ q{my $r; my $v = $$r; print defined $v ? "d" : "u", "\n";}, 'a deref of undef without strict is undef' ],
     [ q{sub inc { my $r = shift; $$r++ } my $n = 1; inc(\$n); inc(\$n); print "$n\n";}, 'a sub increments through a reference' ],
