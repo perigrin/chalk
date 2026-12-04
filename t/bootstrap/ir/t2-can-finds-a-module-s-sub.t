@@ -25,6 +25,8 @@ for my $body (
     q{print R->can("nope") ? "not ok\n" : "ok\n";},
     q{my $m = $ENV{M} // "other"; print R->can($m) ? "ok\n" : "not ok\n";},
     q{my $o = R->new; print $o->can("name") ? "ok\n" : "not ok\n";},
+    # a constant sub is a sub of its stash, with no graph on the wire (audit 8 R27)
+    q{use constant NAME => "n"; print NAME eq "n" && __PACKAGE__->can("NAME") ? "ok\n" : "not ok\n";},
 ) {
     my $r = tap("$body\n");
     is $r->{verdict}, 'SAME', "as perl through T2: $body" or diag $r->{why} // explain $r;

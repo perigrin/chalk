@@ -394,7 +394,11 @@ sub make_mop {
         # AN UNLOADED SUB (a module's, never reached) is in its stash by name,
         # for can(): its code is never run, unless a code value can() handed
         # back is called -- refused where one may be.
-        my @unloaded = $called{can} ? grep { !$sub{$_} } $cls->unloaded : ();
+        # So is any other code its stash holds: a constant sub has no graph
+        # (audit 8 R27, `__PACKAGE__->can("NAME")` of a `use constant`).
+        my %code = map { ( $_ => 1 ) } $cls->unloaded,
+            grep { my $s = $cls->symbol($_); ref $s eq 'HASH' && $s->{code} } $cls->symbol_names;
+        my @unloaded = $called{can} ? grep { !$sub{$_} } sort keys %code : ();
         out('a code value called where can() may hand back a sub not loaded')
             if @unloaded && grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'indirect' } _all_nodes($mop, $b->{ret});
         $b->emit(op => 'MopDef', type => 'void', inputs => [ $cs, $b->const_str($_) ], attr => { fn => '@t2_unloaded' }) for @unloaded;
