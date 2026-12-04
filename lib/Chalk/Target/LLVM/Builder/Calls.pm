@@ -1397,7 +1397,10 @@ sub func {
         }
     }
     # `return g()` IS CALLED IN THE CALLER'S CONTEXT: it is handed on.
+    # (Not one B::SoN says perl called in scalar context -- `my $v = e0()`,
+    # `scalar(e0())` as the last statement: its one value. Audit 8, R14.)
     my $tail = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation eq 'Call'
+        && !_scalar_call( $ret->inputs->[0] )
         && ( ( $ret->inputs->[0]->dispatch_kind // '' ) eq 'direct'
              # (a method's or a code value's in the caller's context: B::SoN
              # gives it no want. One folded from `my $c = $o->m; return $c`
@@ -1425,7 +1428,7 @@ sub func {
     local $b->{ret_phi} = $rphi ? { refaddr($rphi) => $want } : undef;
     local $b->{ret_fn} = $fn;
     local $b->{tail} = $tail ? { call => refaddr($tail), want => $want }
-                     : $rphi ? { calls => { map { ( refaddr($_) => 1 ) } grep { blessed($_) && $_->operation eq 'Call' } $rphi->inputs->@* }, want => $want }
+                     : $rphi ? { calls => { map { ( refaddr($_) => 1 ) } grep { blessed($_) && $_->operation eq 'Call' && !_scalar_call($_) } $rphi->inputs->@* }, want => $want }
                      : undef;
     $b->make_constant_arrays($g->component);
     local $b->{jumps} = {};   # this function's early exits
@@ -1514,6 +1517,10 @@ sub func {
 }
 
 
+# _scalar_call($Call) -> perl called it in scalar context (B::SoN's want):
+# one value, whatever its sub returns.
+sub _scalar_call { my ($c) = @_; return ( ( $c->can('want') ? $c->want : undef ) // '' ) eq 'scalar' ? 1 : 0 }
+
 # ret_way($want, $way) -> one way into a merge a sub returns (ret_phi), in
 # the caller's context $want: a call handed it on gives its list's
 # reference or its scalar (a sub of one value: a list of it, or it); another
@@ -1525,7 +1532,7 @@ sub ret_way {
         $b->emit(op => 'APush', type => 'void', inputs => [ $l, $v ]);
         return $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $b->emit(op => 'ARef', type => '%Slot', inputs => [$l]), $v ]);
     };
-    if ( $w->operation eq 'Call' && ( $w->dispatch_kind // '' ) eq 'direct' ) {
+    if ( $w->operation eq 'Call' && ( $w->dispatch_kind // '' ) eq 'direct' && !_scalar_call($w) ) {
         my $t = $w->target;
         my $cf = blessed($t) && $t->can('graph') && $t->graph ? $b->{funcs}{ refaddr($t) } : undef;
         my $r = $b->as($b->value($w), '%Slot');
