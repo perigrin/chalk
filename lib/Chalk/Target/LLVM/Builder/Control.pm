@@ -690,11 +690,12 @@ sub close_eval {
         # (what died, made before its dying branch: a call's value, read on
         # the body's way only, is there too)
         my $t = $e->{exc}->inputs->[0];
-        # (any other -- a read through a reference -- died making its value:
-        # what it made is past its dying branch, and a read of it here, one
-        # at its memory version, is refused by name in value -- audit 7, tf56)
-        $b->{died_here}{ refaddr($t) } = 1 unless $t->operation eq 'Call';
-        $b->{memo}{ refaddr($t) } //= $body_memo->{ refaddr($t) } if exists $body_memo->{ refaddr($t) } && $t->operation eq 'Call';
+        # (A READ THROUGH A REFERENCE that died, read at its memory version on
+        # this way -- what it made is past its dying branch: refused by name
+        # in value -- audit 7, tf56)
+        my $died = $t->operation ne 'Call' && @{ $b->{readers}{ refaddr($t) } // [] };
+        $b->{died_here}{ refaddr($t) } = 1 if $died;
+        $b->{memo}{ refaddr($t) } //= $body_memo->{ refaddr($t) } if exists $body_memo->{ refaddr($t) } && !$died;
         # (the exception in flight: read before a restore of $@ puts back what it held)
         $b->{memo}{ refaddr( $e->{exc} ) } = $b->emit(op => 'GLoad', type => '%Slot', attr => { global => '@t2_err' });
         my $at = $b->walk( $e->{exc} );
