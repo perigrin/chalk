@@ -1,0 +1,1 @@
+our @st = (1); sub pushpop { local @st = (@st, shift); return @_ ? pushpop(@_) : "@st" } print pushpop(2, 3), "|@st\n"; our %cfg = (v => 0); sub withv { local $cfg{v} = shift; lvl() } sub lvl { $cfg{v} } print withv(3), lvl(), "\n";

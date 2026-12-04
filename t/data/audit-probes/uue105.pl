@@ -1,0 +1,1 @@
+my $d = {list=>[1,2,{k=>"v"}], h=>{n=>[5]}}; my @c = @{$d->{list}}; my %hc = %{$d->{h}}; my $n = @{$d->{list}}; my $l = $#{$d->{list}}; my $v = $d->{list}[2]{k}; my $w = $d->{list}->[-1]->{k}; my ($f) = @{$d->{h}{n}}; print scalar(@c), join(",", keys %hc), "$n$l$v$w$f", ref $d, ref $d->{list}, ref \$d, ref \&main::x, ref qr/x/, ref \\1, "\n";

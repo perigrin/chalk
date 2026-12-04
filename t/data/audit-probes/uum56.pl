@@ -1,0 +1,1 @@
+my @cnt = (0) x 5; $cnt[$_ % 5]++ for 1..12; print "@cnt\n"; my @row = ("." ) x 4; $row[2] = "#"; print join("", @row), "\n"; my @m = map { [(0) x 2] } 1..2; $m[1][1] = 1; print join("|", map { "@$_" } @m), "\n";

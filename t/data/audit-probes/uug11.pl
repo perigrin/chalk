@@ -1,0 +1,1 @@
+use v5.38; package A { sub new { bless [], shift } } package B { our @ISA = ("A") } my $o = B->new; say $o isa A ? "y" : "n", $o isa B ? "y" : "n", $o isa C ? "y" : "n", [] isa A ? "y" : "n", undef isa A ? "y" : "n", "B" isa A ? "y" : "n";

@@ -1,0 +1,1 @@
+sub mx { my $m = shift; for (@_) { $m = $_ if $_ > $m } $m } sub uniq { my %s; grep { !$s{$_}++ } @_ } sub swap { @_[1, 0] } sub cnt { scalar @_ } sub ctx { return (1, 2, 3) } my $last = ctx(); my ($first) = ctx(); my $n = () = ctx(); print mx(3, 9, 2), join("", uniq(1, 2, 1, 3, 2)), join("", swap(1, 2)), cnt(1, (2, 3), ()), "$last$first$n\n";

@@ -1,0 +1,1 @@
+sub ch { my $x = shift; if ($x) { "t" } else { "f" } } sub ch2 { my $x = shift; $x ? "t" : "f" } sub ch3 { my $x = shift; unless ($x) { "f" } } sub ch4 { my $x = shift; $x && "t" } sub ch5 { my $x = shift; $x || "f" } { no warnings; print ch(1), ch(0), ch2(1), ch2(0), ch3(0), "[", ch3(1), "]", ch4(1), ch4(0), ch5(1), ch5(0), "\n"; }

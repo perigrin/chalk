@@ -1,0 +1,1 @@
+my $s = "x"; my $r = \$s; my @a = (1); my $ar = \@a; my %h = (k => 1); my $hr = \%h; my $cr = sub { 1 }; my $rr = \$r; my $gr = \*STDOUT; my $qr = qr/x/; my $o = bless {}, "Cls"; print join(",", map { ref } $r, $ar, $hr, $cr, $rr, $gr, $qr, $o, \1, [], {}, \\1), "|", ref($s), "|", (ref $ar eq "ARRAY" ? "isarr" : "not"), "\n";

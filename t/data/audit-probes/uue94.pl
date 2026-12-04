@@ -1,0 +1,1 @@
+my %h = (b=>2, a=>1, c=>3); my @k = sort keys %h; my @v = map { $h{$_} } @k; my @bv = sort { $h{$a} <=> $h{$b} } keys %h; my @rv = sort { $h{$b} <=> $h{$a} || $a cmp $b } keys %h; my $n = keys %h; my $m = %h ? "t" : "f"; print "@k|@v|@bv|@rv|$n$m\n";

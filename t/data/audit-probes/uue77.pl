@@ -1,0 +1,1 @@
+my $s = sprintf("%3\$s %1\$s %2\$s", "a", "b", "c"); my $t = sprintf("%*d|%-*d|%.*f", 4, 7, 4, 7, 2, 3.14159); my $u = sprintf("%v d", "1.2.3") if 0; my $v = sprintf('%2$s %s %s', "a", "b"); print "$s|$t|$v\n";

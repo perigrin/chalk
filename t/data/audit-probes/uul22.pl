@@ -1,0 +1,1 @@
+my @a = (1, 2); my @b = @a; my $r1 = \@a; my $r2 = \@a; my $r3 = [@a]; print $r1 == $r2 ? "same" : "diff", $r1 == $r3 ? "same" : "diff", "@$r1" eq "@$r3" ? "eq" : "ne", \$a[0] == \$r1->[0] ? "same" : "diff", \@a == \@b ? "same" : "diff", "\n";

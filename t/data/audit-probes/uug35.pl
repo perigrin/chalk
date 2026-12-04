@@ -1,0 +1,1 @@
+my $s = "abc"; my $t = ""; $t .= "a" if $s; $t .= "b" if length $s; $t .= "c" if $s eq "abc" && $s ne "abd"; $t .= "d" if $s =~ /b/ && $s !~ /z/; $t .= "e" if "" eq ""; $t .= "f" if defined $s && !defined undef; $t .= "g" if $s lt "b" && $s gt "a" && $s le "abc" && $s ge "abc"; $t .= "h" if ($s cmp "abc") == 0; print "$t\n";

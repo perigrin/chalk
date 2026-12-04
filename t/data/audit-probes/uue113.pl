@@ -1,0 +1,1 @@
+sub fact { my $n = shift; return $n <= 1 ? 1 : $n * fact($n - 1) } sub fib { my $n = shift; $n < 2 ? $n : fib($n - 1) + fib($n - 2) } sub sum { @_ ? $_[0] + sum(@_[1..$#_]) : 0 } sub depth { my ($n, $acc) = @_; $n ? depth($n - 1, $acc . $n) : $acc } print fact(6), " ", fib(12), " ", sum(1..5), " ", depth(4, ""), "\n";

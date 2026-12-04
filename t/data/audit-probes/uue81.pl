@@ -1,0 +1,1 @@
+print join("|", split(/(,)/, "a,b")), "#", join("|", split(/,|(-)/, "a,b-c")), "#", scalar(my @x = split(/,/, "")), "#", join("|", split("", "ab")), "#", join("|", split(/b/, "abc")), "#", join("|", split(/^/, "a\nb\n")) =~ s/\n/N/gr, "\n";

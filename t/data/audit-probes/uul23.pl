@@ -1,0 +1,1 @@
+my $d = { a => [1, { b => [2, 3] }], c => { d => { e => "deep" } } }; my $cp = { %$d }; $cp->{c}{d}{e} = "changed"; my $dc = { a => [@{$d->{a}}], c => { d => { %{$d->{c}{d}} } } }; $dc->{c}{d}{e} = "indep"; push @{$dc->{a}}, 9; print $d->{c}{d}{e}, scalar(@{$d->{a}}), $d->{a}[1]{b}[-1], exists $d->{x}{y} ? "y" : "n", exists $d->{x} ? "viv" : "noviv", "\n";

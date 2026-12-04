@@ -1,0 +1,1 @@
+my $x = 1; my $z; my @l = map { $_ // "u" } ($z // $x), do { $x = 9; "d" }; print join(",", @l), "\n";

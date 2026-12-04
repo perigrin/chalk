@@ -1,0 +1,1 @@
+my $s = "x=1,y=2"; my %h = $s =~ /(\w)=(\d)/g; my ($k, $v) = $s =~ /(\w)=(\d)$/; my $ok = (my ($p, $q) = $s =~ /(z)=(\d)/); print join(",", map {"$_$h{$_}"} sort keys %h), "$k$v", $ok ? "t" : "f", defined $p ? "d" : "u", "\n";

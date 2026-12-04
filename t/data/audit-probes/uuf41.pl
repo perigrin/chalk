@@ -1,0 +1,1 @@
+use feature 'try'; no warnings; my $t = ""; for my $i (1..3) { try { $t .= "a"; try { die "in\n" if $i == 2; $t .= "b" } catch ($e) { $t .= "c"; die "out\n" } $t .= "d" } catch ($e) { $t .= "e" } } print "$t\n";

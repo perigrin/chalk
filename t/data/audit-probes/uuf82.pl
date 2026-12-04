@@ -1,0 +1,1 @@
+sub c1 { my $x = shift; for my $i (1..$x) { } } sub c2 { my $x = shift; while ($x-- > 0) { } } sub c3 { my $x = shift; $x++ foreach 1..2; } sub c4 { my @a = @_; } sub c5 { my ($a, $b) = @_; } sub c6 { our @g = @_; } { no warnings; my @n = map { scalar(my @t = $_->(1, 2)) } \&c1, \&c2, \&c3, \&c4, \&c5, \&c6; print "@n\n"; }

@@ -1,0 +1,1 @@
+$, = ","; $\ = ";\n"; my @a = (1, 2); print @a, "x"; print "y"; $, = undef; $\ = undef; print @a, "\n"; { local $/ = "b"; my $s = "aab"; chomp $s; print "$s\n"; } { local $; = "|"; my %h; $h{1, 2} = 1; print keys %h, "\n"; } $0 = "p"; print "$0\n"; print "ok\n" if $$ > 0 && $^O ne "" && $] >= 5.042 && $^V ge v5.42.0 && @ARGV == 0 && __LINE__ == 1 && __PACKAGE__ eq "main";

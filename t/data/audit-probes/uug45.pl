@@ -1,0 +1,1 @@
+my $s = "a"; my $t = $s x 3; my $u = "-" x 5; my $v = join("", ("ab") x 2); my $w = "=" x length("title"); my @z = ("a", "b") x 2; my $n = "5" x 2 + 1; my $e = "x" x 0; my $neg = "x" x -1; my @ze = (1) x 0; print "$t|$u|$v|$w|@z|$n|[$e$neg]", scalar(@ze), "\n";

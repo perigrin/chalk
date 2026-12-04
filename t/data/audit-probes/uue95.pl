@@ -1,0 +1,1 @@
+my %h = (a=>1); $h{b}{c} = 2; $h{d}[1] = 3; push @{$h{e}}, 4; $h{f}++; $h{g} .= "x"; $h{h} //= 5; $h{a} ||= 9; print join(",", sort keys %h), "|$h{b}{c}|", scalar(@{$h{d}}), "|$h{e}[0]$h{f}$h{g}$h{h}$h{a}\n";

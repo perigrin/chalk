@@ -1,0 +1,1 @@
+my @stack; my %ops = ("+" => sub { $_[0] + $_[1] }, "-" => sub { $_[0] - $_[1] }, "*" => sub { $_[0] * $_[1] }, "/" => sub { $_[0] / $_[1] }); for my $tok (split " ", "3 4 + 2 * 7 - 10 /") { if (exists $ops{$tok}) { my $b = pop @stack; my $a = pop @stack; push @stack, $ops{$tok}->($a, $b) } else { push @stack, $tok } } print "@stack\n";

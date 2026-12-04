@@ -1,0 +1,1 @@
+sub with_local { local $_ = "L"; inner() } sub inner { $_ } $_ = "G"; print with_local(), $_, "\n"; our $lv = 1; sub show { $lv } sub tmp { local $lv = $lv + 1; show() . (shift ? tmp(0) : "") } print tmp(1), show(), "\n";

@@ -1,0 +1,1 @@
+sub lst { return (5, 6, 7) } my $x = lst(); my ($y) = lst(); my $z = (lst())[1]; my $c = () = lst(); my $l = (lst())[-1]; my @sl = (lst())[0, 2]; my $cnt = scalar(my @t = lst()); print "$x$y$z$c$l@sl$cnt\n";

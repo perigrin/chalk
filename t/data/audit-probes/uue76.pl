@@ -1,0 +1,1 @@
+my $s = sprintf("%s %s %s", "a", "b"); { no warnings; print "$s|", sprintf("%d", "12abc"), sprintf("%.2f", "1.005"), sprintf("%d", 3.99), sprintf("%d", -3.99), sprintf("%s", 1e3), sprintf("%s", 0.1 + 0.2), sprintf("%.0f", 0.5), sprintf("%.0f", 1.5), sprintf("%g", 1234567), sprintf("%g", 0.00001234), "\n"; }

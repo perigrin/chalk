@@ -1,0 +1,1 @@
+my $i = 5; my @o; push @o, $i++, $i--, ++$i, --$i, $i; my $j = $i++ * 2; my $k = ++$i * 2; my $l = $i-- - $i; my @b = (1, 2, 3); my $m = $b[$i - 5]++; $b[0] += $b[1] *= 2; print "@o|$j|$k|$l|$m|@b|$i\n";

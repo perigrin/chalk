@@ -1,0 +1,1 @@
+my %h = (a => 1); my $s = ""; $s .= "a" if %h; $s .= "b" if keys %h; $s .= "c" if exists $h{a} && !exists $h{b}; $s .= "d" if !%h; delete $h{a}; $s .= "e" unless %h; $s .= "f" if !keys %h; $s .= "g" if scalar(%h); print "$s\n";

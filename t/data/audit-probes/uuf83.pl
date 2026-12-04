@@ -1,0 +1,1 @@
+sub s1 { my $x = shift; $x = 5; } sub s2 { my %h; $h{a} = 3; } sub s3 { my @a; push @a, 1, 2; } sub s4 { my $s = "abc"; $s =~ s/b/x/; } sub s5 { my $s = "abc"; $s =~ tr/a-c//; } sub s6 { print ""; } sub s7 { my @a = (1, 2, 3); @a[0, 1]; } sub s8 { local $_ = "q"; } print s1(), s2(), s3(), s4(), s5(), s6(), join("", s7()), s8(), "\n";

@@ -1,0 +1,1 @@
+sub c1 { my $x = shift; $x and return "t"; () } sub c2 { my $x = shift; $x or return; "t" } sub c3 { my $x = shift; return unless $x; return ($x, $x) } my @a = (c1(1), c1(0)); my @b = (c2(1), c2(0)); my @c = (c3(1), c3(0)); print scalar(@a), scalar(@b), scalar(@c), "\n";

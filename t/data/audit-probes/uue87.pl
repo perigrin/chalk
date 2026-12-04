@@ -1,0 +1,1 @@
+my $s = "2 3"; $s =~ s/(\d+)/$1*2/ge; my $t = "abc"; $t =~ s/(b)/[$1]/; my $u = "abc"; $u =~ s/(?<m>b)/<$+{m}>/; my $v = "a b"; $v =~ s/(\w) (\w)/$2$1/; my $w = "abc"; $w =~ s/b//; my $x = "aXbXc"; $x =~ s/X/-/ for 1..2; print "$s|$t|$u|$v|$w|$x\n";

@@ -1,0 +1,1 @@
+my $s = "abcabc"; my $p = "b"; my $n = () = $s =~ /$p/g; my $re = qr/c/i; my $m = $s =~ $re ? "y" : "n"; my $o = $s =~ /a${p}c/ ? "y" : "n"; my @parts = split $re, $s; my $rr = qr/(${re})+/; print "$n$m$o@parts", "ACC" =~ $rr ? $1 : "-", "\n";

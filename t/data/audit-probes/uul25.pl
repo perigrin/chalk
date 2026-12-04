@@ -1,0 +1,1 @@
+my %h = (a => { n => 1 }, b => { n => 2 }); for my $v (values %h) { $v->{n} *= 10 } for my $k (keys %h) { $h{$k}{k} = $k } my @r = map { "$_->{k}$_->{n}" } sort { $a->{n} <=> $b->{n} } values %h; my %inv = map { $h{$_}{n} => $_ } keys %h; my ($big) = grep { $h{$_}{n} > 10 } sort keys %h; delete $h{a}{n}; print "@r|$inv{20}|$big|", join(",", sort keys %{$h{a}}), "\n";

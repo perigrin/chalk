@@ -1,0 +1,1 @@
+my @subs; for my $i (1..3) { push @subs, sub { $i * 10 } } print join(",", map { $_->() } @subs), "\n"; my @s2; for (1..3) { my $j = $_; push @s2, sub { $j++ } } $s2[0]->(); print join(",", map { $_->() } @s2), "\n";

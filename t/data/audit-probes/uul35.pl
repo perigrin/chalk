@@ -1,0 +1,1 @@
+sub tokenize { my $s = shift; my @t; while ($s =~ /\G\s*(?:(\d+)|([-+*\/()]))/gc) { push @t, defined $1 ? ["n", $1] : ["o", $2] } @t } my @t = tokenize("12 + (3*4) - 5"); print join(" ", map { "$_->[0]$_->[1]" } @t), "|", scalar(@t), "\n";

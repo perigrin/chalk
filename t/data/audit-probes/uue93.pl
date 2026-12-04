@@ -1,0 +1,1 @@
+my $s = "aaa bbb"; my ($g) = $s =~ /(a+)/; my ($ng) = $s =~ /(a+?)/; my ($x) = $s =~ /(a{2})/; my ($y) = $s =~ /(\w+)\s+(?:\w+)/; my ($z) = $s =~ /(b*)$/; my ($e) = $s =~ /(z*)/; my @all = $s =~ /(\w)\1/g; print "$g|$ng|$x|$y|$z|[$e]|@all\n";

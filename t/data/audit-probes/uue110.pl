@@ -1,0 +1,1 @@
+sub mk { my $n = shift; my $inc = sub { $n += shift // 1 }; my $get = sub { $n }; return ($inc, $get) } my ($i, $g) = mk(5); $i->(); $i->(3); my ($i2, $g2) = mk(0); $i2->(); print $g->(), $g2->(), "\n";

@@ -1,0 +1,1 @@
+my @a = (1,2); my $r = \@a; my @c = @$r; push @$r, 3; $c[0] = 9; my $rr = \$r; my ($x, $y) = @$$rr; my $cr = [@a]; push @$cr, 4; my @s = @{$r}[0,1]; my @t = @$r[1,2]; my $cnt = scalar @$r; my $last = $$r[-1]; my $l2 = ${$r}[-1]; my $l3 = $r->[-1]; print "@a|@c|$x$y|@$cr|@s|@t|$cnt$last$l2$l3\n";

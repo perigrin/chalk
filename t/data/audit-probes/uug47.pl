@@ -1,0 +1,1 @@
+my $s = "  trim me  "; (my $t = $s) =~ s/^\s+|\s+$//g; my $u = $s =~ s/^\s+//r =~ s/\s+$//r; my ($v) = $s =~ /^\s*(.*?)\s*$/; my $w = join " ", split " ", $s; my $pad = sprintf("%-10s|%10s|%05d|%.2f|%5.1f%%", "l", "r", 42, 3.14159, 99.5); my $ctr = (" " x int((10 - length("mid")) / 2)) . "mid"; print "[$t][$u][$v][$w]$pad|$ctr\n";

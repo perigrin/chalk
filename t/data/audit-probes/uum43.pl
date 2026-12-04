@@ -1,0 +1,1 @@
+sub c1 { my $x = shift; $x ? "yes" : () } my @l = (c1(1), c1(0), c1(1)); my $s = c1(0); my %h = (a => c1(1), b => "v"); print scalar(@l), defined $s ? "d" : "u", join(",", map { "$_=$h{$_}" } sort keys %h), "\n";

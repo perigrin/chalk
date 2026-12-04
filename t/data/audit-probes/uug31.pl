@@ -1,0 +1,1 @@
+my ($t, $f) = (1, 0); print(($t and $f) ? "a" : "b", ($t or $f) ? "a" : "b", ($t xor $f) ? "a" : "b", ($t xor $t) ? "a" : "b", (not $t) ? "a" : "b", (!$t || $f) ? "a" : "b", ($t && !$f) ? "a" : "b", "\n");

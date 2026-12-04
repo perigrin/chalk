@@ -1,0 +1,1 @@
+my @a = (1,2,3); my @r; for my $e (@a, 4) { push @r, $e * 2 } for my $e (reverse 1..3) { push @r, $e } for my $e (grep { $_ > 1 } @a) { push @r, "g$e" } for my $e (sort { $b <=> $a } @a) { push @r, "s$e" } for (my @c = @a) { $_++ } print "@r|@a\n";

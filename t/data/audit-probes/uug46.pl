@@ -1,0 +1,1 @@
+my $s = "Hello, World"; print lc $s, uc $s, length $s, ucfirst lc $s, lcfirst $s, index($s, "World"), rindex($s, "o"), substr($s, 7), substr($s, 0, 5), substr($s, -5, 3), reverse($s) . "", $s x 2, ord("A"), chr(97), ord(""), chr(0x263A) eq "\x{263A}" ? "u" : "n", sprintf("%c", 66), lc("ÀB"), "\n";

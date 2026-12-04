@@ -1,0 +1,1 @@
+sub apply(&@) { my $c = shift; map { $c->($_) } @_ } sub first(&@) { my $c = shift; for (@_) { return $_ if $c->() } undef } my @r = apply { $_[0] + 1 } 1, 2; my $f = first { $_ > 1 } 1, 2, 3; print "@r$f\n";

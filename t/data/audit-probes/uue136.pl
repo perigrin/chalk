@@ -1,0 +1,1 @@
+my @m = ([1,2],[3,4]); my @t; for my $r (0..1) { for my $c (0..1) { $t[$c][$r] = $m[$r][$c] } } my @p; for my $i (0..1) { for my $j (0..1) { $p[$i][$j] += $m[$i][$_] * $t[$_][$j] for 0..1 } } print join(";", map { join ",", @$_ } @t), "|", join(";", map { join ",", @$_ } @p), "\n";

@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my $s = ""; $s .= "a" if @a; $s .= "b" if @a > 2; $s .= "c" if $#a == 2; $s .= "d" if !@a; $s .= "e" unless @a == 3; $s .= "f" if scalar(@a) == 3; $s .= "g" if @a && $a[0]; $s .= "h" if (grep { $_ == 2 } @a); $s .= "i" if @a[1..2] == 3; print "$s\n";

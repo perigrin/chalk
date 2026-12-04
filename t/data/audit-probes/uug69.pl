@@ -1,0 +1,1 @@
+print "a", "b"; print("c"), print "\n"; print STDOUT "d\n"; print { *STDOUT } "e\n"; my $fh = \*STDOUT; print $fh "f\n"; print {$fh} "g", "h\n"; printf("%s-%s\n", "i", "j"); printf STDOUT "%03d\n", 7; { local $, = "-"; local $\ = "!\n"; print "k", "l"; } { local $" = ":"; my @a = (1, 2); print "@a\n"; } { local $| = 1; print "m\n"; }

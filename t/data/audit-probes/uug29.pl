@@ -1,0 +1,1 @@
+my $x = 1; my $y = $x == 1 ? "one" : $x == 2 ? "two" : "many"; my $z = ($x == 1) ? ($x > 0 ? "pos" : "neg") : "other"; my @l = $x ? (1, 2) : (3); my $c = $x ? () : 5; my $n = ($x ? "a" : "b") . "c"; print "$y$z@l", defined $c ? "d" : "u", "$n\n";

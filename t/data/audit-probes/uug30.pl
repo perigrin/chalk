@@ -1,0 +1,1 @@
+my $x = 0; my $r = $x || "dflt"; my $s = $x // "dflt"; my $t = $x && "and"; my $u = !$x; my $v = !!$x; my $w = not $x; my @e = (); my $l = @e || "empty"; my $m = (1, 0)[1] || "z"; my $o = "a" x !!1 . "b" x !!0; print "$r$s$t$u", "[$v]$w$l$m$o\n";

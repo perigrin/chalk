@@ -1,0 +1,1 @@
+sub c1 { if ($_[0]) { return (1, 2) } else { return } } sub c2 { unless ($_[0]) { () } else { (3, 4) } } my @a = (c1(0), c1(1)); my @b = (c2(0), c2(1)); my $s = c1(1); my $t = c2(1); my $u = c1(0); print scalar(@a), scalar(@b), $s, $t, defined $u ? "d" : "u", "\n";

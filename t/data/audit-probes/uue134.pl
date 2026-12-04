@@ -1,0 +1,1 @@
+my ($lo, $hi, $t, @a) = (0, 6, 7, 1, 3, 5, 7, 9, 11, 13); my $f = -1; while ($lo <= $hi) { my $m = int(($lo + $hi) / 2); if ($a[$m] == $t) { $f = $m; last } elsif ($a[$m] < $t) { $lo = $m + 1 } else { $hi = $m - 1 } } print "$f\n";

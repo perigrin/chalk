@@ -1,0 +1,1 @@
+my @m; $m[1][2] = "x"; my %h; $h{a}{b}{c} = 1; my $r; $r->[0]{k} = "v"; push @{$h{list}}, 1, 2; my ($u1, $u2); @$u1 = (1); %$u2 = (a => 1); $$r[1] = 5; my @e; my $cnt = @{$e[0] || []}; print scalar(@m), defined $m[0] ? "d" : "u", ref $m[1], join(",", sort keys %h), ref $r, scalar(@$r), "@{$h{list}}", ref $u1, ref $u2, $cnt, scalar(@e), "\n";

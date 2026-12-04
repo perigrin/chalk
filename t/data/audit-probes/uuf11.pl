@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class H { field %h; method set($k, $v) { $h{$k} = $v; $self } method get($k) { $h{$k} // "none" } method keys { join ",", sort keys %h } } my $h = H->new; $h->set(a => 1)->set(b => 2); say $h->get("a"), $h->get("z"), $h->keys;

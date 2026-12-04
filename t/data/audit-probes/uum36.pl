@@ -1,0 +1,1 @@
+my %h; sub f { 1 } f($h{a}); print exists $h{a} ? "viv" : "no", "\n"; sub g { $_[0] = 1 } g($h{b}); print exists $h{b} ? "viv" : "no", "\n"; my @a; f($a[2]); print scalar(@a), "\n"; g($a[2]); print scalar(@a), "\n";

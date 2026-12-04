@@ -1,0 +1,1 @@
+my ($u, @ea, %eh); { no warnings; print $u + 1, $u . "s", scalar(@ea), scalar(%eh) ? "t" : "f", "[@ea]", defined $ea[0] ? "d" : "u", defined $eh{x} ? "d" : "u", $u ? "t" : "f", length($u) // "ul", "\n"; }

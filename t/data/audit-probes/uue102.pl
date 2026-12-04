@@ -1,0 +1,1 @@
+my %h; $h{1,2} = "x"; my ($k) = keys %h; print join("|", split /$;/, $k), exists $h{1,2} ? "y" : "n", exists $h{"1$;2"} ? "y" : "n", "\n"; my @a = (3,4); $h{@a} = 1; $h{"@a"} = 2; print join(",", sort grep { !/$;/ } keys %h), "\n";

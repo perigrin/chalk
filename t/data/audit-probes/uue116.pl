@@ -1,0 +1,1 @@
+sub named { my %o = (size => 1, @_); "$o{size}$o{name}" } sub dflt { my ($a, $b) = @_; $b //= "d"; $a ||= "e"; "$a$b" } sub opt { my $x = shift // 7; my $y = @_ ? shift : 8; "$x$y" } sub many { my ($f, @r) = @_; "$f:" . scalar(@r) } print named(name => "n"), named(name => "m", size => 2), dflt(0), dflt(1, 2), opt(), opt(1), opt(1, 2), many(1, 2, 3), "\n";

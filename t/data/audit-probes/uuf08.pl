@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class B { field $n :param; method n { $n } method hi { "b" . $self->n } } class D :isa(B) { field $m :param = 5; method hi { "d" . $self->SUPER::hi() . $m } } say D->new(n => 1)->hi;

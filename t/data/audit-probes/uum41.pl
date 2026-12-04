@@ -1,0 +1,1 @@
+sub e1 { (); } sub e2 { my @x; (); } sub e3 { if (1) { () } } sub e4 { for (1) { } () } sub e5 { do { () } } sub e6 { eval { () } } sub e7 { 1; () } my @c = map { scalar(my @l = $_->()) } \&e1, \&e2, \&e3, \&e4, \&e5, \&e6, \&e7; print "@c\n";

@@ -1,0 +1,1 @@
+my $x = 5; my $r = \$x; my $rr = \$r; $$r++; $$$rr++; my $c = $$r; $c++; my @rs = (\$x, \$x); ${$rs[0]} += 10; my $s = \"lit"; my $n = \42; my ($p, $q) = \($x, $c); $$p++; print "$x$c$$s$$n", $rs[0] == $rs[1] ? "eq" : "ne", $p == $r ? "eq" : "ne", "\n";

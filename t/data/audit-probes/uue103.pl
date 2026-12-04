@@ -1,0 +1,1 @@
+my @aoa = ([1,2],[3,4]); my $t = 0; for my $r (@aoa) { $t += $_ for @$r } my @col = map { $_->[1] } @aoa; my @flat = map { @$_ } @aoa; $aoa[2][0] = 5; push @{$aoa[0]}, 9; print "$t|@col|@flat|", scalar(@aoa), "$aoa[0][-1]$aoa[1]->[0]${$aoa[1]}[1]\n";

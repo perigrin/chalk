@@ -1,0 +1,1 @@
+{ no warnings; my @r; sub wr { $_[0] = 9 } for my $e ((1) x 2) { push @r, eval { wr($e); "set" } // "ro" } print "@r\n"; for my $e ((1, 2) x 1) { push @r, eval { $e .= "x"; $e } // "ro" } print "@r\n"; }

@@ -1,0 +1,1 @@
+sub modify { $_[0] = "m"; $_[1]++ } my ($p, $q) = ("a", 1); modify($p, $q); my @arr = (1, 2); modify(@arr); my %h = (k => 5); modify($h{k}, $h{k}); sub inc_all { $_++ for @_ } inc_all($q, @arr); print "$p$q@arr$h{k}\n";

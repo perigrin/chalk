@@ -1,0 +1,1 @@
+my @r; for my $e ((1, 2) x 2) { my $c = $e; $c *= 2; push @r, $c } print "@r\n"; my @s; for my $e (("a") x 2) { push @s, \$e } print scalar(@s), "\n"; my @t; for my $e ((5) x 2) { push @t, sub { $e } } print $t[0]->(), "\n";

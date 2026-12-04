@@ -1,0 +1,1 @@
+my $n = 1234567.891; my $c = reverse join ",", unpack("(A3)*", reverse int($n)); my $r = sprintf("%.2f", $n); 1 while $r =~ s/^(\d+)(\d{3})/$1,$2/; my $h = sprintf("%x|%o|%b|%e|%g|%G", 255, 8, 5, $n, $n, 0.000012345); my $back = hex("ff") + oct("0x1f") + oct("17") + oct("0b11"); print "$c|$r|$h|$back\n";

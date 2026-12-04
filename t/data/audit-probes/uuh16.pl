@@ -1,0 +1,1 @@
+use v5.38; package K { sub new($c, %a) { bless {%a}, $c } sub get($s, $k, $d //= "none") { $s->{$k} // $d } } my $o = K->new(a => 1); say $o->get("a"), $o->get("b"), $o->get("b", undef), $o->get("b", "x");

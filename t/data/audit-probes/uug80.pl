@@ -1,0 +1,1 @@
+my %g = (a => ["b", "c"], b => ["d"], c => ["d"], d => []); my (%seen, @order); my @todo = ("a"); while (@todo) { my $n = shift @todo; next if $seen{$n}++; push @order, $n; push @todo, @{$g{$n}} } my $visit; my @dfs; my %v2; $visit = sub { my $n = shift; return if $v2{$n}++; $visit->($_) for @{$g{$n}}; push @dfs, $n }; $visit->("a"); print "@order|@dfs\n";

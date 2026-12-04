@@ -1,0 +1,1 @@
+my @q = (1); my $n = 0; while (@q) { my $e = shift @q; $n += $e; push @q, $e + 1 if $e < 4 } print "$n\n"; my @st = (3); my @o; while (defined(my $t = pop @st)) { push @o, $t; push @st, $t - 1 if $t > 0 } print "@o\n";

@@ -1,0 +1,1 @@
+use feature 'say'; say "a"; say "b", "c"; say for 1..2; my @a = (3, 4); say "@a"; say @a; { local $, = "-"; say @a; } { local $\ = "!"; say "x"; } say STDOUT "o"; say sprintf("%02d", 5); say join ",", map { $_ * 2 } @a; say scalar(@a); say "" . @a; say; $_ = "u"; say;

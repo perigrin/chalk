@@ -1,0 +1,1 @@
+my ($a, $b, $c, $d) = (0, "", undef, "v"); $a ||= "A"; $b ||= "B"; $c //= "C"; $d &&= "D"; my $e; $e &&= "E"; my $f = "0"; $f //= "F"; my $g = "0.0"; $g ||= "G"; print "$a$b$c$d", defined $e ? "d" : "u", "$f$g\n";

@@ -36,7 +36,7 @@ ag39	SAME
 ag4	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
 ag40	SAME	
 ag41	SAME	
-ag42	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it -- not yet lowered
+ag42	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
 ag43	SAME	
 ag5	SAME	
 ag6	SAME	
@@ -200,7 +200,7 @@ aum42	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, 
 aum43	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
 aum44	SAME	
 aum45	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
-aum46	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+aum46	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
 aum5	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
 aum50	SAME	
 aum51	REFUSED	GAP: T2: out of its slices (a read of $_ B::SoN folds to the element it aliases, where the program writes $_ (B::SoN sees no write through $_))
@@ -880,7 +880,7 @@ fad36	SAME
 fad37	REFUSED	GAP: T2: out of its slices (a tail call of a sub not made yet (recursion))
 fad38	SAME	
 fad39	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a try body that returns or leaves a loop is not yet lowered -- inside th
-fad40	REFUSED	GAP: T2: out of its slices (an eval closed at another depth)
+fad40	REFUSED	B::SoN: GAP: `poptry` has an op-map row but no handler, so it is not yet lowered
 fad41	SAME	
 fad42	REFUSED	B::SoN: GAP: a loop control (`last`) inside a branch arm is not yet lowered -- the arm walk carries no loop exit edge to route it to
 fad43	REFUSED	GAP: T2: out of its slices (a phi stamped List)
@@ -1387,7 +1387,7 @@ fas31	SAME
 fas32	SAME	
 fas33	SAME	
 fas34	SAME	
-fas35	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it -- not yet lowered
+fas35	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
 fas36	SAME	
 fas37	SAME	
 fas38	SAME	
@@ -1463,7 +1463,7 @@ fl4	SAME
 fl5	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
 fl6	SAME	
 fl7	SAME	
-fl8	REFUSED	B::SoN: GAP: a value that may die (a division by what may be zero, a reference before an array's start) is never used -- perl evaluates it and dies; the graph would dro
+fl8	SAME	
 fl9	SAME	
 go1	SAME	
 go2	SAME	
@@ -2360,6 +2360,2313 @@ tp6	SAME
 tp7	REFUSED	B::SoN: GAP: a foreach over a range of strings (perl's magic increment) is not yet lowered
 tp8	SAME	
 tp9	SAME	
+uua01	SAME	
+uua02	SAME	
+uua03	SAME	
+uua04	SAME	
+uua05	SAME	
+uua06	SAME	
+uua07	SAME	
+uua08	SAME	
+uua09	REFUSED	B::SoN: GAP: `use integer` arithmetic (i_divide) is not yet lowered -- perl truncates and wraps
+uua10	REFUSED	B::SoN: GAP: `use integer` arithmetic (i_add) is not yet lowered -- perl truncates and wraps
+uua100	SAME	
+uua101	REFUSED	GAP: T2: out of its slices (Call builtin rindex)
+uua102	SAME	
+uua103	SAME	
+uua104	SAME	
+uua11	REFUSED	B::SoN: GAP: `use integer` arithmetic (i_negate) is not yet lowered -- perl truncates and wraps
+uua12	REFUSED	B::SoN: GAP: `use integer` arithmetic (i_ncmp) is not yet lowered -- perl truncates and wraps
+uua13	REFUSED	B::SoN: GAP: a bitwise op under `use integer` (right_shift) is not yet lowered -- its result is signed
+uua14	REFUSED	B::SoN: GAP: a bitwise op under `use integer` (bit_and) is not yet lowered -- its result is signed
+uua15	REFUSED	B::SoN: GAP: `use integer` arithmetic (i_add) is not yet lowered -- perl truncates and wraps
+uua16	REFUSED	B::SoN: GAP: `use integer` arithmetic (i_preinc) is not yet lowered -- perl truncates and wraps
+uua17	REFUSED	B::SoN: GAP: `use integer` arithmetic (i_divide) is not yet lowered -- perl truncates and wraps
+uua18	REFUSED	B::SoN: GAP: `use integer` arithmetic (i_modulo) is not yet lowered -- perl truncates and wraps
+uua19	REFUSED	GAP: T2: out of its slices (a length where a string goes past ASCII)
+uua20	REFUSED	GAP: T2: out of its slices (a length where a string goes past ASCII)
+uua21	REFUSED	GAP: T2: out of its slices (a ord where a string goes past ASCII)
+uua22	REFUSED	GAP: T2 printing: T2: out of its slices (a string constant with a character past 0xFF)
+uua23	REFUSED	GAP: T2: out of its slices (a case change where a string goes past ASCII)
+uua24	REFUSED	GAP: T2: out of its slices (a length where a string goes past ASCII)
+uua25	REFUSED	GAP: T2: out of its slices (a length where a string goes past ASCII)
+uua26	SAME	
+uua27	REFUSED	GAP: T2: out of its slices (a regex: regex flags 'n' are not lowered as a graph)
+uua28	REFUSED	GAP: T2: out of its slices (a regex: regex flags 'n' are not lowered as a graph)
+uua29	SAME	
+uua30	SAME	
+uua31	SAME	
+uua32	SAME	
+uua33	REFUSED	no program graph
+uua34	SAME	
+uua35	SAME	
+uua36	SAME	
+uua37	SAME	
+uua38	SAME	
+uua39	REFUSED	GAP: T2: out of its slices (a tr: tr///d is not lowered)
+uua40	REFUSED	GAP: T2: out of its slices (a tr: tr///s is not lowered)
+uua41	REFUSED	GAP: T2: out of its slices (a tr: tr///c is not lowered)
+uua42	REFUSED	GAP: T2: out of its slices (a tr: tr///c is not lowered)
+uua43	SAME	
+uua44	REFUSED	GAP: T2: out of its slices (a tr: tr///c is not lowered)
+uua45	SAME	
+uua46	REFUSED	GAP: T2: out of its slices (a tr: tr///d is not lowered)
+uua47	REFUSED	GAP: T2: out of its slices (a tr: tr///s is not lowered)
+uua48	SAME	
+uua49	REFUSED	GAP: T2: out of its slices (a tr: tr///c is not lowered)
+uua50	REFUSED	GAP: T2: out of its slices (a tr: tr///c is not lowered)
+uua51	SAME	
+uua52	SAME	
+uua53	SAME	
+uua54	SAME	
+uua55	SAME	
+uua56	LOUD	unary minus of a "-" string: stopped (chalk, T2)
+uua57	LOUD	unary minus of a "-" string: stopped (chalk, T2)
+uua58	SAME	
+uua59	SAME	
+uua60	SAME	
+uua61	SAME	
+uua62	SAME	
+uua63	SAME	
+uua64	SAME	
+uua65	SAME	
+uua66	SAME	
+uua67	SAME	
+uua68	SAME	
+uua69	SAME	
+uua70	SAME	
+uua71	SAME	
+uua72	SAME	
+uua73	SAME	
+uua74	SAME	
+uua75	SAME	
+uua76	SAME	
+uua77	SAME	
+uua78	SAME	
+uua79	SAME	
+uua80	SAME	
+uua81	SAME	
+uua82	SAME	
+uua83	SAME	
+uua84	SAME	
+uua85	REFUSED	B::SoN: GAP: a sort comparator chosen at runtime (a subref, not a block or a named sub) is not yet lowered -- no static name addresses it
+uua86	SAME	
+uua87	REFUSED	B::SoN: GAP: an in-place sort of an array other than a plain lexical is not yet lowered -- the sorted list must be stored back where others can see it
+uua88	SAME	
+uua89	SAME	
+uua90	SAME	
+uua91	SAME	
+uua92	SAME	
+uua93	SAME	
+uua94	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uua95	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uua96	SAME	
+uua97	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+uua98	REFUSED	GAP: T2: out of its slices (Call builtin rindex)
+uua99	SAME	
+uub01	SAME	
+uub02	SAME	
+uub03	SAME	
+uub04	SAME	
+uub05	SAME	
+uub06	SAME	
+uub07	SAME	
+uub08	SAME	
+uub09	SAME	
+uub10	SAME	
+uub100	SAME	
+uub101	SAME	
+uub102	SAME	
+uub103	SAME	
+uub104	SAME	
+uub105	SAME	
+uub106	SAME	
+uub107	SAME	
+uub108	SAME	
+uub109	SAME	
+uub11	SAME	
+uub110	SAME	
+uub111	SAME	
+uub112	SAME	
+uub113	SAME	
+uub114	SAME	
+uub115	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uub116	REFUSED	B::SoN: GAP: an SV perl hands on (repeat) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uub117	SAME	
+uub118	SAME	
+uub119	SAME	
+uub12	SAME	
+uub120	SAME	
+uub121	SAME	
+uub122	SAME	
+uub123	SAME	
+uub124	SAME	
+uub125	SAME	
+uub126	SAME	
+uub127	SAME	
+uub128	SAME	
+uub129	SAME	
+uub13	SAME	
+uub130	REFUSED	B::SoN: GAP: an SV perl hands on (orassign) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uub131	REFUSED	B::SoN: GAP: an SV perl hands on (orassign) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uub132	SAME	
+uub133	SAME	
+uub134	SAME	
+uub135	SAME	
+uub136	SAME	
+uub137	SAME	
+uub138	SAME	
+uub139	SAME	
+uub14	SAME	
+uub140	SAME	
+uub15	SAME	
+uub16	SAME	
+uub17	SAME	
+uub18	SAME	
+uub19	SAME	
+uub20	SAME	
+uub21	SAME	
+uub22	SAME	
+uub23	SAME	
+uub24	SAME	
+uub25	SAME	
+uub26	SAME	
+uub27	SAME	
+uub28	SAME	
+uub29	REFUSED	GAP: T2: out of its slices (Call builtin rindex)
+uub30	REFUSED	GAP: T2: out of its slices (Call builtin rindex)
+uub31	SAME	
+uub32	SAME	
+uub33	SAME	
+uub34	SAME	
+uub35	SAME	
+uub36	SAME	
+uub37	SAME	
+uub38	SAME	
+uub39	SAME	
+uub40	SAME	
+uub41	SAME	
+uub42	SAME	
+uub43	SAME	
+uub44	SAME	
+uub45	SAME	
+uub46	SAME	
+uub47	SAME	
+uub48	SAME	
+uub49	SAME	
+uub50	SAME	
+uub51	SAME	
+uub52	SAME	
+uub53	SAME	
+uub54	SAME	
+uub55	SAME	
+uub56	SAME	
+uub57	SAME	
+uub58	SAME	
+uub59	SAME	
+uub60	SAME	
+uub61	SAME	
+uub62	SAME	
+uub63	SAME	
+uub64	SAME	
+uub65	SAME	
+uub66	SAME	
+uub73	SAME	
+uub74	SAME	
+uub75	SAME	
+uub76	SAME	
+uub77	SAME	
+uub78	SAME	
+uub79	SAME	
+uub80	SAME	
+uub81	SAME	
+uub82	SAME	
+uub83	SAME	
+uub84	SAME	
+uub85	SAME	
+uub86	SAME	
+uub87	SAME	
+uub88	SAME	
+uub89	SAME	
+uub90	SAME	
+uub91	SAME	
+uub92	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uub93	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+uub94	REFUSED	B::SoN: GAP: an increment of add (a Add) is not yet lowered -- its store would be lost
+uub95	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+uub96	SAME	
+uub97	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Concat` has no slot to store back into
+uub98	SAME	
+uub99	SAME	
+uuc01	REFUSED	GAP: T2: out of its slices (Exists)
+uuc02	REFUSED	GAP: T2: out of its slices (Exists)
+uuc03	SAME	
+uuc04	REFUSED	GAP: T2: out of its slices (a statement Delete)
+uuc05	REFUSED	GAP: T2: out of its slices (a statement Delete)
+uuc06	REFUSED	GAP: T2: out of its slices (a statement Delete)
+uuc07	REFUSED	B::SoN: GAP: `delete local` is not yet lowered -- the element would not be put back
+uuc08	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: `delete local` is not yet lowered -- the element would not be put back
+uuc09	REFUSED	B::SoN: GAP: `delete local` is not yet lowered -- the element would not be put back
+uuc10	REFUSED	B::SoN: GAP: `delete local` is not yet lowered -- the element would not be put back
+uuc100	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc101	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc102	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc103	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc104	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc105	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc106	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc107	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc108	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc109	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc11	REFUSED	B::SoN: GAP: `delete local` is not yet lowered -- the element would not be put back
+uuc110	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc111	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc112	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc113	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc114	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc115	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc116	REFUSED	load: from_json failed: GAP: main::inner, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statemen
+uuc117	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc12	REFUSED	B::SoN: GAP: `delete local` is not yet lowered -- the element would not be put back
+uuc13	SAME	
+uuc14	SAME	
+uuc15	SAME	
+uuc16	SAME	
+uuc17	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+uuc18	SAME	
+uuc19	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+uuc20	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+uuc21	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+uuc22	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+uuc23	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+uuc24	REFUSED	GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
+uuc25	SAME	
+uuc26	SAME	
+uuc27	SAME	
+uuc28	REFUSED	GAP: T2: out of its slices (a list perl may alias (HashLiteral) passed where a sub writes @_)
+uuc29	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+uuc30	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+uuc31	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+uuc32	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+uuc33	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+uuc35	REFUSED	GAP: T2: out of its slices (Call builtin akeys)
+uuc36	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+uuc37	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+uuc38	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+uuc39	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: a `state` variable with no initialiser, where it can be reached more tha
+uuc40	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: a `state` variable with no initialiser, where it can be reached more tha
+uuc41	REFUSED	B::SoN: GAP: once inside a loop body not yet lowered
+uuc42	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: a `state` variable with no initialiser, where it can be reached more tha
+uuc43	REFUSED	GAP: T2: out of its slices (a closure of no sub)
+uuc44	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: a `state` variable with no initialiser, where it can be reached more tha
+uuc45	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+uuc46	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+uuc47	SAME	
+uuc48	SAME	
+uuc49	SAME	
+uuc50	REFUSED	B::SoN: GAP: a foreach over a package variable whose body calls a sub (the callee sees the variable, not the element) not yet lowered
+uuc51	SAME	
+uuc52	REFUSED	B::SoN: GAP: a foreach over a package variable whose body calls a sub (the callee sees the variable, not the element) not yet lowered
+uuc53	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (Constant))
+uuc54	SAME	
+uuc55	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (Constant))
+uuc56	REFUSED	GAP: T2: out of its slices (a direct call with no sub)
+uuc57	REFUSED	GAP: T2: out of its slices (a direct call with no sub)
+uuc58	SAME	
+uuc59	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuc60	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+uuc61	SAME	
+uuc62	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+uuc63	SAME	
+uuc64	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+uuc65	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+uuc66	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+uuc67	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (Constant))
+uuc68	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
+uuc69	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuc70	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuc71	LOUD	chalk: refused at run time: a call of what is not a code value (T2)
+uuc72	SAME	
+uuc73	REFUSED	GAP: T2: out of its slices (a glob bind of a package aggregate)
+uuc74	REFUSED	GAP: T2: out of its slices (a glob given a sub where its package defines one by that name (main::two))
+uuc75	SAME	
+uuc76	SAME	
+uuc77	SAME	
+uuc78	REFUSED	GAP: T2: out of its slices (an & call sharing @_ of a sub not taking it as a list)
+uuc79	SAME	
+uuc80	REFUSED	GAP: T2: out of its slices (sub main::f reads @_ other than by shifts, $_[N] or a signature)
+uuc81	SAME	
+uuc82	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+uuc83	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+uuc84	REFUSED	GAP: T2: out of its slices (a caller(N) read past its third value)
+uuc85	REFUSED	GAP: T2: out of its slices (a caller(N) read past its third value)
+uuc86	SAME	
+uuc87	SAME	
+uuc88	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc89	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc90	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc91	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc92	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc93	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc94	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc95	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc96	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc97	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc98	REFUSED	GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+uuc99	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uud01	SAME	
+uud02	SAME	
+uud03	SAME	
+uud04	SAME	
+uud05	SAME	
+uud06	SAME	
+uud07	REFUSED	B::SoN: GAP: an SV perl hands on (shift) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud08	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (shift) is read when the list is used, after a later item may store it -- not yet lowered
+uud09	REFUSED	B::SoN: GAP: an SV perl hands on (shift) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud10	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (shift) is read when the list is used, after a later item may store it -- not yet lowered
+uud103	SAME	
+uud104	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud109	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uud11	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (shift) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud110	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud111	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uud112	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud113	SAME	
+uud114	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud115	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uud116	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud117	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uud118	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud119	SAME	
+uud12	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (shift) is read when the list is used, after a later item may store it -- not yet lowered
+uud120	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud121	SAME	
+uud122	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud127	SAME	
+uud128	SAME	
+uud129	SAME	
+uud13	REFUSED	B::SoN: GAP: an SV perl hands on (pop) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud130	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uud131	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uud132	SAME	
+uud133	REFUSED	B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
+uud134	REFUSED	B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
+uud135	REFUSED	B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
+uud136	REFUSED	B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
+uud137	REFUSED	B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
+uud138	REFUSED	B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
+uud139	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud14	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (pop) is read when the list is used, after a later item may store it -- not yet lowered
+uud140	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud141	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud142	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud143	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (lslice) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud144	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud145	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud146	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud147	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud148	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud149	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (lslice) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud15	REFUSED	B::SoN: GAP: an SV perl hands on (pop) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud150	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud151	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud152	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+uud153	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud154	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+uud155	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (reverse) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud156	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+uud157	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud158	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+uud159	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud16	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (pop) is read when the list is used, after a later item may store it -- not yet lowered
+uud160	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+uud161	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (sort) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud162	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+uud163	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud164	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+uud165	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud166	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+uud167	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (sort) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud168	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+uud169	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud17	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (pop) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud170	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+uud171	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud172	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+uud173	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (grepwhile) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud174	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+uud175	SAME	
+uud176	SAME	
+uud177	SAME	
+uud178	SAME	
+uud179	SAME	
+uud18	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (pop) is read when the list is used, after a later item may store it -- not yet lowered
+uud180	SAME	
+uud181	SAME	
+uud182	SAME	
+uud183	SAME	
+uud184	SAME	
+uud185	SAME	
+uud186	SAME	
+uud187	SAME	
+uud188	SAME	
+uud189	SAME	
+uud19	REFUSED	B::SoN: GAP: an SV perl hands on (splice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud190	SAME	
+uud191	SAME	
+uud192	SAME	
+uud193	SAME	
+uud194	SAME	
+uud195	SAME	
+uud196	SAME	
+uud197	SAME	
+uud198	SAME	
+uud199	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud20	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (splice) is read when the list is used, after a later item may store it -- not yet lowered
+uud200	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud201	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud202	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud203	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (lslice) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud204	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud205	SAME	
+uud206	SAME	
+uud207	SAME	
+uud208	SAME	
+uud209	SAME	
+uud21	REFUSED	B::SoN: GAP: an SV perl hands on (splice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud210	SAME	
+uud211	SAME	
+uud212	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
+uud213	SAME	
+uud214	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
+uud215	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud216	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uud217	SAME	
+uud218	SAME	
+uud219	SAME	
+uud22	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (splice) is read when the list is used, after a later item may store it -- not yet lowered
+uud220	SAME	
+uud221	SAME	
+uud222	SAME	
+uud223	SAME	
+uud224	SAME	
+uud225	SAME	
+uud226	SAME	
+uud227	SAME	
+uud228	SAME	
+uud229	SAME	
+uud23	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (splice) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud230	SAME	
+uud231	SAME	
+uud232	SAME	
+uud233	SAME	
+uud234	SAME	
+uud235	SAME	
+uud236	SAME	
+uud237	SAME	
+uud238	SAME	
+uud239	SAME	
+uud24	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (splice) is read when the list is used, after a later item may store it -- not yet lowered
+uud240	SAME	
+uud241	SAME	
+uud242	SAME	
+uud243	SAME	
+uud244	SAME	
+uud245	SAME	
+uud246	SAME	
+uud247	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud248	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud249	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud25	REFUSED	B::SoN: GAP: an SV perl hands on (delete) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud250	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud251	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (lslice) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud252	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uud253	SAME	
+uud254	SAME	
+uud255	SAME	
+uud256	SAME	
+uud257	SAME	
+uud258	SAME	
+uud259	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud26	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (delete) is read when the list is used, after a later item may store it -- not yet lowered
+uud260	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud261	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud262	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud263	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud264	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud265	SAME	
+uud266	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud267	SAME	
+uud268	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud269	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud27	REFUSED	B::SoN: GAP: an SV perl hands on (delete) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud270	SAME	
+uud271	SAME	
+uud272	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud273	SAME	
+uud274	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud275	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud276	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud277	SAME	
+uud278	SAME	
+uud279	SAME	
+uud28	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (delete) is read when the list is used, after a later item may store it -- not yet lowered
+uud280	SAME	
+uud281	SAME	
+uud282	SAME	
+uud283	SAME	
+uud284	SAME	
+uud285	SAME	
+uud286	SAME	
+uud287	SAME	
+uud288	SAME	
+uud289	SAME	
+uud29	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (delete) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud290	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud291	SAME	
+uud292	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud293	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud294	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud295	SAME	
+uud296	SAME	
+uud297	SAME	
+uud298	SAME	
+uud299	SAME	
+uud30	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (delete) is read when the list is used, after a later item may store it -- not yet lowered
+uud300	SAME	
+uud301	SAME	
+uud302	SAME	
+uud303	SAME	
+uud304	SAME	
+uud305	SAME	
+uud306	SAME	
+uud307	REFUSED	B::SoN: GAP: an SV perl hands on (orassign) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud308	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
+uud309	REFUSED	B::SoN: GAP: an SV perl hands on (orassign) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud31	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud310	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
+uud311	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
+uud312	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
+uud313	REFUSED	B::SoN: GAP: an SV perl hands on (dorassign) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud314	REFUSED	B::SoN: GAP: `//=` whose result is itself modified
+uud315	REFUSED	B::SoN: GAP: an SV perl hands on (dorassign) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud316	REFUSED	B::SoN: GAP: `//=` whose result is itself modified
+uud317	REFUSED	B::SoN: GAP: `//=` whose result is itself modified
+uud318	REFUSED	B::SoN: GAP: `//=` whose result is itself modified
+uud319	REFUSED	B::SoN: GAP: an SV perl hands on (andassign) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud32	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+uud320	REFUSED	B::SoN: GAP: `&&=` whose result is itself modified
+uud321	REFUSED	B::SoN: GAP: an SV perl hands on (andassign) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud322	REFUSED	B::SoN: GAP: `&&=` whose result is itself modified
+uud323	REFUSED	B::SoN: GAP: `&&=` whose result is itself modified
+uud324	REFUSED	B::SoN: GAP: `&&=` whose result is itself modified
+uud325	SAME	
+uud326	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud327	SAME	
+uud328	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud329	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud33	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud330	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud331	SAME	
+uud332	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud333	SAME	
+uud334	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud335	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud336	SAME	
+uud337	REFUSED	GAP: T2: out of its slices (an eval in list context whose value is typed a scalar (a die gives the empty list))
+uud338	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud339	REFUSED	GAP: T2: out of its slices (an eval in list context whose value is typed a scalar (a die gives the empty list))
+uud34	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+uud340	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud341	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud342	REFUSED	GAP: T2: out of its slices (an eval in list context whose value is typed a scalar (a die gives the empty list))
+uud343	SAME	
+uud344	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud345	SAME	
+uud346	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud347	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud348	SAME	
+uud349	SAME	
+uud35	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (values) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud350	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud351	SAME	
+uud352	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud353	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud354	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud355	SAME	
+uud356	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud357	SAME	
+uud358	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud359	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud36	SAME	
+uud360	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud361	SAME	
+uud362	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud363	SAME	
+uud364	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud365	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud366	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud367	SAME	
+uud368	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud369	SAME	
+uud37	SAME	
+uud370	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uud371	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud372	SAME	
+uud373	SAME	
+uud374	SAME	
+uud375	SAME	
+uud376	SAME	
+uud377	SAME	
+uud378	SAME	
+uud379	SAME	
+uud38	SAME	
+uud380	SAME	
+uud381	SAME	
+uud382	SAME	
+uud383	SAME	
+uud384	SAME	
+uud385	SAME	
+uud386	SAME	
+uud387	SAME	
+uud388	SAME	
+uud389	SAME	
+uud39	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud390	SAME	
+uud391	SAME	
+uud392	SAME	
+uud393	SAME	
+uud394	SAME	
+uud395	SAME	
+uud396	SAME	
+uud397	SAME	
+uud398	SAME	
+uud399	SAME	
+uud40	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+uud400	SAME	
+uud401	SAME	
+uud402	SAME	
+uud403	SAME	
+uud404	SAME	
+uud405	SAME	
+uud406	SAME	
+uud407	SAME	
+uud408	SAME	
+uud409	SAME	
+uud41	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uud410	SAME	
+uud411	SAME	
+uud412	SAME	
+uud413	SAME	
+uud414	SAME	
+uud415	SAME	
+uud416	SAME	
+uud417	SAME	
+uud418	SAME	
+uud419	SAME	
+uud42	SAME	
+uud420	SAME	
+uud421	SAME	
+uud422	SAME	
+uud423	SAME	
+uud424	SAME	
+uud425	SAME	
+uud426	SAME	
+uud427	SAME	
+uud428	SAME	
+uud429	SAME	
+uud43	SAME	
+uud430	SAME	
+uud431	SAME	
+uud432	SAME	
+uud433	SAME	
+uud434	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
+uud435	SAME	
+uud436	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
+uud437	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud438	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uud439	SAME	
+uud44	SAME	
+uud440	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
+uud441	SAME	
+uud442	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
+uud443	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud444	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uud445	SAME	
+uud447	SAME	
+uud45	SAME	
+uud451	SAME	
+uud452	SAME	
+uud453	SAME	
+uud454	SAME	
+uud455	SAME	
+uud456	SAME	
+uud457	SAME	
+uud458	SAME	
+uud459	SAME	
+uud46	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uud460	SAME	
+uud461	SAME	
+uud462	SAME	
+uud463	SAME	
+uud464	SAME	
+uud465	SAME	
+uud466	SAME	
+uud467	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud468	SAME	
+uud469	SAME	
+uud47	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uud470	SAME	
+uud471	SAME	
+uud472	SAME	
+uud473	SAME	
+uud474	SAME	
+uud475	SAME	
+uud476	SAME	
+uud477	SAME	
+uud478	SAME	
+uud479	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud48	SAME	
+uud480	SAME	
+uud481	SAME	
+uud482	SAME	
+uud483	SAME	
+uud484	SAME	
+uud485	SAME	
+uud486	SAME	
+uud49	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+uud493	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud494	SAME	
+uud495	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud496	REFUSED	GAP: T2: out of its slices (an array or hash through a reference handed to a sub beside a later call that may change it (perl takes its elements before the call
+uud497	SAME	
+uud498	SAME	
+uud499	SAME	
+uud50	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+uud500	SAME	
+uud501	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a call)
+uud502	SAME	
+uud503	SAME	
+uud504	SAME	
+uud505	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud506	SAME	
+uud507	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud508	REFUSED	GAP: T2: out of its slices (an array or hash through a reference handed to a sub beside a later call that may change it (perl takes its elements before the call
+uud509	SAME	
+uud51	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+uud510	SAME	
+uud511	SAME	
+uud512	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
+uud513	SAME	
+uud514	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
+uud515	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud516	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uud517	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+uud518	SAME	
+uud519	SAME	
+uud52	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+uud520	SAME	
+uud521	SAME	
+uud522	SAME	
+uud523	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uud524	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uud525	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud526	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uud527	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uud528	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uud529	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud53	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+uud530	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+uud531	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud532	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+uud533	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (values) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud534	SAME	
+uud535	SAME	
+uud536	SAME	
+uud537	SAME	
+uud538	SAME	
+uud539	SAME	
+uud54	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+uud540	SAME	
+uud55	SAME	
+uud553	SAME	
+uud554	SAME	
+uud555	SAME	
+uud556	SAME	
+uud557	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud558	SAME	
+uud559	SAME	
+uud56	SAME	
+uud560	SAME	
+uud561	SAME	
+uud562	SAME	
+uud563	SAME	
+uud564	SAME	
+uud565	SAME	
+uud566	SAME	
+uud567	SAME	
+uud568	SAME	
+uud569	SAME	
+uud57	SAME	
+uud570	SAME	
+uud571	SAME	
+uud572	SAME	
+uud573	SAME	
+uud574	SAME	
+uud575	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud576	SAME	
+uud577	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uud578	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uud579	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uud58	SAME	
+uud580	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uud581	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud582	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uud583	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uud584	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uud585	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uud586	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uud587	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud588	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uud59	SAME	
+uud590	SAME	
+uud592	SAME	
+uud593	SAME	
+uud594	REFUSED	B::SoN: GAP: a `local` under a condition (`local ... if`, `and local`, `?:`) is not yet lowered -- its restore would be made on every path or none
+uud595	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud596	SAME	
+uud597	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud598	SAME	
+uud599	SAME	
+uud60	SAME	
+uud600	SAME	
+uud601	SAME	
+uud602	SAME	
+uud603	SAME	
+uud604	SAME	
+uud605	SAME	
+uud606	SAME	
+uud613	SAME	
+uud614	SAME	
+uud615	SAME	
+uud616	SAME	
+uud617	SAME	
+uud618	SAME	
+uud625	SAME	
+uud626	SAME	
+uud627	SAME	
+uud628	SAME	
+uud629	SAME	
+uud630	SAME	
+uud631	REFUSED	B::SoN: GAP: an SV perl hands on (rv2sv) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uud632	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (rv2sv) is read when the list is used, after a later item may store it -- not yet lowered
+uud633	SAME	
+uud634	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud635	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud636	SAME	
+uud637	REFUSED	GAP: T2: out of its slices (the match variable $& (B::SoN ties it to no match))
+uud638	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (rv2sv) is read when the list is used, after a later item may store it -- not yet lowered
+uud639	REFUSED	GAP: T2: out of its slices (the match variable $& (B::SoN ties it to no match))
+uud640	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud641	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uud642	REFUSED	GAP: T2: out of its slices (the match variable $& (B::SoN ties it to no match))
+uud643	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
+uud644	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
+uud645	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a call)
+uud646	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
+uud647	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
+uud648	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
+uud649	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (EntryDef +))
+uud650	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (EntryDef +))
+uud651	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (EntryDef +))
+uud652	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (EntryDef +))
+uud653	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (EntryDef +))
+uud654	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (EntryDef +))
+uud655	REFUSED	GAP: T2: out of its slices (an eval in list context whose value is typed a scalar (a die gives the empty list))
+uud656	REFUSED	GAP: T2: out of its slices (an eval in list context whose value is typed a scalar (a die gives the empty list))
+uud657	SAME	
+uud658	SAME	
+uud659	SAME	
+uud660	SAME	
+uud661	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud662	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud663	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud664	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud665	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud666	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud667	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud668	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud669	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud670	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud671	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud672	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uud68	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uud73	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud74	SAME	
+uud75	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uud76	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+uud77	SAME	
+uud78	SAME	
+uud85	SAME	
+uud86	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uud91	SAME	
+uud92	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uud93	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+uud94	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uud95	SAME	
+uud96	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uue01	SAME	
+uue02	SAME	
+uue03	SAME	
+uue04	SAME	
+uue05	SAME	
+uue06	SAME	
+uue07	SAME	
+uue08	SAME	
+uue09	SAME	
+uue10	SAME	
+uue100	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+uue101	SAME	
+uue102	REFUSED	B::SoN: GAP: `split` with a runtime-interpolated pattern is not yet lowered -- the pattern is not a compile-time literal
+uue103	REFUSED	GAP: T2: out of its slices (an array through an element read whole)
+uue104	SAME	
+uue105	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+uue106	REFUSED	GAP: T2: out of its slices (PadAccess)
+uue107	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a store through a reference)
+uue108	SAME	
+uue109	SAME	
+uue11	SAME	
+uue110	SAME	
+uue111	REFUSED	B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+uue112	SAME	
+uue113	REFUSED	load: from_json failed: GAP: main::sum, which the program calls, is refused in its module: GAP: a slice perl's alias may make elements of is not yet lowered -- a fore
+uue114	REFUSED	load: from_json failed: GAP: main::apply, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ alias
+uue115	REFUSED	GAP: T2: out of its slices (sub main::swap returns a list as one value)
+uue116	REFUSED	GAP: T2: out of its slices (sub main::opt reads @_ other than by shifts, $_[N] or a signature)
+uue117	REFUSED	load: from_json failed: GAP: main::inc_all, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ ali
+uue118	REFUSED	GAP: T2: out of its slices (sub main::ret_hash returns a list as one value)
+uue119	SAME	
+uue12	SAME	
+uue120	SAME	
+uue121	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+uue122	SAME	
+uue123	SAME	
+uue124	SAME	
+uue125	REFUSED	GAP: T2: out of its slices (a $_ aliased to an item of a list written out, where the program writes $_ (B::SoN may have folded the item))
+uue126	SAME	
+uue127	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+uue128	SAME	
+uue129	SAME	
+uue13	SAME	
+uue130	SAME	
+uue131	SAME	
+uue132	REFUSED	GAP: T2: out of its slices (a statement Call builtin sqrt)
+uue133	SAME	
+uue134	SAME	
+uue135	REFUSED	GAP: T2: out of its slices (a slice of kind )
+uue136	SAME	
+uue14	SAME	
+uue15	SAME	
+uue16	SAME	
+uue17	REFUSED	B::SoN: GAP: loop without a lowerable condition
+uue18	SAME	
+uue19	SAME	
+uue20	REFUSED	GAP: T2: out of its slices (Phi)
+uue21	SAME	
+uue22	REFUSED	GAP: T2: out of its slices (Phi)
+uue23	SAME	
+uue24	SAME	
+uue25	SAME	
+uue26	SAME	
+uue27	SAME	
+uue28	SAME	
+uue29	REFUSED	B::SoN: GAP: a loop control (`redo`) inside a branch arm is not yet lowered -- only `last` carries an exit edge
+uue30	SAME	
+uue31	SAME	
+uue32	SAME	
+uue33	SAME	
+uue34	SAME	
+uue35	SAME	
+uue36	SAME	
+uue37	SAME	
+uue38	SAME	
+uue39	SAME	
+uue40	SAME	
+uue41	SAME	
+uue42	SAME	
+uue43	SAME	
+uue44	SAME	
+uue45	SAME	
+uue46	SAME	
+uue47	SAME	
+uue48	REFUSED	GAP: T2: out of its slices (a list assignment to a slice and then another target (B::SoN binds what follows a slice one place per slice))
+uue49	SAME	
+uue50	SAME	
+uue51	SAME	
+uue52	SAME	
+uue53	SAME	
+uue54	SAME	
+uue55	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uue56	SAME	
+uue57	SAME	
+uue58	REFUSED	B::SoN: GAP: a store to an array's last index (`$#a = ...`) is not yet lowered
+uue59	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+uue60	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+uue61	SAME	
+uue62	REFUSED	GAP: T2: out of its slices (a list unshifted)
+uue63	SAME	
+uue64	SAME	
+uue65	SAME	
+uue66	SAME	
+uue67	SAME	
+uue68	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+uue69	SAME	
+uue70	REFUSED	GAP: T2: out of its slices (a range taken as a scalar (Slice))
+uue71	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uue72	SAME	
+uue73	SAME	
+uue74	SAME	
+uue75	SAME	
+uue76	SAME	
+uue77	SAME	
+uue78	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+uue79	SAME	
+uue80	SAME	
+uue81	SAME	
+uue82	SAME	
+uue83	SAME	
+uue84	SAME	
+uue85	REFUSED	GAP: T2: out of its slices (an s///g whose replacement is made per match (B::SoN computes it once))
+uue86	REFUSED	B::SoN: GAP: s///ge whose replacement has an effect is not yet lowered -- it runs once per match, and each run's effect would need its own ordering against the caller
+uue87	REFUSED	GAP: T2: out of its slices (a regex: a named capture in regex pattern '(?<m>b)' is not lowered as a graph)
+uue88	REFUSED	B::SoN: GAP: `split` with a runtime-interpolated pattern is not yet lowered -- the pattern is not a compile-time literal
+uue89	SAME	
+uue90	REFUSED	GAP: T2: out of its slices (the match variable $` (B::SoN ties it to no match))
+uue91	LOUD	a capture read where its match failed (perl reads the last match that succeeded): stopped (chalk, T2)
+uue92	SAME	
+uue93	REFUSED	GAP: T2: out of its slices (a regex: a backreference in regex pattern '(\w)\1' is not lowered as a graph)
+uue94	SAME	
+uue95	SAME	
+uue96	SAME	
+uue97	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+uue98	SAME	
+uue99	SAME	
+uuf01	SAME	
+uuf02	SAME	
+uuf03	SAME	
+uuf04	SAME	
+uuf05	SAME	
+uuf06	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+uuf07	SAME	
+uuf08	REFUSED	no program graph
+uuf09	REFUSED	no program graph
+uuf11	SAME	
+uuf12	SAME	
+uuf13	SAME	
+uuf14	REFUSED	GAP: T2: out of its slices (a new with a parameter its class has not (x))
+uuf15	SAME	
+uuf16	LOUD	Can't locate object method "cmp" via package "P"
+uuf17	SAME	
+uuf18	SAME	
+uuf19	REFUSED	GAP: T2: out of its slices (closure P::closure::__ANON__:1:3 reads a field of its method's object, as a code value)
+uuf20	SAME	
+uuf21	REFUSED	GAP: T2: out of its slices (a new missing a required parameter (perl dies))
+uuf22	SAME	
+uuf23	LOUD	chalk: refused at run time: a call of a signature of another arity
+uuf24	SAME	
+uuf25	REFUSED	GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
+uuf26	SAME	
+uuf27	SAME	
+uuf28	REFUSED	GAP: T2: out of its slices (sub main::f has an optional parameter of no default)
+uuf29	SAME	
+uuf30	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a signature default with an effect
+uuf31	REFUSED	GAP: T2: out of its slices (a call of a sub with a signature of another arity (perl dies))
+uuf32	SAME	
+uuf33	REFUSED	GAP: T2: out of its slices (a value an eval made, read past its end)
+uuf34	REFUSED	B::SoN: GAP: a try body that returns or leaves a loop is not yet lowered -- inside the eval it stands for, it would leave the eval instead
+uuf35	REFUSED	B::SoN: GAP: a try body that returns or leaves a loop is not yet lowered -- inside the eval it stands for, it would leave the eval instead
+uuf36	SAME	
+uuf37	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a try body that returns or leaves a loop is not yet lowered -- inside th
+uuf38	SAME	
+uuf39	REFUSED	B::SoN: GAP: a try body that rebinds a variable from outside it, beside a catch that goes on, is not yet lowered -- after a die the variable holds what the body had sto
+uuf40	SAME	
+uuf41	REFUSED	GAP: T2: out of its slices (an eval closed at another depth)
+uuf42	REFUSED	B::SoN: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+uuf43	REFUSED	B::SoN: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+uuf44	SAME	
+uuf45	SAME	
+uuf46	REFUSED	B::SoN: GAP: a try body that returns or leaves a loop is not yet lowered -- inside the eval it stands for, it would leave the eval instead
+uuf47	REFUSED	GAP: T2: out of its slices (a value an eval made, read past its end)
+uuf48	REFUSED	B::SoN: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+uuf49	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way
+uuf50	REFUSED	B::SoN: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+uuf51	REFUSED	GAP: T2: out of its slices (a value an eval made, read past its end)
+uuf52	REFUSED	B::SoN: GAP: a loop control (`next`) inside a branch arm is not yet lowered -- the arm walk carries no loop exit edge to route it to
+uuf53	SAME	
+uuf54	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+uuf55	SAME	
+uuf56	SAME	
+uuf57	SAME	
+uuf58	REFUSED	B::SoN: GAP: a block eval in list or caller context whose body leaves a list is not yet lowered -- its value merges only the last element
+uuf59	SAME	
+uuf60	SAME	
+uuf61	REFUSED	GAP: T2: out of its slices (a tail call of a sub not made yet (recursion))
+uuf62	SAME	
+uuf63	SAME	
+uuf64	SAME	
+uuf65	SAME	
+uuf66	SAME	
+uuf67	SAME	
+uuf68	SAME	
+uuf69	SAME	
+uuf70	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+uuf71	SAME	
+uuf72	SAME	
+uuf73	SAME	
+uuf74	SAME	
+uuf75	REFUSED	B::SoN: GAP: an SV perl hands on (repeat) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuf76	SAME	
+uuf77	SAME	
+uuf78	SAME	
+uuf79	SAME	
+uuf80	SAME	
+uuf81	REFUSED	GAP: T2: out of its slices (sub main::c1 returns a choice of a list and a value, as one value)
+uuf82	REFUSED	GAP: T2: out of its slices (sub main::c4 returns a list as one value)
+uuf83	REFUSED	GAP: T2: out of its slices (sub main::s7 returns a list as one value)
+uuf84	REFUSED	GAP: T2: out of its slices (sub main::s4 returns a list as one value)
+uuf85	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+uuf86	REFUSED	GAP: T2: out of its slices (sub main::ctx returns a list as one value)
+uuf87	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uuf88	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uug01	SAME	
+uug02	SAME	
+uug03	SAME	
+uug04	REFUSED	GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
+uug05	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a signature default with an effect
+uug06	SAME	
+uug07	SAME	
+uug08	SAME	
+uug09	SAME	
+uug10	REFUSED	B::SoN: GAP: cmpchain_and inside a loop body not yet lowered
+uug11	SAME	
+uug12	SAME	
+uug13	REFUSED	no program graph
+uug14	REFUSED	no program graph
+uug15	REFUSED	no program graph
+uug16	REFUSED	B::SoN: GAP: `local` on lvref (a symbolic name, a dereference, a glob expression) is not yet lowered -- no handler saves and restores it
+uug17	REFUSED	GAP: T2: out of its slices (a reference to each element taken as a scalar (Call))
+uug18	REFUSED	no program graph
+uug22	SAME	
+uug23	SAME	
+uug24	REFUSED	B::SoN: GAP: a ternary whose arm stores an element is an lvalue (a call argument, a reference or a foreach list); the alias is not yet lowered
+uug25	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+uug26	SAME	
+uug27	SAME	
+uug28	SAME	
+uug29	SAME	
+uug30	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uug31	SAME	
+uug32	SAME	
+uug33	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uug34	SAME	
+uug35	SAME	
+uug36	SAME	
+uug37	SAME	
+uug38	SAME	
+uug39	SAME	
+uug40	SAME	
+uug41	SAME	
+uug42	SAME	
+uug43	SAME	
+uug44	SAME	
+uug45	SAME	
+uug46	REFUSED	GAP: T2: out of its slices (a case change where a string goes past ASCII)
+uug47	SAME	
+uug48	SAME	
+uug49	SAME	
+uug50	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+uug51	REFUSED	GAP: T2: out of its slices (a slice of kind )
+uug52	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Call))
+uug53	REFUSED	GAP: T2: out of its slices (an array through an element read whole)
+uug54	REFUSED	GAP: T2: out of its slices (a statement Delete)
+uug55	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Constant` has no slot to store back into
+uug56	REFUSED	no program graph
+uug57	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uug58	SAME	
+uug59	SAME	
+uug60	SAME	
+uug61	SAME	
+uug62	SAME	
+uug63	SAME	
+uug64	REFUSED	no program graph
+uug65	SAME	
+uug66	SAME	
+uug67	SAME	
+uug68	SAME	
+uug69	REFUSED	GAP: T2: out of its slices (a print to a filehandle other than STDOUT or STDERR)
+uug70	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+uug71	REFUSED	GAP: T2: out of its slices (EntryDef)
+uug72	REFUSED	load: from_json failed: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+uug73	SAME	
+uug74	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+uug75	LOUD	a method named at run time by other than a plain name: stopped (chalk, T2)
+uug76	REFUSED	load: from_json failed: GAP: a DESTROY method (Acc::AUTOLOAD), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run
+uug77	REFUSED	load: from_json failed: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+uug78	REFUSED	GAP: T2: out of its slices (a hash first made in an arm or a loop body)
+uug79	REFUSED	GAP: T2: out of its slices (a hash first made in an arm or a loop body)
+uug80	SAME	
+uug81	REFUSED	load: from_json failed: GAP: main::pw, which the program calls, is refused in its module: GAP: loop-carried value loses its stamp (unstamped back-edge); fixpoint rest
+uuh01	SAME	
+uuh02	SAME	
+uuh03	SAME	
+uuh04	SAME	
+uuh05	SAME	
+uuh06	SAME	
+uuh07	SAME	
+uuh08	SAME	
+uuh09	REFUSED	GAP: T2: out of its slices (an odd count into a signature's slurpy hash (perl dies))
+uuh10	REFUSED	GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
+uuh11	REFUSED	GAP: T2: out of its slices (sub main::f has an optional parameter of no default)
+uuh12	REFUSED	GAP: T2: out of its slices (sub main::f has an optional parameter of no default)
+uuh13	SAME	
+uuh14	SAME	
+uuh15	SAME	
+uuh16	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli /tmp/
+uuh17	SAME	
+uuh18	SAME	
+uuh19	REFUSED	GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
+uuh20	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `return` in an arm with no function exit to record it is not yet lower
+uuh21	REFUSED	GAP: T2: out of its slices (sub main::f has an optional parameter of no default)
+uuh22	SAME	
+uuh23	SAME	
+uuh24	SAME	
+uuh25	SAME	
+uuh26	SAME	
+uuh27	SAME	
+uuh28	SAME	
+uuh29	REFUSED	B::SoN: GAP: cmpchain_and inside a loop body not yet lowered
+uuh30	REFUSED	B::SoN: GAP: cmpchain_and inside a loop body not yet lowered
+uuh31	SAME	
+uuh32	SAME	
+uuh33	SAME	
+uuh34	SAME	
+uuh35	SAME	
+uuh36	SAME	
+uuh37	SAME	
+uuh38	SAME	
+uuh39	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh40	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh41	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh42	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh43	SAME	
+uuh44	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh45	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh46	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh47	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh48	LOUD	chalk: refused at run time: a call of what is not a code value (T2)
+uuh49	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh50	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+uuh51	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+uuh52	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+uuh53	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh54	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+uuh55	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+uuh56	LOUD	chalk: refused at run time: a hash element read through no HASH reference
+uuh57	SAME	
+uuh58	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh59	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+uuh60	SAME	
+uuh61	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh62	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh63	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh64	SAME	
+uuh65	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh66	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uuh67	REFUSED	GAP: T2: out of its slices (an eval whose body returns)
+uui01	SAME	
+uui02	SAME	
+uui03	SAME	
+uui04	SAME	
+uui05	SAME	
+uui06	SAME	
+uui07	SAME	
+uui09	SAME	
+uui10	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+uui11	SAME	
+uui12	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (EntryDef -))
+uui13	SAME	
+uui14	REFUSED	GAP: T2: out of its slices (the match variable $& (B::SoN ties it to no match))
+uui15	SAME	
+uui16	SAME	
+uui17	SAME	
+uui18	SAME	
+uui19	SAME	
+uui20	SAME	
+uui21	SAME	
+uui22	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
+uui23	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
+uui24	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+uui25	REFUSED	B::SoN: GAP: a short-circuit in a loop body whose arm is not a value not yet lowered
+uui26	REFUSED	GAP: T2: out of its slices (an m//gc in list context (pos() kept at its last match))
+uui27	SAME	
+uui28	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
+uui29	SAME	
+uui30	SAME	
+uui31	SAME	
+uui32	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui33	SAME	
+uui34	SAME	
+uui35	SAME	
+uui36	SAME	
+uui37	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui38	SAME	
+uui39	SAME	
+uui40	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui41	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui42	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui43	SAME	
+uui44	SAME	
+uui45	SAME	
+uui46	REFUSED	B::SoN: GAP: a foreach over an outer `my` whose body writes it, hands it to a call, refers to it or closes over it is not yet lowered -- perl's loop scalar is not the o
+uui47	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui48	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui49	SAME	
+uui50	SAME	
+uui51	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui52	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui53	SAME	
+uui54	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+uui55	REFUSED	B::SoN: GAP: `last L` names no enclosing loop in this sub, not yet lowered
+uui56	SAME	
+uuj01	SAME	
+uuj02	SAME	
+uuj03	SAME	
+uuj04	SAME	
+uuj05	SAME	
+uuj06	SAME	
+uuj07	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+uuj08	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+uuj09	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+uuj10	SAME	
+uuj11	SAME	
+uuj12	SAME	
+uuj13	SAME	
+uuj14	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+uuj15	SAME	
+uuj16	SAME	
+uuj17	SAME	
+uuj18	SAME	
+uuj19	SAME	
+uuj20	SAME	
+uuj21	SAME	
+uuj22	REFUSED	GAP: T2: out of its slices (PadAccess)
+uuj23	SAME	
+uuj24	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+uuj25	SAME	
+uuj26	SAME	
+uuj27	SAME	
+uuj28	SAME	
+uuj29	SAME	
+uuj30	SAME	
+uuj31	SAME	
+uuj32	SAME	
+uuj33	SAME	
+uuj34	REFUSED	load: from_json failed: GAP: P's DESTROY method runs when perl frees an object, which nothing on the wire does -- not yet lowered
+uuj35	SAME	
+uuj36	SAME	
+uuj37	SAME	
+uuk01	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk02	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk03	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk04	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk05	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk06	REFUSED	GAP: T2: out of its slices (PadAccess)
+uuk07	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk08	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk09	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk10	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk100	SAME	
+uuk101	SAME	
+uuk102	SAME	
+uuk103	SAME	
+uuk104	SAME	
+uuk105	SAME	
+uuk106	SAME	
+uuk107	SAME	
+uuk108	SAME	
+uuk109	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk11	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk110	SAME	
+uuk111	SAME	
+uuk112	SAME	
+uuk113	SAME	
+uuk114	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk115	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk116	SAME	
+uuk117	SAME	
+uuk118	SAME	
+uuk119	SAME	
+uuk12	REFUSED	GAP: T2: out of its slices (PadAccess)
+uuk120	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk121	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk122	SAME	
+uuk123	SAME	
+uuk124	SAME	
+uuk125	SAME	
+uuk126	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk127	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk128	SAME	
+uuk129	SAME	
+uuk13	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk130	SAME	
+uuk131	SAME	
+uuk132	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk133	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk134	SAME	
+uuk135	SAME	
+uuk136	SAME	
+uuk137	SAME	
+uuk138	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk139	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk14	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk140	SAME	
+uuk141	SAME	
+uuk142	SAME	
+uuk143	SAME	
+uuk144	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk145	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk146	SAME	
+uuk147	SAME	
+uuk148	SAME	
+uuk149	SAME	
+uuk15	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk150	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk151	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk152	SAME	
+uuk153	SAME	
+uuk154	SAME	
+uuk155	SAME	
+uuk156	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk157	SAME	
+uuk158	SAME	
+uuk159	SAME	
+uuk16	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk160	SAME	
+uuk161	SAME	
+uuk162	SAME	
+uuk163	SAME	
+uuk164	SAME	
+uuk165	SAME	
+uuk166	SAME	
+uuk167	SAME	
+uuk168	SAME	
+uuk169	SAME	
+uuk17	REFUSED	B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk170	SAME	
+uuk171	SAME	
+uuk172	SAME	
+uuk173	SAME	
+uuk174	SAME	
+uuk175	SAME	
+uuk176	REFUSED	GAP: T2: out of its slices (an array or hash through a reference handed to a sub beside a later call that may change it (perl takes its elements before the call
+uuk177	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk178	SAME	
+uuk179	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk18	REFUSED	GAP: T2: out of its slices (PadAccess)
+uuk180	SAME	
+uuk181	SAME	
+uuk182	SAME	
+uuk183	SAME	
+uuk184	SAME	
+uuk185	SAME	
+uuk186	SAME	
+uuk187	SAME	
+uuk188	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+uuk189	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk19	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk190	SAME	
+uuk191	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk192	SAME	
+uuk193	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uuk194	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uuk195	SAME	
+uuk196	SAME	
+uuk197	SAME	
+uuk198	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+uuk199	SAME	
+uuk20	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk200	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uuk201	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+uuk202	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uuk203	SAME	
+uuk205	SAME	
+uuk206	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uuk207	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+uuk208	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uuk209	SAME	
+uuk21	SAME	
+uuk211	SAME	
+uuk212	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk213	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk214	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk215	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk216	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk217	SAME	
+uuk218	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk219	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk22	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk220	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk221	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk222	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk223	SAME	
+uuk224	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk225	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk226	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk227	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk228	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk229	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: an in-place reverse of an array other than a plain lexical is not yet lo
+uuk23	SAME	
+uuk230	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: an in-place reverse of an array other than a plain lexical is not yet lo
+uuk231	REFUSED	load: from_json failed: GAP: main::c, which the program calls, is refused in its module: GAP: an in-place reverse of an array other than a plain lexical is not yet lo
+uuk232	SAME	
+uuk233	SAME	
+uuk234	SAME	
+uuk235	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: an in-place sort of an array other than a plain lexical is not yet lower
+uuk236	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk237	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk238	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk239	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk24	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (and), whose body may store, is not yet lowered
+uuk240	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk241	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+uuk242	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk243	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+uuk244	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk245	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+uuk246	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+uuk247	SAME	
+uuk248	SAME	
+uuk249	SAME	
+uuk25	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk250	SAME	
+uuk251	SAME	
+uuk252	SAME	
+uuk253	SAME	
+uuk254	SAME	
+uuk255	SAME	
+uuk256	SAME	
+uuk257	SAME	
+uuk258	SAME	
+uuk259	SAME	
+uuk26	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk260	SAME	
+uuk261	SAME	
+uuk262	SAME	
+uuk263	SAME	
+uuk264	SAME	
+uuk265	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk266	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+uuk267	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk268	SAME	
+uuk269	SAME	
+uuk27	SAME	
+uuk270	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+uuk271	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (values) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk272	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+uuk273	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk274	SAME	
+uuk275	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk276	SAME	
+uuk277	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uuk278	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uuk279	SAME	
+uuk28	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk280	SAME	
+uuk281	SAME	
+uuk282	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+uuk283	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk284	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk285	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk286	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk287	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk288	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+uuk289	SAME	
+uuk29	SAME	
+uuk290	SAME	
+uuk291	SAME	
+uuk292	SAME	
+uuk293	SAME	
+uuk294	SAME	
+uuk295	SAME	
+uuk296	SAME	
+uuk297	SAME	
+uuk298	SAME	
+uuk299	SAME	
+uuk30	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (or), whose body may store, is not yet lowered
+uuk300	SAME	
+uuk301	SAME	
+uuk302	SAME	
+uuk303	SAME	
+uuk304	SAME	
+uuk305	SAME	
+uuk306	SAME	
+uuk307	SAME	
+uuk308	SAME	
+uuk309	SAME	
+uuk31	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk310	SAME	
+uuk311	SAME	
+uuk312	SAME	
+uuk313	SAME	
+uuk314	SAME	
+uuk315	SAME	
+uuk316	SAME	
+uuk317	SAME	
+uuk318	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+uuk319	SAME	
+uuk32	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk320	SAME	
+uuk321	SAME	
+uuk322	SAME	
+uuk323	SAME	
+uuk324	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+uuk325	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk326	SAME	
+uuk327	SAME	
+uuk328	SAME	
+uuk329	SAME	
+uuk33	SAME	
+uuk330	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk331	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk332	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uuk333	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uuk334	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uuk335	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uuk336	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk337	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk338	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uuk339	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uuk34	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk340	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a package store)
+uuk341	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+uuk342	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk343	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk344	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uuk345	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uuk346	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uuk347	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uuk348	REFUSED	B::SoN: GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered -- perl aliases the scalar, the wire holds its value
+uuk349	SAME	
+uuk35	SAME	
+uuk350	SAME	
+uuk351	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk352	SAME	
+uuk353	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk354	SAME	
+uuk355	SAME	
+uuk356	SAME	
+uuk357	SAME	
+uuk358	SAME	
+uuk359	SAME	
+uuk36	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (dor), whose body may store, is not yet lowered
+uuk360	SAME	
+uuk361	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk362	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk363	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+uuk364	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk365	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+uuk366	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+uuk367	SAME	
+uuk368	SAME	
+uuk369	SAME	
+uuk37	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk370	SAME	
+uuk371	SAME	
+uuk372	SAME	
+uuk373	SAME	
+uuk374	SAME	
+uuk375	SAME	
+uuk376	SAME	
+uuk377	SAME	
+uuk378	SAME	
+uuk379	SAME	
+uuk38	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk380	SAME	
+uuk381	SAME	
+uuk382	SAME	
+uuk383	SAME	
+uuk384	SAME	
+uuk385	SAME	
+uuk386	SAME	
+uuk387	SAME	
+uuk388	SAME	
+uuk389	SAME	
+uuk39	SAME	
+uuk390	SAME	
+uuk391	SAME	
+uuk392	SAME	
+uuk393	SAME	
+uuk394	SAME	
+uuk395	SAME	
+uuk396	SAME	
+uuk397	SAME	
+uuk398	SAME	
+uuk399	SAME	
+uuk40	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk400	SAME	
+uuk401	SAME	
+uuk402	SAME	
+uuk403	SAME	
+uuk404	SAME	
+uuk405	SAME	
+uuk406	SAME	
+uuk407	SAME	
+uuk408	SAME	
+uuk409	SAME	
+uuk41	SAME	
+uuk410	SAME	
+uuk411	SAME	
+uuk412	SAME	
+uuk413	SAME	
+uuk414	SAME	
+uuk415	SAME	
+uuk416	SAME	
+uuk417	SAME	
+uuk418	SAME	
+uuk419	SAME	
+uuk42	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (and), whose body may store, is not yet lowered
+uuk420	SAME	
+uuk421	SAME	
+uuk422	SAME	
+uuk423	SAME	
+uuk424	SAME	
+uuk425	SAME	
+uuk426	SAME	
+uuk427	SAME	
+uuk428	SAME	
+uuk429	SAME	
+uuk43	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk430	SAME	
+uuk431	SAME	
+uuk432	SAME	
+uuk433	SAME	
+uuk434	SAME	
+uuk435	SAME	
+uuk436	SAME	
+uuk437	SAME	
+uuk438	SAME	
+uuk439	SAME	
+uuk44	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk440	SAME	
+uuk441	SAME	
+uuk442	SAME	
+uuk443	SAME	
+uuk444	SAME	
+uuk445	SAME	
+uuk446	SAME	
+uuk447	SAME	
+uuk448	SAME	
+uuk449	SAME	
+uuk45	SAME	
+uuk450	SAME	
+uuk451	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (reverse) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk452	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+uuk453	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk454	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+uuk455	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk456	REFUSED	B::SoN: GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one, is not yet lowered -- perl aliases each, the wire holds th
+uuk457	SAME	
+uuk458	SAME	
+uuk459	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk46	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk460	SAME	
+uuk461	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk462	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scalar), whose body may store, is not yet lowered
+uuk463	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk464	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
+uuk465	SAME	
+uuk466	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk467	SAME	
+uuk468	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk469	SAME	
+uuk47	SAME	
+uuk470	SAME	
+uuk471	SAME	
+uuk472	SAME	
+uuk473	SAME	
+uuk474	SAME	
+uuk475	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (lslice) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk476	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uuk477	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk478	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uuk479	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk48	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
+uuk480	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (lslice), whose body may store, is not yet lowered
+uuk481	SAME	
+uuk482	SAME	
+uuk483	SAME	
+uuk484	SAME	
+uuk485	SAME	
+uuk486	SAME	
+uuk487	SAME	
+uuk488	SAME	
+uuk489	SAME	
+uuk49	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk490	SAME	
+uuk491	SAME	
+uuk492	SAME	
+uuk493	SAME	
+uuk494	SAME	
+uuk495	SAME	
+uuk496	SAME	
+uuk497	SAME	
+uuk498	SAME	
+uuk499	SAME	
+uuk50	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk500	SAME	
+uuk501	SAME	
+uuk502	SAME	
+uuk503	SAME	
+uuk504	SAME	
+uuk505	SAME	
+uuk506	SAME	
+uuk507	SAME	
+uuk508	SAME	
+uuk509	SAME	
+uuk51	SAME	
+uuk510	SAME	
+uuk517	SAME	
+uuk518	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uuk519	SAME	
+uuk52	SAME	
+uuk520	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+uuk521	SAME	
+uuk523	SAME	
+uuk524	SAME	
+uuk525	SAME	
+uuk526	SAME	
+uuk527	SAME	
+uuk528	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scalar), whose body may store, is not yet lowered
+uuk529	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk53	SAME	
+uuk530	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
+uuk531	SAME	
+uuk532	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk533	SAME	
+uuk534	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk535	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk536	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
+uuk537	SAME	
+uuk538	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk539	SAME	
+uuk54	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (leave), whose body may store, is not yet lowered
+uuk540	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk541	SAME	
+uuk542	SAME	
+uuk543	SAME	
+uuk544	SAME	
+uuk545	SAME	
+uuk546	SAME	
+uuk547	SAME	
+uuk548	SAME	
+uuk549	SAME	
+uuk55	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk550	SAME	
+uuk551	SAME	
+uuk552	SAME	
+uuk553	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (keys) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk554	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (keys) is read when the list is used, after a later item may store it -- not yet lowered
+uuk555	SAME	
+uuk556	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (keys) is read when the list is used, after a later item may store it -- not yet lowered
+uuk557	SAME	
+uuk558	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scalar), whose body may store, is not yet lowered
+uuk559	SAME	
+uuk56	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk560	SAME	
+uuk561	SAME	
+uuk562	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+uuk563	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+uuk564	SAME	
+uuk565	SAME	
+uuk566	SAME	
+uuk568	REFUSED	B::SoN: GAP: a `local` under a condition (`local ... if`, `and local`, `?:`) is not yet lowered -- its restore would be made on every path or none
+uuk57	SAME	
+uuk570	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+uuk571	SAME	
+uuk572	SAME	
+uuk573	SAME	
+uuk574	REFUSED	B::SoN: GAP: a `local` under a condition (`local ... if`, `and local`, `?:`) is not yet lowered -- its restore would be made on every path or none
+uuk575	SAME	
+uuk576	SAME	
+uuk577	SAME	
+uuk578	SAME	
+uuk579	SAME	
+uuk58	SAME	
+uuk580	SAME	
+uuk581	SAME	
+uuk582	SAME	
+uuk583	SAME	
+uuk584	SAME	
+uuk585	SAME	
+uuk586	SAME	
+uuk587	SAME	
+uuk588	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+uuk589	SAME	
+uuk59	SAME	
+uuk590	SAME	
+uuk591	SAME	
+uuk592	SAME	
+uuk593	SAME	
+uuk594	SAME	
+uuk595	SAME	
+uuk596	SAME	
+uuk597	SAME	
+uuk598	SAME	
+uuk599	SAME	
+uuk60	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scalar), whose body may store, is not yet lowered
+uuk600	SAME	
+uuk601	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (grepwhile) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk602	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+uuk603	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk604	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+uuk605	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk606	REFUSED	B::SoN: GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one, is not yet lowered -- perl aliases each, the wire holds th
+uuk607	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (sort) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk608	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+uuk609	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk61	SAME	
+uuk610	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+uuk611	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk612	REFUSED	B::SoN: GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one, is not yet lowered -- perl aliases each, the wire holds th
+uuk613	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (reverse) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk614	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+uuk615	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk616	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+uuk617	REFUSED	B::SoN: GAP: a list perl aliases item by item (sort, grep, reverse) holds a scalar a later operand may store, read when the list is used -- not yet lowered
+uuk618	REFUSED	B::SoN: GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one, is not yet lowered -- perl aliases each, the wire holds th
+uuk619	SAME	
+uuk62	SAME	
+uuk620	SAME	
+uuk621	SAME	
+uuk622	SAME	
+uuk623	SAME	
+uuk624	SAME	
+uuk625	SAME	
+uuk626	SAME	
+uuk627	SAME	
+uuk628	SAME	
+uuk629	SAME	
+uuk63	SAME	
+uuk630	SAME	
+uuk631	SAME	
+uuk632	SAME	
+uuk633	SAME	
+uuk634	SAME	
+uuk635	SAME	
+uuk636	SAME	
+uuk637	REFUSED	GAP: T2: out of its slices (sub main::idl returns a list as one value)
+uuk638	REFUSED	GAP: T2: out of its slices (sub main::idl returns a list as one value)
+uuk639	REFUSED	GAP: T2: out of its slices (sub main::idl returns a list as one value)
+uuk64	SAME	
+uuk640	REFUSED	GAP: T2: out of its slices (sub main::idl returns a list as one value)
+uuk641	REFUSED	GAP: T2: out of its slices (sub main::idl returns a list as one value)
+uuk642	REFUSED	GAP: T2: out of its slices (sub main::idl returns a list as one value)
+uuk643	SAME	
+uuk644	SAME	
+uuk645	SAME	
+uuk646	SAME	
+uuk647	SAME	
+uuk648	SAME	
+uuk649	SAME	
+uuk65	SAME	
+uuk650	SAME	
+uuk651	SAME	
+uuk652	SAME	
+uuk653	SAME	
+uuk654	SAME	
+uuk655	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (entersub) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk656	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (entersub) is read when the list is used, after a later item may store it -- not yet lowered
+uuk657	REFUSED	B::SoN: GAP: a call's value that may be the scalar an :lvalue sub returns (its callee one the walk cannot name, or :lvalue) is read when its consumer runs, after a late
+uuk658	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (entersub) is read when the list is used, after a later item may store it -- not yet lowered
+uuk659	REFUSED	B::SoN: GAP: a call's value that may be the scalar an :lvalue sub returns (its callee one the walk cannot name, or :lvalue) is read when its consumer runs, after a late
+uuk66	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+uuk660	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (entersub), whose body may store, is not yet lowered
+uuk67	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (lslice) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk68	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uuk69	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk70	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (lslice) is read when the list is used, after a later item may store it -- not yet lowered
+uuk71	REFUSED	B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk72	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (lslice), whose body may store, is not yet lowered
+uuk73	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuk74	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+uuk75	REFUSED	B::SoN: GAP: an SV perl hands on (null) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk76	SAME	
+uuk77	REFUSED	B::SoN: GAP: an SV perl hands on (null) is read when its consumer runs, after a later operand may store it -- not yet lowered
+uuk78	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (null), whose body may store, is not yet lowered
+uuk79	SAME	
+uuk80	SAME	
+uuk81	SAME	
+uuk82	SAME	
+uuk83	SAME	
+uuk84	SAME	
+uuk85	SAME	
+uuk86	SAME	
+uuk87	SAME	
+uuk88	SAME	
+uuk89	SAME	
+uuk90	SAME	
+uuk91	SAME	
+uuk92	SAME	
+uuk93	SAME	
+uuk94	SAME	
+uuk95	SAME	
+uuk96	SAME	
+uuk97	SAME	
+uuk98	SAME	
+uuk99	SAME	
+uul01	REFUSED	load: from_json failed: GAP: a DESTROY method (K::DESTROY), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run
+uul02	REFUSED	load: from_json failed: GAP: a DESTROY method (K::DESTROY), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run
+uul03	REFUSED	load: from_json failed: GAP: a DESTROY method (K::DESTROY), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run
+uul04	REFUSED	load: from_json failed: GAP: a DESTROY method (K::DESTROY), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run
+uul05	REFUSED	load: from_json failed: GAP: a DESTROY method (G::DESTROY), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run
+uul06	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+uul07	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+uul08	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+uul09	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+uul10	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+uul11	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+uul12	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+uul13	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+uul14	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+uul15	REFUSED	GAP: T2: out of its slices (a slice of kind )
+uul17	SAME	
+uul18	SAME	
+uul19	REFUSED	GAP: T2: out of its slices (a range taken as a scalar (Call))
+uul20	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uul21	REFUSED	GAP: T2: out of its slices (a reference to a glob read other than by ref (its address and slots are the stash's))
+uul22	SAME	
+uul23	SAME	
+uul24	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+uul25	REFUSED	GAP: T2: out of its slices (a store through an element not made a hash or array first)
+uul27	SAME	
+uul28	SAME	
+uul29	SAME	
+uul30	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uul31	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uul32	SAME	
+uul33	REFUSED	B::SoN: GAP: a `delete` slice whose keys are a list (an array, a call, a grep or map) is not yet lowered -- each key is its own removal
+uul34	SAME	
+uul35	REFUSED	GAP: T2: out of its slices (a phi stamped ArrayRef)
+uul36	SAME	
+uul37	SAME	
+uul38	SAME	
+uul39	REFUSED	load: from_json failed: GAP: main::ms, which the program calls, is refused in its module: GAP: a slice perl's alias may make elements of is not yet lowered -- a forea
+uul40	REFUSED	load: from_json failed: GAP: main::walk, which the program calls, is refused in its module: GAP: a ternary with a multi-element list arm not yet lowered
+uul41	SAME	
+uul43	REFUSED	GAP: T2: out of its slices (an s///g whose replacement is made per match (B::SoN computes it once))
+uul44	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+uul46	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+uum01	SAME	
+uum02	SAME	
+uum03	SAME	
+uum04	LOUD	Modification of a read-only value attempted.
+uum05	SAME	
+uum06	SAME	
+uum07	SAME	
+uum08	SAME	
+uum09	SAME	
+uum10	SAME	
+uum11	REFUSED	GAP: T2: out of its slices (a list assignment to a slice of @_)
+uum12	SAME	
+uum13	SAME	
+uum14	SAME	
+uum15	SAME	
+uum16	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+uum17	SAME	
+uum18	SAME	
+uum19	SAME	
+uum20	SAME	
+uum21	SAME	
+uum22	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
+uum23	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
+uum24	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what
+uum25	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference o
+uum26	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Subscript` has no slot t
+uum27	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: an in-place sort of an array other than a plain lexical is not yet lower
+uum28	SAME	
+uum29	SAME	
+uum30	SAME	
+uum31	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: undef(EXPR) on this operand not yet lowered (aelem) -- on an aggregate i
+uum32	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: an in-place reverse of an array other than a plain lexical is not yet lo
+uum33	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+uum34	SAME	
+uum35	SAME	
+uum36	SAME	
+uum37	SAME	
+uum38	SAME	
+uum39	SAME	
+uum40	SAME	
+uum41	REFUSED	GAP: T2: out of its slices (an eval in its caller's context)
+uum42	SAME	
+uum43	REFUSED	GAP: T2: out of its slices (sub main::c1 returns a list as one value)
+uum44	REFUSED	GAP: T2: out of its slices (sub main::c1 returns a list as one value)
+uum45	SAME	
+uum46	REFUSED	GAP: T2: out of its slices (sub main::c1 returns a choice of a list and a value, as one value)
+uum47	REFUSED	GAP: T2: out of its slices (sub main::c2 returns a list as one value)
+uum48	SAME	
+uum49	SAME	
+uum50	SAME	
+uum51	SAME	
+uum52	SAME	
+uum53	SAME	
+uum54	SAME	
+uum55	SAME	
+uum56	SAME	
+uum57	SAME	
+uum58	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+uum59	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+uum60	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+uum61	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+uum62	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+uun01	SAME	
+uun02	SAME	
+uun03	SAME	
+uun04	SAME	
+uun05	SAME	
+uun06	SAME	
+uun07	SAME	
+uun08	SAME	
+uun09	SAME	
+uun10	SAME	
+uun11	SAME	
+uun12	SAME	
+uun13	SAME	
+uun14	REFUSED	GAP: T2: out of its slices (a choice of lists taken as a scalar (Call))
+uun15	SAME	
+uun16	SAME	
+uun17	SAME	
+uun18	SAME	
+uun19	SAME	
+uun20	SAME	
+uun21	SAME	
+uun22	SAME	
+uun24	SAME	
+uun26	SAME	
+uun27	SAME	
+uun28	SAME	
+uun29	SAME	
+uun30	SAME	
+uun31	SAME	
+uun32	SAME	
+uun33	SAME	
+uun34	SAME	
+uun35	SAME	
+uun36	SAME	
+uun37	SAME	
+uun38	REFUSED	GAP: T2: out of its slices (a phi stamped List)
+uun39	SAME	
+uun40	SAME	
+uun41	SAME	
+uun42	SAME	
+uun43	SAME	
+uun44	SAME	
+uun45	SAME	
+uun46	SAME	
+uun47	SAME	
+uun48	SAME	
+uun49	SAME	
+uun50	SAME	
+uun53	SAME	
+uun54	SAME	
+uun56	SAME	
+uun57	SAME	
+uun58	SAME	
+uun61	SAME	
+uun62	SAME	
+uun63	SAME	
+uun64	SAME	
+uun65	SAME	
+uun66	SAME	
+uun67	SAME	
+uun68	SAME	
+uun69	SAME	
+uun70	SAME	
+uun71	SAME	
+uun72	SAME	
+uun73	SAME	
+uun74	SAME	
+uun75	SAME	
+uun76	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (keys) is read when the list is used, after a later item may store it -- not yet lowered
+uun77	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (keys) is read when the list is used, after a later item may store it -- not yet lowered
+uun78	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (keys) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uun79	SAME	
+uun80	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scalar), whose body may store, is not yet lowered
+uun81	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scalar), whose body may store, is not yet lowered
+uun82	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+uuo01	SAME	
+uuo02	SAME	
+uuo03	SAME	
+uuo04	SAME	
+uuo05	SAME	
+uuo06	SAME	
+uuo07	REFUSED	GAP: T2: out of its slices (a choice of lists taken as a scalar (Call))
+uuo08	SAME	
+uuo09	SAME	
+uuo10	SAME	
+uuo11	SAME	
+uuo12	SAME	
+uuo13	REFUSED	GAP: T2: out of its slices (Call builtin split)
+uuo14	SAME	
+uuo15	SAME	
+uuo16	REFUSED	GAP: T2: out of its slices (sub main::f reads @_ other than by shifts, $_[N] or a signature)
+uuo17	SAME	
+uuo18	SAME	
+uuo19	SAME	
+uuo20	SAME	
+uuo21	SAME	
+uuo22	SAME	
+uuo23	SAME	
+uuo24	REFUSED	GAP: T2: out of its slices (PadAccess)
+uuo25	SAME	
+uuo26	SAME	
+uuo27	SAME	
+uuo28	SAME	
+uuo29	SAME	
+uuo30	SAME	
+uuo31	SAME	
+uuo32	SAME	
+uuo33	SAME	
+uuo34	SAME	
+uuo35	SAME	
+uuo36	SAME	
+uuo37	REFUSED	GAP: T2: out of its slices (a reference to a constant where the program dereferences a scalar (a write through it dies; its referent's type is not given))
+uuo38	SAME	
+uuo39	SAME	
+uuo40	SAME	
+uuo41	SAME	
+uuo42	SAME	
+uuo43	SAME	
+uuo44	SAME	
+uuo45	SAME	
+uuo46	SAME	
+uuo47	SAME	
+uuo48	SAME	
+uuo49	SAME	
+uuo50	SAME	
+uuo51	SAME	
+uuo52	SAME	
+uuo53	SAME	
+uuo54	SAME	
+uuo55	SAME	
+uuo56	SAME	
+uuo57	SAME	
+uuo58	SAME	
+uuo59	SAME	
+uuo60	SAME	
+uuo61	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+uuo62	SAME	
+uuo63	SAME	
+uuo64	SAME	
 vp1	SAME	
 vp10	REFUSED	B::SoN: GAP: `//=` into an element whose value is read across another write
 vp11	SAME	
@@ -3012,7 +5319,7 @@ vve92	REFUSED	GAP: T2: out of its slices (a reference to an element of an array 
 vve93	SAME	
 vve94	SAME	
 vve95	SAME	
-vve96	SAME	
+vve96	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
 vve97	SAME	
 vve98	SAME	
 vve99	SAME	
@@ -3079,7 +5386,7 @@ vvf145	SAME
 vvf146	SAME	
 vvf147	SAME	
 vvf148	REFUSED	load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
-vvf149	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it -- not yet lowered
+vvf149	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
 vvf15	SAME	
 vvf150	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
 vvf151	SAME	
@@ -3101,7 +5408,7 @@ vvf165	SAME
 vvf166	SAME	
 vvf167	SAME	
 vvf168	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
-vvf169	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it -- not yet lowered
+vvf169	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
 vvf17	REFUSED	GAP: T2: out of its slices (a range of strings a numeric read may have made numbers)
 vvf170	SAME	
 vvf171	SAME	
@@ -3162,10 +5469,10 @@ vvf221	SAME
 vvf222	SAME	
 vvf223	SAME	
 vvf224	SAME	
-vvf225	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it -- not yet lowered
+vvf225	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
 vvf226	SAME	
-vvf227	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it -- not yet lowered
-vvf228	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it -- not yet lowered
+vvf227	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+vvf228	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
 vvf23	SAME	
 vvf24	SAME	
 vvf25	SAME	
@@ -4018,7 +6325,7 @@ vvm32	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
 vvm33	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
 vvm34	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
 vvm35	SAME	
-vvm36	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: an element operand is read by alias and a later operand calls a sub that
+vvm36	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: an element operand is read by alias and a later operand (or a sub it cal
 vvm37	REFUSED	GAP: T2: out of its slices (a phi stamped Array)
 vvm38	REFUSED	GAP: T2: out of its slices (a phi stamped Array)
 vvm39	SAME	
@@ -4407,7 +6714,7 @@ vvq138	SAME
 vvq14	SAME	
 vvq140	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
 vvq141	SAME	
-vvq142	SAME	
+vvq142	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
 vvq143	SAME	
 vvq144	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
 vvq145	SAME	
@@ -4622,7 +6929,7 @@ vvr36	SAME
 vvr37	SAME	
 vvr38	REFUSED	B::SoN: GAP: an in-place reverse of an array while a reference to one of its elements may be live is not yet lowered -- perl moves the element the reference holds
 vvr39	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
-vvr40	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+vvr40	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
 vvr41	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
 vvr42	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
 vvr43	SAME	
@@ -5629,12 +7936,12 @@ xxr24	SAME
 xxr25	SAME	
 xxr26	SAME	
 xxr27	SAME	
-xxr28	SAME	
+xxr28	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a foreach, map or grep over a slice or a hash's values, whose body may s
 xxr29	SAME	
 xxr30	SAME	
 xxr31	REFUSED	GAP: T2: out of its slices (a captured variable that is not one kept in memory)
 xxr32	REFUSED	GAP: T2: out of its slices (a sort comparator reading @_)
-xxr33	SAME	
+xxr33	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: an element handed on by its index is read when its consumer runs, after
 xxr34	SAME	
 xxr35	SAME	
 xxr36	SAME	
@@ -5674,7 +7981,7 @@ xxt12	SAME
 xxt13	REFUSED	B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
 xxt14	SAME	
 xxt15	SAME	
-xxt16	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it -- not yet lowered
+xxt16	REFUSED	B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
 xxt17	SAME	
 xxt18	SAME	
 xxt19	SAME	
@@ -6535,7 +8842,7 @@ yyh45	SAME
 yyh46	SAME	
 yyh47	SAME	
 yyh48	SAME	
-yyh49	REFUSED	GAP: T2: out of its slices (PadAccess)
+yyh49	SAME	
 yyh50	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
 yyh51	SAME	
 yyh52	SAME	
@@ -6756,7 +9063,7 @@ yyl14	REFUSED	GAP: T2: out of its slices (an s///g whose replacement is made per
 yyl15	REFUSED	B::SoN: GAP: s///ge whose replacement has an effect is not yet lowered -- it runs once per match, and each run's effect would need its own ordering against the caller
 yyl16	SAME	
 yyl17	SAME	
-yyl18	REFUSED	GAP: T2: out of its slices (a capture read where its match may have failed (perl reads the last match that succeeded))
+yyl18	SAME	
 yyl19	REFUSED	GAP: T2: out of its slices (a regex: a backreference in regex pattern '(.)\1-(.)\2' is not lowered as a graph)
 yyl20	REFUSED	GAP: T2: out of its slices (the match variable $& (B::SoN ties it to no match))
 yyl21	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
@@ -7462,7 +9769,7 @@ zmi85	SAME
 zmi86	SAME	
 zmi87	SAME	
 zmi88	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
-zmi89	SAME	
+zmi89	REFUSED	B::SoN: GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one, is not yet lowered -- perl aliases each, the wire holds th
 zmi90	SAME	
 znd01	SAME	
 znd02	SAME	
@@ -7736,7 +10043,7 @@ zqa05	SAME
 zqa06	SAME	
 zqa07	SAME	
 zqa08	SAME	
-zqa09	SAME	
+zqa09	REFUSED	B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
 zqa10	SAME	
 zqa11	SAME	
 zqa12	SAME	

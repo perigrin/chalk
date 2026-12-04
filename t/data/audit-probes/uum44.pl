@@ -1,0 +1,1 @@
+sub c1 { my $x = shift; return $x > 0 ? "pos" : $x < 0 ? "neg" : () } my @l = map { c1($_) } -1, 0, 1; print "@l\n"; my @s = map { scalar c1($_) } -1, 0, 1; print scalar(@s), defined $s[1] ? "d" : "u", "\n";

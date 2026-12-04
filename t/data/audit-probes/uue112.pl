@@ -1,0 +1,1 @@
+my $x = 1; my $f = sub { $x++ }; $f->(); $x += 10; $f->(); print "$x\n"; my $g = do { my $p = 0; sub { ++$p } }; $g->(); print $g->(), "\n"; my $h; $h = sub { my $n = shift; $n <= 1 ? 1 : $n * $h->($n - 1) }; print $h->(5), "\n";

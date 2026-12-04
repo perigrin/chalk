@@ -1,0 +1,1 @@
+my %hoh = (a=>{x=>1}, b=>{x=>2}); my @k = sort { $hoh{$b}{x} <=> $hoh{$a}{x} } keys %hoh; $hoh{c}{x} = 3; my $sum = 0; $sum += $_->{x} for values %hoh; my @deep = map { $hoh{$_}{x} } sort keys %hoh; print "@k|$sum|@deep|", exists $hoh{z}{x} ? "y" : "n", exists $hoh{z} ? "y" : "n", "\n";

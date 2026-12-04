@@ -1,0 +1,1 @@
+my @a = (1..10); my @f = @a[grep { $_ % 2 == 0 } 0..$#a]; my @l3 = @a[-3..-1]; my @r = reverse @a[0..2]; my @c = (@a[0..1], @a[-2..-1]); my @ch; push @ch, [splice(@a, 0, 3)] while @a; my $s = join "|", map { join ",", @$_ } @ch; my @z = map { [$_, $_ * 2] } 1..2; my @fl = map { @$_ } @z; my %pairs = map { @$_ } @z; print "@f|@l3|@r|@c|$s|@fl|$pairs{2}\n";

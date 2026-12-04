@@ -1,0 +1,1 @@
+sub early { my $x = shift; return "neg" if $x < 0; return "zero" unless $x; for my $i (1..$x) { return "big$i" if $i > 2 } "small" } sub nested { my $x = shift; if ($x) { if ($x > 1) { return "a" } else { return "b" } } "c" } print early(-1), early(0), early(2), early(5), nested(2), nested(1), nested(0), "\n";

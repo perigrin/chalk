@@ -1,0 +1,1 @@
+sub arr { my @a = (5, 6, 7); @a } my $x = arr(); my ($y) = arr(); my $z = (arr())[1]; my $c = () = arr(); my $neg = -arr(); my $str = "" . arr(); my $bool = arr() ? "t" : "f"; my $cmp = arr() > 2 ? "gt" : "le"; print "$x$y$z$c$neg$str$bool$cmp\n";

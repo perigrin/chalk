@@ -1,0 +1,1 @@
+my @a = (1..5); my @b = grep { $_ & 1 } @a; my $c = grep { $_ & 1 } @a; my ($d) = grep { $_ > 3 } @a; my @e = grep { !/3/ } @a; my @f = grep /[24]/, @a; my @g = grep { $_->[0] } ([0], [1]); my $h = (grep { $_ == 9 } @a) ? "y" : "n"; my @i = map { $_ } grep { $_ } map { $_ - 1 } @a; print "@b|$c|$d|@e|@f|", scalar(@g), "|$h|@i\n";

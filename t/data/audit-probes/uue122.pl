@@ -1,0 +1,1 @@
+our $g = "g"; sub rd { $g } sub t1 { local $g = "l"; rd() } sub t2 { my $g = "m"; rd() } sub t3 { local $g; defined(rd()) ? "d" : "u" } sub t4 { local $g = $g . "x"; t1() . rd() } print t1(), t2(), t3(), t4(), rd(), "\n";

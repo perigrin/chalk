@@ -1,0 +1,1 @@
+my $str = "the quick brown fox"; my %c; $c{$_}++ for split //, $str =~ s/ //gr; my @top = (sort { $c{$b} <=> $c{$a} || $a cmp $b } keys %c)[0..2]; my $w = join " ", map { ucfirst } split / /, $str; my $rev = join " ", reverse split / /, $str; print "@top|$w|$rev|", length($str), "\n";

@@ -1,0 +1,1 @@
+sub parse { my $s = shift; my %r; for my $pair (split /;/, $s) { my ($k, $v) = split /=/, $pair, 2; next unless defined $v; $r{$k} = $v =~ /^\d+$/ ? $v + 0 : $v =~ /,/ ? [split /,/, $v] : $v } \%r } my $c = parse("a=1;b=x,y,z;c=hello;d;e=5=6"); print join("|", map { my $v = $c->{$_}; "$_:" . (ref $v ? "[@$v]" : $v) } sort keys %$c), "\n";

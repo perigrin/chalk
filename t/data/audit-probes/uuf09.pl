@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class B { field $t = "b"; ADJUST { $t .= "1" } method t { $t } } class D :isa(B) { field $u = "d"; ADJUST { $u .= "2" } method u { $u . $self->t } } say D->new->u;

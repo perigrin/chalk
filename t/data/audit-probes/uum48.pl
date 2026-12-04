@@ -1,0 +1,1 @@
+my @a = (0) x 3; my @b = ("a", "b") x 2; my @c = (1, 2, 3) x 1; my @d = (undef) x 2; my @e = ("") x 2; my @f = (0, 1) x 2; $a[0]++; $b[1] .= "!"; print "@a|@b|@c|", scalar(@d), defined $d[0] ? "d" : "u", scalar(@e), "@f\n";

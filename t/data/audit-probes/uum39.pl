@@ -1,0 +1,1 @@
+sub e1 { () } my @l = (1, e1(), 2); my %h = (a => 1, e1(), b => 2); my $c = () = (e1(), e1()); my @m = map { e1() } 1..3; my $s = e1(); my ($t) = e1(); print scalar(@l), join(",", sort keys %h), $c, scalar(@m), defined $s ? "d" : "u", defined $t ? "d" : "u", "\n";

@@ -1,0 +1,1 @@
+sub e1 { () } sub e2 { return () } sub e3 { my @e; @e } sub e4 { return; } sub e5 { } sub e6 { 1 for 1; } sub e7 { if ($_[0]) { 5 } } my @c = map { scalar(my @l = $_->()) } \&e1, \&e2, \&e3, \&e4, \&e5, \&e6; my @l7 = e7(0); print "@c", scalar(@l7), "\n";

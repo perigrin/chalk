@@ -1,0 +1,1 @@
+sub ctx { my @r = (1, 2, 3); return wantarray ? @r : scalar @r } my @l = ctx(); my $s = ctx(); my ($f) = ctx(); my $str = "n=" . ctx(); my @two = (ctx(), ctx()); if (ctx() == 3) { print "eq" } print "@l|$s|$f|$str|", scalar(@two), "\n";

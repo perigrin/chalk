@@ -1,0 +1,1 @@
+sub u1 { my $x = shift; return unless $x; $x * 2 } sub u2 { my $x = shift; return undef unless $x; $x * 2 } my @a = (u1(0), u1(1)); my @b = (u2(0), u2(1)); my %h = (k => u1(0), j => 5); print scalar(@a), scalar(@b), join(",", map { $_ // "u" } %h{"k"}), "\n";

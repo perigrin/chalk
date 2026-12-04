@@ -1,0 +1,1 @@
+use strict; my $n = "str"; my $v = eval { my $c = $n->{a}; 1 }; print defined $v ? "v" : "died", "\n";

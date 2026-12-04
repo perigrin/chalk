@@ -1,0 +1,1 @@
+$_ = "outer"; sub usesit { for (1..2) { } $_ } sub clob { $_ = "clob" } print usesit(); for (1) { clob() } print "$_\n"; for my $v ("a") { clob() } print "$_\n"; my @l = ("x"); for (@l) { clob() } print "@l\n";

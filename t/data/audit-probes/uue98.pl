@@ -1,0 +1,1 @@
+my %h = (a=>1,b=>2,c=>3); my @s = @h{qw(a b)}; my %sub; @sub{qw(a c)} = @h{qw(a c)}; delete @h{qw(a b)}; my ($k) = keys %h; my $cnt = () = %sub; print "@s|", join(",", map {"$_$sub{$_}"} sort keys %sub), "|$k|$cnt\n";

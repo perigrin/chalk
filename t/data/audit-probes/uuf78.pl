@@ -1,0 +1,1 @@
+sub e1 { () } sub e5 { } my $a = e1(); my $b = e5(); my @l = (e1(), 1, e5(), 2); my %h = (a => e1(), b => 1); my $c = () = e1(); print defined $a ? "d" : "u", defined $b ? "d" : "u", "@l", join(",", map { "$_=" . ($h{$_} // "u") } sort keys %h), "$c\n";
