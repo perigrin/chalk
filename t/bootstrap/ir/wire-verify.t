@@ -101,10 +101,13 @@ sub cached ($file) {
 }
 
 # compile($file): B::SoN's wire v2 of $file into the cache (nothing on failure).
+# `partial`: the wire of what compiled, as the producer's tools/wire-verify.pl
+# asks -- since tk45 B::SoN writes none for a file perl reports errors in, and
+# a Node/*.pm (a class reopened) or a probe perl rejects does not compile alone.
 sub compile ($file) {
     my $base = "$CACHE/" . sha_of($file);
     my $rc = system( "ulimit -v 4000000; PERL_HASH_SEED=0 /usr/bin/timeout $limit $^X -I$SON -Ilib "
-            . "-MO=-q,SoN,json,not_package=SoN '$file' > '$base.tmp$$' 2>/dev/null" );
+            . "-MO=-q,SoN,json,not_package=SoN,partial '$file' > '$base.tmp$$' 2>/dev/null" );
     my $exit = $rc >> 8;
     my $w = !( $exit == 124 || ( $exit > 128 && $exit < 160 ) || ( $rc & 127 ) ) && -s "$base.tmp$$"
         ? eval { $json->decode( slurp("$base.tmp$$") ) } : undef;
