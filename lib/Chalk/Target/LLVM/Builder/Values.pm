@@ -493,6 +493,14 @@ sub _not_whole_constant {
 }
 
 # value($t1) -> the T2 node for a T1 value, built once.
+# not_died_here($n): refused where $n is a read that died in an eval whose way
+# out is being made (close_eval): its value is past its die (audit 7, tf56).
+sub not_died_here {
+    my ($b, $n) = @_;
+    out('a value read on the way out of the eval it died in (what reads it is past its die)')
+        if $b->{died_here} && blessed($n) && $b->{died_here}{ refaddr($n) };
+}
+
 sub value {
     my ($b, $v) = @_;
     # (one made the same anywhere is made again here: a constant, `$ENV{X} // "a"`)
@@ -500,6 +508,7 @@ sub value {
         if delete $b->{past_eval}{ refaddr($v) } and !$v->all_made_the_same;
     out('a read through a reference an arm made, read again past a call or a store')
         if $b->{arm_settled} && $b->{arm_settled}{ refaddr($v) } && !$b->{memo}{ refaddr($v) };
+    $b->not_died_here($v);
     # (THE NAME OF A PACKAGE AGGREGATE A `local` SWAPS, read as the place --
     # no memory version: which aggregate it holds is the one there where the
     # read is made, each time, never the first read's -- fifth final audit, Q7)

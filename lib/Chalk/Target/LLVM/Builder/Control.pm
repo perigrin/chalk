@@ -681,6 +681,7 @@ sub close_eval {
         push @preds, $body = { block => $b->{cur}, memo => $b->{memo}, stood => $b->{stood}, passed => $b->{passed}, end => $end };
     }
     my ( $catch, @cpreds );
+    local $b->{died_here} = { ( $b->{died_here} // {} )->%* };   # (on the way out, to the catch's end)
     for my $e ( $f->{excs}->@* ) {
         local $b->{memo}   = $e->{memo};
         local $b->{stood}  = $e->{stood};
@@ -689,7 +690,11 @@ sub close_eval {
         # (what died, made before its dying branch: a call's value, read on
         # the body's way only, is there too)
         my $t = $e->{exc}->inputs->[0];
-        $b->{memo}{ refaddr($t) } //= $body_memo->{ refaddr($t) } if exists $body_memo->{ refaddr($t) };
+        # (any other -- a read through a reference -- died making its value:
+        # what it made is past its dying branch, and a read of it here, one
+        # at its memory version, is refused by name in value -- audit 7, tf56)
+        $b->{died_here}{ refaddr($t) } = 1 unless $t->operation eq 'Call';
+        $b->{memo}{ refaddr($t) } //= $body_memo->{ refaddr($t) } if exists $body_memo->{ refaddr($t) } && $t->operation eq 'Call';
         # (the exception in flight: read before a restore of $@ puts back what it held)
         $b->{memo}{ refaddr( $e->{exc} ) } = $b->emit(op => 'GLoad', type => '%Slot', attr => { global => '@t2_err' });
         my $at = $b->walk( $e->{exc} );

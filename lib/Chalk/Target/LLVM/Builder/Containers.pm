@@ -659,6 +659,7 @@ sub hash_var {
 # hash (%ENV, %main::h) and one through an element (perl makes it) are not.
 sub hash_of {
     my ($b, $n) = @_;
+    $b->not_died_here($n);
     # A SLURPY HASH PARAMETER: its hash, made at the sub's entry (args_rest).
     return $b->{memo}{ refaddr($n) } if blessed($n) && $n->operation eq 'Parameter' && $b->{memo}{ refaddr($n) };
     return $b->value($n) if $n isa Chalk::IR::Node && ( $n->is_named_hash || $n->is_package_aggregate && $n->sigil eq '%' );
@@ -1121,6 +1122,7 @@ sub array_var {
 # array_of($n) -> the %Array* a T1 node names (an ArrayLiteral, a deref of one).
 sub array_of {
     my ($b, $n) = @_;
+    $b->not_died_here($n);
     # THE WHOLE ARRAY READ WHERE B::SoN SAYS PERL MAY DIE (its deref names its
     # site and strict refs): for this array only, not one read to make it.
     my $whole = delete local $b->{whole_die};
