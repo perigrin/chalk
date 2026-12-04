@@ -1536,9 +1536,22 @@ sub sprintf_value {
         out('a sprintf %c of a precision') if $c eq 'c' && defined $p;
         # (perl's integers are 64 bits: C's with `l`; %i is %d)
         my $conv = $kind{$c} == 0 ? 'l' . ( $c eq 'i' ? 'd' : $c ) : $c;
+        # perl pads %s and %c with zeros under 0 (C ignores the flag): made
+        # unpadded, then zeros to the width. A * width may be negative (left
+        # justified, spaces), so only a written width is lowered.
+        my $zero = $kind{$c} >= 2 && $flags =~ /0/ && $flags !~ /-/;
+        out("a sprintf %0*$c (a zero-padded width from the arguments)") if $zero && $w eq '*';
+        $flags =~ tr/0//d if $zero;
         my $spec = '%' . $flags . '*' . ( $c eq 'c' ? '' : '.*' ) . $conv;
-        push @parts, $b->emit(op => 'Fmt', type => '%Str', inputs => [ $b->const_str($spec),
-            $b->emit(op => 'Const', type => 'i64', attr => { value => $kind{$c} }), $wn, $pn, $next->() ]);
+        my $kn = $b->emit(op => 'Const', type => 'i64', attr => { value => $kind{$c} });
+        if ($zero) {
+            my $x = $b->emit(op => 'Fmt', type => '%Str', inputs => [ $b->const_str($spec), $kn,
+                $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }), $pn, $next->() ]);
+            my $k = $b->emit(op => 'Arith', type => 'i64', attr => { op => 'sub' }, inputs => [ $wn, $b->emit(op => 'StrLen', type => 'i64', inputs => [$x]) ]);
+            push @parts, $b->emit(op => 'Repeat', type => '%Str', inputs => [ $b->const_str('0'), $k ]), $x;
+            next;
+        }
+        push @parts, $b->emit(op => 'Fmt', type => '%Str', inputs => [ $b->const_str($spec), $kn, $wn, $pn, $next->() ]);
     }
     my $r = @parts ? shift @parts : $b->const_str('');
     $r = $b->emit(op => 'Concat', type => '%Str', inputs => [ $r, $_ ]) for @parts;

@@ -42,6 +42,8 @@ for my $c (
     [ q{my $s = $ENV{NOPE} // "ab"; my $x = $ENV{NOPE} // 255; print sprintf("[%s][%5s][%-4s][%.1s][%x][%o][%%]", $s, $s, $s, $s, $x, $x), "\n";}, "[ab][   ab][ab  ][a][ff][377][%]\n" ],
     [ q{my $f = $ENV{NOPE} // 3.14159; print sprintf("%.2f %e %g %5.1f %+d", $f, $f, $f, $f, $f), "\n";}, "3.14 3.141590e+00 3.14159   3.1 +3\n" ],
     [ q{my %h = (a => 1); my @a = (2); my $x = sprintf("%s %d", $h{a}, $a[0]); $h{a} = 5; print "$x $h{a}\n";}, "1 2 5\n" ],
+    # perl pads a string or a character with zeros under 0; C ignores the flag (audit 8 R24)
+    [ q{my $s = $ENV{NOPE} // "y"; printf "%05s|%03s|%-05s|%05.1s|%03c|\n", $s, "abcd", $s, "ab", 65;}, "0000y|abcd|y    |0000a|00A|\n" ],
 ) {
     my ($src, $want) = @$c;
     my $p = qx($^X -e '$src');
