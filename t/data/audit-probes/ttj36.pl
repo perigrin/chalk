@@ -1,0 +1,1 @@
+my @m = ([1, 2, 3], [4, 5, 6]); my @t = map { my $c = $_; [map { $_->[$c] } @m] } 0..2; my @s = map { my $s = 0; $s += $_ for @$_; $s } @m; my $tot = 0; $tot += $_ for map { @$_ } @m; my $str = join ";", map { join ",", @$_ } @t; print "$str|@s|$tot\n";

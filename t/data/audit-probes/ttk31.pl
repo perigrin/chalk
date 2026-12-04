@@ -1,0 +1,1 @@
+sub count_up { my ($n, $cb) = @_; $cb->($_) for 1..$n } my @seen; count_up(3, sub { push @seen, $_[0] * 2 }); my $t = 0; count_up(4, sub { $t += shift }); sub each_pair { my ($h, $cb) = @_; $cb->($_, $h->{$_}) for sort keys %$h } my $s = ""; each_pair({b => 2, a => 1}, sub { $s .= "$_[0]$_[1]" }); print "@seen $t $s\n";

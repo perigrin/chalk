@@ -1,0 +1,1 @@
+my $t = {v => 1, k => [{v => 2, k => [{v => 4, k => []}]}, {v => 3, k => []}]}; sub sum { my $n = shift; my $s = $n->{v}; $s += sum($_) for @{$n->{k}}; $s } sub depth { my $n = shift; my $d = 0; for (@{$n->{k}}) { my $c = depth($_); $d = $c if $c > $d } 1 + $d } print sum($t), depth($t), "\n";

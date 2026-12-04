@@ -1,0 +1,1 @@
+our @a = (1, 2); our %h = (k => 1); sub cnt { scalar(@a) . join("", %h) } sub t { local @a = (1, 2, 3); local %h = (j => 2); cnt() } sub u { local $a[0] = 9; local $h{k} = 8; "@a$h{k}" } print cnt(), t(), u(), cnt(), "\n";

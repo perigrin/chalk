@@ -1,0 +1,1 @@
+sub dflt { my ($a, $b, $c) = @_; $b //= "B"; $c ||= "C"; my $d = @_ > 3 ? $_[3] : "D"; "$a$b$c$d" } sub opt { my $x = shift // "dx"; my $y = shift || "dy"; my $z = @_ ? shift : "dz"; "$x$y$z" } print dflt("a"), dflt("a", 0, 0, 0), dflt("a", undef, "c", undef) // "", opt(), opt(0, 0, 0), "\n";

@@ -1,0 +1,1 @@
+my $s = "abcabc"; my $i = index($s, "c"); my $j = index($s, "c", 3); my $k = rindex($s, "a"); my $l = rindex($s, "a", 2); my $m = index($s, "z"); my $n = index($s, ""); my $o = rindex($s, ""); my $p = index($s, "a", 10); print "$i$j$k$l$m$n$o$p\n";

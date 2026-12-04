@@ -1,0 +1,1 @@
+sub multi { return (1, 2) if $_[0] == 1; return [3, 4] if $_[0] == 2; return {a => 5} if $_[0] == 3; return sub { 6 } if $_[0] == 4; return "s" } my @a = multi(1); print scalar(@a), multi(2)->[1], multi(3)->{a}, multi(4)->(), multi(5), ref(multi(2)), ref(multi(4)), "\n";

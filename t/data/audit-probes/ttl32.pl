@@ -1,0 +1,1 @@
+package P1; sub new { bless {}, shift } sub tag { "P1" } sub call { my $s = shift; $s->tag . ":" . $s->helper } sub helper { "h1" } package P2; our @ISA = "P1"; sub helper { "h2" } sub tag { my $s = shift; "P2+" . $s->SUPER::tag } package main; my @o = (P1->new, P2->new); print join(" ", map { $_->call } @o), " ", join("", map { ref } @o), "\n";

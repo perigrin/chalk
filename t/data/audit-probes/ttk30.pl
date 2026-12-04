@@ -1,0 +1,1 @@
+our $depth = 0; sub rec { local $depth = $depth + 1; return $depth if $_[0] == 0; rec($_[0] - 1) } my $d = rec(5); my @trace; sub tr_ { my $n = shift; push @trace, "in$n"; tr_($n - 1) if $n; push @trace, "out$n" } tr_(2); print "$d$depth @trace\n";

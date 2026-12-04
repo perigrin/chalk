@@ -1,0 +1,1 @@
+my $u; my @e; my %e; { no warnings; my $s = $u . "x"; my $n = $u + 1; my $l = length($u) // "ul"; my $c = "$u"; my $a = $e[0] // "ea"; my $h = $e{k} // "eh"; my $j = join(",", $u, $u); my $q = $u ? "t" : "f"; my $cmp = $u eq "" ? "eq" : "ne"; my $num = $u == 0 ? "z" : "n"; print "$s$n$l${c}$a$h$j$q$cmp$num\n"; }

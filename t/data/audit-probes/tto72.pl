@@ -1,0 +1,1 @@
+my @q = (0) x 5; my $n = 5; my $count = 0; sub place { my $r = shift; if ($r == $n) { $count++; return } C: for my $c (0..$n - 1) { for my $p (0..$r - 1) { next C if $q[$p] == $c || abs($q[$p] - $c) == $r - $p } $q[$r] = $c; place($r + 1) } } place(0); print "$count\n";

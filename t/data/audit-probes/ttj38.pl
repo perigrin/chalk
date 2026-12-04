@@ -1,0 +1,1 @@
+my $list; for my $v (reverse 1..4) { $list = {v => $v, next => $list} } my $s = ""; for (my $n = $list; $n; $n = $n->{next}) { $s .= $n->{v} } my ($prev, $cur) = (undef, $list); while ($cur) { my $nx = $cur->{next}; $cur->{next} = $prev; $prev = $cur; $cur = $nx } for (my $n = $prev; $n; $n = $n->{next}) { $s .= $n->{v} } print "$s\n";

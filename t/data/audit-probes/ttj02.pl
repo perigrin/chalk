@@ -1,0 +1,1 @@
+my @a = (1..5); $#a = 2; print "@a|"; $#a = 4; print scalar(@a), defined $a[4] ? "d" : "u", "|"; $#a = -1; print scalar(@a), "|"; $a[3] = 1; print scalar(@a), "|", join(",", map { $_ // "u" } @a), "\n";

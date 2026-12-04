@@ -1,0 +1,1 @@
+package Foo; our $v = "foo"; sub get { $v } package Bar; our $v = "bar"; sub get { $v } package main; our $v = "main"; print $Foo::v, $Bar::v, $main::v, $::v, Foo::get(), Bar::get(), $v, "\n"; $Foo::v = "changed"; print Foo::get(), ${"Foo::v"}, "\n";

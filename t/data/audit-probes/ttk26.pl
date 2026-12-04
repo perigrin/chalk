@@ -1,0 +1,1 @@
+my %dispatch = (add => sub { $_[0] + $_[1] }, sub => sub { $_[0] - $_[1] }, mul => sub { $_[0] * $_[1] }, neg => sub { -$_[0] }); my @prog = ([add => 1, 2], [mul => 3, 4], [neg => 5], [sub => 10, 3]); print join(",", map { my ($op, @a) = @$_; $dispatch{$op}->(@a) } @prog), " ", exists $dispatch{div} ? "y" : "n", "\n";

@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my @b = (2, 3, 4); my %in = map { $_ => 1 } @b; my @i = grep { $in{$_} } @a; my @d = grep { !$in{$_} } @a; my %u = map { $_ => 1 } @a, @b; my @un = sort keys %u; my $eq = "@a" eq "@b" ? "eq" : "ne"; my @z = map { $a[$_] + $b[$_] } 0..$#a; print "@i|@d|@un|$eq|@z\n";

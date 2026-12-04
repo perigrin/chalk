@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my $str = "@a"; my $cnt = @a; my $last = $#a; my ($first) = @a; my $interp = "n=${\ scalar @a}"; my $expr = "sum=@{[ $a[0] + $a[1] ]}"; my $idx = "a[1]=$a[1] a[-1]=$a[-1] a[\$#a]=$a[$#a]"; my $slice = "@a[0,1] @a[1..2]"; print "$str|$cnt|$last|$first|$interp|$expr|$idx|$slice\n";

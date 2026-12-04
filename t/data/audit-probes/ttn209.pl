@@ -1,0 +1,1 @@
+my %d = (a => \&fa, b => \&fb, c => \&fa); sub fa { 1 } sub fb { 2 } my @same = sort grep { $d{$_} == \&fa } keys %d; my %by; push @{$by{$d{$_}}}, $_ for sort keys %d; my @groups = sort map { join "", @$_ } values %by; print "@same|@groups\n";

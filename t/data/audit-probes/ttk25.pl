@@ -1,0 +1,1 @@
+sub mymax { my $m = shift; for (@_) { $m = $_ if $_ > $m } $m } sub mymin { my $m = shift; $_ < $m and $m = $_ for @_; $m } sub sum { my $s = 0; $s += $_ for @_; $s } sub avg { @_ ? sum(@_) / @_ : 0 } sub uniq { my %s; grep { !$s{$_}++ } @_ } my @d = (3, 1, 4, 1, 5, 9, 2, 6); print mymax(@d), mymin(@d), sum(@d), " ", avg(@d), " ", join("", uniq(@d)), avg(), "\n";

@@ -1,0 +1,1 @@
+my $cfg = "name = Alice\n# comment\nage=30\n\ncity =  Paris  \n"; my %c; for (split /\n/, $cfg) { next if /^\s*(#|$)/; my ($k, $v) = /^\s*(\w+)\s*=\s*(.*?)\s*$/ or next; $c{$k} = $v } print join(";", map { "$_=[$c{$_}]" } sort keys %c), "\n";

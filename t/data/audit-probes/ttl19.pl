@@ -1,0 +1,1 @@
+package K; use constant PI => 3; use constant { E => 2, NAME => "k" }; use constant LIST => (1, 2, 3); sub area { PI * $_[0] ** 2 } package main; my @l = (K::LIST); print K::PI, K::E, K::NAME, K::area(2), scalar(@l), (K::LIST)[1], K->PI, __PACKAGE__, "\n";

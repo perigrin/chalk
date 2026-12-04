@@ -1,0 +1,1 @@
+my @words = qw(listen silent enlist google gogole cat act tac); my %g; push @{$g{join "", sort split //, $_}}, $_ for @words; print join("|", map { join ",", @{$g{$_}} } sort grep { @{$g{$_}} > 1 } keys %g), "\n";

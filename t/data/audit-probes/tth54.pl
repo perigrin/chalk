@@ -1,0 +1,1 @@
+my $s = "hello world"; my $c = ($s =~ tr/o//); my $v = () = $s =~ /[aeiou]/g; my %f; $f{$_}++ for split //, $s; my ($top) = sort { $f{$b} <=> $f{$a} || $a cmp $b } keys %f; print "$c$v$top$f{$top}\n";

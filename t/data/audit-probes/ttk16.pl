@@ -1,0 +1,1 @@
+my $f; $f = sub { my $n = shift; $n <= 1 ? 1 : $n * $f->($n - 1) }; my $g = sub { my $n = shift; $n < 2 ? $n : __SUB__->($n - 1) + __SUB__->($n - 2) } if 0; use feature 'current_sub'; my $h = sub { my $n = shift; $n <= 1 ? 1 : $n * __SUB__->($n - 1) }; print $f->(6), $h->(5), "\n";

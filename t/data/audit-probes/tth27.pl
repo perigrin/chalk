@@ -1,0 +1,1 @@
+my $s = "aAbB"; my @u = $s =~ /[A-Z]/g; my @l = $s =~ /[[:lower:]]/g; my $d = "a1 b2" =~ /^\w\d\s\w\d$/ ? "y" : "n"; my $e = "a_b" =~ /^\w+$/ ? "y" : "n"; my $f = "a-b" =~ /^\w+$/ ? "y" : "n"; print "@u|@l|$d$e$f\n";

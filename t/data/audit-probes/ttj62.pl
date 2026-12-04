@@ -1,0 +1,1 @@
+my @a = (3, 1, 2); my @b = sort @a; @a = sort { $a <=> $b } @a; my @c = (reverse 1..3)[0]; my $str = join "", sort { $b cmp $a } split //, "hello"; my @u = do { my %s; grep { !$s{$_}++ } split //, "hello" }; print "@a|@b|@c|$str|@u\n";

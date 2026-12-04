@@ -1,0 +1,1 @@
+package main; my $o = bless { a => 1 }, "Foo"; my $p = bless [], "Bar"; my $q = bless \(my $s = "x"), "Baz"; my $r = bless sub { 42 }, "Qux"; print ref($o), ref($p), ref($q), ref($r), $o->{a}, scalar(@$p), $$q, $r->(), $o->isa("Foo") ? "y" : "n", UNIVERSAL::isa($p, "ARRAY") ? "y" : "n", UNIVERSAL::can($o, "isa") ? "y" : "n", "\n";

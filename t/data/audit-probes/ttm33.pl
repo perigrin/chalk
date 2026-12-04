@@ -1,0 +1,1 @@
+my @a = (3, 1, 2); my @sorted = sort { $a <=> $b } @a; my $min = (sort { $a <=> $b } @a)[0]; my ($max) = sort { $b <=> $a } @a; my $str = "@{[ sort { $a <=> $b } @a ]}"; my $cnt = () = sort @a; my @top2 = (sort { $b <=> $a } @a)[0, 1]; my $joined = join "", sort { $a <=> $b } grep { $_ > 1 } @a; print "@sorted|$min$max|$str|$cnt|@top2|$joined\n";

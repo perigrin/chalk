@@ -1,0 +1,1 @@
+my %cache; my $slow = sub { my $n = shift; $n * $n }; my $calls = 0; my $memo = sub { my $n = shift; $cache{$n} //= do { $calls++; $slow->($n) } }; my @r = map { $memo->($_) } 1, 2, 1, 2, 3; print "@r $calls\n";

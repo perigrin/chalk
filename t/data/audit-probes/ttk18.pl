@@ -1,0 +1,1 @@
+sub cnt { scalar @_ } sub first { $_[0] } sub last_ { $_[-1] } sub rest { shift; @_ } sub named { my %o = (size => 1, @_); "$o{size}$o{color}" } my @a = (1, 2); my %h = (a => 1); print cnt(), cnt(@a, @a), cnt(%h), cnt(()), cnt((), 1, ()), first(@a), last_(@a), rest(1, 2, 3), named(color => "r"), named(size => 5, color => "b"), "\n";

@@ -1,0 +1,1 @@
+my @moves; sub hanoi { my ($n, $f, $t, $v) = @_; return unless $n; hanoi($n - 1, $f, $v, $t); push @moves, "$f$t"; hanoi($n - 1, $v, $t, $f) } hanoi(3, "A", "C", "B"); print scalar(@moves), " @moves\n";

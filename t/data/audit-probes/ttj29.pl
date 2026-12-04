@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my $n = @a; my ($f) = @a; my $l = $a[-1]; my $c = scalar(@a); my $s = "@a"; my $x = @a + 0; my $y = "" . @a; my @b = (@a, @a); my $z = @b; my $i = $#a + 1; my $e = @a ? "y" : "n"; my $t = (4, 5, 6)[1]; my $u = () = (4, 5, 6); print "$n$f$l$c|$s|$x$y$z$i$e$t$u\n";

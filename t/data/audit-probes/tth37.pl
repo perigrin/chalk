@@ -1,0 +1,1 @@
+my $s = "The quick brown fox"; my %c; $c{lc $_}++ for $s =~ /[aeiou]/gi; my $long = (sort { length($b) <=> length($a) || $a cmp $b } split ' ', $s)[0]; print join("", map { "$_$c{$_}" } sort keys %c), " $long\n";

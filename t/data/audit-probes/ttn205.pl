@@ -1,0 +1,1 @@
+use Scalar::Util qw(refaddr); my $r = [1]; my $s = $r; print refaddr($r) == refaddr($s) ? "same" : "diff", refaddr($r) == refaddr([1]) ? "same" : "diff", refaddr($r) == $r + 0 ? "same" : "diff", defined refaddr("x") ? "d" : "u", "\n";

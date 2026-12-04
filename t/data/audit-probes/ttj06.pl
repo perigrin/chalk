@@ -1,0 +1,1 @@
+my %h = (a => 1, b => 2, c => 3); my @v = @h{qw(a c)}; my %s = map { $_ => $h{$_} } qw(a b); my ($x, $y) = @h{"b", "z"}; @h{qw(d e)} = (4, 5); delete @h{qw(a b)}; print "@v|", join(",", map { "$_$s{$_}" } sort keys %s), "|$x", defined $y ? "d" : "u", "|", join("", sort keys %h), "\n";

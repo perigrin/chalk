@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my @r = reverse @a; my @j = (@a, reverse @a); my $s = join ",", map { $_ * 2 } reverse grep { $_ != 2 } @a; my @sorted = sort { $b <=> $a } @a, 5, 0; my $w = (sort { $a <=> $b } @a)[-1]; my ($mn, $mx) = (sort { $a <=> $b } @a)[0, -1]; print "@r|@j|$s|@sorted|$w$mn$mx\n";

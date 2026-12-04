@@ -1,0 +1,1 @@
+sub by_num { $a <=> $b } sub by_len { length($a) <=> length($b) or $a cmp $b } my @n = sort by_num (10, 9, 100); my @l = sort by_len qw(ccc a bb aa); my $cmp = \&by_num; my @m = sort $cmp (3, 1, 2); my @r = reverse sort { $a <=> $b } 1..3; print "@n|@l|@m|@r\n";

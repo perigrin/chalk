@@ -1,0 +1,1 @@
+sub outer { my $x = shift; my $inner = sub { $x * 2 }; $inner->() + helper($x) } sub helper { $_[0] + 1 } sub chain { return helper(helper(helper(shift))) } sub pass { &helper } sub pass2 { &helper(@_) } sub pass3 { goto &helper } print outer(5), chain(0), pass(10), pass2(20), pass3(30), "\n";

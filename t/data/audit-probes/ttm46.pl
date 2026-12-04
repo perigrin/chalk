@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); for my $r (\(@a)) { $$r *= 2 } my @refs = map { \$_ } @a; ${$refs[0]} = 0; my ($x, $y) = (1, 2); for my $r (\$x, \$y) { $$r += 10 } my $sw = sub { my ($p, $q) = @_; ($$p, $$q) = ($$q, $$p) }; $sw->(\$x, \$y); print "@a $x $y\n";

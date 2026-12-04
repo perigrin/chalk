@@ -1,0 +1,1 @@
+sub try_it { my ($code, $catch) = @_; my @r = eval { $code->() }; if ($@) { return $catch->($@) } @r } my $a = try_it(sub { 1 + 1 }, sub { "err" }); my $b = try_it(sub { die "oops\n" }, sub { "caught " . $_[0] }); my $c = try_it(sub { my @x = (1); $x[5]{k} // die "undef\n" }, sub { "c:$_[0]" }); print "$a|$b|$c";

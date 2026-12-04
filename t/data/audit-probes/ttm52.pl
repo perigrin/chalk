@@ -1,0 +1,1 @@
+my $text = "the cat and the hat and the bat"; my %f; $f{$_}++ for split ' ', $text; my @top = sort { $f{$b} <=> $f{$a} || $a cmp $b } keys %f; my @once = sort grep { $f{$_} == 1 } keys %f; my $uniq = keys %f; my $total = 0; $total += $_ for values %f; print "$top[0]$f{$top[0]} $top[1]$f{$top[1]} @once $uniq $total\n";

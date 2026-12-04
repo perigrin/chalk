@@ -1,0 +1,1 @@
+my @recs = map { { id => $_, sq => $_ * $_, tags => [("t") x $_] } } 1..4; my @big = grep { $_->{sq} > 4 } @recs; my %by = map { $_->{id} => $_ } @recs; my @ids = map { $_->{id} } sort { $b->{sq} <=> $a->{sq} } @recs; my $tags = 0; $tags += @{$_->{tags}} for @recs; my ($f) = grep { @{$_->{tags}} == 2 } @recs; print scalar(@big), $by{3}{sq}, "@ids", $tags, $f->{id}, "\n";

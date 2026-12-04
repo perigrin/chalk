@@ -1,0 +1,1 @@
+sub with_local { local $_ = shift; s/a/b/g; tr/b/c/; $_ } sub with_topic { for (@_) { return $_ if /x/ } "none" } sub chg { $_ = "changed" for @_ } my @a = ("a1", "x2"); my $s = "aaa"; my $r = with_local($s); my $t = with_topic(@a); local $_ = "keep"; with_local("z"); chg(my @c = @a); print "$r$s$t$_@a\n";

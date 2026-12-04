@@ -1,0 +1,1 @@
+our $g = "global"; my $l = "lexical"; sub show { "$g" } sub test { local $g = "localized"; show() } sub nest { local $g = "outer"; my $a = show(); my $b = do { local $g = "inner"; show() }; "$a$b" . show() } print show(), test(), show(), nest(), "\n";

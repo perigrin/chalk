@@ -1,0 +1,1 @@
+my @a = map { int(rand(10)) } 1..20; my $ok = !grep { $_ < 0 || $_ > 9 } @a; srand(42); my $x = rand(); srand(42); my $y = rand(); print $ok ? "range" : "bad", $x == $y ? "same" : "diff", rand(1) < 1 ? "lt" : "ge", "\n";

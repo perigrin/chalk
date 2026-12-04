@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); push @a, 4, 5; my $p = pop @a; unshift @a, 0; my $s = shift @a; my $n = push @a, 9; my $m = unshift @a, 7, 8; my @e; my $u = pop @e; my $v = shift @e; print "$p$s$n$m|@a|", defined $u ? "d" : "u", defined $v ? "d" : "u", "\n";

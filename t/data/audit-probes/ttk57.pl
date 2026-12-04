@@ -1,0 +1,1 @@
+my $acc = do { my $total = 0; sub { $total += $_ for @_; $total } }; $acc->(1, 2); $acc->(3); my $once = do { my $done; sub { return "again" if $done++; "first" } }; print $acc->(), $once->(), $once->(), "\n";

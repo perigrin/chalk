@@ -1,0 +1,1 @@
+sub take { my ($n, $it) = @_; my @r; while ($n-- > 0) { push @r, $it->() } @r } sub imap { my ($f, $it) = @_; sub { $f->($it->()) } } sub nat { my $n = 0; sub { $n++ } } my @sq = take(5, imap(sub { $_[0] ** 2 }, nat())); my $fibs = do { my ($a, $b) = (0, 1); sub { my $r = $a; ($a, $b) = ($b, $a + $b); $r } }; print "@sq|", join(",", take(8, $fibs)), "\n";

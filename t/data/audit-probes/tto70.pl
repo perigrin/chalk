@@ -1,0 +1,1 @@
+sub caesar { my ($s, $k) = @_; join "", map { /[a-z]/ ? chr((ord($_) - 97 + $k) % 26 + 97) : /[A-Z]/ ? chr((ord($_) - 65 + $k) % 26 + 65) : $_ } split //, $s } my $e = caesar("Hello, World!", 3); print $e, " ", caesar($e, 23), "\n";

@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my @b = (4, 5); my @c = (@a, @b); my @d = (@a, (), @b, ((6))); my @e = ((1, 2), (3, (4, 5))); my @f = (@a) x 2; my @g = ([@a], [@b]); my @h = (\@a, \@b); push @a, 9; print scalar(@c), scalar(@d), scalar(@e), scalar(@f), scalar(@g), scalar(@{$g[0]}), scalar(@{$h[0]}), "\n";

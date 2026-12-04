@@ -1,0 +1,1 @@
+package Acc; sub new { my $c = shift; bless { @_ }, $c } for my $f (qw(name age)) { no strict 'refs'; *{"Acc::$f"} = sub { my $s = shift; $s->{$f} = shift if @_; $s->{$f} } } package main; my $o = Acc->new(name => "n", age => 3); $o->age(4); $o->name($o->name . "!"); print $o->name, $o->age, Acc->can("age") ? "c" : "n", "\n";

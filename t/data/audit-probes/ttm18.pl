@@ -1,0 +1,1 @@
+$| = 1; my $s = ""; open(my $fh, ">", \$s) or die; print $fh "line1\n"; printf $fh "%03d\n", 7; print {$fh} "x", "y"; close $fh; print length($s), ":$s\n"; open(my $in, "<", \$s) or die; my @lines = <$in>; close $in; chomp @lines; print scalar(@lines), "|$lines[1]|$lines[-1]\n";

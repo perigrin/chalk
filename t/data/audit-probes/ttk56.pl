@@ -1,0 +1,1 @@
+sub maker { my %state = (n => 0, log => []); my $bump = sub { $state{n}++; push @{$state{log}}, $state{n} }; my $dump = sub { "$state{n}:@{$state{log}}" }; ($bump, $dump) } my ($b, $d) = maker(); $b->() for 1..3; my ($b2, $d2) = maker(); $b2->(); print $d->(), " ", $d2->(), "\n";

@@ -1,0 +1,1 @@
+my $d = {l => [1, 2], h => {k => "v"}}; my %sh = %$d; my $deep = {l => [@{$d->{l}}], h => {%{$d->{h}}}}; push @{$sh{l}}, 3; $deep->{h}{k} = "w"; push @{$deep->{l}}, 9; print "@{$d->{l}} $d->{h}{k} @{$deep->{l}}\n";

@@ -1,0 +1,1 @@
+sub va { my $n = @_; my $first = $_[0]; my @copy = @_; shift; my $after = @_; local $_ = "@copy"; "$n$first$after$_" } sub nest { va(@_, "x") . va() } sub arr { my ($r, @rest) = @_; scalar(@$r) . scalar(@rest) } print va(1, 2, 3), "|", nest("a"), "|", arr([1, 2], 3, 4, 5), "\n";

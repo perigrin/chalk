@@ -1,0 +1,1 @@
+my @a = (1, 2, 3, 4); my $i = 0; my @p; push @p, [$a[$i], $a[$i + 1]], $i += 2 while $i < @a; my %h = @a; my @k = sort { $a <=> $b } keys %h; my @e = @a[grep { !($_ & 1) } 0..$#a]; my @o = @a[grep { $_ & 1 } 0..$#a]; print scalar(@p), "$p[1][0]|@k|@e|@o\n";

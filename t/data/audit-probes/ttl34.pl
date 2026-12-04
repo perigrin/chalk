@@ -1,0 +1,1 @@
+package W; sub new { bless { v => $_[1] }, $_[0] } sub v { $_[0]{v} } sub map { my ($s, $f) = @_; W->new($f->($s->{v})) } sub tap { $_[1]->($_[0]{v}); $_[0] } package main; my @seen; my $r = W->new(2)->map(sub { $_[0] + 1 })->tap(sub { push @seen, $_[0] })->map(sub { $_[0] * 10 })->tap(sub { push @seen, $_[0] }); print $r->v, " @seen\n";

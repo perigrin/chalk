@@ -1,0 +1,1 @@
+my %h = (a => 1, b => 2, c => 3); my %k = %h{qw(a b)}; my @a = (10, 20, 30); my %i = %a[0, 2]; print join(",", map { "$_$k{$_}" } sort keys %k), "|", join(",", map { "$_=$i{$_}" } sort keys %i), "\n";

@@ -1,0 +1,1 @@
+my $s = "x"; my $c1 = () = "a,b,c" =~ /,/g; my ($w1, $w2) = "hello world" =~ /(\w+) (\w+)/; my ($k, $v) = split /=/, "key=val=more", 2; my ($d) = "abc123" =~ /(\d+)/; my $bool = "abc" =~ /b/; my ($none) = "abc" =~ /(z)/; my @all = "a1b2" =~ /(\w)(\d)/g; print "$c1$w1$w2$k$v$d$bool", defined $none ? "d" : "u", scalar(@all), "\n";

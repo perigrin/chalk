@@ -1,0 +1,1 @@
+my $data = "a 1\nb 2\nc 3\n"; open(my $in, "<", \$data) or die; my %h; my $n = 0; while (my $l = <$in>) { chomp $l; my ($k, $v) = split ' ', $l; $h{$k} = $v; $n = $. } close $in; print join(",", map { "$_$h{$_}" } sort keys %h), " $n\n";

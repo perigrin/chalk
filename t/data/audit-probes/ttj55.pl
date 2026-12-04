@@ -1,0 +1,1 @@
+my %h; push @{$h{length $_}}, $_ for qw(a bb cc d eee); my $s = join ";", map { "$_:@{$h{$_}}" } sort keys %h; my @big = map { @$_ } grep { @$_ > 1 } values %h; print "$s|", join("", sort @big), "\n";

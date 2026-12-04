@@ -1,0 +1,1 @@
+my %h = (a => 1); my $r = \%h; my @a = (1); my $ar = \@a; $r->{b} = 2; $$r{c} = 3; ${$r}{d} = 4; $ar->[1] = 2; $$ar[2] = 3; ${$ar}[3] = 4; my @k = sort keys %$r; my $n = @$ar; my $l = $#{$ar}; my $m = $#$ar; my @sl = @{$ar}[0, 1]; my @hs = @{$r}{qw(a b)}; my @ps = $ar->@[2, 3]; my @ph = $r->@{qw(c d)}; print "@k|$n$l$m|@sl|@hs|@ps|@ph\n";

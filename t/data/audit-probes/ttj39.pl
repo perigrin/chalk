@@ -1,0 +1,1 @@
+my %g = (a => [qw(b c)], b => [qw(d)], c => [qw(d)], d => []); my %seen; my @order; my @q = ("a"); while (@q) { my $n = shift @q; next if $seen{$n}++; push @order, $n; push @q, @{$g{$n}} } my @dfs; my %v; sub dfs { my $n = shift; return if $v{$n}++; push @dfs, $n; dfs($_) for @{$g{$n}} } dfs("a"); print "@order|@dfs\n";

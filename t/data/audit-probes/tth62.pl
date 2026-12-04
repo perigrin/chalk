@@ -1,0 +1,1 @@
+my $text = "one\ntwo\nthree\n"; my @lines = split /\n/, $text; my $n = @lines; my $long = (sort { length $b <=> length $a } @lines)[0]; my $nl = ($text =~ tr/\n//); my @num = map { ($_ + 1) . ": $lines[$_]" } 0..$#lines; print "$n $long $nl $num[2]\n";

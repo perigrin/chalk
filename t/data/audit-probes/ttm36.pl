@@ -1,0 +1,1 @@
+our ($x, @y, %z) = (1); @y = (1, 2); %z = (k => "v"); { local ($x, @y) = (9, 8, 7); local $z{k} = "tmp"; local $z{new} = 1; print "$x@y$z{k}", scalar(keys %z), "|"; } print "$x@y$z{k}", scalar(keys %z), "\n";

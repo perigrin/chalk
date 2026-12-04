@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my ($x, $y, $z, $w) = @a; my ($p, @q) = @a; my (@m, $n) = @a; my ($h, undef, $t) = @a; ($x, $y) = ($y, $x); my ($only) = (7, 8, 9); my $cnt = (my ($o1, $o2) = (7, 8, 9)); print "$x$y$z", defined $w ? "d" : "u", "$p@q", scalar(@m), defined $n ? "d" : "u", "$h$t$only$cnt\n";

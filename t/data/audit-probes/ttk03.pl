@@ -1,0 +1,1 @@
+sub mm { my @s = sort { $a <=> $b } @_; return wantarray ? @s[0, -1] : "$s[0]-$s[-1]" } my ($lo, $hi) = mm(3, 1, 2); my $r = mm(3, 1, 2); my @all = (mm(5, 4), "x"); my $str = "r: " . mm(9, 8); print "$lo$hi $r @all $str\n";

@@ -1,0 +1,1 @@
+my $s = "hello"; my $r = \$s; my $c = $r; $$c .= " world"; my @a = (\$s, \$s); ${$a[0]} .= "!"; my %h = (ref => \$s); ${$h{ref}} = uc ${$h{ref}}; my $l = length $$r; my $rr = \\$s; my $same = $r == $a[1] && $r == $h{ref} && $$rr == $r ? "same" : "diff"; print "$s $l $same\n";

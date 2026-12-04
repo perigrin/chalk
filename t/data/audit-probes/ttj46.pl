@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my @b = map { $_ } @a; $_++ for @b; my @c = @a; $c[0] = 9; my ($d, @e) = (@a, 4); my @f = (@a)[0, 1]; $f[0] = 8; local $_ = 5; my @g = map { $_ * 2 } @a; print "@a|@b|@c|$d@e|@f|$_\n";

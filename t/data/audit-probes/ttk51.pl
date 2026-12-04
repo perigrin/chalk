@@ -1,0 +1,1 @@
+use v5.36; sub sig($a, $b = 10, @rest) { "$a $b @rest" } sub opt($x, $y = $x * 2, $z = $x + $y) { "$x$y$z" } sub named(%o) { join ",", map { "$_=$o{$_}" } sort keys %o } sub slurp($first, @) { $first } sub none() { "none" } say join "|", sig(1), sig(1, 2), sig(1, 2, 3, 4), opt(1), opt(1, 5), opt(1, 5, 9), named(b => 2, a => 1), slurp(7, 8, 9), none();

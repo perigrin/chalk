@@ -1,0 +1,1 @@
+my @subs = map { my $n = $_; sub { $n * $_[0] } } 1..3; my %ops = map { my $k = $_; ($k => sub { "$k:@_" }) } qw(x y); my @res = map { $_->(10) } @subs; my $f = $subs[1]; my @twice = map { $f->($_) } 1..3; print "@res|@twice|", $ops{y}->(1, 2), "\n";

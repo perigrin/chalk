@@ -1,0 +1,1 @@
+my %h = (a => 1, b => 2, c => 3); my $s = ""; for my $k (sort keys %h) { $s .= "$k$h{$k}" } while (my ($k, $v) = each %h) { $h{$k} = $v * 2 } $s .= join "", map { $h{$_} } sort keys %h; my $t = 0; $t += $_ for values %h; print "$s$t\n";

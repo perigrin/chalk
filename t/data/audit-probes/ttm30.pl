@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my $last = $a[-1]; my $oob = $a[10] // "oob"; my $neg = $a[-10] // "neg"; my %h = (a => 1); my $miss = $h{zz} // "miss"; my $cnt = @a; my $after = scalar(@a); my $hk = keys %h; my $e = exists $h{zz} ? "viv" : "clean"; print "$last$oob$neg$miss$cnt$after$hk$e\n";

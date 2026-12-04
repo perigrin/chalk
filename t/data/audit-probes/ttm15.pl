@@ -1,0 +1,1 @@
+print STDOUT "out\n"; print STDERR "err\n"; printf STDOUT "%s\n", "fmt"; print {*STDOUT} "glob\n"; my $fh = \*STDOUT; print $fh "ref\n"; print {$fh} "blk\n"; printf $fh "%d\n", 7; $fh->print("meth\n") if 0;

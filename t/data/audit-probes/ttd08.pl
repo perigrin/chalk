@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { my $count = 0; field $id; ADJUST { $id = ++$count } method id { $id } method total { $count } } my @o = map { P->new } 1..2; say $o[0]->id, $o[1]->id, $o[0]->total;

@@ -1,0 +1,1 @@
+sub fact { my $n = shift; $n <= 1 ? 1 : $n * fact($n - 1) } sub fib { my $n = shift; $n < 2 ? $n : fib($n - 1) + fib($n - 2) } sub gcd { my ($a, $b) = @_; $b ? gcd($b, $a % $b) : $a } sub pw { my ($b, $e) = @_; $e == 0 ? 1 : $e % 2 ? $b * pw($b, $e - 1) : pw($b * $b, $e / 2) } print fact(10), " ", fib(15), " ", gcd(48, 36), " ", pw(2, 20), "\n";

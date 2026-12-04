@@ -1,0 +1,1 @@
+my @a = (1, undef, 3); my $e = exists $a[1] ? "y" : "n"; my $f = exists $a[5] ? "y" : "n"; my $g = defined $a[1] ? "y" : "n"; delete $a[2]; my $h = exists $a[2] ? "y" : "n"; print "$e$f$g$h", scalar(@a), "\n";

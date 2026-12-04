@@ -1,0 +1,1 @@
+sub l3 { (4, 5, 6) } sub ar { my @a = (4, 5, 6); @a } sub sl { my @a = (4, 5, 6); @a[0, 1] } sub hs { my %h = (a => 1); %h } my $a = l3(); my $b = ar(); my $c = sl(); my ($d) = l3(); my $e = () = l3(); my $f = (l3())[1]; my @g = (l3(), ar()); print "$a$b$c$d$e$f", scalar(@g), "\n";

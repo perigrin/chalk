@@ -1,0 +1,1 @@
+my $t = "x"; $t .= $_ x 2 for qw(a b); $t = uc $t; $t =~ s/A+/-/; $t = lc($t) . length($t); $t = join "", reverse split //, $t; $t = substr($t, 1) . substr($t, 0, 1); $t = sprintf "%s:%d", $t, ($t =~ tr/b//); print "$t\n";

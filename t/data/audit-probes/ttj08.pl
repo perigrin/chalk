@@ -1,0 +1,1 @@
+my %h = (a => 1, b => 2); my $d = delete $h{a}; my $n = delete $h{zz}; my $e = exists $h{a} ? "y" : "n"; my $f = exists $h{b} ? "y" : "n"; $h{u} = undef; my $g = exists $h{u} ? "y" : "n"; my $i = defined $h{u} ? "y" : "n"; print "$d", defined $n ? "d" : "u", "$e$f$g$i", scalar(keys %h), "\n";

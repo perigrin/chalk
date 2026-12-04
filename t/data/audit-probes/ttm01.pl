@@ -1,0 +1,1 @@
+my $r = eval { die "boom\n"; 1 }; my $e1 = $@; my $s = eval { 42 }; my $e2 = $@; my @l = eval { (1, 2, 3) }; my $n = eval { die { code => 7 } } // "u"; my $c = $@->{code}; eval { eval { die "in\n" }; die "out:$@" }; print defined $r ? "d" : "u", $e1, $s, length($e2), scalar(@l), $n, $c, $@;

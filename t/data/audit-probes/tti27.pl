@@ -1,0 +1,1 @@
+my $x; my $r = defined $x ? "d" : "u"; $x = 0; $r .= defined $x ? "d" : "u"; $r .= $x ? "t" : "f"; $x = "0.0"; $r .= $x ? "t" : "f"; $r .= $x == 0 ? "z" : "n"; undef $x; $r .= defined $x ? "d" : "u"; print "$r\n";

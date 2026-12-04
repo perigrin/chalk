@@ -1,0 +1,1 @@
+package main; sub Foo::bar { "bar:" . (ref($_[0]) || $_[0]) } my $o = bless {}, "Foo"; print Foo->bar, $o->bar, Foo::bar("x"), "Foo"->can("bar")->("y"), Foo->can("bar") == \&Foo::bar ? "same" : "diff", "\n";

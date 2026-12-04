@@ -1,0 +1,1 @@
+my %h = (b => 2, a => 3, c => 1); my @bk = sort keys %h; my @bv = sort { $h{$a} <=> $h{$b} } keys %h; my @vs = sort { $a <=> $b } values %h; my @p = map { "$_=$h{$_}" } sort { $h{$b} <=> $h{$a} } keys %h; print "@bk|@bv|@vs|@p\n";

@@ -1,0 +1,1 @@
+my %h = (a => [1, 2], b => {c => [3, 4]}); my ($f) = @{$h{a}}; my $l = $h{b}{c}[-1]; my $n = @{$h{b}{c}}; my @ks = keys %{$h{b}}; my $e1 = exists $h{b}{c} ? 1 : 0; my $e2 = exists $h{b}{d} ? 1 : 0; my $e3 = exists $h{z} ? 1 : 0; print "$f$l$n@ks$e1$e2$e3", scalar(keys %h), "\n";

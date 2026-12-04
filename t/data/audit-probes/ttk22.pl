@@ -1,0 +1,1 @@
+sub early { my $x = shift; return "neg" if $x < 0; return "zero" unless $x; for my $i (1..3) { return "small$i" if $x == $i } if ($x > 100) { return "big" } "mid" } print join(",", map { early($_) } -1, 0, 2, 50, 500), "\n";

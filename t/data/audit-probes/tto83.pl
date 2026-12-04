@@ -1,0 +1,1 @@
+my $n = 600851475143; my @f; my $d = 2; while ($n > 1) { while ($n % $d == 0) { push @f, $d; $n /= $d } $d++; if ($d * $d > $n && $n > 1) { push @f, $n; last } } my $t = 0; my ($a, $b) = (1, 2); while ($a < 4_000_000) { $t += $a unless $a % 2; ($a, $b) = ($b, $a + $b) } my $s3 = 0; $s3 += $_ for grep { $_ % 3 == 0 || $_ % 5 == 0 } 1..999; print "@f $t $s3\n";

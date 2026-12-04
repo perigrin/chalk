@@ -1,0 +1,1 @@
+my $s = "abc"; print $s lt "abd" ? 1 : 0, $s gt "ab" ? 1 : 0, $s le "abc" ? 1 : 0, $s ge "b" ? 1 : 0, $s ne "ABC" ? 1 : 0, "a" lt "aa" ? 1 : 0, "" lt "a" ? 1 : 0, "Z" lt "a" ? 1 : 0, "10" lt "9" ? 1 : 0, 10 < 9 ? 1 : 0, "\n";

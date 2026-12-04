@@ -1,0 +1,1 @@
+my @nested = (1, [2, [3, [4, 5]], 6], 7); sub flat { map { ref $_ ? flat(@$_) : $_ } @_ } my @f = flat(@nested); sub depth { my $m = 0; for (@_) { next unless ref; my $d = depth(@$_); $m = $d if $d > $m } 1 + $m } print "@f ", depth(@nested), "\n";

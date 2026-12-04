@@ -1,0 +1,1 @@
+my $x = 1; my $s = ""; { my $x = 2; $s .= $x; { my $x = 3; $s .= $x } $s .= $x } $s .= $x; my $y = "o"; my $f = sub { my $y = "i"; $y }; $s .= $f->() . $y; my $z = 1; my $z2 = do { my $z = $z + 1; $z * 2 }; $s .= "$z$z2"; for my $x (7) { $s .= $x } $s .= $x; print "$s\n";

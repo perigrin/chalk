@@ -1,0 +1,1 @@
+my $out = ""; { open(my $fh, ">>", \$out) or die; print $fh "a"; close $fh; open($fh, ">>", \$out) or die; print $fh "b"; close $fh; } my $old = select(STDOUT); print "$out\n"; open(my $o, ">", \my $buf); my $prev = select($o); print "hidden"; select($prev); close $o; print "$buf!\n";

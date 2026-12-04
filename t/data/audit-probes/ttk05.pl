@@ -1,0 +1,1 @@
+sub ack { my ($m, $n) = @_; return $n + 1 if $m == 0; return ack($m - 1, 1) if $n == 0; ack($m - 1, ack($m, $n - 1)) } sub even { my $n = shift; $n == 0 ? 1 : odd($n - 1) } sub odd { my $n = shift; $n == 0 ? 0 : even($n - 1) } print ack(2, 3), even(10), odd(7), even(7), "\n";

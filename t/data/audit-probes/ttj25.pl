@@ -1,0 +1,1 @@
+my %h = (a => 1, b => 2); $_++ for values %h; my @ks = map { uc } keys %h; $h{$_} *= 10 for keys %h; my %c = %h; $c{a} = 0; print join(",", map { "$_$h{$_}" } sort keys %h), "|", join("", sort @ks), "|$c{a}\n";

@@ -1,0 +1,1 @@
+my @a = (1..10); my @e = grep { !($_ % 2) } @a; my @sq = map { $_ ** 2 } @e; my $n = grep { $_ > 5 } @a; my @p = map { ($_, $_ * 10) } 1..2; my @f = map { $_ > 8 ? ($_) : () } @a; my %h = map { $_ => 1 } @e; my @n = map { { n => $_ } } 1..2; my @t = map { [$_, $_ + 1] } 1..2; print "@e|@sq|$n|@p|@f|", scalar(keys %h), "$n[1]{n}$t[1][1]\n";

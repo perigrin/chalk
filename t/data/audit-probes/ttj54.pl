@@ -1,0 +1,1 @@
+my %h; $h{$_ % 3}{$_} = 1 for 1..7; my @g = map { join "", sort keys %{$h{$_}} } sort keys %h; my %cnt = map { $_ => scalar keys %{$h{$_}} } keys %h; print "@g|", join("", map { $cnt{$_} } sort keys %cnt), "\n";

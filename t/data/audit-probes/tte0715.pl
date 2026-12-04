@@ -1,0 +1,1 @@
+my $x = "ab"; sub c { $x = "CD"; "c" } my @l = [lc($x), c()]->@*; print join(",", map { $_ // "u" } @l), "\n";

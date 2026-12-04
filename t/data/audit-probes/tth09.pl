@@ -1,0 +1,1 @@
+my $s = "a\nb\nc"; my @m = $s =~ /^(\w)$/mg; my @n = $s =~ /^(\w)$/g; my ($o) = $s =~ /a(.)b/s; my $p = $s =~ /a.b/ ? "y" : "n"; my @q = $s =~ /\A(\w)|(\w)\z/g; print "@m|", scalar(@n), "|", length($o), "$p|", scalar(@q), "\n";

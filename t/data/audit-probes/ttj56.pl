@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my @b = @a; @a = (); my @c = (1, 2); undef @c; my @d = (1, 2); @d = (@d, 3); my @e = (1, 2); @e = @e[1, 0]; my @f = (1, 2); @f = map { $_ * 2 } @f; my @g = (1, 2, 3); @g = grep { $_ != 2 } @g; print scalar(@a), "@b|", scalar(@c), "|@d|@e|@f|@g\n";

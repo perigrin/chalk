@@ -1,0 +1,1 @@
+sub ser { my $d = shift; my $r = ref $d; $r eq "HASH" ? "{" . join(",", map { "$_:" . ser($d->{$_}) } sort keys %$d) . "}" : $r eq "ARRAY" ? "[" . join(",", map { ser($_) } @$d) . "]" : defined $d ? ($d =~ /^-?\d+$/ ? $d : "\"$d\"") : "null" } print ser({a => [1, 2, {b => undef}], c => "x", d => {e => [], f => {}}}), "\n";

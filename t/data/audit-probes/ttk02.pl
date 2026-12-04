@@ -1,0 +1,1 @@
+sub ctx { wantarray ? "list" : defined(wantarray) ? "scalar" : "void" } my @a = ctx(); my $s = ctx(); my ($l) = ctx(); my $h = {k => ctx()}; my $t = "" . ctx(); my @m = (ctx(), scalar(ctx())); my $i = ctx() ? ctx() : 0; print "@a $s $l $h->{k} $t @m $i\n";

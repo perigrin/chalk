@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my @b = (4, 5, 6); my @z = map { [$a[$_], $b[$_]] } 0..$#a; my %h; @h{@a} = @b; my @p = map { $_->[0] * $_->[1] } @z; my $dot = 0; $dot += $_ for @p; print join(",", map { "@$_" } @z), "|", join("", map { $h{$_} } @a), "|$dot\n";

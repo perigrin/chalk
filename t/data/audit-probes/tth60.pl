@@ -1,0 +1,1 @@
+my $s = "0123456789"; print substr($s, 3, 4), substr($s, -4, 2), " ", join("", (split //, $s)[2..4]), " ", unpack("x2 A3", $s), " ", $s =~ /^.{3}(.{2})/ ? $1 : "", " ", join("", map { substr($s, $_, 1) } grep { $_ % 3 == 0 } 0..9), "\n";

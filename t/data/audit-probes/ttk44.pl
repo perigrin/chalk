@@ -1,0 +1,1 @@
+my @order; sub o { push @order, $_[0]; $_[0] } my $r = o(1) + o(2) * o(3); my @l = (o(4), o(5)); my %h = (o(6) => o(7)); my $s = o(8) . o(9); my $t = o(10) ? o(11) : o(12); o(13) for o(14); print "@order\n";

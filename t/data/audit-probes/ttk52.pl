@@ -1,0 +1,1 @@
+use v5.36; sub chk($x) { $x } my @r; push @r, eval { chk(); 1 } ? "ok" : "few"; push @r, eval { chk(1, 2); 1 } ? "ok" : "many"; push @r, eval { chk(1); 1 } ? "ok" : "bad"; sub odd(%h) { 1 } push @r, eval { odd(1); 1 } ? "ok" : "odd"; say "@r";

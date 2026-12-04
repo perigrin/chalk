@@ -1,0 +1,1 @@
+sub on { my ($h, $cb) = @_; push @$h, $cb } sub off { my ($h, $cb) = @_; @$h = grep { $_ != $cb } @$h } sub f1 { 1 } sub f2 { 2 } my @h; on(\@h, \&f1); on(\@h, \&f2); off(\@h, \&f1); print scalar(@h), $h[0]->(), "\n";

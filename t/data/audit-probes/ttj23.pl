@@ -1,0 +1,1 @@
+my %h = (a => 1, b => 2); my %inv = reverse %h; my %m = (%h, c => 3, a => 9); my @k = sort keys %m; my $n = keys %m; my $c = %h ? "t" : "f"; my %e; my $d = %e ? "t" : "f"; print join("", map { "$_$inv{$_}" } sort keys %inv), "|@k|$n$m{a}$c$d\n";

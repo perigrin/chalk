@@ -1,0 +1,1 @@
+sub subsets { my @s = @_; return ([]) unless @s; my $f = shift @s; my @r = subsets(@s); (@r, map { [$f, @$_] } @r) } my @ss = subsets(1, 2, 3); print scalar(@ss), " ", join("|", map { join "", @$_ } @ss), "\n";

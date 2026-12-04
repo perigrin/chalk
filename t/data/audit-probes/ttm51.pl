@@ -1,0 +1,1 @@
+my $csv = "n,q,p\napple,3,1.5\npear,2,2.25\n"; my ($hd, @rows) = split /\n/, $csv; my @cols = split /,/, $hd; my @recs = map { my %r; @r{@cols} = split /,/; \%r } @rows; my $tot = 0; $tot += $_->{q} * $_->{p} for @recs; my ($best) = sort { $b->{p} <=> $a->{p} } @recs; printf "%d %.2f %s %s\n", scalar(@recs), $tot, $best->{n}, join("", map { substr($_->{n}, 0, 1) } @recs);

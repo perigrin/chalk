@@ -1,0 +1,1 @@
+my ($a, $b, @rest) = (1, 2, 3, 4); my ($x, $y) = (10, 20); ($x, $y) = ($y, $x); my ($p, $q, $r) = (1, 2); my @arr = (my $m = 5, my $n = 6); my ($first, undef, $third) = (7, 8, 9); my $count = () = (1, 2, 3, 4); my ($h1, $h2) = my @two = (3, 4); print "$a$b@rest|$x$y|", defined $r ? "d" : "u", "|@arr$m$n|$first$third|$count|$h1$h2\n";

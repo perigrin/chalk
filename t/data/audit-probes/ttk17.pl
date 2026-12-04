@@ -1,0 +1,1 @@
+sub mod { $_[0] = "m"; $_[1]++ } my ($a, $b) = ("a", 1); mod($a, $b); my @arr = (1, 2); mod(@arr); my %h = (k => 5); mod($h{k}, $h{n}); sub sw { @_[0, 1] = @_[1, 0] } my ($p, $q) = (1, 2); sw($p, $q); print "$a$b@arr$h{k}$h{n}$p$q\n";

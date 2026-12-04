@@ -1,0 +1,1 @@
+no strict 'refs'; sub hello { "hi $_[0]" } my $name = "hello"; my $r = &$name("a"); my $s = &{"hello"}("b"); my $t = "main"->can($name)->("c"); my $u = *{"main::hello"}{CODE}->("d"); *{"main::alias"} = \&hello; my $v = alias("e"); print "$r|$s|$t|$u|$v\n";

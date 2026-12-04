@@ -1,0 +1,1 @@
+my $cr = \&CORE::length if 0; my $sr = \"str"; my $nr = \42; my $rr = \$sr; my $ar = [1, 2]; my $cr2 = sub { "c@_" }; my $hr = {k => "v"}; print $$sr, $$nr, $$$rr, "@$ar", $cr2->(1), &$cr2(2), &{$cr2}(3), $$hr{k}, ${$hr}{k}, $hr->{k}, "\n";

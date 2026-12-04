@@ -1,0 +1,1 @@
+my $r = print ""; my $p = printf ""; print "[$r$p]\n"; $_ = "topic\n"; print; print for "a\n", "b\n"; my @l = ("x", "y"); print @l, "\n"; print "@l\n"; { local $, = "-"; local $\ = "!\n"; print @l; print "one"; }

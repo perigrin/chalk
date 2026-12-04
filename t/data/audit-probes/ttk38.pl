@@ -1,0 +1,1 @@
+sub hret { my %h = (a => 1, b => 2); return %h } sub href { return {a => 1, b => 2} } my %h = hret(); my $n = keys %{href()}; my @k = sort keys %{{hret()}}; my ($v) = @{href()}{qw(b)}; my $c = () = hret(); print join("", map { "$_$h{$_}" } sort keys %h), "$n@k$v$c\n";

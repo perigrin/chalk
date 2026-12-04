@@ -1,0 +1,1 @@
+my $data = "x\ny\n\nz"; open(my $in, "<", \$data) or die; my $first = <$in>; my @rest = <$in>; my $eof = eof($in) ? "eof" : "more"; close $in; { local $/ = ""; open(my $p, "<", \$data); my @paras = <$p>; print scalar(@paras); } { local $/; open(my $w, "<", \$data); my $all = <$w>; print length $all; } print scalar(@rest), $eof, length($first), "\n";

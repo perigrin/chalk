@@ -1,0 +1,1 @@
+my %hoh = (a => {x => 1}, b => {x => 2, y => 3}); $hoh{c}{x} = 4; $hoh{a}{y} //= 0; my @k = sort { $hoh{$b}{x} <=> $hoh{$a}{x} } keys %hoh; my $n = 0; for my $o (keys %hoh) { $n += $hoh{$o}{$_} for keys %{$hoh{$o}} } print "@k $n\n";

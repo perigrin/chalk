@@ -1,0 +1,1 @@
+my %hoa = (x => [1, 2], y => [3]); push @{$hoa{x}}, 9; push @{$hoa{z}}, 7; unshift $hoa{y}->@*, 0; my $n = 0; $n += @$_ for values %hoa; print join(";", map { "$_=@{$hoa{$_}}" } sort keys %hoa), " $n\n";

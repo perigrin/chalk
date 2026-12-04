@@ -1,0 +1,1 @@
+my @toks = "let x = 3 + 4 * (2 - 1) ;" =~ /\s*(\d+|\w+|[-+*\/=();])/g; my %kind = map { $_ => /^\d+$/ ? "num" : /^\w+$/ ? ($_ eq "let" ? "kw" : "id") : "op" } @toks; my %cnt; $cnt{$kind{$_}}++ for @toks; print scalar(@toks), " ", join(",", map { "$_$cnt{$_}" } sort keys %cnt), "\n";

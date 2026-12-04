@@ -1,0 +1,1 @@
+my $tpl = "Hi {name}, you are {age} and {name} is {missing}!"; my %v = (name => "Al", age => 30); (my $o = $tpl) =~ s/\{(\w+)\}/exists $v{$1} ? $v{$1} : "?"/ge; my $n = () = $tpl =~ /\{\w+\}/g; my %used; $used{$1}++ while $tpl =~ /\{(\w+)\}/g; print "$o $n ", join("", map { "$_$used{$_}" } sort keys %used), "\n";

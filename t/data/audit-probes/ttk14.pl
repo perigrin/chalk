@@ -1,0 +1,1 @@
+sub adder { my $x = shift; sub { my $y = shift; sub { $x + $y + shift } } } sub compose { my @f = reverse @_; sub { my @a = @_; @a = $_->(@a) for @f; wantarray ? @a : $a[0] } } my $inc = sub { $_[0] + 1 }; my $dbl = sub { $_[0] * 2 }; print adder(1)->(2)->(3), compose($dbl, $inc)->(5), compose($inc, $dbl)->(5), "\n";

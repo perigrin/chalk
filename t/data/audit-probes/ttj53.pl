@@ -1,0 +1,1 @@
+my %h = (one => 1, two => 2, three => 3); my @k = sort { $h{$a} <=> $h{$b} } keys %h; my @long = grep { length > 3 } sort keys %h; my %len = map { $_ => length } keys %h; my $tot = 0; $tot += $len{$_} for keys %len; my ($mk) = sort { $len{$b} <=> $len{$a} || $a cmp $b } keys %len; print "@k|@long|$tot$mk\n";

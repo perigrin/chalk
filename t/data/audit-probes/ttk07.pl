@@ -1,0 +1,1 @@
+sub perm { my ($done, @rest) = @_; return [@$done] unless @rest; map { my @r = @rest; my ($x) = splice(@r, $_, 1); perm([@$done, $x], @r) } 0..$#rest } my @p = perm([], 1, 2, 3); print scalar(@p), " ", join(",", map { join "", @$_ } @p), "\n";

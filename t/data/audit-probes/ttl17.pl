@@ -1,0 +1,1 @@
+package Temp; sub new { my ($c, %a) = @_; bless { c => $a{c} // ($a{f} - 32) * 5 / 9 }, $c } sub c { $_[0]{c} } sub f { $_[0]{c} * 9 / 5 + 32 } sub cmp { $_[0]->c <=> $_[1]->c } sub hotter { $_[0]->cmp($_[1]) > 0 } package main; my $a = Temp->new(c => 100); my $b = Temp->new(f => 32); print $a->f, " ", $b->c, " ", $a->hotter($b) ? "y" : "n", $b->hotter($a) ? "y" : "n", "\n";

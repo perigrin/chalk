@@ -1,0 +1,1 @@
+my $s = "abc"; my $t = lc("ÀB") if 0; print ucfirst(lc("hELLO")), lcfirst("ABC"), uc("a1b"), lc("A-B"), ucfirst(""), "|", uc(undef // ""), "|", length("abc"), length(""), length(12345), length(1.50), "\n";

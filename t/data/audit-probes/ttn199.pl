@@ -1,0 +1,1 @@
+my @a = (1, 2); my %h = (k => 1); print \@a == \@a ? "same" : "diff", \$a[0] == \$a[0] ? "same" : "diff", \$a[0] == \$a[1] ? "same" : "diff", \%h == \%h ? "same" : "diff", \$h{k} == \$h{k} ? "same" : "diff", "\n";

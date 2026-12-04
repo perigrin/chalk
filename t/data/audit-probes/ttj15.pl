@@ -1,0 +1,1 @@
+my @aoa = ([1, 2, 3], [4, 5], [6]); my $n = 0; $n += @$_ for @aoa; my @flat = map { @$_ } @aoa; my @lens = map { scalar @$_ } @aoa; my @col = map { $_->[0] } @aoa; my $last = $aoa[-1][-1]; my @row = @{$aoa[0]}[1, 2]; print "$n|@flat|@lens|@col|$last|@row|$#{$aoa[0]}\n";

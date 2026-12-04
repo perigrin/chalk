@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my $s = sprintf "%s %s %s|%d items|%s", @a, scalar(@a), "@a[0,1]"; my $t = sprintf("%-3s|%3s|", "a", "b") . sprintf("%s" x 3, @a); my $u = sprintf "%2\$s %1\$s", "world", "hello"; my $v = sprintf "%%|%5s|%-5s|%05.1f", "r", "l", 2.55; print "$s\n$t\n$u\n$v\n";

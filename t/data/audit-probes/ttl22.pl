@@ -1,0 +1,1 @@
+package Reg { my %r; sub register { my ($c, $n, $f) = @_; $r{$n} = $f; $c } sub run { my ($c, $n, @a) = @_; $r{$n} ? $r{$n}->(@a) : "?" } sub names { sort keys %r } } package main; Reg->register(dbl => sub { $_[0] * 2 })->register(cat => sub { join "", @_ }); print Reg->run("dbl", 4), Reg->run("cat", "a", "b"), Reg->run("nope"), join(",", Reg->names), "\n";

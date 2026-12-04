@@ -1,0 +1,1 @@
+package Im; sub new { my ($c, %a) = @_; bless { %a }, $c } sub with { my ($s, %c) = @_; ref($s)->new(%$s, %c) } sub get { $_[0]{$_[1]} } package main; my $a = Im->new(x => 1, y => 2); my $b = $a->with(y => 3); my $c = $b->with(x => 9, z => 0); print $a->get("y"), $b->get("y"), $b->get("x"), $c->get("x"), $c->get("z"), join("", sort keys %$c), "\n";

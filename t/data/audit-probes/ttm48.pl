@@ -1,0 +1,1 @@
+my $str = "a,b;c,d"; my @rows = map { [split /,/] } split /;/, $str; my $back = join ";", map { join ",", @$_ } @rows; my @t = map { my $i = $_; [map { $_->[$i] } @rows] } 0..1; my $tb = join ";", map { join ",", @$_ } @t; my %h = map { $_->[0] => $_->[1] } @rows; print "$back|$tb|", join("", map { "$_$h{$_}" } sort keys %h), "|", scalar(@rows), "\n";

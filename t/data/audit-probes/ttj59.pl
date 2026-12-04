@@ -1,0 +1,1 @@
+use v5.36; my @a = qw(a b c d); my $s = ""; for my ($x, $y) (@a) { $s .= "$x$y," } my %h = (k => "v"); for my ($k, $v) (%h) { $s .= "$k=$v" } use builtin qw(indexed); no warnings; for my ($i, $e) (indexed @a) { $s .= "$i$e" } say $s;

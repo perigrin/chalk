@@ -1,0 +1,1 @@
+sub apply(&@) { my ($f, @l) = @_; map { $f->($_) } @l } sub first_(&@) { my $f = shift; for (@_) { return $_ if $f->() } undef } sub reduce_(&@) { my $f = shift; my $acc = shift; $acc = $f->($acc, $_) for @_; $acc } my @r = apply { $_[0] * 2 } 1, 2, 3; my $x = first_ { $_ > 1 } 1, 2, 3; my $s = reduce_ { $_[0] + $_[1] } 1..10; print "@r $x $s\n";

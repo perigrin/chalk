@@ -1,0 +1,1 @@
+my $s = join ",", map { sprintf "%02d", $_ } 1..3; my $t = join "", map { chr(ord("a") + $_) } 0..5; my $u = join "+", ("x") x 3; my $v = join "", reverse 1..5; my $w = join ", ", map { "'$_'" } qw(a b); my $x = join "\n", 1..2; print "$s $t $u $v $w ", length($x), "\n";

@@ -1,0 +1,1 @@
+sub swap2 { my ($a, $b) = @_; ($b, $a) } sub minmax { my @s = sort { $a <=> $b } @_; ($s[0], $s[-1]) } sub divmod { (int($_[0] / $_[1]), $_[0] % $_[1]) } my ($x, $y) = swap2(1, 2); my ($mn, $mx) = minmax(3, 1, 2); my ($q, $r) = divmod(17, 5); my $cnt = () = divmod(1, 1); my ($only) = divmod(9, 2); my $last = divmod(9, 2); print "$x$y$mn$mx$q$r$cnt$only$last\n";

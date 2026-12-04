@@ -1,0 +1,1 @@
+sub f1 { "f1" } sub f2 { "f2@_" } my $r = \&f1; my $n = "f2"; my %t = (a => \&f1, b => \&f2); my @l = (\&f1, \&f2, sub { "anon" }); print $r->(), &$r, &{$r}(), &{\&f2}(1), $t{b}->(2), $l[2]->(), join("", map { $_->() } @l), defined &f1 ? "d" : "u", defined &nope ? "d" : "u", exists &f2 ? "e" : "n", main->can("f1") ? "c" : "n", "\n";

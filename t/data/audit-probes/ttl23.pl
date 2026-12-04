@@ -1,0 +1,1 @@
+package Obj; sub new { my $c = shift; my $s = bless { id => ++$Obj::count }, $c; push @Obj::all, $s; $s } sub id { $_[0]{id} } package main; Obj->new for 1..3; my @ids = map { $_->id } @Obj::all; our @all2 = @Obj::all; print "@ids $Obj::count ", scalar(@Obj::all), scalar(@all2), "\n";

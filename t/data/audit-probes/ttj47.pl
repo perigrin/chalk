@@ -1,0 +1,1 @@
+my @a = (5, 3, 9); my ($mi, $ma) = (0, 0); for my $i (1..$#a) { $mi = $i if $a[$i] < $a[$mi]; $ma = $i if $a[$i] > $a[$ma] } my @idx = sort { $a[$a] <=> $a[$b] } 0..$#a; my %pos = map { $a[$_] => $_ } 0..$#a; print "$mi$ma|@idx|$pos{9}\n";

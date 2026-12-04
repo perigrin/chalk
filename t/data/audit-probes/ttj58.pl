@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my $s = 0; $s += $a[$_] * $_ for 0..$#a; my $i = 0; my $t = 0; $t += $_ * $i++ for @a; my ($k, $u) = (0, 0); for my $v (@a) { $u += $v * $k } continue { $k++ } my $w = 0; $w += $a[$_] * $_ for keys @a; my $x = 0; while (my ($ix, $v) = each @a) { $x += $ix * $v } print "$s$t$u$w$x\n";

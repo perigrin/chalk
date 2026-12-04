@@ -1,0 +1,1 @@
+my @a = (1, 2); my $r1 = \@a; my $r2 = \@a; my $r3 = [@a]; my %h; my $r4 = \%h; print $r1 == $r2 ? "same" : "diff", $r1 == $r3 ? "same" : "diff", ref($r1), ref($r4), ref(\$r1), ref(\1), ref(sub { }), ref(\\1), ref(qr/x/), ref(1), "|\n";

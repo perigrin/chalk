@@ -1,0 +1,1 @@
+sub validate { my %a = @_; my @e; push @e, "name" unless defined $a{name} && length $a{name}; push @e, "age" unless ($a{age} // "") =~ /^\d+$/ && $a{age} < 150; return @e ? "bad:@e" : "ok" } print validate(name => "x", age => 5), " ", validate(age => "old"), " ", validate(name => "", age => 200), "\n";

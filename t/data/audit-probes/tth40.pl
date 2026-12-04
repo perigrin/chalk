@@ -1,0 +1,1 @@
+my $s = "abcdef"; substr($s, 0, 1) = "X"; substr($s, -1) = "YZ"; substr($s, 2, 2, "--"); my $r = substr($s, 1, 1, ""); my $t = "abc"; substr($t, 1, 1) =~ s/b/BBB/; my $u = "abc"; my $l = \substr($u, 0, 1); print "$s $r $t\n";

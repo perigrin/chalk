@@ -1,0 +1,1 @@
+my @w = qw(a b a c b a); my %c; $c{$_}++ for @w; my @u = sort keys %c; my %seen; my @o = grep { !$seen{$_}++ } @w; my @dup = sort grep { $c{$_} > 1 } keys %c; my ($top) = sort { $c{$b} <=> $c{$a} } keys %c; print "@u|@o|@dup|$top$c{$top}\n";

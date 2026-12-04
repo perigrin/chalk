@@ -1,0 +1,1 @@
+my $s = "abc"; print ord($s), ord(""), ord("A"), chr(97), chr(65) . chr(66), " ", join(",", map { ord } split //, $s), " ", join("", map { chr(ord($_) + 1) } split //, $s), " ", sprintf("%c%c", 72, 105), "\n";

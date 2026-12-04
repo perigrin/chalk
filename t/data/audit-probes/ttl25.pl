@@ -1,0 +1,1 @@
+package main; use Scalar::Util qw(blessed reftype looks_like_number); my $o = bless {}, "Foo"; print blessed($o), reftype($o), blessed({}) // "u", blessed("Foo") // "u", reftype([]), looks_like_number("1e5") ? "y" : "n", looks_like_number("abc") ? "y" : "n", looks_like_number("") ? "y" : "n", "\n";

@@ -1,0 +1,1 @@
+package Auto; our $AUTOLOAD; sub new { bless { x => 1, y => 2 }, shift } sub AUTOLOAD { my $s = shift; (my $n = $AUTOLOAD) =~ s/.*:://; return if $n eq "DESTROY"; exists $s->{$n} ? $s->{$n} : "no-$n" } package main; my $o = Auto->new; print $o->x, $o->y, $o->zzz, "\n";

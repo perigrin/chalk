@@ -1,0 +1,1 @@
+my @a = (1, 2, 3); my $r = \@a; my ($x, $y) = @$r; my $c = @$r; my $l = $$r[-1]; my @s = @$r[0, 1]; my @copy = @{[ @$r ]}; my $str = "@$r @{$r}[0] $$r[1] ${$r}[2] $r->[0] @{[ scalar @$r ]}"; print "$x$y$c$l@s|$str\n";

@@ -1,0 +1,1 @@
+my @aoh = ({n => "a", v => 3}, {n => "b", v => 1}, {n => "c", v => 2}); my @s = sort { $a->{v} <=> $b->{v} } @aoh; my ($max) = sort { $b->{v} <=> $a->{v} } @aoh; my %by = map { $_->{n} => $_ } @aoh; my $t = 0; $t += $_->{v} for @aoh; print join("", map { $_->{n} } @s), "$max->{n}$by{b}{v}$t\n";

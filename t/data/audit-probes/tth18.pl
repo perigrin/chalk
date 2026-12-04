@@ -1,0 +1,1 @@
+my $s = "hello"; my $t = $s =~ tr/a-y/b-z/r; (my $u = $s) =~ tr/a-z/A-Z/; my $c = ($s =~ tr/l//); my $d = ($s =~ tr/a-z//); (my $v = $s) =~ tr/l//d; (my $w = $s) =~ tr/a-z//s; (my $x = $s) =~ tr/elo/310/; print "$t $u $c$d $v $w $x\n";

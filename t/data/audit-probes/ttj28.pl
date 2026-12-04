@@ -1,0 +1,1 @@
+my @a = (3, 1, 2); my @s = sort { $a <=> $b } @a; my @r = reverse @a; my $j = join "-", @a; my @m = map { $_ * 2 } grep { $_ > 1 } sort { $b <=> $a } @a; my ($first) = grep { $_ > 1 } @a; my $cnt = () = grep { $_ } @a; my $str = "@a[0,1]"; print "@s|@r|$j|@m|$first|$cnt|$str\n";

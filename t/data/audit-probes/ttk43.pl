@@ -1,0 +1,1 @@
+my $calls = 0; sub trace { $calls++; $_[0] } my @r = (trace(1) + trace(2), trace(3) . trace(4), trace(0) && trace(9), trace(1) || trace(9), trace(undef) // trace(5), (trace(1), trace(2))[1], trace(1) ? trace(7) : trace(8)); print "@r $calls\n";

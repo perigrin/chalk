@@ -1,0 +1,1 @@
+sub apply_all { my ($v, @f) = @_; $v = $_->($v) for @f; $v } my @pipeline = (sub { $_[0] + 1 }, sub { $_[0] * 2 }, sub { "<$_[0]>" }); my @strs = (sub { uc shift }, sub { scalar reverse shift }, sub { $_[0] . $_[0] }); print apply_all(3, @pipeline), apply_all("ab", @strs), apply_all(1), "\n";

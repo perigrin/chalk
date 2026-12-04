@@ -1,0 +1,1 @@
+my @m = ([2, 1], [5, 3]); my $det = $m[0][0] * $m[1][1] - $m[0][1] * $m[1][0]; my @inv = ([$m[1][1] / $det, -$m[0][1] / $det], [-$m[1][0] / $det, $m[0][0] / $det]); my @id; for my $i (0, 1) { for my $j (0, 1) { $id[$i][$j] += $m[$i][$_] * $inv[$_][$j] for 0, 1 } } print "$det ", join(";", map { join ",", @$_ } @inv), " ", join(";", map { join ",", @$_ } @id), "\n";

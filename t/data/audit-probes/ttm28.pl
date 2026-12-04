@@ -1,0 +1,1 @@
+my $x = "5"; my $y = $x + 0; my $z = $x . ""; my @types = map { /^-?\d+$/ ? "int" : /^-?\d*\.\d+$/ ? "float" : /^\s*$/ ? "blank" : "str" } ("12", "-3", "1.5", ".5", "", " ", "1e5", "abc", "0"); print "$y$z @types\n";

@@ -1,0 +1,1 @@
+my $v = do { 1; 2; 3 }; my @l = do { (1, 2) }; my $c = do { my $t = 5; $t * 2 }; my $i = do { if (0) { "a" } else { "b" } }; my $u = do { 1 if 0 }; my $w = do { 5 } + do { 6 }; my $n = do { my @x = (1, 2, 3); @x }; print "$v@l$c$i", defined $u ? "[$u]" : "u", "$w$n\n";

@@ -1,0 +1,1 @@
+package Cmp; sub new { bless { v => $_[1] }, $_[0] } sub cmp { $_[0]{v} <=> $_[1]{v} } sub v { $_[0]{v} } package main; my @o = map { Cmp->new($_) } 3, 1, 2; my @s = sort { $a->cmp($b) } @o; my @d = sort { $b->v <=> $a->v } @o; my ($max) = sort { $b->cmp($a) } @o; print join("", map { $_->v } @s), join("", map { $_->v } @d), $max->v, "\n";

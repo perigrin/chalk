@@ -1,0 +1,1 @@
+my $t = "the quick brown fox jumps over the lazy dog"; my $w = 12; my @lines = (""); for my $word (split ' ', $t) { if (length($lines[-1]) + length($word) + 1 > $w && length $lines[-1]) { push @lines, $word } else { $lines[-1] .= (length $lines[-1] ? " " : "") . $word } } print join("|", @lines), "\n";

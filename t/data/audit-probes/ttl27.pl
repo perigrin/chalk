@@ -1,0 +1,1 @@
+package Sing; my $inst; sub instance { $inst //= bless { n => 0 }, shift } sub bump { $_[0]{n}++ } package main; Sing->instance->bump; Sing->instance->bump; my $a = Sing->instance; my $b = Sing->instance; print $a->{n}, $a == $b ? "same" : "diff", "\n";

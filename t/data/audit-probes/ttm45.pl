@@ -1,0 +1,1 @@
+my $x = 5; my $r = \$x; $$r++; my @a = (1, 2); my $ar = \@a; push @$ar, 3; my $er = \$a[0]; $$er = 9; my %h = (k => 1); my $hr = \%h; $hr->{k}++; my $vr = \$h{k}; $$vr *= 10; my $cr = \&{sub { $x }}; my $rr = \$r; $$$rr++; my @refs = \($x, @a); ${$refs[0]}++; print "$x @a $h{k} ", $cr->(), scalar(@refs), "\n";

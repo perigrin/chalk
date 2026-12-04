@@ -1,0 +1,1 @@
+sub stack { my @s; return { push => sub { push @s, @_; scalar @s }, pop => sub { pop @s }, peek => sub { $s[-1] }, size => sub { scalar @s } } } my $s = stack(); $s->{push}->(1, 2, 3); my $p = $s->{pop}->(); my $t = stack(); $t->{push}->(9); print $p, $s->{peek}->(), $s->{size}->(), $t->{size}->(), "\n";

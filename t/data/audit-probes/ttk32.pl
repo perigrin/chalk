@@ -1,0 +1,1 @@
+sub iter { my @items = @_; my $i = 0; return sub { $i < @items ? $items[$i++] : undef } } my $it = iter(qw(a b c)); my $s = ""; while (defined(my $x = $it->())) { $s .= $x } sub gen { my ($lo, $hi) = @_; sub { $lo <= $hi ? $lo++ : () } } my $g = gen(1, 4); my $t = 0; while (my ($v) = $g->()) { $t += $v } print "$s$t\n";

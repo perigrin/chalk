@@ -1,0 +1,1 @@
+my @log; sub risky { my $n = shift; die "neg\n" if $n < 0; die [1, $n] if $n > 9; $n * 2 } for my $v (1, -1, 20, 3) { my $r = eval { risky($v) }; if (my $e = $@) { push @log, ref $e ? "arr$e->[1]" : "str:" . ($e =~ s/\n//r) } else { push @log, $r } } print "@log\n";

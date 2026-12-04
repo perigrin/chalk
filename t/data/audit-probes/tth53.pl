@@ -1,0 +1,1 @@
+my $s = "The quick brown fox"; my @w = split ' ', $s; print join(" ", reverse @w), "|", join(" ", map { scalar reverse } @w), "|", join(" ", map { ucfirst lc } @w), "|", join("", map { substr($_, 0, 1) } @w), "|", scalar(@w), "\n";

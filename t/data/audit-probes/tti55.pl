@@ -1,0 +1,1 @@
+my $n = 30; my @s = (1) x ($n + 1); @s[0, 1] = (0, 0); for my $i (2..int(sqrt $n)) { next unless $s[$i]; for (my $j = $i * $i; $j <= $n; $j += $i) { $s[$j] = 0 } } print join(",", grep { $s[$_] } 0..$n), "\n";

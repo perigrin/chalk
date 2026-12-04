@@ -1,0 +1,1 @@
+print join("|", split(/,/, "")), "[", scalar(() = split(/,/, "")), "]", join("|", split(/,/, ",a")), " ", join("|", split("", "ab")), " ", join("|", split(/b/, "abc")), " ", join("|", split(/(a)|b/, "xaybz")), "\n";

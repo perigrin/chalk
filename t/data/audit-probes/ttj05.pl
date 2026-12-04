@@ -1,0 +1,1 @@
+my @a = (1..5); my @b = @a[1, 3]; my ($f, @rest) = @a; my ($x, $y) = @a[-2, -1]; my @c = @a[2..10] if 0; @a[0, 1] = @a[1, 0]; my @d = (@a)[1..2]; my $cnt = () = @a[1..3]; print "@b|$f@rest|$x$y|@a|@d|$cnt\n";
