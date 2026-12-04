@@ -634,9 +634,10 @@ sub exc_block {
     my ($e) = grep { refaddr( $_->{exc} ) == refaddr($x) } $f->{excs}->@*;
     return $e->{block} if $e;
     my $here = $b->{cur};
+    my $before = scalar $b->{blocks}->@*;   # (the blocks made before its dying branch)
     my $blk  = $b->new_block('exc');
     $b->{cur} = $here;
-    push $f->{excs}->@*, { exc => $x, block => $blk, memo => { $b->{memo}->%* }, stood => { ( $b->{stood} // {} )->%* }, passed => [ ( $b->{passed} // [] )->@* ] };
+    push $f->{excs}->@*, { exc => $x, block => $blk, before => $before, memo => { $b->{memo}->%* }, stood => { ( $b->{stood} // {} )->%* }, passed => [ ( $b->{passed} // [] )->@* ] };
     return $blk;
 }
 
@@ -690,12 +691,15 @@ sub close_eval {
         # (what died, made before its dying branch: a call's value, read on
         # the body's way only, is there too)
         my $t = $e->{exc}->inputs->[0];
-        # (A READ THROUGH A REFERENCE that died, read at its memory version on
-        # this way -- what it made is past its dying branch: refused by name
-        # in value -- audit 7, tf56)
-        my $died = $t->operation ne 'Call' && @{ $b->{readers}{ refaddr($t) } // [] };
-        $b->{died_here}{ refaddr($t) } = 1 if $died;
-        $b->{memo}{ refaddr($t) } //= $body_memo->{ refaddr($t) } if exists $body_memo->{ refaddr($t) } && !$died;
+        # (ONE MADE PAST ITS DYING BRANCH -- a deref's pairs, made after its
+        # die check -- is not there: a read of it on this way is refused by
+        # name in value, not made of a value lli rejects -- audit 7, tf56)
+        if ( exists $body_memo->{ refaddr($t) } ) {
+            my $m = $body_memo->{ refaddr($t) };
+            my $made_before = !blessed($m) || grep { refaddr($_) == refaddr($m) } map { $_->{nodes}->@* } $b->{blocks}->@[ 0 .. $e->{before} - 1 ];
+            if ($made_before) { $b->{memo}{ refaddr($t) } //= $m }
+            else              { $b->{died_here}{ refaddr($t) } = 1 }
+        }
         # (the exception in flight: read before a restore of $@ puts back what it held)
         $b->{memo}{ refaddr( $e->{exc} ) } = $b->emit(op => 'GLoad', type => '%Slot', attr => { global => '@t2_err' });
         my $at = $b->walk( $e->{exc} );
