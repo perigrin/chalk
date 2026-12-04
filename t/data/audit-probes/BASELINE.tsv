@@ -2338,7 +2338,7 @@ st15	SAME
 st16	SAME	
 st17	SAME	
 st2	SAME	
-st3	REFUSED	B::SoN: Bareword found where operator expected (Missing operator before "isa"?) at t/data/audit-probes/st3.pl line 1, near "$o isa" syntax error at t/data/audit-probes/
+st3	REFUSED	perl: the program does not compile: Bareword found where operator expected (Missing operator before "isa"?) at t/data/audit-probes/st3.pl line 1, near "$o isa"
 st4	SAME	
 st5	REFUSED	load: from_json failed: GAP: `defined &main::foo` may change as the program runs (main::__PROGRAM__ may run)
 st6	SAME	
@@ -4696,7 +4696,7 @@ uua29	SAME
 uua30	SAME	
 uua31	SAME	
 uua32	SAME	
-uua33	REFUSED	B::SoN: Unmatched [ in regex; marked by <-- HERE in m/a[ <-- HERE ]b/ at t/data/audit-probes/uua33.pl line 1. B::SoN: perl reports compilation errors; no wire for a pro
+uua33	REFUSED	perl: the program does not compile: Unmatched [ in regex; marked by <-- HERE in m/a[ <-- HERE ]b/
 uua34	SAME	
 uua35	SAME	
 uua36	SAME	
@@ -5757,8 +5757,8 @@ uuf04	SAME
 uuf05	SAME	
 uuf06	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
 uuf07	SAME	
-uuf08	REFUSED	B::SoN: Cannot create class B as it already has a non-empty @ISA at t/data/audit-probes/uuf08.pl line 1. B::SoN: perl reports compilation errors; no wire for a program
-uuf09	REFUSED	B::SoN: Cannot create class B as it already has a non-empty @ISA at t/data/audit-probes/uuf09.pl line 1. B::SoN: perl reports compilation errors; no wire for a program
+uuf08	REFUSED	perl: the program does not compile: Cannot create class B as it already has a non-empty @ISA
+uuf09	REFUSED	perl: the program does not compile: Cannot create class B as it already has a non-empty @ISA
 uuf11	SAME	
 uuf12	SAME	
 uuf13	SAME	
@@ -5889,7 +5889,7 @@ uug52	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Call))
 uug53	REFUSED	GAP: T2: out of its slices (an array through an element read whole)
 uug54	REFUSED	GAP: T2: out of its slices (a statement Delete)
 uug55	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Constant` has no slot to store back into
-uug56	REFUSED	B::SoN: Can't find string terminator "E1" anywhere before EOF at t/data/audit-probes/uug56.pl line 1. B::SoN: perl reports compilation errors; no wire for a program tha
+uug56	REFUSED	perl: the program does not compile: Can't find string terminator "E1" anywhere before EOF
 uug57	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 uug58	SAME	
 uug59	SAME	
@@ -5897,7 +5897,7 @@ uug60	SAME
 uug61	SAME	
 uug62	SAME	
 uug63	SAME	
-uug64	REFUSED	B::SoN: Can't find string terminator "E4" anywhere before EOF at t/data/audit-probes/uug64.pl line 1. B::SoN: perl reports compilation errors; no wire for a program tha
+uug64	REFUSED	perl: the program does not compile: Can't find string terminator "E4" anywhere before EOF
 uug65	SAME	
 uug66	SAME	
 uug67	SAME	
@@ -11335,7 +11335,7 @@ yyk31	SAME
 yyk32	SAME	
 yyk33	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
 yyk34	SAME	
-yyk35	REFUSED	B::SoN: Cannot create class B as it already has a non-empty @ISA at t/data/audit-probes/yyk35.pl line 1. B::SoN: perl reports compilation errors; no wire for a program
+yyk35	REFUSED	perl: the program does not compile: Cannot create class B as it already has a non-empty @ISA
 yyk36	SAME	
 yyk37	SAME	
 yyk38	REFUSED	GAP: T2: out of its slices (closure P::mk::__ANON__:1:3 reads a field of its method's object, as a code value)

@@ -35,6 +35,10 @@ sub run_probe ($file) {
     my $json = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN$wire $file 2>$dir/son.err);
     unless ( $json =~ /\S/ ) {
         my $why = do { local ( @ARGV, $/ ) = "$dir/son.err"; <> } // '';
+        # (perl itself did not compile it: st3, `isa` with no feature for it;
+        # B::SoN writes no wire for it since tk45 -- perl's first line says why)
+        return [ 'REFUSED', 'perl: the program does not compile: ' . _one_line( ( grep { !/had compilation errors/ } split /\n/, $why )[0] // '' ) ]
+            if $why =~ /compilation errors|syntax error/;
         return [ 'REFUSED', 'B::SoN: ' . _one_line($why) ];
     }
     require Chalk::CodeGen::Pipeline;
@@ -50,9 +54,6 @@ sub run_probe ($file) {
     my $u = ( $units // [] )->[0] or do {
         my $err = do { local ( @ARGV, $/ ) = "$dir/son.err"; <> } // '';
         return [ 'REFUSED', 'B::SoN: ' . _one_line($1) ] if $err =~ /skipped main::__PROGRAM__: (.*)/;
-        # (perl itself did not compile it: st3, `isa` with no feature for it)
-        return [ 'REFUSED', 'perl: the program does not compile: ' . _one_line( ( grep { !/had compilation errors/ } split /\n/, $err )[0] // '' ) ]
-            if $err =~ /had compilation errors|syntax error/;
         return [ 'REFUSED', 'no program graph' ];
     };
     return [ 'REFUSED', _one_line( $u->{err} // 'lowering failed' ) ] unless $u->{ok};
