@@ -388,15 +388,23 @@ L: GREEN
 The cond.t idiom: `EXPR && (print ...)` as the LAST statement of the block, so its
 value is the block's RETURN (OPf_WANT=0, NOT OPf_WANT_VOID). Unlike L5 (which has a
 trailing `1`, making the `&&` a mid-body VOID statement that the producer lowers to
-control flow), the last-statement form is lowered as a value-returning `And` node
-whose operands are BOTH Boolean (the `StrEq` guard and the `Print`, which returns a
-`builtin::is_bool` boolean).
+control flow), the last-statement form's VALUE is used: it is the join of the two
+arms, the `StrEq` guard and the `Print` (which returns a `builtin::is_bool`
+boolean).
+
+IT IS CONTROL, NOT AN `And` VALUE NODE (audit 6, producer e877b01c). This case
+was once `%r = And(%eq, %p)`, the print an operand of a value node. But a print
+is an effect, and an effect is placed on the control chain, never floating as an
+operand: an `And` holding a call as an operand let the call run outside its arm
+(audit 6's `my $v = $c && t(2) < 3` called `t` twice). So an and/or whose arm
+has an effect is built as control: `If` on the guard, the print placed on the
+TRUE arm's `Proj`, a `Region` joining the arms, and a `Phi` joining the values
+(the guard on the false arm, the print's result on the true arm).
 
 `$x eq $x` is always true, so the `&&` reaches the print arm: stdout is `y\n`. Perl
-`A && B` returns B when A is truthy, so the block returns the print's Boolean `1`. The
-backend expands `And` into short-circuit br+phi: the Boolean LHS is already the i1 branch
-condition (its truthiness is the identity, no `icmp ne i64`), the print fires only on
-the truthy branch, and the i1 phi merges the two Boolean operands. (t/base/cond.t.)
+`A && B` returns B when A is truthy, so the block returns the print's Boolean `1`.
+The print fires only on the truthy arm, because that is the control it is placed
+on. (t/base/cond.t.)
 
 THE MERGE IS `Scalar`, NOT `Boolean`, and this spec said Boolean until the
 producer began typing `print`. Both operands are Boolean -- a StrEq guard and a
@@ -425,14 +433,19 @@ context: scalar
 %start = Start()
 %xa = Constant("a") :Str
 %eq = StrEq(%xa, %xa) :Boolean
+%if    = If(%start, %eq)
+%proj0 = Proj(%if, index: 0)
+%proj1 = Proj(%if, index: 1)
 %s0 = Constant("y\n") :Str
-%p  = Print(%s0) :Maybe[Boolean]
-%r  = And(%eq, %p) :Maybe[Boolean]
+%py = Print(%s0) :Maybe[Boolean]
+%region = Region(%proj1, %py)
+%r  = Phi(%eq, %py, region: %region, predecessors: [%proj1, %proj0]) :Maybe[Boolean]
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%r : Maybe[Boolean] -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
-control: %start -> %p
+branch_control: %proj0 -> %py
+control: %region -> %p
 L: GREEN
 ```
 
@@ -441,8 +454,10 @@ L: GREEN
 Bilateral `||` polarity of L5d, matching cond.t's actual last line (`$x != $x ||
 (print ...)`). `$x ne $x` is always FALSE, so `||` short-circuits to the RIGHT arm and
 the print fires: stdout is `y\n`. Perl `A || B` returns B when A is falsy, so the
-block returns the print's Boolean `1`. The backend `Or` br+phi tests the Boolean LHS
-directly (i1 truthiness = identity) and merges an i1 phi.
+block returns the print's Boolean `1`. As in L5d, the print is an effect in an
+arm, so it is control (audit 6, producer e877b01c), not an `Or` value node: `If`
+on the guard, the print placed on the FALSE arm's `Proj`, and a `Phi` joining
+the guard (true arm) with the print's result (false arm).
 
 THE MERGE IS `Scalar`, NOT `Boolean`, and this spec said Boolean until the
 producer began typing `print`. Both operands are Boolean -- a StrEq guard and a
@@ -471,14 +486,19 @@ context: scalar
 %start = Start()
 %xa = Constant("a") :Str
 %ne = StrNe(%xa, %xa) :Boolean
+%if    = If(%start, %ne)
+%proj0 = Proj(%if, index: 0)
+%proj1 = Proj(%if, index: 1)
 %s0 = Constant("y\n") :Str
-%p  = Print(%s0) :Maybe[Boolean]
-%r  = Or(%ne, %p) :Maybe[Boolean]
+%py = Print(%s0) :Maybe[Boolean]
+%region = Region(%proj0, %py)
+%r  = Phi(%ne, %py, region: %region, predecessors: [%proj0, %proj1]) :Maybe[Boolean]
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%r : Maybe[Boolean] -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
-control: %start -> %p
+branch_control: %proj1 -> %py
+control: %region -> %p
 L: GREEN
 ```
 
