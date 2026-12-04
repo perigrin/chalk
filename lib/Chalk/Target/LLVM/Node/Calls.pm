@@ -53,6 +53,10 @@ class Chalk::Target::LLVM::Node::CodeOfFn :isa(Chalk::Target::LLVM::Node) {
             . $self->attr->{fn} . '_w to %Slot**))';
     }
 }
+# a named sub's one code value (`\&f`), the one can("f") hands back: by its wrapper.
+class Chalk::Target::LLVM::Node::CodeNamed :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { $self->name . ' = call %Slot @t2_code_named(i8* bitcast (%Slot (%Array*)* ' . $self->attr->{fn} . '_w to i8*))' }
+}
 class Chalk::Target::LLVM::Node::FramePush :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_frame_push') } }
 class Chalk::Target::LLVM::Node::FramePop :isa(Chalk::Target::LLVM::Node) { method to_ll () { 'call void @t2_frame_pop()' } }
 class Chalk::Target::LLVM::Node::Caller :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_caller') } }

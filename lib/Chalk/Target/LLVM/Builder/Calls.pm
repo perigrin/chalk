@@ -992,8 +992,8 @@ sub code_value {
     return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [$env], attr => { fn => $fn->{name} });
 }
 
-# code_ref($Constant) -> `\&name`: a code value (tag 8) of the named sub, its
-# wrapper's entry (`_cw`, as a closure's) and no cells. A sub the program
+# code_ref($Constant) -> `\&name`: the named sub's one code value (tag 8),
+# its wrapper through the stash's trampoline, as can() makes it. A sub the program
 # does not define here (XS, perl's own, one never loaded) is refused.
 sub code_ref {
     my ($b, $c) = @_;
@@ -1004,9 +1004,9 @@ sub code_ref {
     out("a reference to a sub not here ($q)") unless $sub;
     my $fn = $b->func($sub, $q);
     out("a reference to a closure's sub ($q)") if $fn->{closure};
-    $fn->{coderef} = 1;   # (its `_cw`, the code value's entry, is printed)
-    my $env = $b->emit(op => 'EnvNew', type => '%Slot**', inputs => [ $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ]);
-    return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [$env], attr => { fn => $fn->{name} });
+    $fn->{coderef} = 1;   # (its wrapper checks no arity: a code value's call site is not kept)
+    # ONE CODE VALUE PER SUB, the one can() hands back (audit 7, V8).
+    return $b->emit(op => 'CodeNamed', type => '%Slot', attr => { fn => $fn->{name} });
 }
 
 # code_call($Call, $code, @args) -> calling a code value: @_ built (lists

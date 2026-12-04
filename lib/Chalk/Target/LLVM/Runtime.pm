@@ -3395,6 +3395,27 @@ entry:
   %r = call %Slot %f(%Array* %args)
   ret %Slot %r
 }
+; t2_code_named(w) -> THE code value of the sub whose wrapper is w: one per
+; sub, as perl\'s CV, so `\&f`, can("f") and each call of them are one value
+; (==, eq, a hash key; audit 7, V8). Made on first use, kept by w\'s address.
+@t2_named_codes = internal global %Slot zeroinitializer
+define internal %Slot @t2_code_named(i8* %w) {
+entry:
+  %tb = call %Slot @t2_ghash(%Slot* @t2_named_codes)
+  %i = ptrtoint i8* %w to i64
+  %k = call %Str @t2_i64_str(i64 %i)
+  %c = call %Slot @t2_hget(%Slot %tb, %Str %k)
+  %t = extractvalue %Slot %c, 0
+  %have = icmp eq i8 %t, 8
+  br i1 %have, label %done, label %make
+done:
+  ret %Slot %c
+make:
+  %e = bitcast i8* %w to %Slot**
+  %n = call %Slot @t2_code_new(i8* bitcast (%Slot (%Array*, %Slot**)* @t2_stash_tramp to i8*), %Slot** %e)
+  call void @t2_hset(%Slot %tb, %Str %k, %Slot %n)
+  ret %Slot %n
+}
 ; t2_unloaded_w: an unloaded sub\'s stash entry (can() finds it by name). Never
 ; called: a program that may call what can() hands back is refused.
 define internal %Slot @t2_unloaded_w(%Array* %args) {
@@ -3417,8 +3438,7 @@ undef:
   %un = call %Slot @t2_list_of(%Slot zeroinitializer, i1 %w)
   ret %Slot %un
 code:
-  %e = bitcast i8* %fp to %Slot**
-  %cv = call %Slot @t2_code_new(i8* bitcast (%Slot (%Array*, %Slot**)* @t2_stash_tramp to i8*), %Slot** %e)
+  %cv = call %Slot @t2_code_named(i8* %fp)
   %cn = call %Slot @t2_list_of(%Slot %cv, i1 %w)
   ret %Slot %cn
 }
