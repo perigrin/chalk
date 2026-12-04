@@ -185,6 +185,10 @@ sub walk {
             $ctl = $s;
         }
         elsif ($op eq 'Assign') { $b->assign($s); push $b->{passed}->@*, $s; $ctl = $s }
+        # A SLICE THROUGH A REFERENCE PINNED where it may die (B::SoN: no ARRAY
+        # or HASH reference there -- audit 7, V7): made here, inside its eval,
+        # whether or not its list is read. Through the wrong kind it stops.
+        elsif ($op eq 'Slice') { $b->array_of($s); push $b->{passed}->@*, $s; $ctl = $s }
         # A REFERENCE TO AN ELEMENT, taken where it stands (B::SoN orders it on
         # the aggregate's memory: Ref's taken_where_it_stands): made here, in
         # order -- the element at its index or key now, made if it is not there.
