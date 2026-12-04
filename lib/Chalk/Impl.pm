@@ -110,7 +110,11 @@ sub warn_handlers_do_nothing ($root, @nodes) {
         return 0 unless blessed($v) && $v->operation eq 'AnonSub' && !grep { blessed($_) } $v->inputs->@*;
         my $sub = $v->sub;
         return 0 unless blessed($sub) && $sub->can('graph') && $sub->graph;
-        return !grep { !$empty_op{ $_->operation } } $sub->graph->component;
+        # an ArrayLiteral of nothing is the bare-return face `sub { }` returns
+        return !grep {
+            !$empty_op{ $_->operation }
+                && !( $_->operation eq 'ArrayLiteral' && !grep { blessed($_) } $_->inputs->@* )
+        } $sub->graph->component;
     };
     for my $sig (grep { $_->operation eq 'EntryDef' && ( $_->metaobject_class // '' ) eq 'Chalk::Impl::SIG' } @nodes) {
         for my $el (grep { blessed($_) } ( $sig->consumers // [] )->@*) {
