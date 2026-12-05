@@ -785,6 +785,7 @@ sub _deserialize_graph ($method_data) {
             # `\(@a)`: a reference to each element, not to the array.
             $args{each} = 1 if $fields->{each};
             $args{fresh_each_pass} = 1 if $fields->{fresh_each_pass};
+            $args{lvalue} = $fields->{lvalue} if defined $fields->{lvalue};
             # A REFERENCE TO A SCALAR VARIABLE is a ScalarRef, whatever
             # inference missed (`\$n` arrives Unknown).
             if (( $nd->{stamp} // 'Unknown' ) eq 'Unknown'

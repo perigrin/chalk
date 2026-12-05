@@ -755,6 +755,22 @@ sub array_value {
         my $t = $in[0];
         # \&name: a code value of the named sub.
         return $b->code_ref($t) if blessed($t) && $t->operation eq 'Constant' && ( $t->const_type // '' ) eq 'code';
+        # \substr($s, o, l): AN LVALUE REFERENCE (B::SoN's lvalue): a SCALAR
+        # reference to a cell of its own, listed with the variable's cell, the
+        # offset and the length (t2_lvref) -- ref() says LVALUE, a read through
+        # it is that substring of the variable when read. A write through it
+        # is refused at run time.
+        if ( defined $v->lvalue ) {
+            out('an LVALUE reference of other than a substr') unless $v->lvalue eq 'substr';
+            my ( $var, $off, $len ) = grep { blessed($_) } $t->inputs->@*;
+            $var = $var->inputs->[0] while blessed($var) && $var->operation eq 'Coerce';
+            my $cell = $var->operation eq 'PadAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location ? $b->location($var)
+                     : $var->operation eq 'CellRead' ? $b->value( $var->inputs->[0] )
+                     : $var->is_package_scalar ? $b->scalar_addr($var)
+                     : out('an LVALUE reference to a variable T2 keeps no cell of');
+            return $b->emit(op => 'LvRef', type => '%Slot',
+                inputs => [ $cell, $b->as( $b->value($off), '%Slot' ), $b->as( $b->value($len), '%Slot' ) ]);
+        }
         # \$h{k}: A REFERENCE TO A HASH ELEMENT is the element's own cell (tag
         # 9), the hash made one of cells (t2_helem_ref): written through either
         # name; a delete or a clear leaves it the hash's no more, as perl's.

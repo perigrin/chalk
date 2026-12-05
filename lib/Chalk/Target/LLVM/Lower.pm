@@ -93,7 +93,7 @@ sub lower_program {
         {
             my @all = Chalk::Target::LLVM::Builder::_all_nodes($opt{mop}, $ret);
             my @unmade = grep { $_->operation eq 'Ref' && !( ( $_->stamp // '' ) =~ /\A(?:ArrayRef|HashRef)\z/
-                          || $_->is_alias_ref || $_->is_element_ref || $_->is_hash_element_ref
+                          || defined $_->lvalue || $_->is_alias_ref || $_->is_element_ref || $_->is_hash_element_ref
                           || blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'Constant' && ( $_->inputs->[0]->const_type // '' ) eq 'code'
                           || Chalk::Target::LLVM::Builder::_scalar_ref_of( $_->inputs->[0] ) ) } @all;
             # (the walk is asked only where both are there)

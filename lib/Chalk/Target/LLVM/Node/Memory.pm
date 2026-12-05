@@ -46,6 +46,10 @@ class Chalk::Target::LLVM::Node::SStore :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::SRef :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = call %Slot @t2_sref(%Slot* ' . $self->inputs->[0]->name . ')' }
 }
+# An LVALUE reference (`\\substr(...)`): t2_lvref of the variable's cell, offset, length.
+class Chalk::Target::LLVM::Node::LvRef :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { my @in = $self->inputs->@*; $self->name . ' = call %Slot @t2_lvref(%Slot* ' . $in[0]->name . ', %Slot ' . $in[1]->name . ', %Slot ' . $in[2]->name . ')' }
+}
 class Chalk::Target::LLVM::Node::SCell :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { my ($nm, $p) = ($self->name, $self->inputs->[0]->name); "$nm.p = extractvalue %Slot $p, 1\n  $nm = inttoptr i64 $nm.p to %Slot*" }
 }

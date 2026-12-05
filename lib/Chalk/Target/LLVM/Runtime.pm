@@ -2096,6 +2096,12 @@ entry:
                              i8 7, label %not
                              i8 8, label %not ]
 ok:
+  %islv = call i1 @t2_is_lvalue(%Slot %r)
+  br i1 %islv, label %lvwrite, label %plain_cell
+lvwrite:
+  call void @t2_stop(i8* getelementptr ([65 x i8], [65 x i8]* @msg_lvwrite, i64 0, i64 0), i64 64)
+  unreachable
+plain_cell:
   %v = extractvalue %Slot %r, 1
   %c = inttoptr i64 %v to %Slot*
   ret %Slot* %c
@@ -2227,7 +2233,74 @@ new:
   call void @t2_hset(%Slot %t, %Str %full, %Slot %ns)
   ret %Slot* %nc
 }
+; AN LVALUE REFERENCE (`\substr($s, o, l)`): a SCALAR reference to a fresh
+; cell, listed in @t2_lvalues by its address (t2_addr_key) with [\target,
+; offset, length] -- what perl\'s PVLV names. ref() says LVALUE; a read through
+; it is that substring of the target NOW; a write through it is refused at run
+; time (t2_sderef_cell). (producer docs/research/2026-12-05-an-lvalue-reference.md)
+@t2_lvalues = internal global %Slot zeroinitializer
+@lit_lvalue = private unnamed_addr constant [7 x i8] c"LVALUE\00"
+@msg_lvwrite = private unnamed_addr constant [65 x i8] c"chalk: refused at run time: a write through an LVALUE reference\0A\00"
+define internal %Slot @t2_lvref(%Slot* %target, %Slot %off, %Slot %len) {
+  %c = call %Slot* @t2_cell_new()
+  %r = call %Slot @t2_sref(%Slot* %c)
+  %a = call %Array* @t2_new_array()
+  %tr = call %Slot @t2_sref(%Slot* %target)
+  call void @t2_apush_d(%Array* %a, %Slot %tr)
+  call void @t2_apush_d(%Array* %a, %Slot %off)
+  call void @t2_apush_d(%Array* %a, %Slot %len)
+  %as = call %Slot @t2_aref(%Array* %a)
+  %tb = call %Slot @t2_ghash(%Slot* @t2_lvalues)
+  %k = call %Str @t2_addr_key(%Slot %r)
+  call void @t2_hset(%Slot %tb, %Str %k, %Slot %as)
+  ret %Slot %r
+}
+; t2_lvalue_of(r) -> r\'s entry in @t2_lvalues (an ARRAY reference), else undef.
+define internal %Slot @t2_lvalue_of(%Slot %r) {
+entry:
+  %t = extractvalue %Slot %r, 0
+  %is = icmp eq i8 %t, 9
+  %g = load %Slot, %Slot* @t2_lvalues
+  %gt = extractvalue %Slot %g, 0
+  %some = icmp eq i8 %gt, 5
+  %look = and i1 %is, %some
+  br i1 %look, label %get, label %no
+get:
+  %k = call %Str @t2_addr_key(%Slot %r)
+  %e = call %Slot @t2_hget(%Slot %g, %Str %k)
+  ret %Slot %e
+no:
+  ret %Slot zeroinitializer
+}
+define internal i1 @t2_is_lvalue(%Slot %r) {
+  %e = call %Slot @t2_lvalue_of(%Slot %r)
+  %t = extractvalue %Slot %e, 0
+  %is = icmp eq i8 %t, 6
+  ret i1 %is
+}
 define internal %Slot @t2_sderef(%Slot %r, i1 %strict, i8* %at, i64 %n, i8* %pk, i64 %pkn) {
+entry:
+  %lv = call %Slot @t2_lvalue_of(%Slot %r)
+  %lt = extractvalue %Slot %lv, 0
+  %islv = icmp eq i8 %lt, 6
+  br i1 %islv, label %lvread, label %plain
+lvread:
+  %ap = extractvalue %Slot %lv, 1
+  %la = inttoptr i64 %ap to %Array*
+  %tr = call %Slot @t2_aget_d(%Array* %la, i64 0)
+  %off = call %Slot @t2_aget_d(%Array* %la, i64 1)
+  %len = call %Slot @t2_aget_d(%Array* %la, i64 2)
+  %tp = extractvalue %Slot %tr, 1
+  %tc = inttoptr i64 %tp to %Slot*
+  %tv = load %Slot, %Slot* %tc
+  %ts = call %Str @t2_slot_str(%Slot %tv)
+  %oi = call i64 @t2_slot_i64(%Slot %off)
+  %lnt = extractvalue %Slot %len, 0
+  %has = icmp ne i8 %lnt, 0
+  %li = call i64 @t2_slot_i64(%Slot %len)
+  %sub = call %Slot @t2_substr(%Str %ts, i64 %oi, i64 %li, i1 %has, i1 1)
+  ret %Slot %sub
+plain:
   %c = call %Slot* @t2_sderef_cell(%Slot %r, i1 %strict, i8* %at, i64 %n, i8* %pk, i64 %pkn)
   %z = icmp eq %Slot* %c, null
   br i1 %z, label %undef, label %load
@@ -2298,6 +2371,12 @@ code:
   %k = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_code, i64 0, i64 0), i64 4)
   ret %Str %k
 sc:
+  %islv = call i1 @t2_is_lvalue(%Slot %s)
+  br i1 %islv, label %lv, label %sc2
+lv:
+  %lq = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_lvalue, i64 0, i64 0), i64 6)
+  ret %Str %lq
+sc2:
   ; (a reference to a scalar that holds a reference is a REF: `ref \\$r`)
   %ci = extractvalue %Slot %s, 1
   %cp = inttoptr i64 %ci to %Slot*
