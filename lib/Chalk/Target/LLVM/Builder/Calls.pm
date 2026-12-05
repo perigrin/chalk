@@ -363,6 +363,8 @@ sub make_mop {
         grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'method' } _all_nodes($mop, $b->{ret});
     # A METHOD NAMED AT RUN TIME (`$o->$m`) may be any of them.
     my $dynamic = grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'dynamic_method' } _all_nodes($mop, $b->{ret});
+    # `defined &{EXPR}` may ask of any sub by its name: every one in its stash, as for can().
+    $called{can} = 1 if grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'sub_defined' } _all_nodes($mop, $b->{ret});
     out('a method named at run time in a program with an AUTOLOAD') if $dynamic && grep { $_->name eq 'AUTOLOAD' } map { ( $_->subs, $_->methods ) } $mop->classes;
     # A TIE'S METHODS are the runtime's to call, by these names.
     $called{$_} = 1 for grep { my $t = $_; grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'binds' } _all_nodes($mop, $b->{ret}) } qw(TIESCALAR TIEARRAY TIEHASH FETCH STORE FETCHSIZE PUSH POP SHIFT UNSHIFT EXISTS DELETE CLEAR EXTEND STORESIZE FIRSTKEY NEXTKEY);

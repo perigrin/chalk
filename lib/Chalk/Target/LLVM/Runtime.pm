@@ -3213,6 +3213,129 @@ define internal void @t2_mop_def(%Str %c, %Str %m, i8* %f) {
   call void @t2_hset(%Slot %s, %Str %m, %Slot %fs)
   ret void
 }
+; t2_sub_defined(v, package) -> perl\'s `defined &{v}`: a code value\'s sub
+; is (a closure\'s, a named sub\'s); a name is the sub its stash holds now --
+; "P::f", "::f" and "main::f" name a package, a bare "f" the statement\'s.
+; Undef is no sub. A reference of another kind dies in perl: stopped here.
+@msg_subdef_ref = private unnamed_addr constant [77 x i8] c"chalk: refused at run time: defined &{EXPR} of a reference that is not code\0A\00"
+define internal i1 @t2_sub_defined(%Slot %v, %Str %pk) {
+entry:
+  %t = extractvalue %Slot %v, 0
+  switch i8 %t, label %name [ i8 8, label %yes
+                              i8 7, label %yes
+                              i8 0, label %no
+                              i8 5, label %ref
+                              i8 6, label %ref
+                              i8 9, label %ref ]
+ref:
+  call void @t2_stop(i8* getelementptr ([77 x i8], [77 x i8]* @msg_subdef_ref, i64 0, i64 0), i64 76)
+  unreachable
+yes:
+  ret i1 1
+no:
+  ret i1 0
+name:
+  %s = call %Str @t2_slot_str(%Slot %v)
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  br label %scan
+scan:
+  %i = phi i64 [ 0, %name ], [ %i2, %step ]
+  %last = phi i64 [ -1, %name ], [ %last2, %step ]
+  %end = sub i64 %n, 1
+  %more = icmp slt i64 %i, %end
+  br i1 %more, label %look, label %split
+look:
+  %a = getelementptr i8, i8* %p, i64 %i
+  %c = load i8, i8* %a
+  %i2 = add i64 %i, 1
+  %bp = getelementptr i8, i8* %p, i64 %i2
+  %d = load i8, i8* %bp
+  %c1 = icmp eq i8 %c, 58
+  %d1 = icmp eq i8 %d, 58
+  %both = and i1 %c1, %d1
+  %last2 = select i1 %both, i64 %i, i64 %last
+  br label %step
+step:
+  br label %scan
+split:
+  %none = icmp slt i64 %last, 0
+  br i1 %none, label %bare, label %qual
+bare:
+  br label %find
+qual:
+  %pkp = call %Str @t2_str(i8* %p, i64 %last)
+  %from = add i64 %last, 2
+  %np = getelementptr i8, i8* %p, i64 %from
+  %nl = sub i64 %n, %from
+  %nm = call %Str @t2_str(i8* %np, i64 %nl)
+  %pkn = call %Str @t2_main_pkg(%Str %pkp)
+  br label %find
+find:
+  %fp = phi %Str [ %pk, %bare ], [ %pkn, %qual ]
+  %fn = phi %Str [ %s, %bare ], [ %nm, %qual ]
+  %tab = call %Slot @t2_stash_table()
+  %st = call %Slot @t2_hget(%Slot %tab, %Str %fp)
+  %stt = extractvalue %Slot %st, 0
+  %known = icmp eq i8 %stt, 5
+  br i1 %known, label %inst, label %no
+inst:
+  %f = call %Slot @t2_hget(%Slot %st, %Str %fn)
+  %ft = extractvalue %Slot %f, 0
+  %code = icmp eq i8 %ft, 7
+  ret i1 %code
+}
+; t2_main_pkg(p) -> the package p names: "" and "main" are main, a leading
+; "main::" or "::" is dropped ("main::P" is P).
+@lit_main6 = private unnamed_addr constant [7 x i8] c"main::\00"
+define internal %Str @t2_main_pkg(%Str %q) {
+entry:
+  br label %loop
+loop:
+  %s = phi %Str [ %q, %entry ], [ %rest, %cut ], [ %rest2, %cut2 ]
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  %empty = icmp eq i64 %n, 0
+  br i1 %empty, label %main, label %pre
+pre:
+  %long = icmp sgt i64 %n, 6
+  br i1 %long, label %m6, label %c2
+m6:
+  %r = call i32 @memcmp(i8* %p, i8* getelementptr ([7 x i8], [7 x i8]* @lit_main6, i64 0, i64 0), i64 6)
+  %is = icmp eq i32 %r, 0
+  br i1 %is, label %cut, label %c2
+cut:
+  %rp = getelementptr i8, i8* %p, i64 6
+  %rn = sub i64 %n, 6
+  %rest = call %Str @t2_str(i8* %rp, i64 %rn)
+  br label %loop
+c2:
+  %two = icmp sgt i64 %n, 2
+  br i1 %two, label %lead, label %ismain
+lead:
+  %c0 = load i8, i8* %p
+  %p1 = getelementptr i8, i8* %p, i64 1
+  %c1 = load i8, i8* %p1
+  %a = icmp eq i8 %c0, 58
+  %b = icmp eq i8 %c1, 58
+  %ab = and i1 %a, %b
+  br i1 %ab, label %cut2, label %ismain
+cut2:
+  %rp2 = getelementptr i8, i8* %p, i64 2
+  %rn2 = sub i64 %n, 2
+  %rest2 = call %Str @t2_str(i8* %rp2, i64 %rn2)
+  br label %loop
+ismain:
+  %mn = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_main6, i64 0, i64 0), i64 4)
+  %cmp = call i64 @t2_strcmp(%Str %s, %Str %mn)
+  %eq = icmp eq i64 %cmp, 0
+  br i1 %eq, label %main, label %done
+main:
+  %mm = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_main6, i64 0, i64 0), i64 4)
+  ret %Str %mm
+done:
+  ret %Str %s
+}
 ; t2_sub_find(package, name, " at FILE line N.\n") -> the code the package\'s
 ; stash holds under name -- a sub stored into the glob at run time (no @ISA:
 ; a call by name is no method call) -- or perl\'s die, "Undefined subroutine

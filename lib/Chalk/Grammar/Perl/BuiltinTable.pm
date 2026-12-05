@@ -111,6 +111,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
             require => 'Int', index => 'Int',
             ( map { ( $_ => 'Boolean' ) } qw(chdir ftdir ftis) ),
             blessed => 'Str', reftype_of_ref => 'Str', reftype => 'Str',
+            sub_defined => 'Boolean',
         },
 
         # ITS VALUE MAY BE UNDEF: substr outside its string, blessed of what
@@ -213,6 +214,8 @@ class Chalk::Grammar::Perl::BuiltinTable {
         #              ready
         #   a tie's: tie binds a variable to a class's object, tied that
         #              object, untie unbinds it
+        #   sub_defined (B::SoN's name for `defined &{EXPR}`) whether the
+        #              code value's sub, or the sub of that name, is defined
         kind => {
             ftdir => 'is_directory', ftis => 'is_present', chdir => 'changes_directory', require => 'loads_file',
             substr => 'piece', index => 'position',
@@ -227,6 +230,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
             open => 'opens', close => 'closes', eof => 'at_end', readline => 'reads_lines',
             select => 'selects_output', sselect => 'waits_for_handles',
             tie => 'binds', tied => 'tied_object', untie => 'unbinds',
+            sub_defined => 'sub_defined',
         },
 
         # ITS VALUE IS OF THE CALL STACK: caller's, the package, file and line
@@ -302,7 +306,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
             caller => 'stack', pos => 'variable', time => 'clock',
             ( map { ( $_ => 'object-class' ) } qw(ref reftype blessed reftype_of_ref) ),
             ( map { ( $_ => 'external' ) } qw(
-                localtime gmtime glob tied tms getlogin stat lstat readlink fileno telldir
+                sub_defined localtime gmtime glob tied tms getlogin stat lstat readlink fileno telldir
                 ftis ftsize ftdir ftfile ftlink ftzero ftchr ftmtime fteread fteexec
                 ftatime ftbinary ftblk ftctime fteowned ftewrite ftpipe ftrexec ftrowned ftrread
                 ftrwrite ftsgid ftsock ftsuid ftsvtx fttext fttty getsockname getpeername gsockopt) ),

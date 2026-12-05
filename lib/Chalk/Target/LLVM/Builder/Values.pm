@@ -747,6 +747,14 @@ sub _value {
         return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->scalar_addr($v) ]) if $b->bound_scalar($v);
         return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_of($v) });
     }
+    # `defined &{EXPR}` (B::SoN's sub_defined(value, package)): a code value's
+    # sub is defined; a name is looked up in its package's stash (the
+    # statement's, unless it names one) -- make_mop put every sub there.
+    if ($op eq 'Call' && ( $v->builtin_kind // '' ) eq 'sub_defined') {
+        my ( $x, $pkg ) = grep { blessed($_) } $v->inputs->@*;
+        my $d = $b->emit(op => 'SubDefined', type => 'i1', inputs => [ $b->as( $b->value($x), '%Slot' ), $b->as( $b->value($pkg), '%Str' ) ]);
+        return $b->as($d, $ty);
+    }
     if ($op eq 'Call' && $v->changes_case) {
         # ASCII CASE: past ASCII perl's case is a character's (refused there).
         $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }

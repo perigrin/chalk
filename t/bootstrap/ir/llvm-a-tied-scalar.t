@@ -47,6 +47,8 @@ for my $case (
     [ $pkg . qq{tie my \$x, \$ENV{X} // "Counter", "a", "b";\nprint \$x, "\\n";\n}, undef ],
     [ $pkg . qq{tie my \$x, \$ENV{X} // "Counter";\nmy \$plain = 1;\nprint tied(\$x) ? "t" : "u", tied(\$plain) ? "t" : "u", "\\n";\n}, undef ],
     [ $pkg . qq{print "a\\n";\ntie my \$x, \$ENV{X} // "Counter";\nprint \$x, "\\n";\n}, 'Nope' ],
+    # two reads: a FETCH at each (B::SoN's tied($x)->FETCH, audit 8 R26)
+    [ $pkg . qq{tie my \$x, "Counter";\nprint \$x, \$x, "\\n";\n}, undef ],
 ) {
     my ($src, $x) = @$case;
     my $pl = file_of($src);
@@ -57,10 +59,9 @@ for my $case (
     is($got, $want, "perl's answer, X=" . ( $x // 'unset' ) . ": " . ( $src =~ s/\n/ /gr ));
 }
 
-# A read before the tie, two reads (FETCH runs at each), a store: refused.
+# A read before the tie, a store: refused.
 for my $src (
     $pkg . qq{my \$y = 1;\nprint "\$y\\n";\ntie \$y, "Counter";\nprint "\$y\\n";\n},
-    $pkg . qq{tie my \$x, "Counter";\nprint \$x, \$x, "\\n";\n},
     $pkg . qq{tie my \$x, "Counter";\n\$x = 5;\nprint \$x, "\\n";\n},
 ) {
     my $got = eval { through_llvm_file(file_of($src)) } // "REFUSED $@";
