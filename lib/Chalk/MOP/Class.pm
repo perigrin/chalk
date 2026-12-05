@@ -56,6 +56,18 @@ class Chalk::MOP::Class {
     # its stash (can() answers by name), their bodies not loaded.
     field @unloaded;
     method unloaded() { return @unloaded }
+    # ITS OVERLOADING BY METHOD NAME (B::SoN's `overloads`): `use overload`
+    # key => the method's name, resolved on the operand's class (audit 8 R25).
+    field %overloads;
+    method overloads() { return %overloads }
+    # its fallback: true (an op with no handler is the plain op), or not
+    field $overload_fallback = false;
+    method overload_fallback() { return $overload_fallback }
+    method declare_overload_fallback() { $self->_assert_unsealed('declare_overload_fallback'); $overload_fallback = true }
+    method declare_overload($key, $method_name) {
+        $self->_assert_unsealed('declare_overload');
+        $overloads{$key} = $method_name;
+    }
     method declare_unloaded($sub_name) {
         $self->_assert_unsealed('declare_unloaded');
         push @unloaded, $sub_name;

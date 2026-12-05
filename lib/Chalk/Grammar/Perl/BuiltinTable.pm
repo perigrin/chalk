@@ -111,7 +111,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
             require => 'Int', index => 'Int',
             ( map { ( $_ => 'Boolean' ) } qw(chdir ftdir ftis) ),
             blessed => 'Str', reftype_of_ref => 'Str', reftype => 'Str',
-            sub_defined => 'Boolean',
+            sub_defined => 'Boolean', overload_binop => 'Scalar',
         },
 
         # ITS VALUE MAY BE UNDEF: substr outside its string, blessed of what
@@ -216,6 +216,9 @@ class Chalk::Grammar::Perl::BuiltinTable {
         #              object, untie unbinds it
         #   sub_defined (B::SoN's name for `defined &{EXPR}`) whether the
         #              code value's sub, or the sub of that name, is defined
+        #   overload_binop (B::SoN's `+ - *` of what may be an object whose
+        #              class overloads it by method name) the handler's value,
+        #              else the op's
         kind => {
             ftdir => 'is_directory', ftis => 'is_present', chdir => 'changes_directory', require => 'loads_file',
             substr => 'piece', index => 'position',
@@ -230,7 +233,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
             open => 'opens', close => 'closes', eof => 'at_end', readline => 'reads_lines',
             select => 'selects_output', sselect => 'waits_for_handles',
             tie => 'binds', tied => 'tied_object', untie => 'unbinds',
-            sub_defined => 'sub_defined',
+            sub_defined => 'sub_defined', overload_binop => 'overloaded_op',
         },
 
         # ITS VALUE IS OF THE CALL STACK: caller's, the package, file and line
@@ -293,10 +296,10 @@ class Chalk::Grammar::Perl::BuiltinTable {
             socket connect bind listen accept shutdown send recv pipe_op sockpair ssockopt
             dbmopen dbmclose fcntl ioctl
             srand formline reset study lock weaken unweaken rand bless require dofile tie untie
-            readline eof select warn rcatline sselect) },
+            readline eof select warn rcatline sselect overload_binop) },
         # IT IS A MEMORY VERSION: a write a later read in the graph may see
         # (a class, %INC, a tie, a handle's buffer, a __WARN__ handler's store).
-        effect_version => { map { ( $_ => 1 ) } qw(bless require dofile tie untie open close readline eof warn rcatline) },
+        effect_version => { map { ( $_ => 1 ) } qw(bless require dofile tie untie open close readline eof warn rcatline overload_binop) },
         # IT DIES ON A VALUE OUT OF ITS DOMAIN: log(0), sqrt(-1).
         effect_faults => { map { ( $_ => 1 ) } qw(log sqrt) },
         # WHERE THE STATE ITS VALUE IS OF LIVES: a handle's position, the call

@@ -755,6 +755,14 @@ sub _value {
         my $d = $b->emit(op => 'SubDefined', type => 'i1', inputs => [ $b->as( $b->value($x), '%Slot' ), $b->as( $b->value($pkg), '%Str' ) ]);
         return $b->as($d, $ty);
     }
+    # `+ - *` OF WHAT MAY BE AN OBJECT whose class overloads it by method name
+    # (B::SoN's overload_binop(key, a, b)): t2_ov_binop calls the handler the
+    # operand's class resolves (a's, then b's swapped), else does the op.
+    if ($op eq 'Call' && ( $v->builtin_kind // '' ) eq 'overloaded_op') {
+        my ( $k, $x, $y ) = grep { blessed($_) } $v->inputs->@*;
+        my $r = $b->emit(op => 'OvBinop', type => '%Slot', inputs => [ $b->as( $b->value($k), '%Str' ), $b->as( $b->value($x), '%Slot' ), $b->as( $b->value($y), '%Slot' ) ]);
+        return $b->as($r, $ty);
+    }
     if ($op eq 'Call' && $v->changes_case) {
         # ASCII CASE: past ASCII perl's case is a character's (refused there).
         $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }

@@ -96,7 +96,8 @@ sub build {
         if grep { $_->operation eq 'EntryDef' && ( $_->special_scalar // '' ) eq 'start_time' } _all_nodes($b->{mop}, $ret);
     # (a tie calls its class's methods too)
     # (and `isa`, and a method named at run time, look through it)
-    $b->make_mop if $b->special_containers->%* || grep { $_->operation eq 'IsaOp' || $_->operation eq 'Call' && ( ( $_->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method)\z/ || ( $_->builtin_kind // '' ) =~ /\A(?:binds|sub_defined)\z/ ) } _all_nodes($b->{mop}, $ret);
+    $b->make_mop if $b->special_containers->%* || ( grep { $_->operation eq 'IsaOp' || $_->operation eq 'Call' && ( ( $_->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method)\z/ || ( $_->builtin_kind // '' ) =~ /\A(?:binds|sub_defined|overloaded_op)\z/ ) } _all_nodes($b->{mop}, $ret) )
+        || ( $b->{mop} && grep { my %o = $_->overloads; %o } $b->{mop}->classes );
     $b->special_startup;
     $b->glob_stashes;
     # $_ ALIASED (topic_alias): outside any alias it is $main::_ itself.

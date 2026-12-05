@@ -448,6 +448,23 @@ undef:
   %z = call %Slot @t2_box_i64(i64 0)
   ret %Slot %z
 ref:
+  ; (AN OBJECT OF A CLASS OVERLOADING BY METHOD NAME: its conversion, or
+  ; with no fallback perl\'s die -- audit 8 R25)
+  %ovst = call i8 @t2_ov_state(%Slot %s)
+  switch i8 %ovst, label %ovconv [ i8 0, label %addr
+                                   i8 1, label %ovdie ]
+ovdie:
+  call void @t2_ov_none()
+  unreachable
+ovconv:
+  %ovr = call %Slot @t2_ov_convert(%Slot %s)
+  %ovt = extractvalue %Slot %ovr, 0
+  %ovd = icmp ne i8 %ovt, 0
+  br i1 %ovd, label %ovn, label %addr
+ovn:
+  %ovv = call %Slot @t2_slot_numify(%Slot %ovr)
+  ret %Slot %ovv
+addr:
   ; A REFERENCE AS A NUMBER is its address (perl\'s refaddr): == compares them.
   %ra = extractvalue %Slot %s, 1
   %rs = call %Slot @t2_box_i64(i64 %ra)
@@ -1271,6 +1288,21 @@ str:
 undef:
   ret double 0.0
 ref:
+  %ovst = call i8 @t2_ov_state(%Slot %s)
+  switch i8 %ovst, label %ovconv [ i8 0, label %addr
+                                   i8 1, label %ovdie ]
+ovdie:
+  call void @t2_ov_none()
+  unreachable
+ovconv:
+  %ovr = call %Slot @t2_ov_convert(%Slot %s)
+  %ovt = extractvalue %Slot %ovr, 0
+  %ovd = icmp ne i8 %ovt, 0
+  br i1 %ovd, label %ovn, label %addr
+ovn:
+  %ovv = call double @t2_slot_num(%Slot %ovr)
+  ret double %ovv
+addr:
   %da = sitofp i64 %v to double
   ret double %da
 }
@@ -1511,6 +1543,24 @@ undef:
   %e = call %Str @t2_str(i8* null, i64 0)
   ret %Str %e
 ref:
+  %ovst = call i8 @t2_ov_state(%Slot %s)
+  %ovo = icmp ne i8 %ovst, 0
+  br i1 %ovo, label %ovconv, label %plainref
+ovconv:
+  %ovr = call %Slot @t2_ov_convert(%Slot %s)
+  %ovt = extractvalue %Slot %ovr, 0
+  %ovd = icmp ne i8 %ovt, 0
+  br i1 %ovd, label %ovs, label %ovnone
+ovs:
+  %ovrs = call %Str @t2_slot_str(%Slot %ovr)
+  ret %Str %ovrs
+ovnone:
+  %ovfb = icmp eq i8 %ovst, 2
+  br i1 %ovfb, label %plainref, label %ovdie
+ovdie:
+  call void @t2_ov_none()
+  unreachable
+plainref:
   %rs = call %Str @t2_ref_str(%Slot %s)
   ret %Str %rs
 }
@@ -1918,6 +1968,24 @@ str:
 undef:
   ret i1 0
 ref:
+  %ovst = call i8 @t2_ov_state(%Slot %s)
+  %ovo = icmp ne i8 %ovst, 0
+  br i1 %ovo, label %ovconv, label %yes
+ovconv:
+  %ovr = call %Slot @t2_ov_convert(%Slot %s)
+  %ovt = extractvalue %Slot %ovr, 0
+  %ovd = icmp ne i8 %ovt, 0
+  br i1 %ovd, label %ovb, label %ovnone
+ovnone:
+  %ovfb = icmp eq i8 %ovst, 2
+  br i1 %ovfb, label %yes, label %ovdie
+ovdie:
+  call void @t2_ov_none()
+  unreachable
+ovb:
+  %ovv = call i1 @t2_truth_slot(%Slot %ovr)
+  ret i1 %ovv
+yes:
   ret i1 1
 }
 ; A HASH REFERENCE is a %Slot of tag 5 whose payload is an %Array of its
@@ -3212,6 +3280,210 @@ define internal void @t2_mop_def(%Str %c, %Str %m, i8* %f) {
   %fs = call %Slot @t2_slot(i8 7, i64 %fi)
   call void @t2_hset(%Slot %s, %Str %m, %Slot %fs)
   ret void
+}
+; OVERLOADING BY METHOD NAME (audit 8 R25,
+; docs/research/2026-12-05-wire-overload-by-method-name.md in B::SoN): a
+; class\'s handler name kept in its stash under `(key`, as perl keeps it;
+; t2_ov_any says some class has one, so that nothing else looks.
+@t2_ov_any = internal global i1 0
+@lit_ovp = private unnamed_addr constant [2 x i8] c"(\00"
+@lit_ov_str = private unnamed_addr constant [4 x i8] c"(\22\22\00"
+@lit_ov_num = private unnamed_addr constant [4 x i8] c"(0+\00"
+define internal void @t2_ov_set(%Str %c, %Str %k, %Str %m) {
+entry:
+  %s = call %Slot @t2_stash(%Str %c)
+  %v = call %Slot @t2_box_str(%Str %m)
+  call void @t2_hset(%Slot %s, %Str %k, %Slot %v)
+  store i1 1, i1* @t2_ov_any
+  ret void
+}
+; t2_ov_find(class, key) -> the handler\'s name the class keeps under key, or
+; else one of its @ISA does (depth first, perl\'s MRO), or undef.
+define internal %Slot @t2_ov_find(%Str %c, %Str %k) {
+entry:
+  %t = call %Slot @t2_stash_table()
+  %s = call %Slot @t2_hget(%Slot %t, %Str %c)
+  %st = extractvalue %Slot %s, 0
+  %known = icmp eq i8 %st, 5
+  br i1 %known, label %own, label %no
+own:
+  %h = call %Slot @t2_hget(%Slot %s, %Str %k)
+  %ht = extractvalue %Slot %h, 0
+  %got = icmp ne i8 %ht, 0
+  br i1 %got, label %yes, label %parents
+yes:
+  ret %Slot %h
+parents:
+  %ik = call %Str @t2_isa_key()
+  %isa = call %Slot @t2_hget(%Slot %s, %Str %ik)
+  %it = extractvalue %Slot %isa, 0
+  %has = icmp eq i8 %it, 6
+  br i1 %has, label %walk, label %no
+walk:
+  %iv = extractvalue %Slot %isa, 1
+  %arr = inttoptr i64 %iv to %Array*
+  %n = call i64 @t2_alen(%Array* %arr)
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %walk ], [ %i2, %next ]
+  %more = icmp slt i64 %i, %n
+  br i1 %more, label %body, label %no
+body:
+  %ps = call %Slot @t2_aget(%Array* %arr, i64 %i)
+  %pn = call %Str @t2_slot_str(%Slot %ps)
+  %r = call %Slot @t2_ov_find(%Str %pn, %Str %k)
+  %rt = extractvalue %Slot %r, 0
+  %rg = icmp ne i8 %rt, 0
+  br i1 %rg, label %found, label %next
+found:
+  ret %Slot %r
+next:
+  %i2 = add i64 %i, 1
+  br label %loop
+no:
+  ret %Slot zeroinitializer
+}
+; t2_ov_handler(x, key) -> the handler\'s name x\'s class resolves for key, or
+; undef: of a blessed reference only, and only where some class has one.
+define internal %Slot @t2_ov_handler(%Slot %x, %Str %k) {
+entry:
+  %any = load i1, i1* @t2_ov_any
+  br i1 %any, label %kind, label %no
+kind:
+  %t = extractvalue %Slot %x, 0
+  switch i8 %t, label %no [ i8 5, label %ref i8 6, label %ref i8 8, label %ref i8 9, label %ref ]
+ref:
+  %cl = call %Slot @t2_class_of(%Slot %x)
+  %ct = extractvalue %Slot %cl, 0
+  %bl = icmp eq i8 %ct, 3
+  br i1 %bl, label %obj, label %no
+obj:
+  %cn = call %Str @t2_slot_str(%Slot %cl)
+  %r = call %Slot @t2_ov_find(%Str %cn, %Str %k)
+  ret %Slot %r
+no:
+  ret %Slot zeroinitializer
+}
+; t2_ov_call(x, name, other, swapped) -> the method of that name, resolved on
+; x\'s class, called (x, other, swapped) -- swapped perl\'s 1 or \'\'.
+define internal %Slot @t2_ov_call(%Slot %x, %Slot %nm, %Slot %o, i1 %sw) {
+entry:
+  %args = call %Array* @t2_new_array()
+  call void @t2_apush(%Array* %args, %Slot %x)
+  call void @t2_apush(%Array* %args, %Slot %o)
+  %s = call %Slot @t2_bool(i1 %sw)
+  call void @t2_apush(%Array* %args, %Slot %s)
+  %m = call %Str @t2_slot_str(%Slot %nm)
+  %r = call %Slot @t2_tie_call(%Array* %args, %Str %m)
+  ret %Slot %r
+}
+; t2_ov_state(x) -> 0: no object of a class that overloads by method name;
+; 1: one with no fallback (perl dies where no handler is found); 2: fallback 1.
+@lit_ov_mark = private unnamed_addr constant [3 x i8] c"((\00"
+@lit_ov_fb = private unnamed_addr constant [3 x i8] c"()\00"
+@msg_ov_none = private unnamed_addr constant [116 x i8] c"chalk: refused at run time: an operation on an object whose class overloads it by no method, with no fallback (T2)\0A\00"
+define internal i8 @t2_ov_state(%Slot %x) {
+entry:
+  %any = load i1, i1* @t2_ov_any
+  br i1 %any, label %look, label %no
+look:
+  %mk = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @lit_ov_mark, i64 0, i64 0), i64 2)
+  %m = call %Slot @t2_ov_handler(%Slot %x, %Str %mk)
+  %mt = extractvalue %Slot %m, 0
+  %is = icmp ne i8 %mt, 0
+  br i1 %is, label %ov, label %no
+ov:
+  %fk = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @lit_ov_fb, i64 0, i64 0), i64 2)
+  %f = call %Slot @t2_ov_handler(%Slot %x, %Str %fk)
+  %fs = call %Str @t2_slot_str(%Slot %f)
+  %fl = extractvalue %Str %fs, 1
+  %fb = icmp ne i64 %fl, 0
+  %st = select i1 %fb, i8 2, i8 1
+  ret i8 %st
+no:
+  ret i8 0
+}
+; t2_ov_none() -> perl dies here (no handler, no fallback): a loud stop.
+define internal void @t2_ov_none() {
+entry:
+  call void @t2_stop(i8* getelementptr ([116 x i8], [116 x i8]* @msg_ov_none, i64 0, i64 0), i64 115)
+  unreachable
+}
+; t2_ov_convert(x) -> x\'s `0+`, else its `""`, handler\'s value; undef (tag 0)
+; where neither (a number or a truth of the reference itself).
+define internal %Slot @t2_ov_convert(%Slot %x) {
+entry:
+  %nk = call %Str @t2_str(i8* getelementptr ([4 x i8], [4 x i8]* @lit_ov_num, i64 0, i64 0), i64 3)
+  %nh = call %Slot @t2_ov_handler(%Slot %x, %Str %nk)
+  %nt = extractvalue %Slot %nh, 0
+  %ng = icmp ne i8 %nt, 0
+  br i1 %ng, label %num, label %trystr
+num:
+  %nr = call %Slot @t2_ov_call(%Slot %x, %Slot %nh, %Slot zeroinitializer, i1 0)
+  ret %Slot %nr
+trystr:
+  %sk = call %Str @t2_str(i8* getelementptr ([4 x i8], [4 x i8]* @lit_ov_str, i64 0, i64 0), i64 3)
+  %sh = call %Slot @t2_ov_handler(%Slot %x, %Str %sk)
+  %stt = extractvalue %Slot %sh, 0
+  %sg = icmp ne i8 %stt, 0
+  br i1 %sg, label %str, label %none
+str:
+  %sr = call %Slot @t2_ov_call(%Slot %x, %Slot %sh, %Slot zeroinitializer, i1 0)
+  %ss = call %Str @t2_slot_str(%Slot %sr)
+  %sb = call %Slot @t2_box_str(%Str %ss)
+  ret %Slot %sb
+none:
+  ret %Slot zeroinitializer
+}
+; t2_ov_binop(key, a, b) -> `a key b` (+ - *): a\'s class\'s handler, else b\'s
+; (swapped), else the op on the two numbers.
+define internal %Slot @t2_ov_binop(%Str %key, %Slot %a, %Slot %b) {
+entry:
+  %p = call %Str @t2_str(i8* getelementptr ([2 x i8], [2 x i8]* @lit_ovp, i64 0, i64 0), i64 1)
+  %k = call %Str @t2_concat(%Str %p, %Str %key)
+  %ha = call %Slot @t2_ov_handler(%Slot %a, %Str %k)
+  %hat = extractvalue %Slot %ha, 0
+  %hag = icmp ne i8 %hat, 0
+  br i1 %hag, label %calla, label %tryb
+calla:
+  %ra = call %Slot @t2_ov_call(%Slot %a, %Slot %ha, %Slot %b, i1 0)
+  ret %Slot %ra
+tryb:
+  %hb = call %Slot @t2_ov_handler(%Slot %b, %Str %k)
+  %hbt = extractvalue %Slot %hb, 0
+  %hbg = icmp ne i8 %hbt, 0
+  br i1 %hbg, label %callb, label %state
+callb:
+  %rb = call %Slot @t2_ov_call(%Slot %b, %Slot %hb, %Slot %a, i1 1)
+  ret %Slot %rb
+state:
+  %sa = call i8 @t2_ov_state(%Slot %a)
+  %sb = call i8 @t2_ov_state(%Slot %b)
+  %da = icmp eq i8 %sa, 1
+  %db = icmp eq i8 %sb, 1
+  %dd = or i1 %da, %db
+  br i1 %dd, label %none, label %plain
+none:
+  call void @t2_ov_none()
+  unreachable
+plain:
+  %x = call double @t2_slot_num(%Slot %a)
+  %y = call double @t2_slot_num(%Slot %b)
+  %kp = extractvalue %Str %key, 0
+  %c = load i8, i8* %kp
+  switch i8 %c, label %add [ i8 45, label %sub i8 42, label %mul ]
+add:
+  %s1 = fadd double %x, %y
+  %b1 = call %Slot @t2_box_num(double %s1)
+  ret %Slot %b1
+sub:
+  %s2 = fsub double %x, %y
+  %b2 = call %Slot @t2_box_num(double %s2)
+  ret %Slot %b2
+mul:
+  %s3 = fmul double %x, %y
+  %b3 = call %Slot @t2_box_num(double %s3)
+  ret %Slot %b3
 }
 ; t2_sub_defined(v, package) -> perl\'s `defined &{v}`: a code value\'s sub
 ; is (a closure\'s, a named sub\'s); a name is the sub its stash holds now --

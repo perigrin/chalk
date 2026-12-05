@@ -3048,6 +3048,9 @@ sub _replay_classes ($classes, $graphs) {
         }
         # A followed module's subs the program never reaches: names only.
         $cls->declare_unloaded($_) for sort +($cd->{unloaded} // [])->@*;
+        # Its overloading by method name (audit 8 R25).
+        $cls->declare_overload( $_, $cd->{overloads}{$_} ) for sort keys +( $cd->{overloads} // {} )->%*;
+        $cls->declare_overload_fallback if $cd->{overload_fallback};
     }
 
     $mop->seal;

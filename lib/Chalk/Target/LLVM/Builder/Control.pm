@@ -524,7 +524,7 @@ sub walk {
         # A chdir OR A require is made where it stands (the next -d reads its cwd).
         elsif ($op eq 'Call' && $s->changes_state) { $b->value($s); $ctl = $s }
         # `defined &{EXPR}` asks the stash where it stands (a glob assignment may define the sub).
-        elsif ($op eq 'Call' && ( $s->builtin_kind // '' ) eq 'sub_defined') { $b->value($s); $ctl = $s }
+        elsif ($op eq 'Call' && ( $s->builtin_kind // '' ) =~ /\A(?:sub_defined|overloaded_op)\z/) { $b->value($s); $ctl = $s }
         # A lock is a no-op without threads (its operand the variable, not a value).
         elsif ($op eq 'Call' && $s->does_nothing_unthreaded) { $ctl = $s }
         # `$#a = N` where it stands: the array resized (t2_aset_len).
