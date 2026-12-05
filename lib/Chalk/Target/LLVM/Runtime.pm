@@ -2311,8 +2311,75 @@ load:
   ret %Slot %v
 }
 @msg_sstore_undef = private unnamed_addr constant [75 x i8] c"chalk: refused at run time: a store through an undefined scalar reference\0A\00"
+; t2_lvwrite(e, v, at, n): `$$r = V` through an LVALUE reference whose entry
+; is e: perl\'s magic_setsubstr. The variable becomes substr($var, off, len, V),
+; the offsets read now (outside the string perl dies, "substr outside of
+; string"). Then the entry names the replacement: its length V\'s, unless it
+; was left open or negative; a negative offset moved by the change.
+@lit_lv_out = private unnamed_addr constant [25 x i8] c"substr outside of string\00"
+define internal void @t2_lvwrite(%Slot %e, %Slot %v, i8* %at, i64 %n) {
+entry:
+  %ap = extractvalue %Slot %e, 1
+  %la = inttoptr i64 %ap to %Array*
+  %tr = call %Slot @t2_aget_d(%Array* %la, i64 0)
+  %off = call %Slot @t2_aget_d(%Array* %la, i64 1)
+  %len = call %Slot @t2_aget_d(%Array* %la, i64 2)
+  %tp = extractvalue %Slot %tr, 1
+  %tc = inttoptr i64 %tp to %Slot*
+  %tv = load %Slot, %Slot* %tc
+  %ts = call %Str @t2_slot_str(%Slot %tv)
+  %tn = extractvalue %Str %ts, 1
+  %oi = call i64 @t2_slot_i64(%Slot %off)
+  %lnt = extractvalue %Slot %len, 0
+  %has = icmp ne i8 %lnt, 0
+  %li0 = call i64 @t2_slot_i64(%Slot %len)
+  %li = select i1 %has, i64 %li0, i64 %tn
+  %part = call %Slot @t2_substr(%Str %ts, i64 %oi, i64 %li, i1 1, i1 0)
+  %pt = extractvalue %Slot %part, 0
+  %out = icmp eq i8 %pt, 0
+  br i1 %out, label %die, label %put
+die:
+  %m0 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @lit_lv_out, i64 0, i64 0), i64 24)
+  %as = call %Str @t2_str(i8* %at, i64 %n)
+  %m = call %Str @t2_concat(%Str %m0, %Str %as)
+  call void @t2_die_unwind(%Str %m)
+  ret void
+put:
+  %vs = call %Str @t2_slot_str(%Slot %v)
+  %new = call %Slot @t2_substr_rep(%Str %ts, i64 %oi, i64 %li, %Str %vs)
+  store %Slot %new, %Slot* %tc
+  %ps = call %Str @t2_slot_str(%Slot %part)
+  %oldl = extractvalue %Str %ps, 1
+  %newl = extractvalue %Str %vs, 1
+  %lpos = icmp sge i64 %li0, 0
+  %keep = and i1 %has, %lpos
+  br i1 %keep, label %setlen, label %offs
+setlen:
+  %nl = call %Slot @t2_box_i64(i64 %newl)
+  call void @t2_aset_d(%Array* %la, i64 2, %Slot %nl, i8* %at, i64 %n)
+  br label %offs
+offs:
+  %oneg = icmp slt i64 %oi, 0
+  br i1 %oneg, label %setoff, label %done
+setoff:
+  %d = sub i64 %newl, %oldl
+  %no = sub i64 %oi, %d
+  %nos = call %Slot @t2_box_i64(i64 %no)
+  call void @t2_aset_d(%Array* %la, i64 1, %Slot %nos, i8* %at, i64 %n)
+  br label %done
+done:
+  ret void
+}
 define internal void @t2_sstore(%Slot %r, %Slot %v, i1 %strict, i8* %at, i64 %n, i8* %pk, i64 %pkn) {
 entry:
+  %lv = call %Slot @t2_lvalue_of(%Slot %r)
+  %lvt = extractvalue %Slot %lv, 0
+  %islv = icmp eq i8 %lvt, 6
+  br i1 %islv, label %lvw, label %plain
+lvw:
+  call void @t2_lvwrite(%Slot %lv, %Slot %v, i8* %at, i64 %n)
+  ret void
+plain:
   %t = extractvalue %Slot %r, 0
   %u = icmp eq i8 %t, 0
   br i1 %u, label %viv, label %go

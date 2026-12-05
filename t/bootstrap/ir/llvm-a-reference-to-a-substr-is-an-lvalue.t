@@ -26,9 +26,32 @@ for my $src (
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
 }
-# (a write through it: refused when it runs, never a wrong answer)
-{
-    my ( $v, $why ) = verdict(q{my $s = "abc"; my $r = \substr($s, 1, 1); $$r = "Q"; print "$s\n";})->@*;
-    like( "$v $why", qr/\A(?:SAME |LOUD .*a write through an LVALUE reference|REFUSED )/, 'a write through it: perl\'s answer or refused' );
+# A WRITE THROUGH IT is perl's substr replacement on the variable (mg.c
+# magic_setsubstr): its length becomes the value's unless it was left open
+# or negative; a negative offset moves by the change. Outside the string it
+# dies, as perl's.
+for my $src (
+    q{my $s = "abc"; my $r = \substr($s, 1, 1); $$r = "QQ"; print "$s|$$r\n";},
+    q{my $s = "abc"; my $r = \substr($s, 1, 1); $$r = "QQ"; $$r = "z"; print "$s|$$r\n";},
+    q{my $t = "hello"; my $q = \substr($t, -2); $$q = "XY Z"; print "$t|$$q\n";},
+    q{my $t = "hello"; my $q = \substr($t, -3, 2); $$q = "abc"; print "$t|$$q\n"; $$q = ""; print "$t|$$q\n";},
+    q{my $u = "abcdef"; my $w = \substr($u, 1, 2); $u = "012345"; $$w = "__"; print "$u\n";},
+    q{my $v = "ab"; my $x = \substr($v, 1); $v = ""; eval { $$x = "k"; 1 } or print "died: $@"; print "[$v]\n";},
+    q{our $g = "abc"; my $r = \substr($g, 0, 1); $$r = "Z"; print "$g\n";},
+    q{my $s = "abc"; my $r = \substr($s, 1, 1); sub w { ${$_[0]} = "-" } w($r); print "$s\n";},
+    q{my $x = "hello"; my $r = \((substr($x, 1, 3) = "EY")); $$r = "ipp"; print "$x $$r\n";},
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    is( $v, 'SAME', "a write through it, perl's answer: $src" ) or diag $why;
+}
+# ITS VARIABLE IS A PLACE: each pass's own `my`, a captured one, one that
+# outlives its sub's call.
+for my $src (
+    q{my @r; for my $i (1..2) { my $s = "ab$i"; push @r, \substr($s, 1); } print join(",", map { $$_ } @r), "\n";},
+    q{my $s = "abc"; my $f = sub { $s = "xyz" }; my $r = \substr($s, 1, 1); $f->(); print $$r, "\n";},
+    q{sub f { my $s = shift; return \substr($s, 1, 1) } my $r = f("abc"); my $q = f("xyz"); print $$r, $$q, "\n"; $$r = "B"; print $$r, $$q, "\n";},
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    is( $v, 'SAME', "its variable a place, perl's answer: $src" ) or diag $why;
 }
 done_testing;

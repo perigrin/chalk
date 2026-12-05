@@ -196,7 +196,8 @@ sub location {
         # captured was not marked, and its closure read freed stack: "0 0")
         my $captured = $pad->shared || grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{own_nodes} // [])->@*;
         # (REFERENCED -- `\$x` -- it outlives the call too)
-        $captured ||= grep { $_->operation eq 'Ref' && grep { blessed($_) && $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq ( $pad->symbol // '' ) } $_->inputs->@* } +($b->{own_nodes} // [])->@*;
+        # (an LVALUE reference -- `\substr($x, ...)` -- names it through its substr)
+        $captured ||= grep { $_->operation eq 'Ref' && grep { blessed($_) && $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq ( $pad->symbol // '' ) } ( $_->inputs->@*, $_->lvalue_variable // () ) } +($b->{own_nodes} // [])->@*;
         my $p = Chalk::Target::LLVM::Node::_n(op => ( $captured ? 'HeapCell' : 'Alloca' ), type => '%Slot*', attr => { name => $pad->name });
         unshift $b->{blocks}[0]{nodes}->@*, $p;
         $p;
@@ -213,8 +214,8 @@ sub fresh_var {
     my ($b, $pad) = @_;
     return 0 unless blessed($pad) && $pad->operation eq 'PadAccess' && ( $pad->sigil // '' ) eq '$' && !$pad->shared;
     return $b->{fresh_vars}{ $pad->name } //= scalar grep {
-        $_->operation eq 'Ref' && $_->fresh_each_pass && blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'PadAccess'
-            && ( $_->inputs->[0]->name // '' ) eq $pad->name
+        $_->operation eq 'Ref' && $_->fresh_each_pass && do { my $t = $_->lvalue_variable // $_->inputs->[0]; blessed($t) && $t->operation eq 'PadAccess'
+            && ( $t->name // '' ) eq $pad->name }
         || $_->operation eq 'PadAccess' && $_->fresh_each_pass && ( $_->name // '' ) eq $pad->name
     } +($b->{own_nodes} // [])->@*;
 }

@@ -762,10 +762,13 @@ sub array_value {
         # is refused at run time.
         if ( defined $v->lvalue ) {
             out('an LVALUE reference of other than a substr') unless $v->lvalue eq 'substr';
-            my ( $var, $off, $len ) = grep { blessed($_) } $t->inputs->@*;
-            $var = $var->inputs->[0] while blessed($var) && $var->operation eq 'Coerce';
+            my ( undef, $off, $len ) = grep { blessed($_) } $t->inputs->@*;
+            my $var = $v->lvalue_variable;
+            # (a `my` made anew each pass: this pass's own -- fresh_var)
+            out('an LVALUE reference to a `my` made anew each pass that T2 keeps one of') if $v->fresh_each_pass && !$b->fresh_var($var);
             my $cell = $var->operation eq 'PadAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location ? $b->location($var)
                      : $var->operation eq 'CellRead' ? $b->value( $var->inputs->[0] )
+                     : $var->operation eq 'MakeCell' ? $b->value($var)
                      : $var->is_package_scalar ? $b->scalar_addr($var)
                      : out('an LVALUE reference to a variable T2 keeps no cell of');
             return $b->emit(op => 'LvRef', type => '%Slot',

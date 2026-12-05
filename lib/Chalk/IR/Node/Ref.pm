@@ -42,6 +42,17 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     method taken_where_it_stands() { return $self->is_pinned && $self->mem_out ? 1 : 0 }
     method is_memory_version() { return $self->taken_where_it_stands }
 
+    # lvalue_variable -> the variable an LVALUE reference names (its substr's
+    # first input, past a Coerce); undef for any other reference.
+    method lvalue_variable() {
+        return undef unless defined $lvalue;
+        my $c = $self->inputs->[0];
+        return undef unless blessed($c);
+        my $v = $c->inputs->[0];
+        $v = $v->inputs->[0] while blessed($v) && $v->operation eq 'Coerce';
+        return blessed($v) ? $v : undef;
+    }
+
     method content_hash() {
         return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()), (defined $lvalue ? "lvalue=$lvalue" : ()), $self->_serialize_inputs());
     }
