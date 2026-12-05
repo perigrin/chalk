@@ -1,5 +1,5 @@
 # ABOUTME: An array flattened into push's list or a foreach's list beside a later call that grows it holds the
-# ABOUTME: elements it had when flattened -- perl's answer or a refusal by name. B::SoN -> chalk -> lli.
+# ABOUTME: elements it had when flattened: perl's answer. B::SoN -> chalk -> lli.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -19,14 +19,19 @@ sub verdict ($src) {
 }
 
 for my $src (
-    q{my $r = [1, 2]; sub c { push @$r, 9; "c" } my @t; push @t, @$r, c(); print "@t\n";},          # tra464
-    q{my $r = [1, 2]; sub c { push @$r, 9; "c" } for my $e (@$r, c()) { print "$e," } print "\n";},  # tra485
     q{my $r = [1, 2]; sub c { push @$r, 9; "c" } my @t; unshift @t, @$r, c(); print "@t\n";},
+    # (perl's list holds the elements by alias: a store through it, or a shift
+    # that frees one -- perl then reads the freed scalar -- refused)
+    q{my $r = [1, 2]; sub c { push @$r, 9; "c" } for my $e (@$r, c()) { $e = 0 } print "@$r\n";},
+    q{my $r = [1, 2]; sub c { shift @$r; "c" } for my $e (@$r, c()) { print "$e," } print "\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /\S/, "perl's answer or a refusal by name: $src" ) or diag "$v $why";
 }
 for my $src (
+    q{my $r = [1, 2]; sub c { push @$r, 9; "c" } my @t; push @t, @$r, c(); print "@t\n";},          # tra464
+    q{my $r = [1, 2]; sub c { push @$r, 9; "c" } for my $e (@$r, c()) { print "$e," } print "\n";},  # tra485
+    q{our @a = (1, 2); sub c { push @a, 9; "c" } my @t; push @t, @a, c(); print "@t\n";},
     q{my $r = [1, 2]; my @t; push @t, @$r, 3; print "@t\n";},
     q{my @a = (1, 2); for my $e (@a, 3) { print "$e," } print "\n";},
 ) {
