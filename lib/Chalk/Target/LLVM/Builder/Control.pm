@@ -748,9 +748,16 @@ sub close_eval {
             my $pr = $preds[ $pred_of[$k] ];
             local $b->{cur}  = $pr->{block};
             local $b->{memo} = $pr->{memo};
-            # (in list context a caught die gives the empty list)
+            # (in list context a caught die gives the empty list; in a merge
+            # a sub returns, in its caller's context: the empty list or undef
+            # -- audit 8, R15, trd1138)
+            my $rwant = ( $b->{ret_phi} // {} )->{ refaddr($p) };
             push @in, [ $from_catch && $pr == $from_catch && ( $r->eval_want // '' ) eq 'list' && $ty eq '%Array*'
                         ? $b->emit(op => 'NewArray', type => '%Array*')
+                        : $from_catch && $pr == $from_catch && $rwant
+                        ? $b->emit(op => 'Select', type => '%Slot', inputs => [ $rwant,
+                              $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->emit(op => 'NewArray', type => '%Array*') ]),
+                              $b->emit(op => 'Undef', type => '%Slot') ])
                         : $b->phi_input( $p, $p->inputs->[$k], $ty ), $pr ];
             $pr->{block} = $b->{cur};
         }

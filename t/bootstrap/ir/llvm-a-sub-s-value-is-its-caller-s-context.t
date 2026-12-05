@@ -44,6 +44,12 @@ my @src = (
     q{my $c = sub { print wantarray ? "l" : defined(wantarray) ? "s" : "v"; 1 }; my @a = $c->(); my $s = $c->(); $c->(); print "\n";},
     q{package P; sub new { bless {}, shift } sub m { print wantarray ? "l" : defined(wantarray) ? "s" : "v"; 1 } package main; my $o = P->new; my @a = $o->m; my $s = $o->m; $o->m; print "\n";},
     q{sub w { wantarray ? (1, 2) : "s" } sub t { w() } my @a = t(); my $s = t(); print scalar(@a), $s, "\n";},
+    # (an eval that may die as a way of the merge returned: where it died, the empty list or undef -- trd1138 trd1141)
+    q{sub e0 { () } sub d { die "x\n" } sub c1 { my $x = shift; return "t" if $x; eval { e0() } } sub c2 { my $x = shift; return "t" if $x; eval { d() } } my @a = c1(0); my @b = c2(0); my $s = c2(0); print scalar(@a), scalar(@b), defined $s ? "d" : "u", "[", join(",", map { $_ // "u" } c1(0), c1(1)), "]\n";},
+    # (a sub that only hands its context on, by a tail call or a return of one -- trl102)
+    q{sub w { wantarray ? "l" : "s" } sub v { w() } sub u { return w() } my @l = (v(), u()); my $s = v() . u(); print "@l $s\n";},
+    # (a builtin made in a stated context, then returned: its scalar -- trs365, trs370)
+    q{sub w { my $p = caller(); $p } sub z { my $p = caller(0); $p } print w(), z(), "\n";},
     # (a `[]` among a returned merge's ways is one value, a reference: not a list made in the caller's context)
     q{sub f { my ($v) = @_; my $r = defined $v ? $v : []; return ref $r ? "ref(" . scalar(@$r) . ")" : $r } my @l = f(0); print f(undef), "|", f(0), "|@l\n";},
 );

@@ -318,6 +318,8 @@ sub _use_counts {
             || $op eq 'Assign' && $u->can('targets') && defined $u->targets) { $list++ }   # `my ($x, $y) = f()`
         elsif ($op eq 'Coerce' && $PRINTED{ refaddr($c) }) { }   # print's (counted above)
         elsif ($op eq 'Phi' && $u->memory) { }   # (the call as a memory version: no value)
+        # (the value of an eval in list context: its last statement is in list context -- trd1138)
+        elsif ($op eq 'Phi' && ( _eval_want_of($u) // '' ) eq 'list') { $list++ }
         elsif ($op eq 'Phi' && !$u->memory && blessed( $u->region ) && $u->region->operation eq 'Region'
                && ( $u->stamp // '' ) =~ /\A(?:List|Array)\z/) {   # static type
             # a merge of lists: its own use decides (`my @c = $p ? two() : ()`)

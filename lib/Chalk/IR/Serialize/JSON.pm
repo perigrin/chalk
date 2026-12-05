@@ -1303,7 +1303,8 @@ sub _returned_context_free_calls ($g) {
         if ($n->operation eq 'Phi') { push @q, $n->inputs->@*; next }
         push @out, $n
             if $n->operation eq 'Call' && ( $n->dispatch_kind // '' ) eq 'direct'
-            && $n->can('want') && !defined $n->want;
+            # (`caller`: the copy's context is its caller's, handed on -- trd1138)
+            && $n->can('want') && ( $n->want // 'caller' ) eq 'caller';
     }
     return @out;
 }
