@@ -2374,6 +2374,7 @@ have:
   ret %Slot %t
 }
 @t2_want = internal global i1 0   ; the caller\'s context: 1 a list
+@t2_void = internal global i1 0   ; and 1 where it is void (wantarray\'s undef)
 @t2_argc = internal global i32 0
 @t2_argvp = internal global i8** null
 @t2_ARGV = internal global %Array* null
@@ -2851,6 +2852,7 @@ define internal void @t2_call_handler(%Slot %c, %Str %m) {
   %fn = bitcast i8* %f to %Slot (%Array*, %Slot**)*
   %w = load i1, i1* @t2_want
   store i1 0, i1* @t2_want
+  store i1 0, i1* @t2_void
   %r = call %Slot %fn(%Array* %args, %Slot** %e)
   store i1 %w, i1* @t2_want
   ret void
@@ -3353,6 +3355,7 @@ call:
   %args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %args, %Slot %subj)
   store i1 0, i1* @t2_want
+  store i1 0, i1* @t2_void
   %e = call %Slot** @t2_code_env(%Slot %code)
   %p = call i8* @t2_code_fn(%Slot %code)
   %f = bitcast i8* %p to %Slot (%Array*, %Slot**)*
@@ -4567,6 +4570,7 @@ define internal %Slot @t2_tie_call(%Array* %args, %Str %m) {
   %fp = call i8* @t2_mresolve(%Slot %o, %Str %m, %Str %e, %Str %e, i8 0)
   %w = load i1, i1* @t2_want
   store i1 0, i1* @t2_want
+  store i1 0, i1* @t2_void
   %f = bitcast i8* %fp to %Slot (%Array*)*
   %r = call %Slot %f(%Array* %args)
   store i1 %w, i1* @t2_want

@@ -44,8 +44,13 @@ class Chalk::Target::LLVM::Node::CallCode :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::SaveArgs :isa(Chalk::Target::LLVM::Node) { method to_ll () { 'call void @t2_save_args(i32 %argc, i8** %argv)' } }
 class Chalk::Target::LLVM::Node::GetWant :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = load i1, i1* @t2_want' } }
 class Chalk::Target::LLVM::Node::SetWant :isa(Chalk::Target::LLVM::Node) {
-    method to_ll () { 'store i1 ' . $self->inputs->[0]->name . ', i1* @t2_want' }
+    # (and void, perl's third context: its second input, else not void)
+    method to_ll () {
+        my $v = $self->inputs->[1];
+        return 'store i1 ' . $self->inputs->[0]->name . ', i1* @t2_want' . "\n  store i1 " . ( $v ? $v->name : '0' ) . ', i1* @t2_void';
+    }
 }
+class Chalk::Target::LLVM::Node::GetVoid :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = load i1, i1* @t2_void' } }
 class Chalk::Target::LLVM::Node::Argv :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Array* @t2_argv()' } }
 class Chalk::Target::LLVM::Node::CodeOfFn :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {

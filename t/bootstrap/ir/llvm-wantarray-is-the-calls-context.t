@@ -53,13 +53,13 @@ for my $src (
     is($got, $want, "perl's answer for $src") or diag $@;
 }
 
-# T2 REFUSES THESE, each by its reason (only the retired fallback lowered
-# them): refused by name, never a wrong answer.
+# wantarray IN A SUB is a read of its context input: list, scalar, or void
+# (perl's undef) -- producer docs/research/2026-12-05-list-assign-targets-and-the-caller-s-context.md.
 {
-    my $src = q{sub c { my $w = wantarray; defined $w ? ($w ? "list" : "scalar") : "void" } my @l = c(); my $s = c(); print "$l[0] $s\n";};
+    my $src = q{sub c { my $w = wantarray; print defined $w ? ($w ? "list" : "scalar") : "void", "\n"; defined $w ? ($w ? "list" : "scalar") : "void" } my @l = c(); my $s = c(); c(); print "$l[0] $s\n";};
+    my $want = qx($^X -e '$src');
     my $got = eval { through_llvm($src) };
-    ok(!defined $got, "T2 lowers no module for it: $src");
-    like($@, qr/\Alower: GAP: T2: out of its slices \(\Qwantarray in a sub (T2 has no void context)\E\)/, "refused by T2's reason: $src");
+    is($got, $want, "perl's answer for $src") or diag $@;
 }
 
 done_testing;

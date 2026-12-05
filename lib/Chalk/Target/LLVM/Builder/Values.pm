@@ -634,9 +634,13 @@ sub _value {
     if ($op eq 'AnonSub') { return $b->code_value($v) }
     # wantarray: the main program's is undef (no caller). A sub's is its
     # caller's context, which may be void (undef): T2 holds list or scalar only.
+    # (in a sub: the context its call was made in, threaded in -- 1, "" or undef)
     if ($op eq 'Wantarray') {
-        out('wantarray in a sub (T2 has no void context)') if $b->{in_func};
-        return $b->emit(op => 'Undef', type => '%Slot');
+        return $b->emit(op => 'Undef', type => '%Slot') unless $b->{in_func};
+        my ( $want, $void ) = ( $b->{fn_ctx} // out('wantarray with no context read') )->@*;
+        my $ls = $b->emit(op => 'Select', type => '%Slot', inputs => [ $want,
+            $b->as( $b->const_str('1'), '%Slot' ), $b->as( $b->const_str(''), '%Slot' ) ]);
+        return $b->emit(op => 'Select', type => '%Slot', inputs => [ $void, $b->emit(op => 'Undef', type => '%Slot'), $ls ]);
     }
     # A push B::SoN left off the chain, a body's last statement (an ADJUST's):
     # made where its value is wanted -- its Return, the only use allowed.

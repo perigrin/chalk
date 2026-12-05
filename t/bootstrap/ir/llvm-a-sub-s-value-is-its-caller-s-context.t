@@ -1,0 +1,55 @@
+# ABOUTME: A sub's value is computed in its caller's context, threaded in: an early return beside
+# ABOUTME: keys, a match, caller, a call, an empty block, an eval that dies; wantarray reads the same.
+use 5.42.0;
+use lib 'lib', 't/lib';
+use Test::Chalk;
+use File::Temp qw(tempfile);
+use Chalk::CodeGen::Harness::AuditProbe qw(run_probe);
+
+my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
+plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
+
+# Eighth final audit, R11 R15 R16 R23 (producer docs/research/
+# 2026-12-05-list-assign-targets-and-the-caller-s-context.md, part 2).
+sub verdict ($src) {
+    my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    print $fh $src;
+    close $fh;
+    return run_probe($pl);
+}
+my @src = (
+    q{my %e; sub r { my $x = shift; return "t" if $x; keys %e } my @a = r(0); print scalar(@a), "\n";},   # trs184
+    q{my %e = (a => 1); sub r { my $x = shift; return "t" if $x; keys %e } my @a = r(0); print scalar(@a), "@a\n";},   # trs185
+    q{my %e = (a => 1); sub r { my $x = shift; if ($x) { return "t" } return keys %e } my @a = r(0); print scalar(@a), "@a\n";},   # trs189
+    q{my $s = "ab"; sub r { my $x = shift; return "t" if $x; $s =~ /(a)(b)/ } my @a = r(0); print scalar(@a), "@a\n";},   # trs195
+    q{sub r { my $x = shift; return "t" if $x; caller } sub w { r(0) } my @a = w(); print scalar(@a), "\n";},   # trs200
+    q{package P; sub w { caller() } package main; print scalar(P::w()), "\n";},   # trl099
+    q{my @e; my %eh; my @two = (7, 8); my %one = (k => 1); my $er = []; my $eo = {l => []}; sub e0 { () } sub e1 { e0() } sub x2 { (4, 5) } my $cr = \&e0; sub c1 { my $x = shift; return "t" if $x; keys %eh } my @a = c1(0); print scalar(@a), ":", join(",", map { $_ // "u" } @a), "\n";},   # trd0346
+    q{my @e; my %eh; my @two = (7, 8); my %one = (k => 1); my $er = []; my $eo = {l => []}; sub e0 { () } sub e1 { e0() } sub x2 { (4, 5) } my $cr = \&e0; sub c1 { my $x = shift; return "t" if $x; keys %eh } my $n = () = c1(0); print "$n\n";},   # trd0348
+    q{my @e; my %eh; my @two = (7, 8); my %one = (k => 1); my $er = []; my $eo = {l => []}; sub e0 { () } sub e1 { e0() } sub x2 { (4, 5) } my $cr = \&e0; sub c1 { my $x = shift; return "t" if $x; keys %eh } print "[", join(",", map { $_ // "u" } c1(0), c1(1)), "]\n";},   # trd0349
+    q{my @e; my %eh; my @two = (7, 8); my %one = (k => 1); my $er = []; my $eo = {l => []}; sub e0 { () } sub e1 { e0() } sub x2 { (4, 5) } my $cr = \&e0; sub c1 { my $x = shift; return "t" if $x; values %eh } print "[", join(",", map { $_ // "u" } c1(0), c1(1)), "]\n";},   # trd0364
+    q{sub t { my ($f, $x) = @_; $x ? "n" : $f->() } my @a = t(sub { () }, 0); my @b = t(sub { () }, 1); print scalar(@a), scalar(@b), "\n";},   # trj068
+    q{sub t { my $x = shift; return "n" if $x > 2; $x ? t($x - 1) : () } my @a = t(2); my @b = t(3); print scalar(@a), scalar(@b), "\n";},   # trj075
+    q{my $t; $t = sub { my $x = shift; return "n" if $x > 5; $x ? $t->($x - 1) : () }; my @a = $t->(2); print scalar(@a), "\n";},   # trj079
+    q{sub t { my ($f, $x) = @_; $x ? "n" : $f->() } my @a = t(sub { () }, 0); print scalar(@a), "\n";},   # trs338
+    q{sub c1 { my $x = shift; if ($x) { } } my @a = c1(0); my @b = c1(1); print scalar(@a), scalar(@b), "\n";},   # trs303
+    q{sub c1 { my $x = shift; unless ($x) { } } my @a = c1(0); my @b = c1(1); print scalar(@a), scalar(@b), "\n";},   # trs305
+    q{sub c1 { my $x = shift; eval { die "x\n" } } my @a = c1(0); my $s = c1(0); print scalar(@a), defined $s ? "d" : "u", "\n";},   # trs312
+    q{my @e; my %eh; my @two = (7, 8); my %one = (k => 1); my $er = []; my $eo = {l => []}; sub e0 { () } sub e1 { e0() } sub x2 { (4, 5) } my $cr = \&e0; sub c1 { my $x = shift; eval { e0() } } my @a = c1(0); print scalar(@a), ":", join(",", map { $_ // "u" } @a), "\n";},   # trd1143
+    q{my @e; my %eh; my @two = (7, 8); my %one = (k => 1); my $er = []; my $eo = {l => []}; sub e0 { () } sub e1 { e0() } sub x2 { (4, 5) } my $cr = \&e0; sub c1 { my $x = shift; return "t" if $x; eval { die "x\n" } } my @a = c1(0); print scalar(@a), ":", join(",", map { $_ // "u" } @a), "\n";},   # trd1168
+    q{my @e; my %eh; my @two = (7, 8); my %one = (k => 1); my $er = []; my $eo = {l => []}; sub e0 { () } sub e1 { e0() } sub x2 { (4, 5) } my $cr = \&e0; sub c1 { my $x = shift; return "t" if $x; eval { die "x\n" } } print "[", join(",", map { $_ // "u" } c1(0), c1(1)), "]\n";},   # trd1171
+    # wantarray: a read of the same context, in each call
+    q{sub w { wantarray ? "l" : defined(wantarray) ? "s" : "v" } my @a = w(); my $s = w(); my $v; sub r { $v = w() } print $a[0], $s, "\n";},
+    q{sub w { print wantarray ? "l" : defined(wantarray) ? "s" : "v"; 1 } my @a = w(); my $s = w(); w(); print "\n";},
+    q{my $c = sub { print wantarray ? "l" : defined(wantarray) ? "s" : "v"; 1 }; my @a = $c->(); my $s = $c->(); $c->(); print "\n";},
+    q{package P; sub new { bless {}, shift } sub m { print wantarray ? "l" : defined(wantarray) ? "s" : "v"; 1 } package main; my $o = P->new; my @a = $o->m; my $s = $o->m; $o->m; print "\n";},
+    q{sub w { wantarray ? (1, 2) : "s" } sub t { w() } my @a = t(); my $s = t(); print scalar(@a), $s, "\n";},
+    # (a `[]` among a returned merge's ways is one value, a reference: not a list made in the caller's context)
+    q{sub f { my ($v) = @_; my $r = defined $v ? $v : []; return ref $r ? "ref(" . scalar(@$r) . ")" : $r } my @l = f(0); print f(undef), "|", f(0), "|@l\n";},
+);
+for my $src (@src) {
+    my ( $v, $why ) = verdict($src)->@*;
+    is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
+}
+
+done_testing;

@@ -224,13 +224,13 @@ sub call {
         # program's top @_ is empty: a new one.)
         if (!$fn->{list} && !$fn->{nargs} && !$fn->{signature}) {
             $b->hash_reads_settled('a call');
-            $b->set_want($c) if $fn->{listret};
+            $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
             return $b->emit_call(op => 'Call', type => '%Slot', inputs => [@self], attr => { fn => $fn->{name} }, site => $c);
         }
         local $b->{argsarr} = $b->{argsarr} // ( $b->{in_func} ? undef : $b->emit(op => 'NewArgs', type => '%Array*') );
         out('an & call sharing @_ of a sub not taking it as a list') unless $fn->{list} && $b->{argsarr};
         $b->hash_reads_settled('a call');
-        $b->set_want($c) if $fn->{listret};
+        $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $b->{argsarr}, @self ], attr => { fn => $fn->{name} }, site => $c);
     }
     # A SIGNATURE WITH A SLURPY TAIL dies with too few arguments, or an odd
@@ -248,7 +248,7 @@ sub call {
         # @_ BUILT HERE: the caller's arguments, aliased.
         my $arr = do { local $b->{arg_call} = $c; local $b->{alias_writes} = $b->call_writes_args($c); local $b->{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
         $b->hash_reads_settled('a call');
-        $b->set_want($c) if $fn->{listret};
+        $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $arr, @self ], attr => { fn => $fn->{name} }, site => $c);
     }
     out('a call of a sub with a signature of another arity (perl dies)')
@@ -258,7 +258,7 @@ sub call {
     push @pass, $b->emit(op => 'Undef', type => '%Slot') while @pass < $fn->{nargs};
     splice @pass, $fn->{nargs};
     push @pass, @self;
-    $b->set_want($c) if $fn->{listret};
+    $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
     return $b->emit_call(op => 'Call', type => '%Slot', inputs => \@pass, attr => { fn => $fn->{name} }, site => $c);
 }
 
@@ -960,12 +960,13 @@ sub as_list {
 sub set_want {
     my ($b, $c) = @_;
     if ($b->{tail} && ( ( $b->{tail}{call} // 0 ) == refaddr($c) || $b->{tail}{calls}{ refaddr($c) } )) {   # handed on from this sub's caller
-        return $b->emit(op => 'SetWant', type => 'void', inputs => [ $b->{tail}{want} ]);
+        return $b->emit(op => 'SetWant', type => 'void', inputs => [ $b->{tail}{want}, ( $b->{tail}{void} // () ) ]);
     }
     my $fn = blessed( $c->target ) ? $b->{funcs}{ refaddr( $c->target ) } : undef;
     out('a call not in list context of a sub\'s list-context copy') if $fn && $fn->{list_copy} && !_list_use($c);
     my $w = $b->emit(op => 'Const', type => 'i1', attr => { value => _list_use($c) });
-    $b->emit(op => 'SetWant', type => 'void', inputs => [$w]);
+    my $void = $b->emit(op => 'Const', type => 'i1', attr => { value => ( ( $c->can('want') ? $c->want : undef ) // '' ) eq 'void' ? 1 : 0 });
+    $b->emit(op => 'SetWant', type => 'void', inputs => [ $w, $void ]);
 }
 
 # code_value($AnonSub) -> a code value (%Slot tag 8): its function's wrapper
@@ -1286,6 +1287,7 @@ sub func {
     $list = 1 if $is_method && defined $margs{slurpy};
     my $nargs = $is_method ? 1 + $margs{np} : $list ? 1 : scalar @reads;
     my $fn = $b->{funcs}{ refaddr($sub) } = { name => "\@f_$id", wrapper => "\@w_$id", nargs => $nargs,
+        reads_want => ( ( grep { $_->operation eq 'Wantarray' } $g->component ) ? 1 : 0 ),
         signature => $sig, list => $list, listret => $listret, list_copy => ( $ctxlist ? 1 : 0 ), closure => $closure, blocks => [] , minargs => ( $optional ? ( $decl->{mandatory} // 0 ) - $decl->{optional} : $slurpy && $sig ? scalar @positional : undef ),
         maxargs => ( $optional && !$slurpy ? $decl->{mandatory} // 0 : undef ),
         direct_only => ( $optional || $padded || $self_arg ? 1 : 0 ), self_arg => ( $self_arg ? 1 : 0 ), sig_min => $cmin, sig_max => $cmax,
@@ -1356,6 +1358,9 @@ sub func {
     $b->new_block('entry');
     # THE CALLER'S CONTEXT, read first (a call in the body sets it).
     my $want = $b->emit(op => 'GetWant', type => 'i1');
+    my $void = $b->emit(op => 'GetVoid', type => 'i1');
+    # (wantarray reads them: the context this call was made in)
+    local $b->{fn_ctx} = [ $want, $void ];
     if ($is_method && $list) {
         # A SLURPY METHOD'S ARGUMENTS, from @_: $self its first, each other
         # parameter its place, the slurpy one a copy of the rest.
@@ -1406,7 +1411,7 @@ sub func {
              # gives it no want. One folded from `my $c = $o->m; return $c`
              # has want=scalar: called so, its scalar returned)
              || ( $ret->inputs->[0]->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/
-                && !defined( $ret->inputs->[0]->can('want') ? $ret->inputs->[0]->want : undef ) )
+                && ( ( $ret->inputs->[0]->can('want') ? $ret->inputs->[0]->want : undef ) // 'caller' ) eq 'caller' )
         ? $ret->inputs->[0] : undef;
     # A MERGE RETURNED, ONE WAY A CALL (`if ($x) { return g() } return 7`),
     # B::SoN's stamp a List: each way in the caller's context -- the call's
@@ -1419,16 +1424,40 @@ sub func {
         && !$ret->inputs->[0]->memory && blessed( $ret->inputs->[0]->region ) && $ret->inputs->[0]->region->operation eq 'Region'
         && ( grep { blessed($_) && $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'direct' } $ret->inputs->[0]->inputs->@* )
         ? $ret->inputs->[0] : undef;
+    # (OR A WAY MADE IN THE CALLER'S CONTEXT among its ways, whatever its stamp: _caller_way)
+    $rphi //= !$tail && $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation eq 'Phi'
+        && !$ret->inputs->[0]->memory && blessed( $ret->inputs->[0]->region ) && $ret->inputs->[0]->region->operation eq 'Region'
+        && ( grep { defined _caller_way($_) } $ret->inputs->[0]->inputs->@* ) ? $ret->inputs->[0] : undef;
+    # A SUB'S ONE VALUE MADE IN ITS CALLER'S CONTEXT (`sub w { caller() }`): the same, one way.
+    my $ctxone = !$tail && !$rphi && $ret->inputs->@* == 1 && ( _caller_way( $ret->inputs->[0] ) // '' ) eq 'builtin'
+        ? $ret->inputs->[0] : undef;
+    # A CHOICE OF SUCH A WAY AND ANOTHER (`if ($x) { }` its last statement:
+    # B::SoN's And of $x and `()`): each made so, the one chosen returned.
+    my $ctxpick = !$tail && !$rphi && !$ctxone && $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] )
+        && $ret->inputs->[0]->operation =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/
+        && ( grep { defined _caller_way($_) } $ret->inputs->[0]->inputs->@* ) ? $ret->inputs->[0] : undef;
     if ($rphi) {
         for my $w ($rphi->inputs->@*) {
             next if blessed($w) && $w->operation eq 'Call' && ( $w->dispatch_kind // '' ) eq 'direct';
+            next if defined _caller_way($w);
             out('a merge returned whose way is a list or a merge') if !blessed($w) || _is_list($w) || $w->operation eq 'Phi';
         }
     }
+    $fn->{listret} = 1 if $rphi || $ctxone || $ctxpick;   # (known before its walk: a call of itself in it)
     local $b->{ret_phi} = $rphi ? { refaddr($rphi) => $want } : undef;
+    my @nested;
+    if ($rphi) {   # (and each merge within it that has such a way: its ways made so)
+        my @q = $rphi->inputs->@*;
+        while ( defined( my $w = shift @q ) ) {
+            next unless ( _caller_way($w) // '' ) eq 'merge' && !$b->{ret_phi}{ refaddr($w) };
+            $b->{ret_phi}{ refaddr($w) } = $want;
+            push @nested, $w;
+            push @q, $w->inputs->@*;
+        }
+    }
     local $b->{ret_fn} = $fn;
-    local $b->{tail} = $tail ? { call => refaddr($tail), want => $want }
-                     : $rphi ? { calls => { map { ( refaddr($_) => 1 ) } grep { blessed($_) && $_->operation eq 'Call' && !_scalar_call($_) } $rphi->inputs->@* }, want => $want }
+    local $b->{tail} = $tail ? { call => refaddr($tail), want => $want, void => $void }
+                     : $rphi ? { calls => { map { ( refaddr($_) => 1 ) } grep { blessed($_) && $_->operation eq 'Call' && !_scalar_call($_) } map { $_->inputs->@* } $rphi, @nested }, want => $want, void => $void }
                      : undef;
     $b->make_constant_arrays($g->component);
     local $b->{jumps} = {};   # this function's early exits
@@ -1450,7 +1479,15 @@ sub func {
         return $fn;
     }
     my $r;
-    if ($rphi) {
+    if ($ctxone) { $r = $b->ctx_way($want, $ctxone) }
+    elsif ($ctxpick) {
+        my ( $c, @arm ) = $ctxpick->inputs->@*;
+        my $op = $ctxpick->operation;
+        my ( $yes, $no ) = $op eq 'And' ? ( $arm[0], $c ) : $op eq 'TernaryExpr' ? @arm : ( $c, $arm[0] );
+        my $test = $op eq 'DefinedOr' ? $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->as( $b->value($c), '%Slot' ) ]) : $b->truth( $b->value($c) );
+        $r = $b->emit(op => 'Select', type => '%Slot', inputs => [ $test, $b->ret_way($want, $yes), $b->ret_way($want, $no) ]);
+    }
+    elsif ($rphi) {
         # (each way made in the caller's context at its end: ret_way)
         $fn->{listret} = 1;
         $r = $b->as($b->value($rphi), '%Slot');
@@ -1525,8 +1562,89 @@ sub _scalar_call { my ($c) = @_; return ( ( $c->can('want') ? $c->want : undef )
 # the caller's context $want: a call handed it on gives its list's
 # reference or its scalar (a sub of one value: a list of it, or it); another
 # value a list of it, or it.
+# _caller_way($way) -> the kind of a way into a sub's value B::SoN made in
+# the caller's context (producer docs/research/2026-12-05-list-assign-
+# targets-and-the-caller-s-context.md, part 2): `()`, a match, a builtin of
+# `want: caller`, a call of another kind handing that context on. undef else.
+sub _caller_way {
+    my ($w, $seen) = @_;
+    return undef unless blessed($w);
+    my $op = $w->operation;
+    # (an eval's value in a sub's list-context copy: its list, or the empty one where it died)
+    return 'evallist' if $op eq 'Phi' && ( Chalk::Target::LLVM::Builder::_eval_want_of($w) // '' ) eq 'list';
+    # (a merge of ways, one of them such: each made so where it comes in)
+    if ( $op eq 'Phi' && !$w->memory && blessed( $w->region ) && $w->region->operation eq 'Region' ) {
+        $seen //= {};
+        return undef if $seen->{ refaddr($w) }++;
+        return ( grep { defined _caller_way($_, $seen) } $w->inputs->@* ) ? 'merge' : undef;
+    }
+    # (`()`, or a list written out, `(1, 2)`: its items, or its last item's
+    # scalar -- the comma's. A `[...]` is one value, a reference.)
+    if ( $op eq 'ArrayLiteral' && !defined $w->symbol && ( $w->stamp // '' ) =~ /\A(?:Array|List)\z/ ) {   # static type
+        return ( grep { blessed($_) } $w->inputs->@* ) ? 'items' : 'empty';
+    }
+    return 'match' if $op =~ /\A(?:RegexMatch|Match)\z/;
+    return undef unless $op eq 'Call' && ( ( $w->can('want') ? $w->want : undef ) // '' ) eq 'caller';
+    return ( $w->dispatch_kind // '' ) eq 'builtin' ? 'builtin' : 'call';
+}
+
+# ctx_way($want, $way) -> a way _caller_way names, made in the caller's
+# context $want: its list's reference, or its scalar. (Both readings are
+# made where they cost nothing more -- one read of the hash, of the stack,
+# of the clock; a builtin with a reading T2 does not know is refused.)
+sub ctx_way {
+    my ($b, $want, $w) = @_;
+    my $kind = _caller_way($w) // return undef;
+    my $sel = sub ($l, $s) {
+        $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $b->emit(op => 'ARef', type => '%Slot', inputs => [$l]), $b->as($s, '%Slot') ]);
+    };
+    return $sel->( $b->emit(op => 'NewArray', type => '%Array*'), $b->emit(op => 'Undef', type => '%Slot') ) if $kind eq 'empty';
+    if ($kind eq 'items') {
+        my @it = grep { blessed($_) } $w->inputs->@*;
+        out('a list written out whose last item is a list, in its caller\'s context') if _is_list( $it[-1] );
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
+        return $sel->( $copy, $b->value( $it[-1] ) );
+    }
+    if ($kind eq 'evallist') {
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
+        return $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]);
+    }
+    # (a merge within: its own ways were made so, ret_phi)
+    return $b->as( $b->value($w), '%Slot' ) if $kind eq 'merge';
+    if ($kind eq 'match') {
+        out('a /g match in its caller\'s context') if ( $w->flags // '' ) =~ /g/;
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
+        return $sel->( $copy, $b->value($w) );
+    }
+    # (a sub's, a method's, a code value's: handed this context, it gives its
+    # list's reference or its scalar -- set_want, by $b->{tail})
+    return $b->as( $b->value($w), '%Slot' ) if $kind eq 'call';
+    my @in = grep { blessed($_) } $w->inputs->@*;
+    if ( $w->lists_a_hash ) {
+        my $h = $b->hash_of( $in[0] );
+        return $sel->( $b->emit(op => $w->lists_a_hash eq 'keys' ? 'HKeys' : 'HValues', type => '%Array*', inputs => [$h]),
+            $b->emit(op => 'HCount', type => 'i64', inputs => [$h]) );
+    }
+    if ( $w->reads_call_stack ) {
+        my $depth = @in ? $b->as( $b->value( $in[0] ), 'i64' ) : $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
+        out('a caller(N) in its caller\'s context') if @in;
+        return $sel->( $b->emit(op => 'Caller', type => '%Array*', inputs => [$depth]), $b->emit(op => 'CallerPkg', type => '%Slot', inputs => [$depth]) );
+    }
+    if ( $w->gives_local_time ) {
+        out('a localtime of more than one argument') if @in > 1;
+        my $t = @in ? $b->as( $b->value( $in[0] ), 'i64' ) : $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
+        my $now = $b->emit(op => 'Const', type => 'i1', attr => { value => @in ? 0 : 1 });
+        return $sel->( $b->emit(op => 'LocalTime', type => '%Array*', inputs => [ $t, $now ]), $b->emit(op => 'LocalTime', type => '%Str', inputs => [ $t, $now ]) );
+    }
+    out( 'a ' . ( $w->name // 'builtin' ) . ' in its caller\'s context' );
+}
+
 sub ret_way {
     my ($b, $want, $w) = @_;
+    if ( defined _caller_way($w) ) { return $b->ctx_way($want, $w) }
     my $one = sub ($v) {
         my $l = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'APush', type => 'void', inputs => [ $l, $v ]);
@@ -1539,7 +1657,7 @@ sub ret_way {
         $cf //= blessed($t) && $t->can('graph') && $t->graph ? $b->{funcs}{ refaddr($t) } : undef;
         out('a merge returned with a call of no sub T2 made') unless $cf;
         # (of itself: whether it gives a list is known only once it is made)
-        out('a merge returned with a call of the sub itself') if refaddr($cf) == refaddr( $b->{ret_fn} // 0 );
+        # (of itself: a merge returned, so a list's reference or its scalar -- set before its walk)
         return $cf->{listret} ? $r : $one->($r);
     }
     return $one->( $b->as($b->value($w), '%Slot') );
