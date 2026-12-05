@@ -41,6 +41,8 @@ for my $src (
     q{my $x = 1; for my $e ((($x += 1) *= 2) -= 1) { $e .= "!" } print "$x\n";},
     q{my $x = 1; for my $e (($x = 2) += 1) { $e .= "!" } print "$x\n";},
     q{my $x = 1; sub g { $_[0] .= "!" } g(($x += 1) *= 2); print "$x\n";},
+    # (a ?: of REFERENCES an element is stored through is not a list of aliases -- xxk12, f8 merge)
+    q{my (@a,@b); for my $c (0,1,1) { my $t = $c ? \@a : \@b; push @$t, $c; $t->[0] .= "x" } print "@a|@b\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;

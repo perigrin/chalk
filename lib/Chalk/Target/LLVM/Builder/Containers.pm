@@ -1473,7 +1473,9 @@ sub element_place {
     my $anon = blessed($arr) && $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && ( $arr->stamp // '' ) eq 'Array';   # static type
     # (a ?: of lists -- `map { $_ *= 2 } $c ? @a : ()` -- is its arm's: the
     # aliases of the arm chosen, B::SoN's store through a map's $_)
-    $anon ||= blessed($arr) && $arr->operation eq 'TernaryExpr';
+    # (not a ?: of references, `($c ? \@a : \@b)->[0]`: that is the array
+    # the one chosen names -- xxk12)
+    $anon ||= blessed($arr) && $arr->operation eq 'TernaryExpr' && ( $arr->stamp // '' ) =~ /\A(?:Array|List)\z/;   # static type
     my $ix  = $b->as($b->value($idx), 'i64');
     # (A HASH FLATTENED -- `map { $_ *= 2 } %h`, B::SoN's store through a
     # map's $_ -- is its keys, copies, each beside an alias of its value)
