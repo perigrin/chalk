@@ -187,6 +187,39 @@ class Chalk::IR::Serialize::WireCheck {
         return;
     }
 
+    # A VALUE MADE IN ITS CALLER'S CONTEXT (`want: caller`) is a sub's value:
+    # in a sub, and read only by its Return, or by a merge or a choice that is
+    # so read (producer docs/research/2026-12-05-list-assign-targets-and-the-
+    # caller-s-context.md, part 2, its V15). Chalk makes it by the context the
+    # caller set; read by anything else it would be made in no context.
+    method _caller_context_values($name) {
+        my $g = $self->_graph($name);
+        # (what follows it in control or in memory, or takes its way out when it
+        # dies, reads no value of it)
+        my $CONTROL = qr/\A(?:Region|Loop|If|Proj|Exc)\z/;
+        my %ok;
+        my $to_return;
+        $to_return = sub ( $id, $seen ) {
+            return $ok{$id} if exists $ok{$id};
+            return 1 if $seen->{$id}++;    # (a loop of merges: its way out decides)
+            my @c = grep { $_->[1] >= 0 && $_->[0]{op} !~ $CONTROL && !( $_->[0]{op} eq 'Phi' && $self->_f( $_->[0], 'memory' ) ) } ( $g->{cons}{$id} // [] )->@*;
+            return $ok{$id} = @c && !grep {
+                my ( $c, $i ) = @$_;
+                !( $c->{op} eq 'Return' && $i == 0
+                   || ( $c->{op} eq 'Phi' && !$self->_f( $c, 'memory' ) || $c->{op} =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/ )
+                      && $to_return->( $c->{id}, $seen ) )
+            } @c;
+        };
+        for my $n ( grep { ( $self->_f( $_, 'want' ) // '' ) eq 'caller' } $g->{nodes}->@* ) {
+            $self->_gap("a value made in its caller's context in the program, which has no caller ($n->{op}#$n->{id} in $name)")
+                if $name =~ /::__PROGRAM__\z/;
+            $self->_gap( "a value made in its caller's context read by other than the sub's value ($n->{op}#$n->{id} in $name: "
+                    . join( ', ', map { "$_->[0]{op}#$_->[0]{id}" } grep { $_->[1] >= 0 && $_->[0]{op} ne 'Return' && $_->[0]{op} !~ $CONTROL && !( $_->[0]{op} eq 'Phi' && $self->_f( $_->[0], 'memory' ) ) } ( $g->{cons}{ $n->{id} } // [] )->@* ) . ')' )
+                unless $to_return->( $n->{id}, {} );
+        }
+        return;
+    }
+
     method check() {
         # W8. chalk frees nothing, so a DESTROY is never called: refused
         # where the program may bless into the DESTROY's package (a class
@@ -204,6 +237,7 @@ class Chalk::IR::Serialize::WireCheck {
             $self->_shared_aggregate_read_before_a_call($name);
             $self->_autovivifying_reads($name);
             $self->_unread_derefs($name);
+            $self->_caller_context_values($name);
         }
         $self->_captured_arguments_written;
         return;
