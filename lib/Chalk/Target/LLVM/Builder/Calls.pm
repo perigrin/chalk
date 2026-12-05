@@ -1016,8 +1016,24 @@ sub set_want {
     }
     my $fn = blessed( $c->target ) ? $b->{funcs}{ refaddr( $c->target ) } : undef;
     out('a call not in list context of a sub\'s list-context copy') if $fn && $fn->{list_copy} && !_list_use($c);
-    my $w = $b->emit(op => 'Const', type => 'i1', attr => { value => _list_use($c) });
-    my $void = $b->emit(op => 'Const', type => 'i1', attr => { value => ( ( $c->can('want') ? $c->want : undef ) // '' ) eq 'void' ? 1 : 0 });
+    my $stated = ( $c->can('want') ? $c->want : undef ) // '';
+    my $list = _list_use($c);
+    # A SUB THAT READS wantarray sees the context perl called it in: the one
+    # B::SoN states, not one guessed from the value's uses (`$x ? f() : 0` in
+    # a list -- uuc94). With none stated (one call, the two faces of a
+    # returned list -- uuc103) it is refused.
+    if ( $fn && $fn->{reads_want} ) {
+        # (`want: caller` in a sub: the context this sub was called in, handed on)
+        # (and so is a returned list's last item, its scalar reading: scalar_face)
+        return $b->emit(op => 'SetWant', type => 'void', inputs => $b->{fn_ctx})
+            if ( $stated eq 'caller' || $stated eq '' && ( $b->{scalar_face} // 0 ) == refaddr($c) ) && $b->{fn_ctx} && !$fn->{listret};
+        out('a call of a sub that reads wantarray, in a context the wire does not state') unless $stated =~ /\A(?:list|scalar|void)\z/;
+        my $l = $stated eq 'list' ? 1 : 0;
+        out('a call of a sub returning a list, in a context its uses do not agree with') if $fn->{listret} && $l != $list;
+        $list = $l;
+    }
+    my $w = $b->emit(op => 'Const', type => 'i1', attr => { value => $list });
+    my $void = $b->emit(op => 'Const', type => 'i1', attr => { value => $stated eq 'void' ? 1 : 0 });
     $b->emit(op => 'SetWant', type => 'void', inputs => [ $w, $void ]);
 }
 
@@ -1512,6 +1528,13 @@ sub func {
         }
     }
     local $b->{ret_fn} = $fn;
+    # (A CALL THAT IS THE SCALAR READING of a returned list, `(@x, w())`: the
+    # list's last item, made in this sub's caller's context -- set_want)
+    local $b->{scalar_face} = do {
+        my $s = $ret->inputs->@* == 2 ? $ret->inputs->[1] : undef;
+        $s = $s->inputs->[0] while blessed($s) && $s->operation eq 'Coerce';
+        blessed($s) && $s->operation eq 'Call' ? refaddr($s) : undef;
+    };
     local $b->{tail} = $tail ? { call => refaddr($tail), want => $want, void => $void }
                      : $rphi ? { calls => { map { ( refaddr($_) => 1 ) } grep { blessed($_) && $_->operation eq 'Call' && !_scalar_call($_) } map { $_->inputs->@* } $rphi, @nested }, want => $want, void => $void }
                      : undef;
@@ -1571,6 +1594,13 @@ sub func {
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $mret ? $b->array_of($mret) : $la ? $la->[1] : $b->as_list($v) ]);
         my $l = $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]);
         # (a list-context copy has no scalar reading: no call takes one)
+        # (a ?: of lists as the scalar reading is its arm's last item, read
+        # here as the arm's count -- zmi42: refused, as for one value)
+        my $s1 = $ret->inputs->[1];
+        $s1 = $s1->inputs->[0] while blessed($s1) && $s1->operation eq 'Coerce';
+        out("sub $name returns a choice of a list and a value, as one value")
+            if !$mret && !$la && !$arrret && blessed($s1) && $s1->operation eq 'TernaryExpr'
+            && grep { blessed($_) && _is_list($_) } $s1->inputs->@[1, 2];
         my $sv = $mret ? $b->as( $b->value($mret), '%Slot' )
                : $la ? $b->as( $la->[0], '%Slot' )
                : $arrret ? $b->as( $b->emit(op => 'ALen', type => 'i64', inputs => [ $b->array_of($arrret) ]), '%Slot' )

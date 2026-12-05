@@ -67,9 +67,26 @@ for my $src (
     q{sub c1 { my @r = @_; @r ? @r : () } my @a = c1(1, 2); print scalar(@a), "|@a\n";},
     q{sub c1 { my @r; for (@_) { push @r, $_ if $_ } @r ? @r : () } my @a = (c1(0), c1(1, 2)); print scalar(@a), "\n";},   # ttc44
     q{sub c1 { my @r = @_; @r ? () : @r } my @a = c1(1, 2); my @b = c1(); print scalar(@a), scalar(@b), "\n";},
+    # (the scalar face of a returned ?: of lists: the arm's last item, not its count -- zmi42)
+    q{sub f { return wantarray ? (1,2) : "s" } my @a=(f(), scalar(f())); print "@a\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /returns a choice of a list and a value/, "perl's answer or refused by name: $src" )
+        or diag "$v $why";
+}
+
+# A CALL OF A SUB THAT READS wantarray is made in the context B::SoN states
+# (`want`), not one guessed from its uses (uuc94); where the wire states none
+# and the caller does not hand its own on -- one call, two faces of a
+# returned list -- it is refused by name (uuc103).
+is( verdict(q{sub f { wantarray ? "l" : "s" } my $x = 1; my $v = $x ? f() : 0; my @w = $x ? f() : 0; print "$v@w\n";})->[0],
+    'SAME', "a call in a ?: arm is in the context the wire states (uuc94)" );
+# (`want: caller`: the last item of a returned list is in the sub's own caller's context)
+is( verdict(q{my @x = (1, 2); sub w { wantarray ? "l" : "s" } sub r { (@x, w()) } my $s = r(); my @l = r(); print "$s @l\n";})->[0],
+    'SAME', "a want: caller call is made in the context the sub was called in" );
+{
+    my ( $v, $why ) = verdict(q{sub f { wantarray ? "l" : "s" } return_test(); sub return_test { my @a = inner(); my $s = inner(); print "@a$s\n" } sub inner { return (f(), f()) }})->@*;
+    ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /reads wantarray, in a context the wire does not state/, "uuc103: perl's answer or refused by name" )
         or diag "$v $why";
 }
 
