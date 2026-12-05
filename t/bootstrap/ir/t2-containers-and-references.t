@@ -37,7 +37,7 @@ same	my @r = (3 .. 1); print scalar(@r), "\n";
 same	my $n = 2.7; my @r = (1 .. $n); print "@r\n";
 same	my @a = (5, 6, 7); my @s = map { $_ * 2 } @a[1 .. $#a]; print "@s\n";
 same	my @a = (5, 6, 7); for my $i (0, 1) { my @s = grep { $_ > 5 } @a[$i .. 2]; print "@s;" } print "\n";
-refused	my @a = (1, 2, 3); sub f { $_[0] = 9 } f(@a[0, 1]); print "@a\n";
+same	my @a = (1, 2, 3); sub f { $_[0] = 9 } f(@a[0, 1]); print "@a\n";
 refused	my @a = (1, 2, 3); for (@a[0, 1]) { $_ = 0 } print "@a\n";
 same	my @a = (1, 2, 3); for my $e (@a[0, 1]) { print $e } print "\n";
 same	my $r = [1, 2, 3]; my @x = @{$r}[0, 2]; print "@x\n";
