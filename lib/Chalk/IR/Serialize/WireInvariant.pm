@@ -153,7 +153,10 @@ class Chalk::IR::Serialize::WireInvariant {
                 my ( $x, $xf ) = ( $u->[0], $u->[0]{fields} // {} );
                 $gap->( 'L10', $n, "is a place $x->{op}#$x->{id} uses, where perl binds no alias" )
                     unless $x->{op} eq 'Call' && $SUB_CALL{ $xf->{dispatch_kind} // '' }
-                        || $x->{op} eq 'ArrayLiteral' && !defined $xf->{symbol};
+                        || $x->{op} eq 'ArrayLiteral' && !defined $xf->{symbol}
+                        # (an arm of a ?: that is itself such an item: the arm's alias)
+                        || $x->{op} eq 'TernaryExpr' && $u->[1] > 0 && ( $uses{ $x->{id} } // [] )->@*
+                           && !grep { $_->[0]{op} ne 'ArrayLiteral' || defined( ( $_->[0]{fields} // {} )->{symbol} ) } $uses{ $x->{id} }->@*;
             }
         }
         for my $n ( grep { !$memphi->($_) } @nodes ) {

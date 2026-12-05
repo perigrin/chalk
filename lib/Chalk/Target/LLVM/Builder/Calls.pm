@@ -585,7 +585,8 @@ sub args_array {
     # argument perl aliases and T2 cannot reach is refused)
     my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
     for my $a (@args) {
-        if (_is_list($a)) { $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $arr, $b->alias_list($a) ]) }
+        # (a ?: is its arm's alias -- of one scalar or a list: alias_list)
+        if (_is_list($a) || $a->operation eq 'TernaryExpr') { $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $arr, $b->alias_list($a) ]) }
         else { $b->emit(op => 'APushAlias', type => 'void', inputs => [ $arr, $b->arg_alias($a) ]) }
     }
     return $arr;

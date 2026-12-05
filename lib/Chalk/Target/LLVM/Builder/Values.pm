@@ -679,7 +679,7 @@ sub _value {
     # A FOREACH ALIAS READ (B::SoN's ${ \ $_[i] }, a guard of its existence
     # around it): the deref of a reference to an element is that element.
     if ( $op eq 'PostfixDeref' && ( my $el = $v->alias_element ) ) {
-        my $arr = do { local $b->{elem_read} = 1; $b->array_of( $el->inputs->[0] ) };
+        my $arr = $b->list_read_array( $el->inputs->[0] );
         return $b->as( $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->as( $b->value( $el->inputs->[1] ), 'i64' ) ]), $ty );
     }
     if ($op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '$') {

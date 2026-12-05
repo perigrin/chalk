@@ -911,7 +911,7 @@ sub array_value {
     return $b->emit(op => 'ALen', type => 'i64', inputs => [ $b->array_of($in[0]) ]) if $op eq 'Count';
     if ($op eq 'Subscript') {
         out('a hash element') unless ( $v->can('kind') ? $v->kind // 'array' : 'array' ) eq 'array';
-        my $arr = do { local $b->{elem_read} = 1; $b->array_of($in[0]) };   # (an element read: through undef it is undef)
+        my $arr = blessed( $v->mem_in ) ? $b->list_read_array($in[0]) : do { local $b->{elem_read} = 1; $b->array_of($in[0]) };   # (an element read: through undef it is undef)
         return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->as($b->value($in[1]), 'i64') ]);
     }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin') {
@@ -1117,6 +1117,32 @@ sub array_var {
         unshift $b->{blocks}[0]{nodes}->@*, $a;
         $a;
     };
+}
+
+# list_read_array($c) -> the array an element of $c is read from at a
+# version: of a list written out with an array or a ?: in it, its aliases
+# (alias_list) -- a foreach's item read where its alias is read is its
+# item's own, as it then is (B::SoN's R5: `for ((@a, @$r)) { $a[0] = 6;
+# print $_ }`); else the array (array_of, through undef an undef element).
+sub list_read_array {
+    my ($b, $c) = @_;
+    # (read, not stored through: no @_ is written. Not a list with a
+    # call's in it, which alias_list copies)
+    my @in;
+    my @q = blessed($c) ? $c->inputs->@* : ();
+    while (@q) {
+        my $x = shift @q;
+        next unless blessed($x);
+        if ( $x->operation eq 'TernaryExpr' ) { push @q, $x->inputs->@[ 1, 2 ] }
+        elsif ( $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) { push @q, $x->inputs->@* }
+        else { push @in, $x }
+    }
+    return do { local $b->{alias_strict} = 0; local $b->{alias_writes} = 0; $b->alias_list($c) }
+        if blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
+        && grep( { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
+        && !grep { $_->operation eq 'Call' } @in;
+    local $b->{elem_read} = 1;
+    return $b->array_of($c);
 }
 
 # array_of($n) -> the %Array* a T1 node names (an ArrayLiteral, a deref of one).
