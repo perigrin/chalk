@@ -1,5 +1,5 @@
 # ABOUTME: `$x--` hands on a copy of the old value, as `$x++` does; `++$$r` hands on the scalar itself.
-# ABOUTME: Perl's answer or a refusal by name. B::SoN -> chalk -> lli == perl.
+# ABOUTME: Perl's answer. B::SoN -> chalk -> lli == perl.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -34,12 +34,15 @@ for my $src (
     q{our $x = 1; sub c { $x = 9; "c" } sub g { join(",", @_) } print g($x--, c()), "\n";},
     q{my $r = \my $x; sub f { join ",", map { $_ // "u" } @_ } print f(++$$r, ++$$r), "\n";},                           # trh670
     q{my $r = \my $x; sub f { join ",", map { $_ // "u" } @_ } print f(--$$r, --$$r), "\n";},
-) {
-    my ( $v, $why ) = verdict($src)->@*;
-    ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /\S/, "perl's answer or a refusal by name: $src" ) or diag "$v $why";
-}
-# (a read the call takes as a value: a package scalar, an unshared `my`, a deref -- perl's answer)
-for my $src (
+    q{my $x = 1; sub c { $x = 9; "c" } sub g { join(",", map { $_ // "u" } @_) } print g($x--, c()), "\n";},          # trc590
+    q{my %x; sub f { join ",", map { $_ // "u" } @_ } print f($x{k}--, $x{k}--), "\n";},                                # trh627
+    q{my $x = []; sub f { join ",", map { $_ // "u" } @_ } print f($x->[1]--, $x->[1]--), "\n";},                      # trh715
+    q{my $x = {}; sub f { join ",", map { $_ // "u" } @_ } print f($x->{a}{b}--, $x->{a}{b}--), "\n";},                # trh737
+    q{my @x; sub f { join ",", map { $_ // "u" } @_ } print f($x[0][0]--, $x[0][0]--), "\n";},                          # trh759
+    q{our @x; sub f { join ",", map { $_ // "u" } @_ } print f($x[1]--, $x[1]--), "\n";},                               # trh781
+    q{our %x; sub f { join ",", map { $_ // "u" } @_ } print f($x{k}--, $x{k}--), "\n";},                               # trh803
+    q{my %x = (k => 1); local $x{k}; sub f { join ",", map { $_ // "u" } @_ } print f($x{k}, $x{k}--), "\n";},           # trh853 shape
+    # (a read the call takes as a value: a package scalar, an unshared `my`, a deref)
     q{our $x = 1; sub f { join ",", map { $_ // "u" } @_ } print f($x--, $x--), "\n";},                             # trh561
     q{my $x = 5; sub g { join(",", @_) } print g($x--, $x--, $x), "\n";},                                              # trs240
     q{my $r = \my $x; sub f { join ",", map { $_ // "u" } @_ } print f($$r--, $$r--), "\n";},                       # trh671

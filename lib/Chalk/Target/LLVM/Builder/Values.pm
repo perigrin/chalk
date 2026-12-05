@@ -302,6 +302,7 @@ sub loop_type { my ($b, $phi) = @_; return $b->phi_type($phi) }
 sub type_of {
     my ($b, $v) = @_;
     my $op = $v->operation;
+    return $b->type_of( $v->inputs->[0] ) if $op eq 'Copy';   # (B::SoN's new scalar of its input's value)
     return '%Slot' if $op eq 'EnvRead' || $op eq 'DefinedOr' || $op eq 'RegexCapture' || $op eq 'Wantarray';   # may be undef (a capture: its group took no part)
     return '%Slot' if ( $v->stamp // '' ) eq 'Regex';   # a qr value: an object of class Regexp
     return '%Array*' if $op =~ /\A(?:RegexMatch|Match)\z/ && _is_list($v);   # a match in list context: its list
@@ -520,6 +521,9 @@ sub value {
 
 sub _value {
     my ($b, $v) = @_;
+    # A COPY (B::SoN): its input's value. It is no place, so a call or an
+    # alias list makes a fresh cell of it (arg_alias), not the input's.
+    return $b->value( $v->inputs->[0] ) if $v->operation eq 'Copy';
     # $& $` $' $+ @- @+ %+: of the last match that succeeded -- B::SoN gives
     # them as package variables, of no match: never read as one.
     out( 'the match variable ' . ( $v->sigil // '$' ) . $v->symbol . ' (B::SoN ties it to no match)' )

@@ -322,7 +322,7 @@ $SPEC{AnonSub} = sub ($f) {
 # ones carry only their inputs; the rest name the fields they carry.
 # -----------------------------------------------------------------------
 for my $op (qw(ArrayLiteral HashLiteral Count Increment RegexSubstCount
-               TransliterateCount Wantarray CellRead CellWrite)) {
+               TransliterateCount Wantarray CellRead CellWrite Copy)) {
     $SPEC{$op} = sub ($f) {
         my $node = $f->make($op, inputs => [_const($f, '7')]);
         return ($node, {});
