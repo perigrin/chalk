@@ -253,6 +253,21 @@ sub call {
     }
     out('a call of a sub with a signature of another arity (perl dies)')
         if $fn->{signature} && @args != $fn->{nargs};
+    # A LIST A CALL RETURNS AMONG THE ARGUMENTS (`ack($m - 1, ack($m, $n - 1))`):
+    # its count is known only when it runs, so the arguments are flattened
+    # into one list and the sub's scalars taken from it by position (trr04).
+    if ( !$fn->{signature} && grep { $b->_returns_a_list($_) } @args ) {
+        my $l = $b->emit(op => 'NewArray', type => '%Array*');
+        for my $a (@args) {
+            if ( $b->_returns_a_list($a) ) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $l, $b->array_of($a) ]) }
+            else { $b->emit(op => 'APush', type => 'void', inputs => [ $l, $b->scalar_arg($a) ]) }
+        }
+        $b->hash_reads_settled('a call');
+        my @pass = map { $b->emit(op => 'AGet', type => '%Slot', inputs => [ $l, $b->emit(op => 'Const', type => 'i64', attr => { value => $_ }) ]) } 0 .. $fn->{nargs} - 1;
+        push @pass, @self;
+        $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
+        return $b->emit_call(op => 'Call', type => '%Slot', inputs => \@pass, attr => { fn => $fn->{name} }, site => $c);
+    }
     my @pass = map { $b->scalar_arg($_) } @args;
     $b->hash_reads_settled('a call');   # the sub may store into a hash
     push @pass, $b->emit(op => 'Undef', type => '%Slot') while @pass < $fn->{nargs};
@@ -935,6 +950,17 @@ sub scalar_arg {
     }
     return $b->value($n) if $b->_constructs($n);   # a class's new: its object
     return $b->emit(op => 'OneOf', type => '%Slot', inputs => [ $b->array_of($n) ]);
+}
+
+# _returns_a_list($n) -> a direct call, in list context, of a sub T2 made
+# that returns a list (scalar_arg refuses it: its count is not one).
+sub _returns_a_list {
+    my ($b, $n) = @_;
+    return 0 unless blessed($n) && $n->operation eq 'Call' && _is_list($n) && ( $n->dispatch_kind // '' ) eq 'direct'
+        && !$b->is_glob_call($n) && ( ( $n->name // '' ) !~ /__(?:ANON|EVAL)__/ || $b->plain_anon($n) );
+    my $t = $n->target;
+    my $fn = blessed($t) && $t->can('graph') && $t->graph ? $b->{funcs}{ refaddr($t) } : undef;
+    return $fn && $fn->{listret} ? 1 : 0;
 }
 
 # _constructs($Call) -> true for a class's `new` made where it is called.

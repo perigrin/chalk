@@ -46,6 +46,9 @@ my @src = (
     q{sub w { wantarray ? (1, 2) : "s" } sub t { w() } my @a = t(); my $s = t(); print scalar(@a), $s, "\n";},
     # (an eval that may die as a way of the merge returned: where it died, the empty list or undef -- trd1138 trd1141)
     q{sub e0 { () } sub d { die "x\n" } sub c1 { my $x = shift; return "t" if $x; eval { e0() } } sub c2 { my $x = shift; return "t" if $x; eval { d() } } my @a = c1(0); my @b = c2(0); my $s = c2(0); print scalar(@a), scalar(@b), defined $s ? "d" : "u", "[", join(",", map { $_ // "u" } c1(0), c1(1)), "]\n";},
+    # (a call's list result flattened into another call's arguments -- trr04)
+    q{sub ack { my ($m, $n) = @_; $m == 0 ? $n + 1 : $n == 0 ? ack($m - 1, 1) : ack($m - 1, ack($m, $n - 1)) } print ack(2, 3), "\n";},
+    q{sub two { (7, 8) } sub none { () } sub f { my ($a, $b, $c) = @_; join ",", map { $_ // "u" } $a, $b, $c } print f(two(), 9), "|", f(none(), 1), "|", f(1, two()), "\n";},
     # (a sub that only hands its context on, by a tail call or a return of one -- trl102)
     q{sub w { wantarray ? "l" : "s" } sub v { w() } sub u { return w() } my @l = (v(), u()); my $s = v() . u(); print "@l $s\n";},
     # (a builtin made in a stated context, then returned: its scalar -- trs365, trs370)

@@ -57,13 +57,11 @@ for my $case (
     is($got, "1 42\n", "a write through \@_ into an array argument: perl's answer") or diag $@;
 }
 
-# T2 REFUSES THESE, each by its reason (only the retired fallback lowered
-# them): refused by name, never a wrong answer.
+# A LIST A CALL RETURNS, passed to a sub taking scalars: its items fill as
+# many positions of @_ (audit 8, trr04): perl's answer, not a refusal.
 {
-    my $src = q{sub g { (5, 6) } sub f { my ($a, $b) = @_; return $a * $b } print f(g()), "\n";};
-    my $got = eval { through_llvm($src) };
-    ok(!defined $got, "T2 lowers no module for it: $src");
-    like($@, qr/\Alower: GAP: T2: out of its slices \(\Qa list a call returns passed to a sub taking scalars\E\)/, "refused by T2's reason: $src");
+    my $got = eval { through_llvm(q{sub g { (5, 6) } sub f { my ($a, $b) = @_; return $a * $b } print f(g()), "\n";}) };
+    is($got, "30\n", "f(g()), g's list flattened into f's arguments: perl's answer") or diag $@;
 }
 
 done_testing;
