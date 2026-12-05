@@ -61,4 +61,16 @@ for my $src (@src) {
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
 }
 
+# A ?: OR && WHOSE OTHER WAY IS A LIST (`@r ? @r : ()`): the list is made in
+# the caller's context too -- not one value (it gave @r's count; ttc44, f8 merge).
+for my $src (
+    q{sub c1 { my @r = @_; @r ? @r : () } my @a = c1(1, 2); print scalar(@a), "|@a\n";},
+    q{sub c1 { my @r; for (@_) { push @r, $_ if $_ } @r ? @r : () } my @a = (c1(0), c1(1, 2)); print scalar(@a), "\n";},   # ttc44
+    q{sub c1 { my @r = @_; @r ? () : @r } my @a = c1(1, 2); my @b = c1(); print scalar(@a), scalar(@b), "\n";},
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /returns a choice of a list and a value/, "perl's answer or refused by name: $src" )
+        or diag "$v $why";
+}
+
 done_testing;

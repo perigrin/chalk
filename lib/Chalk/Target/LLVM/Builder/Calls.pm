@@ -1540,6 +1540,10 @@ sub func {
         my ( $c, @arm ) = $ctxpick->inputs->@*;
         my $op = $ctxpick->operation;
         my ( $yes, $no ) = $op eq 'And' ? ( $arm[0], $c ) : $op eq 'TernaryExpr' ? @arm : ( $c, $arm[0] );
+        # (a way that is a list, `@r ? @r : ()`, is made in the caller's
+        # context too -- ret_way would make it one value, its count: ttc44)
+        out("sub $name returns a choice of a list and a value, as one value")
+            if grep { blessed($_) && _is_list($_) && !defined _caller_way($_) } $yes, $no;
         my $test = $op eq 'DefinedOr' ? $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->as( $b->value($c), '%Slot' ) ]) : $b->truth( $b->value($c) );
         $r = $b->emit(op => 'Select', type => '%Slot', inputs => [ $test, $b->ret_way($want, $yes), $b->ret_way($want, $no) ]);
     }
