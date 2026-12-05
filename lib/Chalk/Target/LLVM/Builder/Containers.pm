@@ -846,6 +846,9 @@ sub array_value {
         }
         my $kind = $v->kind // '';
         return $b->emit(op => 'HSlice', type => '%Array*', inputs => [ $b->hash_of($src), $list ]) if $kind eq 'hash';
+        # (a key/value slice -- B::SoN's re-read of a hash flattened, its keys
+        # taken where it was pushed: each key, then its value now)
+        return $b->emit(op => 'HKvSlice', type => '%Array*', inputs => [ $b->hash_of($src), $list ]) if $kind eq 'kvhash';
         out("a slice of kind $kind") unless $kind eq 'array';
         my $arr = do { local $b->{elem_read} = 1; $b->array_of($src) };   # (as an element read: through undef, undef)
         return $b->emit(op => 'ASlice', type => '%Array*', inputs => [ $arr, $list ]);

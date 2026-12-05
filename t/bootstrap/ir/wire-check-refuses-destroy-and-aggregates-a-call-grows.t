@@ -46,10 +46,15 @@ for my $src (
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
 }
 # (tra158: a `my` hash flattened in a sub the walk holds no literal of: the
-# store may be of a new key, which perl's list never held -- refused by name)
-{
-    my ( $v, $why ) = verdict(q{my %h = (a => 1); sub c { $h{a} = 9; "c" } sub r { do { (%h, c()) } } print join(",", r()), "\n";})->@*;
-    like( "$v $why", qr/\A(?:SAME |REFUSED .*a list item perl aliases element by element)/, 'tra158: perl\'s output, or refused by name' );
+# store may be of a new key, which perl's list never held -- its keys then,
+# each with its value now: a key/value slice, B::SoN's Slice kind kvhash)
+for my $src (
+    q{my %h = (a => 1); sub c { $h{a} = 9; "c" } sub r { do { (%h, c()) } } print join(",", r()), "\n";},
+    q{my %h = (a => 1); sub c { $h{b} = 2; "c" } sub r { (%h, c()) } print join(",", r()), "\n";},
+    q{my %h = (a => 1); sub c { $h{a} = 5; $h{b} = 2; "c" } sub r { (%h, c()) } my @l = r(); print "@l ", scalar(keys %h), "\n";},
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    is( $v, 'SAME', "perl's answer, a key/value slice: $src" ) or diag $why;
 }
 # (a call that reaches it through another is still refused where it grows it)
 {

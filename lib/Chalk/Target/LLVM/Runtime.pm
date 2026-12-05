@@ -7051,6 +7051,28 @@ body:
 done:
   ret %Array* %r
 }
+; t2_hkvslice(h, keys) -> perl\'s %h{keys}: each key, then its value now
+; (undef where it is no longer there).
+define internal %Array* @t2_hkvslice(%Slot %h, %Array* %keys) {
+entry:
+  %n = call i64 @t2_alen(%Array* %keys)
+  %r = call %Array* @t2_new_array()
+  br label %loop
+loop:
+  %k = phi i64 [ 0, %entry ], [ %k2, %body ]
+  %more = icmp slt i64 %k, %n
+  br i1 %more, label %body, label %done
+body:
+  %ks = call %Slot @t2_aget(%Array* %keys, i64 %k)
+  %key = call %Str @t2_slot_str(%Slot %ks)
+  %v = call %Slot @t2_hget(%Slot %h, %Str %key)
+  call void @t2_apush(%Array* %r, %Slot %ks)
+  call void @t2_apush(%Array* %r, %Slot %v)
+  %k2 = add i64 %k, 1
+  br label %loop
+done:
+  ret %Array* %r
+}
 define internal %Array* @t2_hpairs_d(%Slot %h) {
 entry:
   %a = call %Array* @t2_harr(%Slot %h)
