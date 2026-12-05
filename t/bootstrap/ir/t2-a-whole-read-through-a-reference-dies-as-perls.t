@@ -71,6 +71,9 @@ as_perl(
     [ q{use strict; my $n = $ENV{NOPE} ? [1] : undef; my @c = @$n; print "alive ", ref($n) || "undef", "\n";}, 'a copy of undef, unread' ],  # (of $ENV{NOPE}, a Str: refused by B::SoN)
     [ q{use strict; my $n = $ENV{NOPE} // [1]; my %c = %$n; print "alive ", ref($n), "\n";}, 'a hash copy of an array, unread' ],
     [ q{use strict; my $n = $ENV{NOPE} // [1]; my @c = @$n; print "alive ", ref($n), "\n";}, 'the right kind, unread: no die' ],
+    # (a qr value is a blessed hash here; perl's is a REGEXP: "Not a HASH reference", audit 8 R1)
+    [ q{use strict; my $n = qr/x/; my %c = %$n; print "alive ", ref($n), "\n";}, 'a hash copy of a qr value, unread' ],
+    [ q{use strict; my $n = qr/x/; my $v = eval { my ($c) = %$n; 1 }; print defined $v ? "v" : "died: $@";}, 'a hash read of a qr value, caught' ],
 );
 # WITHOUT STRICT REFS A COUNT OF AN UNDEF IS UNDEF, not 0: read as a string, it shows.
 as_perl(

@@ -1,5 +1,5 @@
-# ABOUTME: `$$r` of a qr// value is refused by name: perl's is the pattern's string (a REGEXP
-# ABOUTME: is a scalar), chalk's qr value is a blessed hash and its scalar deref died.
+# ABOUTME: `$$r` of a qr// value is the pattern's string, as perl's (a REGEXP is a scalar);
+# ABOUTME: chalk's qr value is a blessed hash, and its scalar deref died.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -19,12 +19,12 @@ sub verdict ($src) {
 # Eighth final audit, R2 (tri1609 tri1665 tri1699): perl lives, chalk died.
 for my $src (
     q{use strict; my $n = qr/x/; my $v = eval { my $c = $$n; 1 }; print defined $v ? "v" : "died", "\n";},
-    q{use strict; my $n = qr/x/; my $v = eval { my $c = "$$n"; 1 }; print defined $v ? "v" : "died", "\n";},
-    q{use strict; my $n = qr/x/; my $v = eval { $$n = 1; 1 }; print defined $v ? "v" : "died", "\n";},
+    q{use strict; my $n = qr/ab/i; print $$n, "|", length($$n), "|", "$$n", "\n";},
+    q{use strict; sub f { print "$_[0]\n" } my $n = qr/x/; f($$n); my $c = defined $$n; print $c ? "d" : "u", " ", ref($n), "\n";},
+    q{use strict; my $n = qr/x/; my $v = eval { $$n = 1; 1 }; print defined $v ? "v" : "died", " ", ref($n), " ", $$n, "\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
-    is( $v, 'REFUSED', "refused: $src" );
-    like( $why, qr/a scalar dereference of a qr\/\/ value/, '... by name' );
+    is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
 }
 
 done_testing;

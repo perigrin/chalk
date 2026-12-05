@@ -202,7 +202,7 @@ sub walk {
         # the aggregate's memory: Ref's taken_where_it_stands): made here, in
         # order -- the element at its index or key now, made if it is not there.
         elsif ($op eq 'Ref' && $s->taken_where_it_stands) {
-            out('a reference to what is no array or hash element') unless $s->is_element_ref || $s->is_hash_element_ref;
+            out('a reference to what is no array or hash element') unless $s->is_element_ref || $s->is_hash_element_ref || $s->anon;   # (or a new scalar: made here)
             $s->each ? $b->array_of($s) : $b->value($s);
             push $b->{passed}->@*, $s;
             $ctl = $s;

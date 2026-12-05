@@ -159,21 +159,6 @@ class Chalk::IR::Serialize::WireCheck {
         return;
     }
 
-    # `$$r` OF A qr// VALUE is the pattern's string in perl (a REGEXP is a
-    # scalar); chalk's qr value is a blessed hash, and its scalar deref died
-    # (audit 8 R2). Refused where B::SoN stamps the reference Regex.
-    # shortcut: a qr value of no known stamp still dies there (LOUD, not
-    # silent); a tag of its own for qr values would lower it.
-    method _qr_scalar_derefs($name) {
-        my $g = $self->_graph($name);
-        for my $n ( grep { $_->{op} eq 'PostfixDeref' && ( $self->_f( $_, 'sigil' ) // '' ) eq '$' } $g->{nodes}->@* ) {
-            my $c = $g->{by}{ ( $self->_inputs($n) )[0] // '' } // next;
-            $self->_gap("a scalar dereference of a qr// value (perl's is its pattern's string) (in $name)")
-                if ( $c->{stamp} // '' ) eq 'Regex';
-        }
-        return;
-    }
-
     # ------------------------------------------------------------------
     # PROGRAM-WIDE RULES.
     # ------------------------------------------------------------------
@@ -219,7 +204,6 @@ class Chalk::IR::Serialize::WireCheck {
             $self->_shared_aggregate_read_before_a_call($name);
             $self->_autovivifying_reads($name);
             $self->_unread_derefs($name);
-            $self->_qr_scalar_derefs($name);
         }
         $self->_captured_arguments_written;
         return;

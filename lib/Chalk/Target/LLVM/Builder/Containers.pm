@@ -796,6 +796,13 @@ sub array_value {
             $b->after_call if defined $v->line;
             return $r;
         }
+        # A NEW SCALAR (B::SoN's Ref[anon], perl's autovivification): a heap
+        # cell of its own holding the value, each run another.
+        if ( $v->anon ) {
+            my $c = $b->emit(op => 'HeapCell', type => '%Slot*', attr => { name => 'anon_scalar' });
+            $b->emit(op => 'Store', type => 'void', inputs => [ $b->as( $b->value($t), '%Slot' ), $c ]);
+            return $b->emit(op => 'SRef', type => '%Slot', inputs => [$c]);
+        }
         # \$x, \"lit", \($c ? $x : 0): a reference to a scalar (scalar_ref).
         return $b->scalar_ref($v, $t) if _scalar_ref_of($t);
         # \%h: a named hash IS its reference here (a %Slot of tag 5), one hash, two names.

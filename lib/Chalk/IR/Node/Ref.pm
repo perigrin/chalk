@@ -18,6 +18,9 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     # `\$x` of a `my` a loop renews each pass (B::SoN says so): each pass's
     # reference is to that pass's variable.
     field $fresh_each_pass :param :reader = 0;
+    # A REFERENCE TO A NEW SCALAR (B::SoN: perl's autovivification, `f($$n)`
+    # of an undef $n): writable, holding its operand's value; each run another.
+    field $anon :param :reader = 0;
     # ONE THAT MAY DIE (B::SoN: a reference to an array element at an index
     # that may be before the start) names its statement's file and line,
     # which perl's message names: "Modification of non-creatable array value
@@ -40,7 +43,7 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     method is_memory_version() { return $self->taken_where_it_stands }
 
     method content_hash() {
-        return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()), $self->_serialize_inputs());
+        return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()), ($anon ? 'anon' : ()), $self->_serialize_inputs());
     }
 
     # element_subscript -> the array element this is a reference to (`\$a[i]`):

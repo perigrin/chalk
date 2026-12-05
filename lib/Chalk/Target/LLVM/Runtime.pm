@@ -2084,6 +2084,68 @@ define internal %Slot @t2_sref(%Slot* %c) {
 @lit_sc_str1 = private unnamed_addr constant [46 x i8] c"\22) as a SCALAR ref while \22strict refs\22 in use\00"
 @lit_sc_more = private unnamed_addr constant [5 x i8] c"\22...\00"
 @msg_symref = private unnamed_addr constant [65 x i8] c"chalk: refused at run time: a string as a reference (no strict)\0A\00"
+; t2_is_qr(s) -> whether s is a qr value: here a hash of class Regexp.
+define internal i1 @t2_is_qr(%Slot %s) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  %h = icmp eq i8 %t, 5
+  br i1 %h, label %cls, label %no
+cls:
+  %c = call %Slot @t2_class_of(%Slot %s)
+  %ct = extractvalue %Slot %c, 0
+  %blessed = icmp eq i8 %ct, 3
+  br i1 %blessed, label %name, label %no
+name:
+  %cn = call %Str @t2_slot_str(%Slot %c)
+  %rxn = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_regexp, i64 0, i64 0), i64 6)
+  %rxc = call i64 @t2_strcmp(%Str %cn, %Str %rxn)
+  %is = icmp eq i64 %rxc, 0
+  ret i1 %is
+no:
+  ret i1 0
+}
+; t2_qr_body(qr) -> the scalar a qr value is in perl (a REGEXP): its
+; pattern\'s string, made on first use and kept under "body".
+@lit_qrbody = private unnamed_addr constant [5 x i8] c"body\00"
+define internal %Slot* @t2_qr_body(%Slot %q) {
+entry:
+  %k = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_qrbody, i64 0, i64 0), i64 4)
+  %b = call %Slot @t2_hget(%Slot %q, %Str %k)
+  %bt = extractvalue %Slot %b, 0
+  %have = icmp eq i8 %bt, 9
+  br i1 %have, label %old, label %new
+old:
+  %v = extractvalue %Slot %b, 1
+  %oc = inttoptr i64 %v to %Slot*
+  ret %Slot* %oc
+new:
+  %pk = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_qrpat, i64 0, i64 0), i64 7)
+  %pv = call %Slot @t2_hget(%Slot %q, %Str %pk)
+  %mem = call i8* @malloc(i64 16)
+  %nc = bitcast i8* %mem to %Slot*
+  store %Slot %pv, %Slot* %nc
+  %ns = call %Slot @t2_sref(%Slot* %nc)
+  call void @t2_hset(%Slot %q, %Str %k, %Slot %ns)
+  ret %Slot* %nc
+}
+; t2_qr_written(qr): a store through a qr value leaves perl\'s REGEXP a
+; plain scalar of class Regexp: it shows as Regexp=SCALAR(0x...), and its
+; matcher is gone (a match against it stops).
+@lit_rx_eq = private unnamed_addr constant [8 x i8] c"Regexp=\00"
+define internal void @t2_qr_written(%Slot %q) {
+entry:
+  %k = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_qrbody, i64 0, i64 0), i64 4)
+  %b = call %Slot @t2_hget(%Slot %q, %Str %k)
+  %bs = call %Str @t2_ref_str(%Slot %b)
+  %pre = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_rx_eq, i64 0, i64 0), i64 7)
+  %shown = call %Str @t2_concat(%Str %pre, %Str %bs)
+  %pk = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_qrpat, i64 0, i64 0), i64 7)
+  %sv = call %Slot @t2_box_str(%Str %shown)
+  call void @t2_hset(%Slot %q, %Str %pk, %Slot %sv)
+  %mk = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_matcher, i64 0, i64 0), i64 7)
+  %gone = call %Slot @t2_hdelete(%Slot %q, %Str %mk)
+  ret void
+}
 ; t2_sderef_cell(r, strict, at, n) -> the cell r refers to; null after
 ; perl\'s die (what r is named), a stop for a name without strict refs.
 define internal %Slot* @t2_sderef_cell(%Slot %r, i1 %strict, i8* %at, i64 %n, i8* %pk, i64 %pkn) {
@@ -2091,7 +2153,7 @@ entry:
   %t = extractvalue %Slot %r, 0
   switch i8 %t, label %str [ i8 9, label %ok
                              i8 0, label %undef
-                             i8 5, label %not
+                             i8 5, label %hash
                              i8 6, label %not
                              i8 7, label %not
                              i8 8, label %not ]
@@ -2099,6 +2161,12 @@ ok:
   %v = extractvalue %Slot %r, 1
   %c = inttoptr i64 %v to %Slot*
   ret %Slot* %c
+hash:
+  %isqr = call i1 @t2_is_qr(%Slot %r)
+  br i1 %isqr, label %qr, label %not
+qr:
+  %qc = call %Slot* @t2_qr_body(%Slot %r)
+  ret %Slot* %qc
 undef:
   br i1 %strict, label %undefdie, label %none
 undefdie:
@@ -2261,6 +2329,10 @@ rodie:
   br label %done
 st:
   store %Slot %v, %Slot* %c
+  %isqr = call i1 @t2_is_qr(%Slot %r)
+  br i1 %isqr, label %qr, label %done
+qr:
+  call void @t2_qr_written(%Slot %r)
   br label %done
 done:
   ret void
@@ -2525,12 +2597,24 @@ die:
 define internal %Slot @t2_hderef_whole(%Slot %s, i1 %strict, i8* %at, i64 %n) {
 entry:
   %t = extractvalue %Slot %s, 0
-  switch i8 %t, label %str [ i8 5, label %ok
+  switch i8 %t, label %str [ i8 5, label %hash
                              i8 0, label %undef
                              i8 6, label %not
                              i8 7, label %not
                              i8 8, label %not
                              i8 9, label %not ]
+hash:
+  ; (a qr value is a hash of class Regexp here; in perl a REGEXP, no hash)
+  %c = call %Slot @t2_class_of(%Slot %s)
+  %ct = extractvalue %Slot %c, 0
+  %blessed = icmp eq i8 %ct, 3
+  br i1 %blessed, label %cls, label %ok
+cls:
+  %cn = call %Str @t2_slot_str(%Slot %c)
+  %rxn = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_regexp, i64 0, i64 0), i64 6)
+  %rxc = call i64 @t2_strcmp(%Str %cn, %Str %rxn)
+  %isrx = icmp eq i64 %rxc, 0
+  br i1 %isrx, label %not, label %ok
 ok:
   ret %Slot %s
 undef:
