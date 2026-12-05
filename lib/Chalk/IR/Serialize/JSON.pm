@@ -239,6 +239,9 @@ sub _extract_fields ($node, $id_remap) {
     }
     # The fields the loader reads for these ops (_deserialize_graph), written
     # under the same keys so a graph round-trips whole.
+    if ($op eq 'ReadOnly') {
+        return { if_false => $node->if_false ? 1 : 0 };
+    }
     if ($op =~ /\A(?:Exists|Delete|ElemRestore|Chomp|ChompValue)\z/) {
         return { ( defined $node->kind ? ( kind => $node->kind ) : () ) };
     }
@@ -865,6 +868,9 @@ sub _deserialize_graph ($method_data) {
         }
         # B::SoN's ops the backend does not lower yet still LOAD, so it can say
         # by name what it lacks instead of the loader dying on the op.
+        elsif ($op eq 'ReadOnly') {
+            $args{if_false} = $fields->{if_false} ? 1 : 0;
+        }
         elsif ($op =~ /\A(?:Exists|Delete|ElemRestore|Chomp|ChompValue)\z/) {
             $args{kind} = $fields->{kind} if defined $fields->{kind};
         }
@@ -1438,7 +1444,9 @@ sub from_json ($json_string) {
                       && ( $f->{class_name} // '' ) eq $module )
         } @calls;
         my @effects = grep {
-            ( $_->{op} // '' ) !~ /\A(?:Start|Constant|MemStart|Return)\z/
+            # (a Copy or a ReadOnly of a constant is a value: `use parent
+            # -norequire, ...` hands on a folded `-norequire`, a Copy)
+            ( $_->{op} // '' ) !~ /\A(?:Start|Constant|Copy|ReadOnly|MemStart|Return)\z/
                 && !( $is_use && ( $_->{op} // '' ) eq 'Call' )
         } @nodes;
         if (@effects && ( $p->{phase} // '' ) =~ /\A(?:BEGIN|END)\z/ && ( $p->{package} // 'main' ) eq 'main'

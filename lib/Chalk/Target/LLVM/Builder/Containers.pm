@@ -933,7 +933,7 @@ sub array_value {
     return $b->emit(op => 'ALen', type => 'i64', inputs => [ $b->array_of($in[0]) ]) if $op eq 'Count';
     if ($op eq 'Subscript') {
         out('a hash element') unless ( $v->can('kind') ? $v->kind // 'array' : 'array' ) eq 'array';
-        my $arr = do { local $b->{elem_read} = 1; $b->array_of($in[0]) };   # (an element read: through undef it is undef)
+        my $arr = blessed( $v->mem_in ) ? $b->list_read_array($in[0]) : do { local $b->{elem_read} = 1; $b->array_of($in[0]) };   # (an element read: through undef it is undef)
         return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->as($b->value($in[1]), 'i64') ]);
     }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin') {
@@ -1071,7 +1071,7 @@ sub scalar_ref {
     }
     if ( $op eq 'Constant' ) {
         my $k = $b->{ro_cells}{ refaddr($v) . ':' . refaddr($t) } //= $b->{ro_n}++;
-        out('more than 256 references to literals') if $k >= 256;
+        out('more than 253 references to literals') if $k >= 253;   # (the last three: perl's immortals, t2_ro_imm)
         my $cell = $b->emit(op => 'ROCell', type => '%Slot*', attr => { index => $k });
         $b->emit(op => 'Store', type => 'void', inputs => [ $b->as( $b->value($t), '%Slot' ), $cell ]);
         return $b->emit(op => 'SRef', type => '%Slot', inputs => [$cell]);
@@ -1139,6 +1139,32 @@ sub array_var {
         unshift $b->{blocks}[0]{nodes}->@*, $a;
         $a;
     };
+}
+
+# list_read_array($c) -> the array an element of $c is read from at a
+# version: of a list written out with an array or a ?: in it, its aliases
+# (alias_list) -- a foreach's item read where its alias is read is its
+# item's own, as it then is (B::SoN's R5: `for ((@a, @$r)) { $a[0] = 6;
+# print $_ }`); else the array (array_of, through undef an undef element).
+sub list_read_array {
+    my ($b, $c) = @_;
+    # (read, not stored through: no @_ is written. Not a list with a
+    # call's in it, which alias_list copies)
+    my @in;
+    my @q = blessed($c) ? $c->inputs->@* : ();
+    while (@q) {
+        my $x = shift @q;
+        next unless blessed($x);
+        if ( $x->operation eq 'TernaryExpr' ) { push @q, $x->inputs->@[ 1, 2 ] }
+        elsif ( $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) { push @q, $x->inputs->@* }
+        else { push @in, $x }
+    }
+    return do { local $b->{alias_strict} = 0; local $b->{alias_writes} = 0; $b->alias_list($c) }
+        if blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
+        && grep( { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
+        && !grep { $_->operation eq 'Call' } @in;
+    local $b->{elem_read} = 1;
+    return $b->array_of($c);
 }
 
 # array_of($n) -> the %Array* a T1 node names (an ArrayLiteral, a deref of one).
@@ -1438,8 +1464,18 @@ sub element_place {
     # aliases (an array of them, as @_ is). A named array's (`my @n = sort
     # ...`) are its own.
     my $anon = blessed($arr) && $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && ( $arr->stamp // '' ) eq 'Array';   # static type
+    # (a ?: of lists -- `map { $_ *= 2 } $c ? @a : ()` -- is its arm's: the
+    # aliases of the arm chosen, B::SoN's store through a map's $_)
+    $anon ||= blessed($arr) && $arr->operation eq 'TernaryExpr';
     my $ix  = $b->as($b->value($idx), 'i64');
-    my $a   = $anon ? do { local $b->{alias_strict} = 1; $b->alias_list($arr) } : $b->array_of($arr);
+    # (A HASH FLATTENED -- `map { $_ *= 2 } %h`, B::SoN's store through a
+    # map's $_ -- is its keys, copies, each beside an alias of its value)
+    my $hash = !$anon && blessed($arr) && ( $arr->operation eq 'HashLiteral' && defined $arr->symbol
+        || $arr->is_named_hash || $arr->is_package_aggregate && ( $arr->sigil // '' ) eq '%'
+        || $arr->operation eq 'PostfixDeref' && ( $arr->sigil // '' ) eq '%' && !$arr->copy );
+    my $a   = $anon ? do { local $b->{alias_strict} = 1; $b->alias_list($arr) }
+        : $hash ? do { my $h = $b->hash_of($arr); $b->emit(op => 'HPairsAlias', type => '%Array*', inputs => [ $h, $b->emit(op => 'HKeys', type => '%Array*', inputs => [$h]) ]) }
+        : $b->array_of($arr);
     my ($at) = grep { blessed($_) && $_->can('line') && defined $_->line } @site;
     # A STORE INTO @_ (or a list's aliases) is the caller's: a literal there is read-only, and
     # perl dies -- its message, caught, names where (no site from B::SoN for

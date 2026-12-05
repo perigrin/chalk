@@ -302,6 +302,7 @@ sub loop_type { my ($b, $phi) = @_; return $b->phi_type($phi) }
 sub type_of {
     my ($b, $v) = @_;
     my $op = $v->operation;
+    return $b->type_of( $v->inputs->[0] ) if $op eq 'Copy' || $op eq 'ReadOnly';   # (B::SoN's new scalar of its input's value)
     return '%Slot' if $op eq 'EnvRead' || $op eq 'DefinedOr' || $op eq 'RegexCapture' || $op eq 'Wantarray';   # may be undef (a capture: its group took no part)
     return '%Slot' if ( $v->stamp // '' ) eq 'Regex';   # a qr value: an object of class Regexp
     return '%Array*' if $op =~ /\A(?:RegexMatch|Match)\z/ && _is_list($v);   # a match in list context: its list
@@ -520,6 +521,11 @@ sub value {
 
 sub _value {
     my ($b, $v) = @_;
+    # A COPY (B::SoN): its input's value. It is no place, so a call or an
+    # alias list makes a fresh cell of it (arg_alias), not the input's.
+    # (PERL'S IMMORTAL yes, no or undef, B::SoN's ReadOnly: its input's
+    # value; aliased, it is read-only -- arg_alias)
+    return $b->value( $v->inputs->[0] ) if $v->operation eq 'Copy' || $v->operation eq 'ReadOnly';
     # $& $` $' $+ @- @+ %+: of the last match that succeeded -- B::SoN gives
     # them as package variables, of no match: never read as one.
     out( 'the match variable ' . ( $v->sigil // '$' ) . $v->symbol . ' (B::SoN ties it to no match)' )
@@ -677,7 +683,7 @@ sub _value {
     # A FOREACH ALIAS READ (B::SoN's ${ \ $_[i] }, a guard of its existence
     # around it): the deref of a reference to an element is that element.
     if ( $op eq 'PostfixDeref' && ( my $el = $v->alias_element ) ) {
-        my $arr = do { local $b->{elem_read} = 1; $b->array_of( $el->inputs->[0] ) };
+        my $arr = $b->list_read_array( $el->inputs->[0] );
         return $b->as( $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->as( $b->value( $el->inputs->[1] ), 'i64' ) ]), $ty );
     }
     if ($op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '$') {
@@ -1627,7 +1633,7 @@ sub literal_bound {
 sub ro_literal_ref {
     my ($b, $s, $c) = @_;
     my $k = $b->{ro_cells}{ refaddr($s) . ':' . refaddr($c) } //= $b->{ro_n}++;
-    out('more than 256 references to literals') if $k >= 256;
+    out('more than 253 references to literals') if $k >= 253;   # (the last three: perl's immortals, t2_ro_imm)
     my $d = $c->value;
     my $x = !defined $d ? $b->emit(op => 'Undef', type => '%Slot')
           : $d =~ /\A-?[0-9]{1,18}\z/ ? $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => $d }), '%Slot' )

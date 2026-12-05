@@ -4128,6 +4128,30 @@ define internal %Slot @t2_fresh(%Slot %v) {
   %s = call %Slot @t2_sref(%Slot* %c)
   ret %Slot %s
 }
+; t2_ro_imm(v) -> an alias of perl\'s immortal yes, no or undef holding v: the
+; last three cells of the read-only pool (a store through it dies, t2_is_ro).
+; t2_ro_imm_if_false(v): the same for a false v, a fresh cell of a true one.
+define internal %Slot @t2_ro_imm(%Slot %v) {
+  %t = call i1 @t2_truth_slot(%Slot %v)
+  %d = call i1 @t2_defined(%Slot %v)
+  %i1 = select i1 %t, i64 254, i64 255
+  %i = select i1 %d, i64 %i1, i64 253
+  %c = getelementptr [256 x %Slot], [256 x %Slot]* @t2_ro_pool, i64 0, i64 %i
+  store %Slot %v, %Slot* %c
+  %s = call %Slot @t2_sref(%Slot* %c)
+  ret %Slot %s
+}
+define internal %Slot @t2_ro_imm_if_false(%Slot %v) {
+entry:
+  %t = call i1 @t2_truth_slot(%Slot %v)
+  br i1 %t, label %fresh, label %ro
+fresh:
+  %f = call %Slot @t2_fresh(%Slot %v)
+  ret %Slot %f
+ro:
+  %r = call %Slot @t2_ro_imm(%Slot %v)
+  ret %Slot %r
+}
 define internal %Slot @t2_alias_aget(%Array* %a, i64 %i) {
   %r = call %Slot @t2_aget_d(%Array* %a, i64 %i)
   %v = call %Slot @t2_alias_val(%Slot %r)
@@ -4215,6 +4239,29 @@ loop:
   br i1 %more, label %body, label %done
 body:
   %ksl = call %Slot @t2_aget(%Array* %ks, i64 %k)
+  %key = call %Str @t2_slot_str(%Slot %ksl)
+  %e = call %Slot @t2_elv_h(%Slot %h, %Str %key)
+  call void @t2_apush_d(%Array* %r, %Slot %e)
+  %k2 = add i64 %k, 1
+  br label %loop
+done:
+  ret %Array* %r
+}
+; t2_hpairs_alias(h, keys) -> a hash flattened as perl\'s list of it is: each
+; key (a copy) beside an alias of its value
+define internal %Array* @t2_hpairs_alias(%Slot %h, %Array* %ks) {
+entry:
+  %n = call i64 @t2_alen(%Array* %ks)
+  %r = call %Array* @t2_new_args()
+  br label %loop
+loop:
+  %k = phi i64 [ 0, %entry ], [ %k2, %body ]
+  %more = icmp slt i64 %k, %n
+  br i1 %more, label %body, label %done
+body:
+  %ksl = call %Slot @t2_aget(%Array* %ks, i64 %k)
+  %kc = call %Slot @t2_fresh(%Slot %ksl)
+  call void @t2_apush_d(%Array* %r, %Slot %kc)
   %key = call %Str @t2_slot_str(%Slot %ksl)
   %e = call %Slot @t2_elv_h(%Slot %h, %Str %key)
   call void @t2_apush_d(%Array* %r, %Slot %e)

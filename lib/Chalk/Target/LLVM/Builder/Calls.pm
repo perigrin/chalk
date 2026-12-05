@@ -600,7 +600,8 @@ sub args_array {
     # argument perl aliases and T2 cannot reach is refused)
     my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
     for my $a (@args) {
-        if (_is_list($a)) { $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $arr, $b->alias_list($a) ]) }
+        # (a ?: is its arm's alias -- of one scalar or a list: alias_list)
+        if (_is_list($a) || $a->operation eq 'TernaryExpr') { $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $arr, $b->alias_list($a) ]) }
         else { $b->emit(op => 'APushAlias', type => 'void', inputs => [ $arr, $b->arg_alias($a) ]) }
     }
     return $arr;
@@ -730,6 +731,13 @@ sub arg_alias {
             return $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as($b->value($n), '%Slot') ]);
         }
         return $b->as($b->value($n), '%Slot');
+    }
+    # PERL'S IMMORTAL yes, no or undef (B::SoN's ReadOnly): an alias of one of
+    # three read-only cells, as perl's three -- a store through it dies. With
+    # if_false, a true value is a new scalar: a fresh cell.
+    if ($op eq 'ReadOnly') {
+        return $b->emit(op => ( $n->if_false ? 'ROImmIfFalse' : 'ROImm' ), type => '%Slot',
+            inputs => [ $b->as( $b->value( $n->inputs->[0] ), '%Slot' ) ]);
     }
     if ($op eq 'PadAccess' && ( $n->sigil // '' ) eq '$' && $n->is_location) {
         # A READ AT AN OLDER VERSION THAN THE CALL'S, which B::SoN did not
