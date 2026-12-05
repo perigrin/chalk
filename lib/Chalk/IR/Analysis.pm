@@ -3540,8 +3540,9 @@ sub _element_repr ($container) {
     # SO DOES `@a && LIST`: either side's list, flattened (pvm 089).
     # SO DOES A DEREF: `my @c = @$r` (Test::Chalk::_isa_ok2's `@classes`, whose
     # element a foreach iterator in memory reads since aliases-as-places).
+    # SO DOES @_: `my @c = @_` made where a store may change it (audit 8)
     return 'Scalar' if grep { /\A(?:List|Hash)\z/ } @reprs
-        or grep { blessed($_) && $_->operation =~ /\A(?:Call|Phi|TernaryExpr|PadAccess|PostfixDeref|And|Or)\z/ && ( $_->stamp // '' ) eq 'Array' } @elems
+        or grep { blessed($_) && $_->operation =~ /\A(?:Call|Phi|TernaryExpr|PadAccess|PostfixDeref|And|Or|ArgsSource)\z/ && ( $_->stamp // '' ) eq 'Array' } @elems
         or ( grep { $_ eq 'Array' } @reprs ) && grep { $_ ne 'Array' } @reprs;
     # A NESTED aggregate: the elements are themselves aggregates ([[1,2],[3,4]]).
     # Aggregate reprs (ArrayRef/HashRef) are not scalar-widenable, so the element
