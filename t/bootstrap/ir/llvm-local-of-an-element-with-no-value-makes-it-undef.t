@@ -34,6 +34,7 @@ for my $src (
 for my $src (
     q{my %x = (k => 1); local $x{k} = 5; print $x{k}, "\n";},
     q{my %x = (k => 1); local ($x{a}, $x{k}) = (5, 6); print "$x{a}$x{k}\n";},
+    q{our @x = (1); sub f { join ",", map { $_ // "u" } @_ } print f(local($x[0]), $x[0] = 9), "@x\n";},   # tp10: a package array's
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;

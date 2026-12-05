@@ -47,6 +47,8 @@ for my $src (
     q{my @a = (1, 2); for my $e (@a) { $a[1] = 9; print "$e\n" }},
     q{my @a = (1, 2); for my $e ($a[1]) { $a[1] = 9; print "$e\n" }},
     q{my $x = 1; my $y = 1; for my $e ($x) { $y .= "a"; print "$e\n" }},
+    q{my $x = "ab"; print join(",", map { $x =~ s/a/z/; $_ // "u" } $x), "\n";},   # trf120: a map's $_ is read where read
+    q{my %x = (k => 1); for (values %x) { $x{k} = 9; print "$_\n" }},          # trs116: so is a foreach's
     q{my %x = (k => 1); for my $e ($x{k}) { print "$e\n" }},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
