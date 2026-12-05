@@ -32,4 +32,29 @@ for my $case (
     like( $v, qr/\A(?:SAME|REFUSED)\z/, "$what: perl's output, or refused by name" ) or diag "$v $why";
 }
 
+# W10 narrowed (audit 8, R9): a call that cannot reach the aggregate (a sub
+# that names no aggregate of its name, calling none that does), or one the
+# aggregate is read after (B::SoN read it again: the call only stores into
+# its elements, which perl's list holds) -- perl's answer.
+for my $src (
+    q{my @x = (1, 2); sub three { 3 } sub r { do { (@x, three()) } } print join(",", r()), "\n";},
+    q{my @x = (1, 2); sub c { $x[1] = 9; "c" } sub r { do { (@x, c()) } } print join(",", r()), "\n";},
+    q{my %h = (a => 1); sub c { $h{a} = 9; "c" } sub r { do { (values %h, c()) } } print join(",", r()), "\n";},
+    q{my @x = (1, 2); sub three { 3 } sub mid { three() } sub r { (@x, mid()) } print join(",", r()), "\n";},
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
+}
+# (tra158: a `my` hash flattened in a sub the walk holds no literal of: the
+# store may be of a new key, which perl's list never held -- refused by name)
+{
+    my ( $v, $why ) = verdict(q{my %h = (a => 1); sub c { $h{a} = 9; "c" } sub r { do { (%h, c()) } } print join(",", r()), "\n";})->@*;
+    like( "$v $why", qr/\A(?:SAME |REFUSED .*a list item perl aliases element by element)/, 'tra158: perl\'s output, or refused by name' );
+}
+# (a call that reaches it through another is still refused where it grows it)
+{
+    my ( $v, $why ) = verdict(q{my @a = (1); sub g { push @a, 2; 0 } sub w { g() } my @c = (@a, w()); print "@c\n";})->@*;
+    like( $v, qr/\A(?:SAME|REFUSED)\z/, 'a call reaching it through another: perl\'s output, or refused' ) or diag "$v $why";
+}
+
 done_testing;

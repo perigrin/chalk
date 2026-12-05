@@ -112,16 +112,49 @@ class Chalk::IR::Serialize::WireCheck {
             my $n = $g->{by}{ $id // '' } // return 0;
             return $n->{op} eq 'PadAccess' && $self->_f( $n, 'shared' ) && ( $self->_f( $n, 'sigil' ) // '' ) =~ /\A[\@%]\z/;
         };
-        # (beside it: one list, one call's arguments, one join -- perl takes
-        # the aggregate's elements where it stands, before the call runs)
+        # NOT WHERE THE CALL CANNOT REACH IT (audit 8, R9): a sub, and every
+        # sub it calls by name, names no aggregate of its sigil and name, and
+        # makes no call T2 cannot follow. (One a call only stores into,
+        # B::SoN reads as a slice of its elements then, at a version after.)
+        my $call_of = sub ($id) {
+            my $c = $g->{by}{ $id // '' } // return undef;
+            $c = $g->{by}{ ( $self->_inputs($c) )[0] // '' } // return undef while $c->{op} eq 'Coerce';
+            return $c;
+        };
         for my $n ( $g->{nodes}->@* ) {
             my @in = grep { defined } $self->_inputs($n);
             for my $i ( grep { $agg->( $in[$_] ) } 0 .. $#in ) {
+                my $a = $g->{by}{ $in[$i] };
+                my $key = ( $self->_f( $a, 'sigil' ) // '' ) . ( $self->_f( $a, 'symbol' ) // '' );
                 $self->_gap("a `my` aggregate a sub also reaches, flattened beside a call that may change it (in $name)")
-                    if grep { $call->( $in[$_] ) } $i + 1 .. $#in;
+                    if grep { $self->_may_reach( $call_of->( $in[$_] ), $key, {} ) }
+                       grep { $call->( $in[$_] ) } $i + 1 .. $#in;
             }
         }
         return;
+    }
+
+    # _may_reach($call, '@x', \%seen) -> the call may reach the `my`
+    # aggregate @x: a call of no sub the wire holds, or a sub that names an
+    # aggregate of that sigil and name or makes such a call. (A string eval,
+    # a require or a do FILE names what it likes.)
+    method _may_reach( $c, $key, $seen ) {
+        return 1 unless ( $self->_f( $c, 'dispatch_kind' ) // '' ) eq 'direct';
+        my $sub = $self->_f( $c, 'name' ) // return 1;
+        return 0 if $seen->{$sub}++;
+        my $m = $methods->{$sub} // $defined->{$sub} // return 1;
+        my $ns = $m->{nodes} // return 1;
+        for my $n ( ref $ns eq 'HASH' ? values $ns->%* : $ns->@* ) {
+            return 1 if ( ( $self->_f( $n, 'sigil' ) // '' ) . ( $self->_f( $n, 'symbol' ) // '' ) ) eq $key;
+            next unless $n->{op} eq 'Call';
+            my $k = $self->_f( $n, 'dispatch_kind' ) // '';
+            if ( $k eq 'builtin' ) {
+                return 1 if ( $self->_f( $n, 'name' ) // '' ) =~ /\A(?:eval|entereval|require|dofile|do)\z/ || $self->_f( $n, 'string_eval' );
+                next;
+            }
+            return 1 if $self->_may_reach( $n, $key, $seen );
+        }
+        return 0;
     }
 
     # ------------------------------------------------------------------
