@@ -716,6 +716,13 @@ sub arg_alias {
         }
         return $b->as($b->value($n), '%Slot');
     }
+    # PERL'S IMMORTAL yes, no or undef (B::SoN's ReadOnly): an alias of one of
+    # three read-only cells, as perl's three -- a store through it dies. With
+    # if_false, a true value is a new scalar: a fresh cell.
+    if ($op eq 'ReadOnly') {
+        return $b->emit(op => ( $n->if_false ? 'ROImmIfFalse' : 'ROImm' ), type => '%Slot',
+            inputs => [ $b->as( $b->value( $n->inputs->[0] ), '%Slot' ) ]);
+    }
     if ($op eq 'PadAccess' && ( $n->sigil // '' ) eq '$' && $n->is_location) {
         # A READ AT AN OLDER VERSION THAN THE CALL'S, which B::SoN did not
         # pass as a place, is the value it read, as a package scalar's below:

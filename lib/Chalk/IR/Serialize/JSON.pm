@@ -239,6 +239,9 @@ sub _extract_fields ($node, $id_remap) {
     }
     # The fields the loader reads for these ops (_deserialize_graph), written
     # under the same keys so a graph round-trips whole.
+    if ($op eq 'ReadOnly') {
+        return { if_false => $node->if_false ? 1 : 0 };
+    }
     if ($op =~ /\A(?:Exists|Delete|ElemRestore|Chomp|ChompValue)\z/) {
         return { ( defined $node->kind ? ( kind => $node->kind ) : () ) };
     }
@@ -864,6 +867,9 @@ sub _deserialize_graph ($method_data) {
         }
         # B::SoN's ops the backend does not lower yet still LOAD, so it can say
         # by name what it lacks instead of the loader dying on the op.
+        elsif ($op eq 'ReadOnly') {
+            $args{if_false} = $fields->{if_false} ? 1 : 0;
+        }
         elsif ($op =~ /\A(?:Exists|Delete|ElemRestore|Chomp|ChompValue)\z/) {
             $args{kind} = $fields->{kind} if defined $fields->{kind};
         }

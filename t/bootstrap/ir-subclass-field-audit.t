@@ -334,6 +334,9 @@ for my $op (qw(Chomp ChompValue Delete ElemRestore Exists)) {
         return ($node, { kind => 'hash' });
     };
 }
+$SPEC{ReadOnly} = sub ($f) {
+    return ($f->make('ReadOnly', if_false => 1, inputs => [_const($f, '7')]), { if_false => 1 });
+};
 $SPEC{CellParam} = sub ($f) {
     return ($f->make('CellParam', index => 2, name => '$x'), { index => 2, name => '$x' });
 };

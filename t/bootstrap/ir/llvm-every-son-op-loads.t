@@ -52,6 +52,7 @@ my @cases = (
     [ Wantarray          => q{sub w { wantarray ? "l" : "s" } my @x = w(); my $y = w(); print "$x[0]$y\n";} ],
     [ 'Chomp, ChompValue'=> q{my $s = "x\n"; my $n = chomp($s); print "$s$n\n";} ],
     [ RegexSubstCount    => q{my $s = "aaa"; my $n = ($s =~ s/a/b/g); print "$n $s\n";} ],
+    [ ReadOnly           => q{my $x = 1; sub set { $_[0] = 9 } eval { set(defined $x) }; print $@ =~ /read-only/ ? "ro\n" : "rw\n";} ],
     [ Copy               => q{my $x = 1; sub c { $x = 9; "c" } sub g { join(",", @_) } print g($x--, c()), "\n";} ],
 );
 for my $case (@cases) {

@@ -1049,7 +1049,7 @@ sub scalar_ref {
     }
     if ( $op eq 'Constant' ) {
         my $k = $b->{ro_cells}{ refaddr($v) . ':' . refaddr($t) } //= $b->{ro_n}++;
-        out('more than 256 references to literals') if $k >= 256;
+        out('more than 253 references to literals') if $k >= 253;   # (the last three: perl's immortals, t2_ro_imm)
         my $cell = $b->emit(op => 'ROCell', type => '%Slot*', attr => { index => $k });
         $b->emit(op => 'Store', type => 'void', inputs => [ $b->as( $b->value($t), '%Slot' ), $cell ]);
         return $b->emit(op => 'SRef', type => '%Slot', inputs => [$cell]);
