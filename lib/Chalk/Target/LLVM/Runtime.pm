@@ -4098,6 +4098,29 @@ body:
 done:
   ret %Array* %r
 }
+; t2_hpairs_alias(h, keys) -> a hash flattened as perl\'s list of it is: each
+; key (a copy) beside an alias of its value
+define internal %Array* @t2_hpairs_alias(%Slot %h, %Array* %ks) {
+entry:
+  %n = call i64 @t2_alen(%Array* %ks)
+  %r = call %Array* @t2_new_args()
+  br label %loop
+loop:
+  %k = phi i64 [ 0, %entry ], [ %k2, %body ]
+  %more = icmp slt i64 %k, %n
+  br i1 %more, label %body, label %done
+body:
+  %ksl = call %Slot @t2_aget(%Array* %ks, i64 %k)
+  %kc = call %Slot @t2_fresh(%Slot %ksl)
+  call void @t2_apush_d(%Array* %r, %Slot %kc)
+  %key = call %Str @t2_slot_str(%Slot %ksl)
+  %e = call %Slot @t2_elv_h(%Slot %h, %Str %key)
+  call void @t2_apush_d(%Array* %r, %Slot %e)
+  %k2 = add i64 %k, 1
+  br label %loop
+done:
+  ret %Array* %r
+}
 ; t2_apush_alias(args, raw): an alias (or a read-only value) put on @_ as it is
 define internal void @t2_apush_alias(%Array* %a, %Slot %r) {
   call void @t2_apush_d(%Array* %a, %Slot %r)

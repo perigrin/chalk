@@ -86,6 +86,7 @@ class Chalk::Target::LLVM::Node::ElvAViv :isa(Chalk::Target::LLVM::Node) { metho
 class Chalk::Target::LLVM::Node::ElvHViv :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_elv_h_viv') } }
 class Chalk::Target::LLVM::Node::ASliceAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_aslice_alias') } }
 class Chalk::Target::LLVM::Node::HSliceAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hslice_alias') } }
+class Chalk::Target::LLVM::Node::HPairsAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hpairs_alias') } }
 class Chalk::Target::LLVM::Node::Fresh :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fresh') } }
 # PERL'S IMMORTAL yes, no or undef holding a value (B::SoN's ReadOnly): an
 # alias of a read-only cell; IfFalse: a fresh cell of a true value.

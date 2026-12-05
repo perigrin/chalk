@@ -1416,8 +1416,18 @@ sub element_place {
     # aliases (an array of them, as @_ is). A named array's (`my @n = sort
     # ...`) are its own.
     my $anon = blessed($arr) && $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && ( $arr->stamp // '' ) eq 'Array';   # static type
+    # (a ?: of lists -- `map { $_ *= 2 } $c ? @a : ()` -- is its arm's: the
+    # aliases of the arm chosen, B::SoN's store through a map's $_)
+    $anon ||= blessed($arr) && $arr->operation eq 'TernaryExpr';
     my $ix  = $b->as($b->value($idx), 'i64');
-    my $a   = $anon ? do { local $b->{alias_strict} = 1; $b->alias_list($arr) } : $b->array_of($arr);
+    # (A HASH FLATTENED -- `map { $_ *= 2 } %h`, B::SoN's store through a
+    # map's $_ -- is its keys, copies, each beside an alias of its value)
+    my $hash = !$anon && blessed($arr) && ( $arr->operation eq 'HashLiteral' && defined $arr->symbol
+        || $arr->is_named_hash || $arr->is_package_aggregate && ( $arr->sigil // '' ) eq '%'
+        || $arr->operation eq 'PostfixDeref' && ( $arr->sigil // '' ) eq '%' && !$arr->copy );
+    my $a   = $anon ? do { local $b->{alias_strict} = 1; $b->alias_list($arr) }
+        : $hash ? do { my $h = $b->hash_of($arr); $b->emit(op => 'HPairsAlias', type => '%Array*', inputs => [ $h, $b->emit(op => 'HKeys', type => '%Array*', inputs => [$h]) ]) }
+        : $b->array_of($arr);
     my ($at) = grep { blessed($_) && $_->can('line') && defined $_->line } @site;
     # A STORE INTO @_ (or a list's aliases) is the caller's: a literal there is read-only, and
     # perl dies -- its message, caught, names where (no site from B::SoN for
