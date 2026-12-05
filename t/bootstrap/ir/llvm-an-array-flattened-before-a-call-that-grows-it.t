@@ -24,6 +24,8 @@ for my $src (
     # that frees one -- perl then reads the freed scalar -- refused)
     q{my $r = [1, 2]; sub c { push @$r, 9; "c" } for my $e (@$r, c()) { $e = 0 } print "@$r\n";},
     q{my $r = [1, 2]; sub c { shift @$r; "c" } for my $e (@$r, c()) { print "$e," } print "\n";},
+    q{my @x = (1, 2); sub g { push @x, 9; 3 } my @o; push @o, @x, g(); print "@o|@x\n";},
+    q{my @x = (1, 2); for my $e (@x, push(@x, 9)) { print "$e," } print "@x\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /\S/, "perl's answer or a refusal by name: $src" ) or diag "$v $why";
@@ -34,6 +36,11 @@ for my $src (
     q{our @a = (1, 2); sub c { push @a, 9; "c" } my @t; push @t, @a, c(); print "@t\n";},
     q{my $r = [1, 2]; my @t; push @t, @$r, 3; print "@t\n";},
     q{my @a = (1, 2); for my $e (@a, 3) { print "$e," } print "\n";},
+    # (a `my` array the walk holds as its literal: flattened into its elements
+    # where it stands, a copy already -- te0276)
+    q{my @x = (1, 2); my @o; push @o, @x, (push(@x, 9)); print join(",", map { $_ // "u" } @o), "\n";},
+    q{my @x = (1, 2); my @o; unshift @o, @x, (push(@x, 9)); print "@o|@x\n";},
+    q{my @x = (1, 2); my @o; push @o, @x, (shift(@x)); print "@o|@x\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
