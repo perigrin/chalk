@@ -1442,7 +1442,9 @@ sub from_json ($json_string) {
                       && ( $f->{class_name} // '' ) eq $module )
         } @calls;
         my @effects = grep {
-            ( $_->{op} // '' ) !~ /\A(?:Start|Constant|MemStart|Return)\z/
+            # (a Copy or a ReadOnly of a constant is a value: `use parent
+            # -norequire, ...` hands on a folded `-norequire`, a Copy)
+            ( $_->{op} // '' ) !~ /\A(?:Start|Constant|Copy|ReadOnly|MemStart|Return)\z/
                 && !( $is_use && ( $_->{op} // '' ) eq 'Call' )
         } @nodes;
         if (@effects && ( $p->{phase} // '' ) =~ /\A(?:BEGIN|END)\z/ && ( $p->{package} // 'main' ) eq 'main'

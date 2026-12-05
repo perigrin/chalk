@@ -13,6 +13,9 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 # @c's elements as arrays ("an array element read through no ARRAY
 # reference"); a folded constant, a post-increment's or a list assignment's
 # count, a counting tr///, or `do { @a }` handed to an alias died "read-only".
+# The rest guard what that fix must not touch: a literal or `use constant`
+# stays read-only, a substr assignment only read stays perl's, a folded
+# `-norequire` in a `use` is no effect, `push @l, $x, (LIST = LIST)` loads.
 sub verdict ($src) {
     my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
     print $fh $src;
@@ -87,3 +90,10 @@ bare-undef	sub set { $_[0]++ } set(undef); print "alive\n";
 map-folded	my @r = map { $_ .= "!" } (1 + 1, 3 * 2); print "@r\n";
 do-array-alias	my @a = (1, 2, 3); sub set { $_[0] = 9 } set(do { @a }, 4); print "@a\n";
 tr-count-stacked	my $s = "aab"; my $n = ($s =~ tr/a//); print "$n $s\n";
+trs037	use constant K => 5; for (K) { $_++ } print "alive\n";
+const-sub-arg	use constant K => 5; sub set { $_[0]++ } set(K); print "alive\n";
+use-parent-norequire	package S; sub n { "s" } package C; use parent -norequire, "S"; package main; print C->n, "\n";
+trb346	my $x = 1; my $y = 5; my @a = (1, 2); my %h = (k => 1); sub f { join(",", map { $_ // "u" } @_) } my @l; push @l, $x, (($a[0], $a[1]) = ($a[1], $a[0])); print "@l|$x $y @a\n";
+trb803	my $x = 1; my $y = 5; my @a = (1, 2); my %h = (k => 1); sub f { join(",", map { $_ // "u" } @_) } for my $e ($x, (substr($x, 0, 1) = "z")) { print "$e," } print "|$x $y @a\n";
+trb807	my $x = 1; my $y = 5; my @a = (1, 2); my %h = (k => 1); sub f { join(",", map { $_ // "u" } @_) } my @m = map { $_ . "m" } (substr($x, 0, 1) = "z"); print "@m|$x $y @a\n";
+tl05	package Shape; sub new { my ($c, %a) = @_; my $s = bless {%a}, $c; $s->init; $s } sub init { } sub area { 0 } sub describe { my $s = shift; ref($s) . ":" . $s->area } package Circle; use parent -norequire, "Shape"; sub init { $_[0]{r} //= 1 } sub area { int(3.14159 * $_[0]{r} ** 2) } package Rect; use parent -norequire, "Shape"; sub area { $_[0]{w} * $_[0]{h} } package Square; use parent -norequire, "Rect"; sub init { $_[0]{h} = $_[0]{w} } package main; print join(" ", map { $_->describe } Circle->new(r => 2), Rect->new(w => 2, h => 3), Square->new(w => 4), Circle->new, Shape->new), "\n";
