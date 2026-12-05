@@ -1022,7 +1022,9 @@ sub set_want {
     # B::SoN states, not one guessed from the value's uses (`$x ? f() : 0` in
     # a list -- uuc94). With none stated (one call, the two faces of a
     # returned list -- uuc103) it is refused.
-    if ( $fn && $fn->{reads_want} ) {
+    # (where no sub made reads wantarray, the context only picks how a value
+    # is held: the uses' guess, as before -- ttn123)
+    if ( $fn && $fn->{reads_want} && $b->{wantarray_seen} ) {
         # (`want: caller` in a sub: the context this sub was called in, handed on)
         # (and so is a returned list's last item, its scalar reading: scalar_face)
         return $b->emit(op => 'SetWant', type => 'void', inputs => $b->{fn_ctx})
@@ -1364,6 +1366,8 @@ sub func {
         maxargs => ( $optional && !$slurpy ? $decl->{mandatory} // 0 : undef ),
         direct_only => ( $optional || $padded || $self_arg ? 1 : 0 ), self_arg => ( $self_arg ? 1 : 0 ), sig_min => $cmin, sig_max => $cmax,
         slurpy_sigil => ( $slurpy && $sig ? ( $slurpy->can('sigil') ? $slurpy->sigil // '@' : '@' ) : undef ) };
+    # (a sub made reads wantarray: set_want takes a call's context from the wire)
+    $b->{wantarray_seen} = 1 if grep { $_->operation eq 'Wantarray' } $g->component;
     # A SIGNATURE'S ARITY, checked by its wrapper (a method call's entry):
     # perl's die naming the sub where another count is passed.
     if (!$is_method && !$closure && $sig) {
@@ -1594,14 +1598,29 @@ sub func {
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $mret ? $b->array_of($mret) : $la ? $la->[1] : $b->as_list($v) ]);
         my $l = $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]);
         # (a list-context copy has no scalar reading: no call takes one)
-        # (a ?: of lists as the scalar reading is its arm's last item, read
-        # here as the arm's count -- zmi42: refused, as for one value)
+        # (A ?: OF LISTS as the scalar reading is the chosen arm's last item,
+        # the comma's, or undef for `()` -- value() read it as the arm's count,
+        # zmi42. Made here where each arm is a constant or a list of them:
+        # nothing to run twice. Any other: refused, as for one value.)
         my $s1 = $ret->inputs->[1];
         $s1 = $s1->inputs->[0] while blessed($s1) && $s1->operation eq 'Coerce';
-        out("sub $name returns a choice of a list and a value, as one value")
-            if !$mret && !$la && !$arrret && blessed($s1) && $s1->operation eq 'TernaryExpr'
-            && grep { blessed($_) && _is_list($_) } $s1->inputs->@[1, 2];
-        my $sv = $mret ? $b->as( $b->value($mret), '%Slot' )
+        my $tsv;
+        if ( !$mret && !$la && !$arrret && blessed($s1) && $s1->operation eq 'TernaryExpr'
+            && grep { blessed($_) && _is_list($_) } $s1->inputs->@[1, 2] ) {
+            my $const = sub ($n) { blessed($n) && $n->operation eq 'Constant' };
+            my $last = sub ($a) {
+                return $b->as( $b->value($a), '%Slot' ) if $const->($a);
+                out("sub $name returns a choice of a list and a value, as one value")
+                    unless blessed($a) && $a->operation eq 'ArrayLiteral' && !defined $a->symbol
+                    && !grep { blessed($_) && !$const->($_) } $a->inputs->@*;
+                my @it = grep { blessed($_) } $a->inputs->@*;
+                return @it ? $b->as( $b->value( $it[-1] ), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot');
+            };
+            my ( $c, $y, $n ) = $s1->inputs->@*;
+            $tsv = $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->truth( $b->value($c) ), $last->($y), $last->($n) ]);
+        }
+        my $sv = $tsv ? $tsv
+               : $mret ? $b->as( $b->value($mret), '%Slot' )
                : $la ? $b->as( $la->[0], '%Slot' )
                : $arrret ? $b->as( $b->emit(op => 'ALen', type => 'i64', inputs => [ $b->array_of($arrret) ]), '%Slot' )
                : blessed( $ret->inputs->[1] ) ? $b->as($b->value( $ret->inputs->[1] ), '%Slot') : $b->emit(op => 'Undef', type => '%Slot');

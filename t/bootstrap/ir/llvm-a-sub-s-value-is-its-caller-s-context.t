@@ -74,6 +74,25 @@ for my $src (
     ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /returns a choice of a list and a value/, "perl's answer or refused by name: $src" )
         or diag "$v $why";
 }
+# (and where the arms are lists of constants, the scalar reading is the
+# comma's last item or undef: perl's answer -- ttc13, zmi42)
+for my $src (
+    q{sub c1 { my $x = shift; return $x ? ("t", "u") : () } my @a = (c1(0), c1(1), c1(0)); print scalar(@a), "\n";},   # ttc13
+    q{sub c1 { my $x = shift; return $x ? ("t", "u") : () } my $s = c1(1); my $u = c1(0); print $s, defined $u ? "d" : "u", "\n";},
+    q{sub f { return wantarray ? (1,2) : "s" } my @a=(f(), scalar(f())); print "@a\n";},   # zmi42
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
+}
+# (a sub returning a list in a program that reads wantarray nowhere: the
+# context only picks how the value is held -- ttn123, ttre13)
+for my $src (
+    q{use v5.38; use experimental 'class'; class P { method m { "p" } method n { $self->m } } class Q :isa(P) { method m { "q" } } class R :isa(Q) { } say P->new->n, Q->new->n, R->new->n, ref(R->new);},
+    q{use v5.38; use experimental 'class'; class P { method m { $self->n } method n { __CLASS__ } } class Q :isa(P) { } say P->new->m, Q->new->m;},
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
+}
 
 # A CALL OF A SUB THAT READS wantarray is made in the context B::SoN states
 # (`want`), not one guessed from its uses (uuc94); where the wire states none
