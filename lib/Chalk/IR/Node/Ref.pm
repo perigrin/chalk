@@ -21,6 +21,9 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     # `\substr(...)`: perl's LVALUE reference (B::SoN `lvalue: "substr"`):
     # its one input a 3-input substr Call [variable, offset, length].
     field $lvalue :param :reader = undef;
+    # A REFERENCE TO A NEW SCALAR (B::SoN: perl's autovivification, `f($$n)`
+    # of an undef $n): writable, holding its operand's value; each run another.
+    field $anon :param :reader = 0;
     # ONE THAT MAY DIE (B::SoN: a reference to an array element at an index
     # that may be before the start) names its statement's file and line,
     # which perl's message names: "Modification of non-creatable array value
@@ -54,7 +57,7 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     }
 
     method content_hash() {
-        return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()), (defined $lvalue ? "lvalue=$lvalue" : ()), $self->_serialize_inputs());
+        return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()), (defined $lvalue ? "lvalue=$lvalue" : ()), ($anon ? 'anon' : ()), $self->_serialize_inputs());
     }
 
     # element_subscript -> the array element this is a reference to (`\$a[i]`):

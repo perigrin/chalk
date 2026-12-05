@@ -30,7 +30,8 @@ class Chalk::Target::LLVM::Node::EnvSet :isa(Chalk::Target::LLVM::Node) { method
 class Chalk::Target::LLVM::Node::EnvGet :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot* @t2_env_get') } }
 class Chalk::Target::LLVM::Node::CodeNew :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
-        return $self->name . ' = call %Slot @t2_code_new(i8* bitcast (%Slot (%Array*, %Slot**)* ' . $self->attr->{fn} . '_cw to i8*), '
+        # (`once`: an anonymous sub closing over nothing, one code value)
+        return $self->name . ' = call %Slot @t2_code_' . ( $self->attr->{once} ? 'once' : 'new' ) . '(i8* bitcast (%Slot (%Array*, %Slot**)* ' . $self->attr->{fn} . '_cw to i8*), '
             . $self->_args($self->inputs->@*) . ')';
     }
 }

@@ -757,6 +757,22 @@ sub _value {
         return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->scalar_addr($v) ]) if $b->bound_scalar($v);
         return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_of($v) });
     }
+    # `defined &{EXPR}` (B::SoN's sub_defined(value, package)): a code value's
+    # sub is defined; a name is looked up in its package's stash (the
+    # statement's, unless it names one) -- make_mop put every sub there.
+    if ($op eq 'Call' && ( $v->builtin_kind // '' ) eq 'sub_defined') {
+        my ( $x, $pkg ) = grep { blessed($_) } $v->inputs->@*;
+        my $d = $b->emit(op => 'SubDefined', type => 'i1', inputs => [ $b->as( $b->value($x), '%Slot' ), $b->as( $b->value($pkg), '%Str' ) ]);
+        return $b->as($d, $ty);
+    }
+    # `+ - *` OF WHAT MAY BE AN OBJECT whose class overloads it by method name
+    # (B::SoN's overload_binop(key, a, b)): t2_ov_binop calls the handler the
+    # operand's class resolves (a's, then b's swapped), else does the op.
+    if ($op eq 'Call' && ( $v->builtin_kind // '' ) eq 'overloaded_op') {
+        my ( $k, $x, $y ) = grep { blessed($_) } $v->inputs->@*;
+        my $r = $b->emit(op => 'OvBinop', type => '%Slot', inputs => [ $b->as( $b->value($k), '%Str' ), $b->as( $b->value($x), '%Slot' ), $b->as( $b->value($y), '%Slot' ) ]);
+        return $b->as($r, $ty);
+    }
     if ($op eq 'Call' && $v->changes_case) {
         # ASCII CASE: past ASCII perl's case is a character's (refused there).
         $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }
@@ -1546,9 +1562,22 @@ sub sprintf_value {
         out('a sprintf %c of a precision') if $c eq 'c' && defined $p;
         # (perl's integers are 64 bits: C's with `l`; %i is %d)
         my $conv = $kind{$c} == 0 ? 'l' . ( $c eq 'i' ? 'd' : $c ) : $c;
+        # perl pads %s and %c with zeros under 0 (C ignores the flag): made
+        # unpadded, then zeros to the width. A * width may be negative (left
+        # justified, spaces), so only a written width is lowered.
+        my $zero = $kind{$c} >= 2 && $flags =~ /0/ && $flags !~ /-/;
+        out("a sprintf %0*$c (a zero-padded width from the arguments)") if $zero && $w eq '*';
+        $flags =~ tr/0//d if $zero;
         my $spec = '%' . $flags . '*' . ( $c eq 'c' ? '' : '.*' ) . $conv;
-        push @parts, $b->emit(op => 'Fmt', type => '%Str', inputs => [ $b->const_str($spec),
-            $b->emit(op => 'Const', type => 'i64', attr => { value => $kind{$c} }), $wn, $pn, $next->() ]);
+        my $kn = $b->emit(op => 'Const', type => 'i64', attr => { value => $kind{$c} });
+        if ($zero) {
+            my $x = $b->emit(op => 'Fmt', type => '%Str', inputs => [ $b->const_str($spec), $kn,
+                $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }), $pn, $next->() ]);
+            my $k = $b->emit(op => 'Arith', type => 'i64', attr => { op => 'sub' }, inputs => [ $wn, $b->emit(op => 'StrLen', type => 'i64', inputs => [$x]) ]);
+            push @parts, $b->emit(op => 'Repeat', type => '%Str', inputs => [ $b->const_str('0'), $k ]), $x;
+            next;
+        }
+        push @parts, $b->emit(op => 'Fmt', type => '%Str', inputs => [ $b->const_str($spec), $kn, $wn, $pn, $next->() ]);
     }
     my $r = @parts ? shift @parts : $b->const_str('');
     $r = $b->emit(op => 'Concat', type => '%Str', inputs => [ $r, $_ ]) for @parts;

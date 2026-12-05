@@ -153,7 +153,16 @@ sub walk {
             # array -- `my @l = (@{$h{a}}, 0); push @{$h{a}}, 3` gave `1 2 3 0`
             # -- fifth final audit, Q13. Read some other way, or both ways,
             # it is refused by name.)
-            if ( $op eq 'PostfixDeref' && ( $s->sigil // '' ) =~ /\A[\@%]\z/ && !$b->_value_read($s) ) { $b->{stood}{ refaddr($s) } = 1 }
+            # (Its die is still perl's where it stands: what it reads through
+            # is checked as a whole read is -- audit 8 R1, `my @c = @$n` of a
+            # number, @c unread, lived.)
+            if ( $op eq 'PostfixDeref' && ( $s->sigil // '' ) =~ /\A[\@%]\z/ && !$b->_value_read($s) ) {
+                $b->{stood}{ refaddr($s) } = 1;
+                if ( defined $s->line ) {
+                    my $r = $b->as( $b->value( $s->inputs->[0] ), '%Slot' );
+                    $s->sigil eq '@' ? $b->whole_deref( $s, $r ) : $b->whole_hash( $s, $r );
+                }
+            }
             elsif ( $op eq 'PostfixDeref' && $s->is_array_deref && ( my $uses = _element_uses($s) ) =~ /\A(?:elements|unknown)\z/ ) {
                 out('an array through a reference made where it stands, read whole where it is not said (its elements, or the array)')
                     if $uses eq 'unknown';
@@ -193,7 +202,7 @@ sub walk {
         # the aggregate's memory: Ref's taken_where_it_stands): made here, in
         # order -- the element at its index or key now, made if it is not there.
         elsif ($op eq 'Ref' && $s->taken_where_it_stands) {
-            out('a reference to what is no array or hash element') unless $s->is_element_ref || $s->is_hash_element_ref;
+            out('a reference to what is no array or hash element') unless $s->is_element_ref || $s->is_hash_element_ref || $s->anon;   # (or a new scalar: made here)
             $s->each ? $b->array_of($s) : $b->value($s);
             push $b->{passed}->@*, $s;
             $ctl = $s;
@@ -514,6 +523,8 @@ sub walk {
         elsif ($op eq 'HashLiteral' && ( $s->stamp // '' ) eq 'Hash') { $b->value($s) if defined $s->symbol; $ctl = $s }
         # A chdir OR A require is made where it stands (the next -d reads its cwd).
         elsif ($op eq 'Call' && $s->changes_state) { $b->value($s); $ctl = $s }
+        # `defined &{EXPR}` asks the stash where it stands (a glob assignment may define the sub).
+        elsif ($op eq 'Call' && ( $s->builtin_kind // '' ) =~ /\A(?:sub_defined|overloaded_op)\z/) { $b->value($s); $ctl = $s }
         # A lock is a no-op without threads (its operand the variable, not a value).
         elsif ($op eq 'Call' && $s->does_nothing_unthreaded) { $ctl = $s }
         # `$#a = N` where it stands: the array resized (t2_aset_len).

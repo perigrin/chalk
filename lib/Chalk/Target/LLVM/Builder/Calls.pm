@@ -378,6 +378,12 @@ sub make_mop {
         grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'method' } _all_nodes($mop, $b->{ret});
     # A METHOD NAMED AT RUN TIME (`$o->$m`) may be any of them.
     my $dynamic = grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'dynamic_method' } _all_nodes($mop, $b->{ret});
+    # `defined &{EXPR}` may ask of any sub by its name: every one in its stash, as for can().
+    $called{can} = 1 if grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'sub_defined' } _all_nodes($mop, $b->{ret});
+    # A HANDLER NAMED BY `use overload` is a method the runtime calls by its
+    # name, on any class that may resolve it (audit 8 R25).
+    my %ov = map { ( $_->name => { $_->overloads } ) } grep { my %o = $_->overloads; %o } @classes;
+    $called{$_} = 1 for map { values %$_ } values %ov;
     out('a method named at run time in a program with an AUTOLOAD') if $dynamic && grep { $_->name eq 'AUTOLOAD' } map { ( $_->subs, $_->methods ) } $mop->classes;
     # A TIE'S METHODS are the runtime's to call, by these names.
     $called{$_} = 1 for grep { my $t = $_; grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'binds' } _all_nodes($mop, $b->{ret}) } qw(TIESCALAR TIEARRAY TIEHASH FETCH STORE FETCHSIZE PUSH POP SHIFT UNSHIFT EXISTS DELETE CLEAR EXTEND STORESIZE FIRSTKEY NEXTKEY);
@@ -409,10 +415,22 @@ sub make_mop {
         # AN UNLOADED SUB (a module's, never reached) is in its stash by name,
         # for can(): its code is never run, unless a code value can() handed
         # back is called -- refused where one may be.
-        my @unloaded = $called{can} ? grep { !$sub{$_} } $cls->unloaded : ();
+        # So is any other code its stash holds: a constant sub has no graph
+        # (audit 8 R27, `__PACKAGE__->can("NAME")` of a `use constant`).
+        my %code = map { ( $_ => 1 ) } $cls->unloaded,
+            grep { my $s = $cls->symbol($_); ref $s eq 'HASH' && $s->{code} } $cls->symbol_names;
+        my @unloaded = $called{can} ? grep { !$sub{$_} } sort keys %code : ();
         out('a code value called where can() may hand back a sub not loaded')
             if @unloaded && grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'indirect' } _all_nodes($mop, $b->{ret});
         $b->emit(op => 'MopDef', type => 'void', inputs => [ $cs, $b->const_str($_) ], attr => { fn => '@t2_unloaded' }) for @unloaded;
+    }
+    # EACH CLASS'S OVERLOADING BY METHOD NAME, in its stash under `(key`, as
+    # perl keeps it (t2_ov_set; after the classes: making a stash empties it).
+    # (and `((`, that it overloads; `()`, its fallback: "1", or "" for none)
+    for my $c (sort keys %ov) {
+        $b->emit(op => 'OvSet', type => 'void', inputs => [ $b->const_str($c), $b->const_str("($_"), $b->const_str( $ov{$c}{$_} ) ]) for sort keys $ov{$c}->%*;
+        $b->emit(op => 'OvSet', type => 'void', inputs => [ $b->const_str($c), $b->const_str('(('), $b->const_str('1') ]);
+        $b->emit(op => 'OvSet', type => 'void', inputs => [ $b->const_str($c), $b->const_str('()'), $b->const_str( $cls{$c}->overload_fallback ? '1' : '' ) ]);
     }
     # EACH PACKAGE'S $VERSION, by its name, for UNIVERSAL::VERSION (after the
     # classes: making a class's stash empties it).
@@ -1024,7 +1042,10 @@ sub code_value {
         my $ix = $b->emit(op => 'Const', type => 'i64', attr => { value => $i });
         $b->emit(op => 'EnvSet', type => 'void', inputs => [ $env, $ix, $cells[$i] ]);
     }
-    return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [$env], attr => { fn => $fn->{name} });
+    # ONE CODE VALUE PER SITE for a sub that closes over nothing -- no cell, no
+    # field (B::SoN puts every captured lexical in a cell): perl clones only a
+    # closure (audit 8 R20).
+    return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [$env], attr => { fn => $fn->{name}, ( !@cells && !$fn->{self_arg} ? ( once => 1 ) : () ) });
 }
 
 # code_ref($Constant) -> `\&name`: the named sub's one code value (tag 8),
