@@ -1,5 +1,5 @@
 # ABOUTME: `my @c = @_` is a copy: a later list assignment, undef or store into @_ leaves @c as it was.
-# ABOUTME: Perl's answer or a refusal by name. B::SoN -> chalk -> lli == perl.
+# ABOUTME: Perl's answer (a shape refused for another reason: that refusal). B::SoN -> chalk -> lli == perl.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -22,20 +22,24 @@ sub verdict ($src) {
 for my $src (
     q{sub f { my @c = @_; @_ = (9); "@c|@_" } print f(1, 2), "\n";},                                  # trs386
     q{sub f { my @c = @_; @_ = (); scalar(@c) . scalar(@_) } print f(1, 2), "\n";},                   # trs385
-    q{sub f { my @c = @_; undef @_; scalar(@c) . scalar(@_) } print f(1, 2), "\n";},
     q{sub f { my @c = @_; $_[0] = 7; "@c" } my @a = (1, 2); print f(@a), "\n";},
     q{sub f { my @c = @_; $#_ = 0; "@c" } print f(1, 2), "\n";},
-    q{sub f { my @c = @_; (@_, my $y) = (5); "@c" } print f(1, 2), "\n";},
-) {
-    my ( $v, $why ) = verdict($src)->@*;
-    ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /\S/, "perl's answer or a refusal by name: $src" ) or diag "$v $why";
-}
-# (@_ unchanged after the copy: perl's answer)
-for my $src (
+    q{sub f { my ($x, @c) = @_; @_ = (9); "$x @c|@_" } print f(1, 2), "\n";},
+    q{sub f { my ($x, $y) = @_; @_ = (9); "$x $y|@_" } print f(1, 2), "\n";},
+    q{sub f { my %c = @_; @_ = (9); join(",", %c) . "|@_" } print f(1, 2), "\n";},
     q{sub f { my @c = @_; "@c|@_" } print f(1, 2), "\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
+}
+# (shapes refused for another reason: perl's answer or that refusal)
+for my $src (
+    q{sub f { my @c = @_; undef @_; scalar(@c) . scalar(@_) } print f(1, 2), "\n";},
+    q{sub f { my @c = @_; (@_, my $y) = (5); "@c" } print f(1, 2), "\n";},
+    q{sub f { my @c = @_; shift; "@c|@_" } print f(1, 2, 3), "\n";},
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    ok( $v eq 'SAME' || $v eq 'REFUSED' && $why =~ /\S/, "perl's answer or a refusal by name: $src" ) or diag "$v $why";
 }
 
 done_testing;
