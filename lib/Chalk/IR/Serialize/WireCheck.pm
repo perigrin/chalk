@@ -5,6 +5,7 @@ use utf8;
 use experimental 'class';
 
 use Chalk::Grammar::Perl::BuiltinTable;
+use Chalk::Grammar::Perl::TypeLibrary;
 
 # WHY THE WIRE AND NOT THE GRAPH (docs: the IR audit of 2026-11-19). The
 # loader drops what control does not reach, so a write B::SoN left floating
@@ -186,6 +187,12 @@ class Chalk::IR::Serialize::WireCheck {
             my ($c) = $self->_inputs($n);
             my $of = $g->{by}{ $c // '' };
             next if defined $of && ( $of->{stamp} // '' ) =~ /\A(?:ArrayRef|HashRef)\z/;
+            # (OF A KIND PERL DIES ON, B::SoN's deref stands where it dies and
+            # T2 makes it there -- audit 8 R1, ttri0512: a `bless` its operand's kind.
+            # Of a reference only: a Str stamp may still be undef, `$ENV{K}`)
+            $of = $g->{by}{ ( $self->_inputs($of) )[0] // '' } // $of
+                while defined $of && $of->{op} eq 'Call' && ( $self->_f( $of, 'name' ) // '' ) eq 'bless' && ( $self->_f( $of, 'dispatch_kind' ) // '' ) eq 'builtin' && ( $self->_inputs($of) )[0] && $g->{by}{ ( $self->_inputs($of) )[0] } != $of;
+            next if defined $of && Chalk::Grammar::Perl::TypeLibrary::deref_dies_of( $self->_f( $n, q{sigil} ), $of->{stamp}, 0 );
             next if grep { $_->{id} != $n->{id} && ( ( $self->_inputs($_) )[0] // -1 ) == ( $c // -2 ) && ( $g->{cons}{ $_->{id} } // [] )->@* } @derefs;
             $self->_gap("a dereference nothing reads, which may still die (of undef, under strict refs) (in $name)");
         }

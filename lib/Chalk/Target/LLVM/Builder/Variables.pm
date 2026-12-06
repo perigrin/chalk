@@ -362,7 +362,10 @@ sub assign {
         $b->hash_reads_settled('a store through a reference');
         $b->emit(op => 'SStore', type => 'void', inputs => [ $r, $val ],
             attr => { strict => ( $target->can('strict') && $target->strict ? 1 : 0 ), $b->deref_at($target)->%* });
-        $b->after_call;
+        # (A DEREF THAT STOOD AS ITS OWN STATEMENT -- pinned, its die its own
+        # way out, audit 8 R2 -- was this reference's check: the store, through
+        # the same cell lookup, cannot die after it)
+        $b->after_call unless grep { refaddr($_) == refaddr($target) } ( $b->{passed} // [] )->@*;
         return;
     }
     if (blessed($target) && $target->operation eq 'FieldAccess') {

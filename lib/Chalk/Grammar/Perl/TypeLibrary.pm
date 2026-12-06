@@ -1050,4 +1050,20 @@ class Chalk::Grammar::Perl::TypeLibrary {
         }
         return @out;
     }
+
+    # deref_dies_of($sigil, $type, $strict) -> true where perl's rv2av, rv2hv
+    # or rv2sv ($sigil @, %, $) of a value of type $type dies whatever takes
+    # it: a reference of another kind ("Not an ARRAY reference"; qr// is a
+    # REGEXP, which `$$r` reads), and under strict refs a string or a number.
+    # Not undef (a store or a reference taken makes the aggregate), nor an
+    # Object (`X->new`, `$self`: whatever they bless). B::SoN's
+    # TypeLibrary::deref_dies_of, the same fact (audit 8 R1).
+    my %DEREF_KIND = ( '@' => 'ArrayRef', '%' => 'HashRef', '$' => 'ScalarRef' );
+    sub deref_dies_of($sigil, $type, $strict) {
+        my $want = $DEREF_KIND{$sigil} // return false;
+        return false if !defined $type || is_subtype($type, $want);
+        return false if $sigil eq '$' && $type eq 'Regex';
+        return true if grep { is_subtype($type, $_) } qw(ArrayRef HashRef ScalarRef CodeRef GlobRef Regex);
+        return ( $strict && grep { is_subtype($type, $_) } qw(Str Boolean) ) ? true : false;
+    }
 }
