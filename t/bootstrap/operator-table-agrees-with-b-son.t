@@ -47,7 +47,10 @@ my %BUILTIN = (
 # Rows only one side has: none of these is an operator of the other table.
 my %ONLY_B_SON = map { $_ => 1 } qw(
     Count Increment Match SubDefined Slice MakeCell CellParam CellRead CellWrite
+    Copy ReadOnly
 );
+# (Copy and ReadOnly, f8-b: perl's copy of a value and its read-only
+# immortals, made by the walk where an alias would see them; no source operator)
 my %ONLY_CHALK = map { $_ => 1 } qw( Assign Ref );
 
 # Disagreements held by name, each with why it is not settled. One that no
