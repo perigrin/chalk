@@ -3346,11 +3346,11 @@ tte0671	SAME
 tte0672	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
 tte0673	SAME	
 tte0674	SAME	
-tte0675	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+tte0675	SAME	
 tte0677	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
 tte0678	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 tte0679	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
-tte0680	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+tte0680	SAME	
 tte0681	SAME	
 tte0682	SAME	
 tte0683	SAME	
@@ -3362,12 +3362,12 @@ tte0688	SAME
 tte0689	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
 tte0690	SAME	
 tte0691	SAME	
-tte0692	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+tte0692	SAME	
 tte0693	SAME	
 tte0694	REFUSED	B::SoN: GAP: a reference to an array's last index (`\$#a`) is not yet lowered
 tte0695	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 tte0696	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
-tte0697	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+tte0697	SAME	
 tte0698	SAME	
 tte0699	SAME	
 tte0700	SAME	
@@ -6660,9 +6660,9 @@ ttrc347	SAME
 ttrc348	SAME	
 ttrc349	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrc350	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
-ttrc351	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrc352	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrc353	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrc351	SAME	
+ttrc352	SAME	
+ttrc353	SAME	
 ttrc354	SAME	
 ttrc355	SAME	
 ttrc356	SAME	
@@ -6672,9 +6672,9 @@ ttrc359	SAME
 ttrc360	SAME	
 ttrc361	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrc362	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
-ttrc363	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrc364	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrc365	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrc363	SAME	
+ttrc364	SAME	
+ttrc365	SAME	
 ttrc366	SAME	
 ttrc367	SAME	
 ttrc368	SAME	
@@ -6684,9 +6684,9 @@ ttrc371	SAME
 ttrc372	SAME	
 ttrc373	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrc374	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
-ttrc375	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrc376	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrc377	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrc375	SAME	
+ttrc376	SAME	
+ttrc377	SAME	
 ttrc378	SAME	
 ttrc379	SAME	
 ttrc380	SAME	
@@ -11208,7 +11208,7 @@ ttri0448	SAME
 ttri0449	SAME	
 ttri0450	SAME	
 ttri0451	SAME	
-ttri0452	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri0452	SAME	
 ttri0453	SAME	
 ttri0454	REFUSED	GAP: T2: out of its slices (a reference to a constant where the program dereferences a scalar (a write through it dies; its referent's type is not given))
 ttri0455	SAME	
@@ -11218,7 +11218,7 @@ ttri0458	SAME
 ttri0459	SAME	
 ttri0460	SAME	
 ttri0461	SAME	
-ttri0462	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri0462	SAME	
 ttri0463	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0464	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0465	REFUSED	GAP: T2: out of its slices (a reference to a constant where the program dereferences a scalar (a write through it dies; its referent's type is not given))
@@ -12459,7 +12459,7 @@ ttri1699	SAME
 ttri1700	SAME	
 ttri1701	SAME	
 ttri1702	SAME	
-ttri1703	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri1703	SAME	
 ttri1704	SAME	
 ttri1705	SAME	
 ttri1706	SAME	
@@ -13565,22 +13565,22 @@ ttrk0834	SAME
 ttrk0835	REFUSED	GAP: T2: out of its slices (sub main::sh reads @_ other than by shifts, $_[N] or a signature)
 ttrk0836	REFUSED	GAP: T2: out of its slices (a direct call of a closure made elsewhere)
 ttrk0837	SAME	
-ttrk0838	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0839	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0840	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0841	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0842	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk0838	SAME	
+ttrk0839	SAME	
+ttrk0840	SAME	
+ttrk0841	SAME	
+ttrk0842	SAME	
 ttrk0843	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk0844	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk0845	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0846	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk0846	SAME	
 ttrk0847	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk0848	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0849	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0850	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk0849	SAME	
+ttrk0850	SAME	
 ttrk0851	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk0852	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0853	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk0853	SAME	
 ttrk0854	SAME	
 ttrk0855	SAME	
 ttrk0856	SAME	
@@ -14057,38 +14057,38 @@ ttrk1326	REFUSED	B::SoN: GAP: a foreach over an unproven list (a bare-declared a
 ttrk1327	SAME	
 ttrk1328	REFUSED	GAP: T2: out of its slices (a direct call of a closure made elsewhere)
 ttrk1329	SAME	
-ttrk1330	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1331	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1332	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1333	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1334	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1330	SAME	
+ttrk1331	SAME	
+ttrk1332	SAME	
+ttrk1333	SAME	
+ttrk1334	SAME	
 ttrk1335	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1336	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1337	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1338	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1338	SAME	
 ttrk1339	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1340	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1341	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1342	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1341	SAME	
+ttrk1342	SAME	
 ttrk1343	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1344	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1345	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1346	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1347	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1348	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1349	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1350	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1345	SAME	
+ttrk1346	SAME	
+ttrk1347	SAME	
+ttrk1348	SAME	
+ttrk1349	SAME	
+ttrk1350	SAME	
 ttrk1351	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1352	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1353	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1354	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1354	SAME	
 ttrk1355	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1356	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1357	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1358	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1357	SAME	
+ttrk1358	SAME	
 ttrk1359	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1360	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1361	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1361	SAME	
 ttrk1362	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
 ttrk1363	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (each) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrk1364	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (each), whose body may store, is not yet lowered
@@ -15580,7 +15580,7 @@ uua91	SAME
 uua92	SAME	
 uua93	SAME	
 uua94	SAME	
-uua95	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uua95	SAME	
 uua96	SAME	
 uua97	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 uua98	REFUSED	GAP: T2: out of its slices (Call builtin rindex)
@@ -15734,15 +15734,15 @@ uuc101	SAME
 uuc102	REFUSED	GAP: T2: out of its slices (Call builtin ftfile)
 uuc103	REFUSED	GAP: T2: out of its slices (a call of a sub that reads wantarray, in a context the wire does not state)
 uuc104	REFUSED	GAP: T2: out of its slices (sub main::inner returns a list as one value)
-uuc105	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
-uuc106	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
-uuc107	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
-uuc108	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+uuc105	SAME	
+uuc106	SAME	
+uuc107	SAME	
+uuc108	SAME	
 uuc109	REFUSED	GAP: T2: out of its slices (a loop body that ends neither going round nor leaving)
 uuc11	REFUSED	B::SoN: GAP: `delete local` is not yet lowered -- the element would not be put back
 uuc110	SAME	
 uuc111	SAME	
-uuc112	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+uuc112	SAME	
 uuc113	SAME	
 uuc114	SAME	
 uuc115	SAME	
@@ -15961,7 +15961,7 @@ uud212	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is re
 uud213	SAME	
 uud214	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
 uud215	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
-uud216	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uud216	SAME	
 uud217	SAME	
 uud218	SAME	
 uud219	SAME	
@@ -16205,14 +16205,14 @@ uud434	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read 
 uud435	SAME	
 uud436	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
 uud437	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
-uud438	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uud438	SAME	
 uud439	SAME	
 uud44	SAME	
 uud440	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
 uud441	SAME	
 uud442	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
 uud443	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
-uud444	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uud444	SAME	
 uud445	SAME	
 uud447	SAME	
 uud45	SAME	
@@ -16281,7 +16281,7 @@ uud512	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is re
 uud513	SAME	
 uud514	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
 uud515	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
-uud516	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uud516	SAME	
 uud517	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a hash store)
 uud518	SAME	
 uud519	SAME	
@@ -17306,9 +17306,9 @@ uuk462	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SV
 uuk463	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 uuk464	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
 uuk465	SAME	
-uuk466	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk466	SAME	
 uuk467	SAME	
-uuk468	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk468	SAME	
 uuk469	SAME	
 uuk47	SAME	
 uuk470	SAME	
@@ -17372,16 +17372,16 @@ uuk529	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen)
 uuk53	SAME	
 uuk530	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
 uuk531	SAME	
-uuk532	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk532	SAME	
 uuk533	SAME	
-uuk534	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk534	SAME	
 uuk535	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 uuk536	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
 uuk537	SAME	
-uuk538	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk538	SAME	
 uuk539	SAME	
 uuk54	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (leave), whose body may store, is not yet lowered
-uuk540	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+uuk540	SAME	
 uuk541	SAME	
 uuk542	SAME	
 uuk543	SAME	
@@ -19050,7 +19050,7 @@ vvi38	REFUSED	B::SoN: GAP: tr/// on a stacked Call subject not yet lowered
 vvi39	REFUSED	B::SoN: GAP: a string op= whose target is substr (a Call) is not yet lowered -- its store would be lost
 vvi40	SAME	
 vvi41	SAME	
-vvi42	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+vvi42	SAME	
 vvi43	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 vvi44	SAME	
 vvi45	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
@@ -19339,7 +19339,7 @@ vvk23	REFUSED	GAP: T2: out of its slices (a slice of kind )
 vvk24	SAME	
 vvk25	SAME	
 vvk26	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
-vvk27	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+vvk27	SAME	
 vvk28	SAME	
 vvk29	REFUSED	GAP: T2: out of its slices (a loop body that ends neither going round nor leaving)
 vvk30	SAME	
@@ -19819,8 +19819,8 @@ vvq122	SAME
 vvq123	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 vvq124	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 vvq125	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
-vvq126	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-vvq127	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+vvq126	SAME	
+vvq127	SAME	
 vvq128	SAME	
 vvq129	SAME	
 vvq13	SAME	
@@ -20507,7 +20507,7 @@ xxb39	LOUD	Modification of a read-only value attempted.
 xxb40	SAME	
 xxb41	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
 xxb42	REFUSED	GAP: T2: out of its slices (an array B::SoN reads at no version, aliased where it may be written)
-xxb43	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+xxb43	SAME	
 xxb44	REFUSED	B::SoN: GAP: a foreach whose body writes its alias, over a slice, is not yet lowered -- the alias is each element of the slice
 xxb45	SAME	
 xxb46	SAME	
@@ -21930,7 +21930,7 @@ yyh12	SAME
 yyh13	SAME	
 yyh14	SAME	
 yyh15	REFUSED	GAP: T2: out of its slices (sub main::g returns a list as one value)
-yyh16	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+yyh16	SAME	
 yyh17	SAME	
 yyh18	SAME	
 yyh19	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
@@ -22594,9 +22594,9 @@ yyq31	SAME
 yyq32	SAME	
 yyq33	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 yyq34	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-yyq35	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+yyq35	SAME	
 yyq36	SAME	
-yyq37	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+yyq37	SAME	
 yyq38	REFUSED	B::SoN: GAP: a list assignment as the target of a list assignment is not yet lowered -- its value as an lvalue is each of its targets, which the wire does not carry
 yyq39	REFUSED	B::SoN: GAP: an increment of sassign (a Constant) is not yet lowered -- its store would be lost
 yyq40	SAME	
