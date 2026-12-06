@@ -21,8 +21,9 @@ sub verdict ($src) {
 }
 
 my ( $v, $why ) = verdict(q{use strict; my $n = [1]; my $v = eval { my $c = join ",", %$n; 1 }; print defined $v ? "v" : "died", "\n";})->@*;
-is( $v, 'REFUSED', 'tf56: refused' ) or diag $why;
-like( $why, qr/read on the way out of the eval it died in/, '...by name' );
+# Refused by name until audit 8; perl's answer since a wrong-kind deref dies
+# where it stands (R1).
+is( $v, 'SAME', "tf56: perl's answer" ) or diag $why;
 # (one read in the body, and a call's value on the way out, as before)
 for my $src (
     q{use strict; my $n = {a => 1}; my $v = eval { my $c = join ",", %$n; print "$c\n"; 1 }; print defined $v ? "v" : "died", "\n";},
