@@ -35,7 +35,7 @@ use Chalk::CodeGen::Pipeline;
 # block — promote() emits the hand-corpus-shaped record for that.
 class Chalk::CodeGen::Harness::Mode2Adapter {
 
-    my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+    my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
     my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
     require Chalk::CodeGen::Harness::LLI;
     my $LLI  = Chalk::CodeGen::Harness::LLI->path;

@@ -12,7 +12,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LLI=${LLI:-lli}
-PERL=$HOME/.local/share/pvm/versions/5.42.0/bin/perl
+PERL=$HOME/.local/share/pvm/versions/5.44.0/bin/perl
 
 ORACLE=$("$PERL" -e 'my $r = 1 + 2; print $r;')
 LLVM_OUT=$("$LLI" "$SCRIPT_DIR/add.ll")

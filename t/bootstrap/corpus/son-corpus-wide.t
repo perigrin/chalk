@@ -14,13 +14,13 @@ use Chalk::CodeGen::Harness::MdtestCorpus;
 use Chalk::CodeGen::Harness::Producer;
 use Chalk::CodeGen::Pipeline;
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
 my $LLI  = Chalk::CodeGen::Harness::LLI->lli;
 
 plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
-plan skip_all => "perl 5.42 not found at $PERL" unless -x $PERL;
+plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 
 # host.md H3 ($ENV{CHALK_G7_TEST}) declares its env dependency in the case
 # prose: both the perl oracle and lli inherit this runner's environment (they

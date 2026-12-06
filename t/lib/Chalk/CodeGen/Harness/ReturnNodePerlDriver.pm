@@ -12,13 +12,13 @@ use Chalk::CodeGen::Harness::BehaviorRecord;
 use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 use Chalk::IR::Node;   # stamp reads gate on isa Chalk::IR::Node
 
-# The path to the perl 5.42.0 binary used as the oracle / P runner.
-my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+# The path to the perl 5.44.0 binary used as the oracle / P runner.
+my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 
 # run($return_node, \%opts) -> ($P, \%emission_meta)
 #
 # Lowers a typed SoN Return node to a Perl expression, wraps it in a minimal
-# runnable snippet, and runs under perl 5.42.  Captures stdout as the P return
+# runnable snippet, and runs under perl 5.44.  Captures stdout as the P return
 # value.
 #
 # This driver covers the computation slice (Int/Num arithmetic, VarDecl/Assign,
@@ -307,7 +307,7 @@ sub _resolve_padaccess {
 }
 
 # _run_perl($snippet) -> ($stdout, $exit_code)
-# Writes the snippet to a temp file and runs under perl 5.42.
+# Writes the snippet to a temp file and runs under perl 5.44.
 sub _run_perl {
     my ($snippet) = @_;
 

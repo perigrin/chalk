@@ -7,10 +7,10 @@ use File::Temp qw(tempfile);
 use Chalk::IR::Serialize::JSON ();
 use Chalk::IR::Analysis ();
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
-plan skip_all => "perl 5.42 not found"         unless -x $PERL;
+plan skip_all => "perl 5.44 not found"         unless -x $PERL;
 
 # `_element_repr` reads a container's LITERAL INITIALIZERS and nothing else.
 # A store that changes the element type is invisible to it, so the container

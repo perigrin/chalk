@@ -83,7 +83,7 @@ my @cases = (
     [1000,  "1000",  "trailing zeros preserved"],
 );
 
-my $P = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $P = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 
 subtest q{Coerce(Int -> Str): printed decimal face == perl} => sub {
     plan tests => scalar(@cases) * 5;

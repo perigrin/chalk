@@ -9,6 +9,10 @@ use v5.42.0;
 use Getopt::Long;
 use Chalk::CodeGen::Harness::AuditProbe qw(probes run_all read_baseline write_baseline $DIR);
 
+# The reference is the perl running this ($^X): probes are compared against
+# perl 5.44 (owner, 2026-12-06), so the baseline is never re-recorded on another.
+die "audit-probes: the reference perl is 5.44; this is $^V ($^X)\n" unless $^V ge v5.44.0;
+
 my ( $update, $jobs ) = ( 0, 2 );
 GetOptions( 'update' => \$update, 'jobs=i' => \$jobs ) or die "usage: $0 [--update] [--jobs N] [NAME ...]\n";
 my @files = @ARGV ? map { "$DIR/$_.pl" } @ARGV : probes();

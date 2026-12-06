@@ -1,4 +1,4 @@
-# ABOUTME: Oracle that runs corpus snippets under real Perl 5.42 and captures behavior records.
+# ABOUTME: Oracle that runs corpus snippets under real Perl 5.44 and captures behavior records.
 # ABOUTME: Zero Chalk compiler dependency — perl itself is the sole source of truth.
 package Chalk::CodeGen::Harness::RunUnderPerl;
 
@@ -14,8 +14,8 @@ use Symbol       qw(gensym);
 
 use Chalk::CodeGen::Harness::BehaviorRecord;
 
-# The absolute path to the perl 5.42.0 binary used as the oracle.
-my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+# The absolute path to the perl 5.44.0 binary used as the oracle.
+my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 
 # extract_snippet($corpus_text, $tag) -> $snippet_text
 # Extracts the code body for the given TAG from a === TAG-delimited corpus string.
@@ -223,7 +223,7 @@ END_PROGRAM
 }
 
 # run_program($program_text) -> ($stdout, $stderr, $exit_code)
-# Writes the program to a temp file and runs it under perl 5.42.
+# Writes the program to a temp file and runs it under perl 5.44.
 # Returns (stdout_string, stderr_string, exit_code).
 sub run_program {
     my (undef, $program) = @_;

@@ -29,13 +29,13 @@ use Chalk::CodeGen::Pipeline;
 # honest type of "one of these two values", and the %Slot ABI is what carries
 # it.
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
 my $LLI  = Chalk::CodeGen::Harness::LLI->lli;
 
 plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
-plan skip_all => "perl 5.42 not found at $PERL" unless -x $PERL;
+plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 
 sub compile_and_run ($src) {
     my ($sfh, $spath) = tempfile(SUFFIX => '.pl', UNLINK => 1);

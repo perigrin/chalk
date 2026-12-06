@@ -10,7 +10,7 @@ use Test::Chalk;
 # from_json() function. Import via explicit package name to avoid the conflict.
 use Chalk::IR::Serialize::JSON ();
 
-my $perl    = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $perl    = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $son_lib = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
 unless (-d $son_lib) {

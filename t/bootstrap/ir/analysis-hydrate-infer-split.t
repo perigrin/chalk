@@ -8,10 +8,10 @@ use File::Temp qw(tempfile);
 use Chalk::IR::Analysis ();
 use Chalk::IR::Serialize::JSON ();
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
-plan skip_all => "perl 5.42 not found"         unless -x $PERL;
+plan skip_all => "perl 5.44 not found"         unless -x $PERL;
 
 # Phase 5 step 4. Analysis::run did TWO jobs in one pass: it BUILT the MOP by
 # replaying the wire's raw `classes` records, and it INFERRED types over the

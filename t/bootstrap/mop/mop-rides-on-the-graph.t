@@ -10,10 +10,10 @@ use feature 'try';
 no warnings 'experimental::try';
 use Chalk::IR::Serialize::JSON;
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
-plan skip_all => "perl 5.42 not found at $PERL" unless -x $PERL;
+plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 plan skip_all => "perl5-son not found at $SON"  unless -f "$SON/B/SoN.pm";
 
 my $dir = tempdir(CLEANUP => 1);

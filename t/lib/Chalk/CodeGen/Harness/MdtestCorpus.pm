@@ -29,8 +29,8 @@ use Chalk::CodeGen::Harness::BehaviorRecord;
 use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 use Chalk::IR::Node;   # stamp reads gate on isa Chalk::IR::Node
 
-# The Perl 5.42.0 binary used as the oracle.
-my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+# The Perl 5.44.0 binary used as the oracle.
+my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 
 # ---------------------------------------------------------------------------
 # PUBLIC API

@@ -49,7 +49,7 @@ use Chalk::IR::Serialize::JSON qw(to_json from_json);
 # T1 split (which will show as stamps ADDED by the loader), and only then does
 # it become an assertion. See docs/plans/2026-08-24-loader-analysis-pipeline.md.
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
 sub wire_for ($src) {

@@ -12,7 +12,7 @@ use Chalk::IR::NodeFactory;
 use Chalk::MOP;
 use Chalk::Target::LLVM;
 
-my $P   = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $P   = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 

@@ -14,7 +14,7 @@ use Chalk::Target::LLVM;
 
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
-my $P   = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $P   = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 
 
 # ---------------------------------------------------------------------------

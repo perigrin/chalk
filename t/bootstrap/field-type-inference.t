@@ -8,7 +8,7 @@ use File::Temp qw(tempfile);
 
 use Chalk::IR::Serialize::JSON qw(from_json);
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
 # Produce a JSON for a one-field class constructed with the given literal, load

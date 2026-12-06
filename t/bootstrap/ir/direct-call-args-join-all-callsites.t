@@ -36,7 +36,7 @@ use Chalk::Grammar::Perl::TypeLibrary ();
 # args[0]. The gate cannot tell a correct join from an absent one; this test
 # is where the obligation actually lives.
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
 # The join the lattice itself reports, asked rather than hardcoded.

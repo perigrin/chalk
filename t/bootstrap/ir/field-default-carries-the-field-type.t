@@ -32,7 +32,7 @@ use Chalk::IR::Serialize::JSON;
 # with no representation and Target::LLVM reports
 # "Call(new).default.field ... NO representation".
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
 # Same exclusion list the corpus gate uses (ProgramRunner). Without it the wire

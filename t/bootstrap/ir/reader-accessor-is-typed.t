@@ -25,7 +25,7 @@ use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 # The type is not in doubt at any point: the MOP records `field $v type=Int`
 # before either graph is walked. Nothing had to be inferred here, only carried.
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";   # (the producer under test, as the other tests find it)
 
 # Same exclusion list the corpus gate uses (ProgramRunner). Without it the wire

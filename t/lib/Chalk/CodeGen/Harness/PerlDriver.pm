@@ -1,4 +1,4 @@
-# ABOUTME: Perl code-gen driver: hand graph -> Target::Perl->generate -> run under perl 5.42.
+# ABOUTME: Perl code-gen driver: hand graph -> Target::Perl->generate -> run under perl 5.44.
 # ABOUTME: Returns a BehaviorRecord P and emission_meta so the Comparator can classify the verdict.
 package Chalk::CodeGen::Harness::PerlDriver;
 
@@ -15,7 +15,7 @@ use Chalk::CodeGen::Harness::BehaviorRecord;
 #
 # Takes a hand graph (a Chalk::MOP as returned by HandGraphs->graph_for) and an
 # exercise spec hashref. Calls Target::Perl->generate($graph) to produce Perl
-# source, prepends the required pragmas, runs the result under perl 5.42 via
+# source, prepends the required pragmas, runs the result under perl 5.44 via
 # RunUnderPerl, and captures a BehaviorRecord P.
 #
 # The SAME graph object is passed directly to generate() — no re-derivation.
@@ -85,7 +85,7 @@ sub run {
     # that reference types from other modules), load them from lib/ first.
     my $full_snippet = _add_pragmas($snippet, $spec->{use_also});
 
-    # ---- Run under perl 5.42 via RunUnderPerl ----
+    # ---- Run under perl 5.44 via RunUnderPerl ----
     # For sub-name specs (non-class top-level subs), use capture_sub; otherwise
     # use the standard class/method capture.
     my $P = eval {

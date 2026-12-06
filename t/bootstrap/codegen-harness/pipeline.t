@@ -6,11 +6,11 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use File::Temp qw(tempfile);
 
-my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.42.0/bin/perl";
+my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
 plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
-plan skip_all => "perl 5.42 not found at $PERL" unless -x $PERL;
+plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 
 require_ok('Chalk::CodeGen::Pipeline') or BAIL_OUT('no Pipeline module');
 
