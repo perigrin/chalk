@@ -10867,7 +10867,7 @@ ttri0107	REFUSED	GAP: T2: out of its slices (a list assignment to an array or ha
 ttri0108	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0109	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0110	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
-ttri0111	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (Assign))
+ttri0111	SAME	
 ttri0112	SAME	
 ttri0113	SAME	
 ttri0114	SAME	
@@ -11043,8 +11043,8 @@ ttri0283	SAME
 ttri0284	SAME	
 ttri0285	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0286	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
-ttri0287	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (Assign))
-ttri0288	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (Assign))
+ttri0287	SAME	
+ttri0288	SAME	
 ttri0289	SAME	
 ttri0290	SAME	
 ttri0291	SAME	
@@ -11268,7 +11268,7 @@ ttri0508	SAME
 ttri0509	SAME	
 ttri0510	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
 ttri0511	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
-ttri0512	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri0512	SAME	
 ttri0513	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
 ttri0514	REFUSED	B::SoN: GAP: `local` on an array or hash slice is not yet lowered -- its elements would not be put back
 ttri0515	REFUSED	B::SoN: GAP: `local` on an array or hash slice is not yet lowered -- its elements would not be put back
@@ -11399,10 +11399,10 @@ ttri0639	REFUSED	GAP: T2: out of its slices (a list assignment to an array or ha
 ttri0640	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0641	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0642	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
-ttri0643	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (Assign))
+ttri0643	SAME	
 ttri0644	SAME	
 ttri0645	SAME	
-ttri0646	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri0646	SAME	
 ttri0647	SAME	
 ttri0648	SAME	
 ttri0649	SAME	
@@ -11434,7 +11434,7 @@ ttri0674	SAME
 ttri0675	SAME	
 ttri0676	SAME	
 ttri0677	SAME	
-ttri0678	REFUSED	B::SoN: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+ttri0678	SAME	
 ttri0679	REFUSED	GAP: T2: out of its slices (an eval whose body makes a value that may die)
 ttri0680	REFUSED	GAP: T2: out of its slices (an eval whose body makes a value that may die)
 ttri0681	SAME	
@@ -11447,7 +11447,7 @@ ttri0687	SAME
 ttri0688	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
 ttri0689	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
 ttri0690	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
-ttri0691	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri0691	SAME	
 ttri0692	REFUSED	B::SoN: GAP: `local` on an array or hash slice is not yet lowered -- its elements would not be put back
 ttri0693	REFUSED	B::SoN: GAP: `local` on an array or hash slice is not yet lowered -- its elements would not be put back
 ttri0694	SAME	
@@ -11610,7 +11610,7 @@ ttri0850	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from ou
 ttri0851	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
 ttri0852	SAME	
 ttri0853	SAME	
-ttri0854	REFUSED	B::SoN: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+ttri0854	SAME	
 ttri0855	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
 ttri0856	REFUSED	B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
 ttri0857	SAME	
@@ -11751,7 +11751,7 @@ ttri0991	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (
 ttri0992	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0993	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri0994	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
-ttri0995	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (Assign))
+ttri0995	SAME	
 ttri0996	SAME	
 ttri0997	SAME	
 ttri0998	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
@@ -11927,7 +11927,7 @@ ttri1167	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (
 ttri1168	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri1169	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri1170	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
-ttri1171	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (Assign))
+ttri1171	SAME	
 ttri1172	SAME	
 ttri1173	REFUSED	GAP: T2: out of its slices (an array that is not a `my` array (Constant))
 ttri1174	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
@@ -11962,7 +11962,7 @@ ttri1202	SAME
 ttri1203	SAME	
 ttri1204	SAME	
 ttri1205	SAME	
-ttri1206	REFUSED	B::SoN: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+ttri1206	SAME	
 ttri1207	REFUSED	GAP: T2: out of its slices (an eval whose body makes a value that may die)
 ttri1208	REFUSED	GAP: T2: out of its slices (an eval whose body makes a value that may die)
 ttri1209	SAME	
@@ -12279,7 +12279,7 @@ ttri1519	REFUSED	GAP: T2: out of its slices (a list assignment to an array or ha
 ttri1520	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri1521	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri1522	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
-ttri1523	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (Assign))
+ttri1523	SAME	
 ttri1524	SAME	
 ttri1525	SAME	
 ttri1526	SAME	
@@ -12327,7 +12327,7 @@ ttri1567	SAME
 ttri1568	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
 ttri1569	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
 ttri1570	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
-ttri1571	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri1571	SAME	
 ttri1572	REFUSED	B::SoN: GAP: `local` on an array or hash slice is not yet lowered -- its elements would not be put back
 ttri1573	REFUSED	B::SoN: GAP: `local` on an array or hash slice is not yet lowered -- its elements would not be put back
 ttri1574	SAME	
@@ -12439,7 +12439,7 @@ ttri1679	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire giv
 ttri1680	SAME	
 ttri1681	SAME	
 ttri1682	SAME	
-ttri1683	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri1683	SAME	
 ttri1684	SAME	
 ttri1685	SAME	
 ttri1686	SAME	
@@ -12449,7 +12449,7 @@ ttri1689	SAME
 ttri1690	SAME	
 ttri1691	SAME	
 ttri1692	SAME	
-ttri1693	REFUSED	load: from_json failed: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+ttri1693	SAME	
 ttri1694	SAME	
 ttri1695	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttri1696	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
