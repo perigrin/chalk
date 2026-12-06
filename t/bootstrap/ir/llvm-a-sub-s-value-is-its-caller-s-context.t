@@ -60,6 +60,8 @@ my @src = (
     q{sub c { my ($x, $re) = @_; return $x =~ $re ? "<$1>" : "none" } print c("ab12", qr/(\d+)/), c("ab12", qr/(z)/), "\n";},
     q{sub c { my ($x, $re) = @_; return $x =~ $re ? "<$1>" : () } my @a = c("ab12", qr/(z)/); my @b = c("ab12", qr/(\d)/); print scalar(@a), "@b\n";},
     q{sub g { print "g\n"; () } sub c { my ($x) = @_; return $x ? g() : 7 } my @a = c(0); my @b = c(1); print scalar(@a), scalar(@b), "\n";},
+    # (a returned call beside a merge of scalars, Test::Chalk's isa_ok: that merge one value)
+    q{sub g { $_[0] ? 3 : 4 } sub f { my ($x) = @_; return g($x) if $x > 5; return 1 if $x > 2; print "z\n"; return 0 } my @a = (f(9), f(3), f(1)); my $s = f(9) . f(3) . f(0); print "@a|$s\n";},
 );
 for my $src (@src) {
     my ( $v, $why ) = verdict($src)->@*;

@@ -1513,9 +1513,16 @@ sub func {
         && $ret->inputs->[0]->operation =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/
         && ( grep { defined _caller_way($_) } $ret->inputs->[0]->inputs->@* ) ? $ret->inputs->[0] : undef;
     if ($rphi) {
+        # (a merge of scalars within -- `return 1 if ...; return 0` beside a
+        # `return g()`, Test::Chalk's isa_ok -- is one value: ret_way makes it so)
+        my $scalars; $scalars = sub ($p, $seen) {
+            return 0 if $p->memory || !blessed( $p->region ) || $p->region->operation ne 'Region' || $seen->{ refaddr($p) }++;
+            return !grep { !blessed($_) || _is_list($_) || $_->operation eq 'Phi' && !$scalars->($_, $seen) } $p->inputs->@*;
+        };
         for my $w ($rphi->inputs->@*) {
             next if blessed($w) && $w->operation eq 'Call' && ( $w->dispatch_kind // '' ) eq 'direct';
             next if defined _caller_way($w);
+            next if blessed($w) && $w->operation eq 'Phi' && $scalars->($w, {});
             out('a merge returned whose way is a list or a merge') if !blessed($w) || _is_list($w) || $w->operation eq 'Phi';
         }
     }
