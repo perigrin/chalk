@@ -1242,7 +1242,7 @@ sub alias_bind {
     return unless blessed($cnt) && $cnt->operation eq 'Count' && blessed($i) && $i->operation eq 'Phi';
     my $l = $cnt->inputs->[0];
     return unless blessed($l) && $l->operation eq 'ArrayLiteral' && grep {
-        blessed($_) && ( $_->operation eq 'Call' && ( $_->name // '' ) eq 'values'
+        blessed($_) && ( $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) eq 'values'
             || $_->operation eq 'Subscript' && ( $_->kind // '' ) eq 'hash'
             || $_->can('sigil') && ( $_->sigil // '' ) eq '%' )
     } $l->inputs->@*;
