@@ -22,6 +22,8 @@ class Chalk::MOP::Class {
     field @use_constants;
     field $sealed = false;
     field @unloaded;
+    field %overloads;
+    field $overload_fallback = false;
     field $symbols;
     field $symbols_unknown = {};
     method is_sealed() {
@@ -63,6 +65,20 @@ class Chalk::MOP::Class {
     }
     method unloaded() {
         return @unloaded;
+    }
+    method overloads() {
+        return %overloads;
+    }
+    method overload_fallback() {
+        return $overload_fallback;
+    }
+    method declare_overload_fallback() {
+        $self->_assert_unsealed('declare_overload_fallback');
+        $overload_fallback = true;
+    }
+    method declare_overload($key, $method_name) {
+        $self->_assert_unsealed('declare_overload');
+        $overloads{$key} = $method_name;
     }
     method declare_unloaded($sub_name) {
         $self->_assert_unsealed('declare_unloaded');
