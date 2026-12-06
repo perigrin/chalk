@@ -525,11 +525,6 @@ node	chalk-found-gaps:15	main::__PROGRAM__|Constant|const_type=integer|value=0#1
 node	chalk-found-gaps:15	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:15	main::__PROGRAM__|Count|ArgsSource|Assign#2#0	iv
 node	chalk-found-gaps:15	main::__PROGRAM__|Phi#4#0	iv
-node	chalk-found-gaps:15	main::search|Add|Phi#4|Constant|const_type=integer|value=1#0	iv
-node	chalk-found-gaps:15	main::search|Constant|const_type=integer|value=0#0	iv,e53
-node	chalk-found-gaps:15	main::search|Constant|const_type=integer|value=1#0	iv,e53
-node	chalk-found-gaps:15	main::search|Count|ArgsSource|Assign#2#0	iv
-node	chalk-found-gaps:15	main::search|Phi#4#0	iv
 case	chalk-found-gaps:16	2055f3f4b70faf40b4af22b9161ea5ac	OK
 node	chalk-found-gaps:16	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:16	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53
@@ -891,9 +886,7 @@ node	chalk-found-gaps:64	main::__PROGRAM__|Constant|const_type=integer|value=4#0
 node	chalk-found-gaps:64	main::__PROGRAM__|Constant|const_type=integer|value=5#0	iv,e53
 node	chalk-found-gaps:64	main::__PROGRAM__|Constant|const_type=integer|value=6#0	iv,e53
 node	chalk-found-gaps:64	main::__PROGRAM__|Constant|const_type=integer|value=7#0	iv,e53
-node	chalk-found-gaps:64	main::__PROGRAM__|Constant|const_type=integer|value=7#1	iv,e53
 node	chalk-found-gaps:64	main::__PROGRAM__|Count|ArrayLiteral#3|Call#5#0	iv
-node	chalk-found-gaps:64	main::f|Constant|const_type=integer|value=7#0	iv,e53
 case	chalk-found-gaps:65	ccb7a36339f4b14a8e5978999bd70afb	OK
 node	chalk-found-gaps:65	main::__PROGRAM__|Add|Phi#27|Constant|const_type=integer|value=1#0	iv
 node	chalk-found-gaps:65	main::__PROGRAM__|Add|Phi#41|Constant|const_type=integer|value=1#0	iv,e53
@@ -1273,8 +1266,6 @@ node	chalk-found-gaps:111	main::__PROGRAM__|Constant|const_type=integer|value=1#
 node	chalk-found-gaps:111	main::__PROGRAM__|Count|Call#8|Phi#6#0	iv
 node	chalk-found-gaps:111	main::__PROGRAM__|Count|Call#8|PostfixDeref|sigil=%|Call#3|Call#3#0	iv
 node	chalk-found-gaps:111	main::__PROGRAM__|Phi#9#0	iv
-node	chalk-found-gaps:111	main::f|Constant|const_type=integer|value=0#0	iv,e53
-node	chalk-found-gaps:111	main::f|Constant|const_type=integer|value=1#0	iv,e53
 case	chalk-found-gaps:112	d9b264b5c28e6af54bb8029ec138eff5	OK
 node	chalk-found-gaps:112	main::__PROGRAM__|Add|Phi#9|Constant|const_type=integer|value=1#0	iv
 node	chalk-found-gaps:112	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
@@ -1628,7 +1619,6 @@ node	chalk-found-gaps:143	C::f|Phi#4#0	iv
 node	chalk-found-gaps:143	C::f|Subtract|Count|PadAccess|name=@r|MemStart|Constant|const_type=integer|value=1#0	iv
 case	chalk-found-gaps:144	3ba26c4acca9903cf24d4d398dae1294	OK
 node	chalk-found-gaps:144	A::rr|Constant|const_type=integer|value=0#0	iv,e53
-node	chalk-found-gaps:144	B::f@list|Constant|const_type=integer|value=0#0	iv,e53
 node	chalk-found-gaps:144	B::f|Constant|const_type=integer|value=0#0	iv,e53
 node	chalk-found-gaps:144	main::__PROGRAM__|Constant|const_type=integer|value=3#0	iv,e53
 node	chalk-found-gaps:144	main::__PROGRAM__|Constant|const_type=integer|value=4#0	iv,e53
@@ -1637,7 +1627,6 @@ node	chalk-found-gaps:145	main::__PROGRAM__|Constant|const_type=integer|value=0#
 node	chalk-found-gaps:145	main::__PROGRAM__|Constant|const_type=integer|value=0#1	iv,e53
 node	chalk-found-gaps:145	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53
 node	chalk-found-gaps:145	main::__PROGRAM__|Length|EntryDef|package=main|sigil=$|symbol=@|Phi#10#0	iv
-node	chalk-found-gaps:145	main::f|Constant|const_type=integer|value=0#0	iv,e53
 case	chalk-found-gaps:146	316cea6d4aefa3f2e47258063c0e8875	OK
 node	chalk-found-gaps:146	main::__PROGRAM__|Add|Phi#18|Constant|const_type=integer|value=1#0	iv
 node	chalk-found-gaps:146	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
