@@ -33,14 +33,14 @@ for my $src (
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
 }
-# (a sub returning a choice of a list and a value: refused by name)
+# A sub returning a choice of a list and a value: refused by name until audit 8,
+# perl's answer since the call passes its context into the sub (R8).
 for my $src (
     q{sub f { my $x = shift; $x ? ($x) : () } my @l = (f(0), f(2), f(0)); print "@l\n";},                                  # vs149
     q{sub f { my $x = shift; $x ? ($x) : () } my $s = f(0); print defined $s ? "d" : "u", "\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
-    is( $v, 'REFUSED', "refused: $src" );
-    like( $why, qr/returns a choice of a list and a value/, '...by name' );
+    is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
 }
 
 done_testing;
