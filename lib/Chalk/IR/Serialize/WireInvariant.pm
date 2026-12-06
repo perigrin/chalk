@@ -42,7 +42,8 @@ use experimental 'class';
 #       (stage 10).
 #   L10 a place (fields.place, aliases-as-places) is storage: on no chain
 #       (no mem_in, control_in, mem_out), of an access kind (PadAccess,
-#       EntryDef, Subscript, FieldAccess, CellRead), used only where perl
+#       EntryDef, Subscript, FieldAccess, CellRead, or Lvalue: a substr of
+#       three inputs or a $#a of one), used only where perl
 #       binds an alias -- a sub call's input, or an item of an alias list
 #       (an ArrayLiteral of no symbol). `vivify` is a Subscript place's.
 #       (That an alias carried as a value is private is SoN::Verify's V12.)
@@ -146,7 +147,10 @@ class Chalk::IR::Serialize::WireInvariant {
         }
         for my $n ( grep { ( $_->{fields} // {} )->{place} || ( $_->{fields} // {} )->{vivify} } @nodes ) {
             my $f = $n->{fields};
-            $gap->( 'L10', $n, 'is a place of no access kind' ) unless $n->{op} =~ /\A(?:PadAccess|EntryDef|Subscript|FieldAccess|CellRead)\z/;
+            $gap->( 'L10', $n, 'is a place of no access kind' ) unless $n->{op} =~ /\A(?:PadAccess|EntryDef|Subscript|FieldAccess|CellRead|Lvalue)\z/;
+            # (a magic lvalue: a substr [variable, offset, length] or $#a [array] -- SoN::Verify's V17)
+            $gap->( 'L10', $n, 'is a magic lvalue of no kind T2 knows (' . ( $f->{kind} // 'none' ) . ', ' . scalar( ( $n->{inputs} // [] )->@* ) . ' inputs)' )
+                if $n->{op} eq 'Lvalue' && !( $f->{place} && ( ( $f->{kind} // '' ) eq 'substr' && scalar( ( $n->{inputs} // [] )->@* ) == 3 || ( $f->{kind} // '' ) eq 'arylen' && scalar( ( $n->{inputs} // [] )->@* ) == 1 ) );
             $gap->( 'L10', $n, 'vivifies and is no element place' ) if $f->{vivify} && !( $f->{place} && $n->{op} eq 'Subscript' );
             $gap->( 'L10', $n, "is a place with $_" ) for grep { defined $n->{$_} } qw(mem_in control_in mem_out);
             for my $u ( ( $uses{ $n->{id} } // [] )->@* ) {

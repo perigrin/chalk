@@ -84,9 +84,14 @@ class Chalk::Target::LLVM::Node::ElvA :isa(Chalk::Target::LLVM::Node) { method t
 class Chalk::Target::LLVM::Node::ElvH :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_elv_h') } }
 class Chalk::Target::LLVM::Node::ElvAViv :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_elv_a_viv') } }
 class Chalk::Target::LLVM::Node::ElvHViv :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_elv_h_viv') } }
+# An alias of perl's magic lvalue (B::SoN's Lvalue place): a substr's (the variable's cell,
+# offset, length) or an array's last index.
+class Chalk::Target::LLVM::Node::LvAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_lv_alias') } }
+class Chalk::Target::LLVM::Node::ArylenAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_arylen_alias') } }
 class Chalk::Target::LLVM::Node::ASliceAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_aslice_alias') } }
 class Chalk::Target::LLVM::Node::HSliceAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hslice_alias') } }
 class Chalk::Target::LLVM::Node::HPairsAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hpairs_alias') } }
+class Chalk::Target::LLVM::Node::AliasBind :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void(q{@t2_alias_bind}) } }
 class Chalk::Target::LLVM::Node::Fresh :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fresh') } }
 # PERL'S IMMORTAL yes, no or undef holding a value (B::SoN's ReadOnly): an
 # alias of a read-only cell; IfFalse: a fresh cell of a true value.

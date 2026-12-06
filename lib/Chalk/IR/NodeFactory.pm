@@ -101,6 +101,7 @@ use Chalk::IR::Node::Delete;
 use Chalk::IR::Node::ElemRestore;
 use Chalk::IR::Node::EntryWrite;
 use Chalk::IR::Node::LocalAlias;
+use Chalk::IR::Node::Lvalue;
 use Chalk::IR::Node::PackageMark;
 use Chalk::IR::Node::Increment;
 use Chalk::IR::Node::Transliterate;
@@ -128,7 +129,7 @@ my %DATA_CLASSES = map { $_ => "Chalk::IR::Node::$_" } qw(
     TernaryExpr StructRef StructFieldAccess
     ExpressionList ListAppend
     MakeCell CellRead CellWrite CellParam
-    Exists Delete ElemRestore EntryWrite LocalAlias PackageMark Increment
+    Exists Delete ElemRestore EntryWrite LocalAlias Lvalue PackageMark Increment
     Transliterate TransliterateCount Wantarray Chomp ChompValue RegexSubstCount
     Start MemStart Return Unwind
     Coerce Copy ReadOnly

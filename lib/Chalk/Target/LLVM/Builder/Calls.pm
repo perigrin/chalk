@@ -757,6 +757,15 @@ sub arg_alias {
         return $b->emit(op => ( $n->if_false ? 'ROImmIfFalse' : 'ROImm' ), type => '%Slot',
             inputs => [ $b->as( $b->value( $n->inputs->[0] ), '%Slot' ) ]);
     }
+    # PERL'S MAGIC LVALUE (B::SoN's Lvalue place, a foreach, map or grep item):
+    # a substr's alias -- the variable's cell, the offset and the length, as an
+    # LVALUE reference's (t2_lv_alias) -- or $#a's, the array (t2_arylen_alias).
+    # (MADE ONCE, where its list is first made: a store through it moves its
+    # length and offset, which the list made again for the store's target
+    # would forget -- the memo, as a value's)
+    if ($op eq 'Lvalue') {
+        return $b->{memo}{ refaddr($n) } //= $b->_lvalue_alias($n);
+    }
     if ($op eq 'PadAccess' && ( $n->sigil // '' ) eq '$' && $n->is_location) {
         # A READ AT AN OLDER VERSION THAN THE CALL'S, which B::SoN did not
         # pass as a place, is the value it read, as a package scalar's below:
@@ -827,6 +836,23 @@ sub arg_alias {
     out('an argument perl aliases (' . $n->operation . ') passed where a sub writes @_')
         if $b->may_write_args && ( $n->operation =~ /\A(?:PadAccess|TernaryExpr|PostfixDeref|Assign|Subscript|And|Or|DefinedOr|Phi)\z/ );
     return $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as($b->value($n), '%Slot') ]);
+}
+
+# _lvalue_alias($Lvalue) -> the alias of perl's magic lvalue (arg_alias): a
+# substr's -- the variable's cell, the offset and the length, as an LVALUE
+# reference's (t2_lv_alias) -- or $#a's, the array (t2_arylen_alias).
+sub _lvalue_alias {
+    my ($b, $n) = @_;
+    if ( $n->kind eq 'substr' ) {
+        my ( $var, $off, $len ) = $n->inputs->@*;
+        $var = $var->inputs->[0] while blessed($var) && $var->operation eq 'Coerce';
+        out('a magic lvalue of a `my` made anew each pass that T2 keeps one of') if $b->fresh_var($var);
+        return $b->emit(op => 'LvAlias', type => '%Slot',
+            inputs => [ $b->lvalue_cell( $var, 'a substr alias' ), $b->as( $b->value($off), '%Slot' ), $b->as( $b->value($len), '%Slot' ) ]);
+    }
+    return $b->emit(op => 'ArylenAlias', type => '%Slot', inputs => [ do { local $b->{writing} = 1; $b->array_of( $n->inputs->[0] ) } ])
+        if $n->kind eq 'arylen';
+    out( 'a magic lvalue of kind ' . $n->kind );
 }
 
 # _element_ref_read($n) -> the element reference $n reads through (a Ref, or
