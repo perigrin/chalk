@@ -55,6 +55,11 @@ my @src = (
     q{sub w { my $p = caller(); $p } sub z { my $p = caller(0); $p } print w(), z(), "\n";},
     # (a `[]` among a returned merge's ways is one value, a reference: not a list made in the caller's context)
     q{sub f { my ($v) = @_; my $r = defined $v ? $v : []; return ref $r ? "ref(" . scalar(@$r) . ")" : $r } my @l = f(0); print f(undef), "|", f(0), "|@l\n";},
+    # (a ?:'s condition is not a way returned; each arm is made only where it is
+    # chosen: a capture where its match held, a call perl does not make never made)
+    q{sub c { my ($x, $re) = @_; return $x =~ $re ? "<$1>" : "none" } print c("ab12", qr/(\d+)/), c("ab12", qr/(z)/), "\n";},
+    q{sub c { my ($x, $re) = @_; return $x =~ $re ? "<$1>" : () } my @a = c("ab12", qr/(z)/); my @b = c("ab12", qr/(\d)/); print scalar(@a), "@b\n";},
+    q{sub g { print "g\n"; () } sub c { my ($x) = @_; return $x ? g() : 7 } my @a = c(0); my @b = c(1); print scalar(@a), scalar(@b), "\n";},
 );
 for my $src (@src) {
     my ( $v, $why ) = verdict($src)->@*;

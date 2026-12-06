@@ -1572,7 +1572,21 @@ sub func {
         out("sub $name returns a choice of a list and a value, as one value")
             if grep { blessed($_) && _is_list($_) && !defined _caller_way($_) } $yes, $no;
         my $test = $op eq 'DefinedOr' ? $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->as( $b->value($c), '%Slot' ) ]) : $b->truth( $b->value($c) );
-        $r = $b->emit(op => 'Select', type => '%Slot', inputs => [ $test, $b->ret_way($want, $yes), $b->ret_way($want, $no) ]);
+        # (EACH WAY MADE IN ITS OWN BLOCK, as value() makes a ?:: a capture is
+        # read where its match held, and a way perl does not take is not made)
+        my $from = $b->{cur};
+        my ( @start, @end, @v );
+        for my $i ( 0, 1 ) {
+            push @start, $b->new_block( $i ? 'else' : 'then' );
+            local $b->{memo} = { $b->{memo}->%* };
+            local $b->{rx_ok} = $op eq 'TernaryExpr' ? _rx_arm( $b->{rx_ok}, $c, $i ) : $b->{rx_ok};
+            push @v, $b->ret_way( $want, $i ? $no : $yes );
+            push @end, $b->{cur};
+        }
+        my $jb = $b->new_block('join');
+        $from->{term} = [ 'condbr', $test, @start ];
+        $_->{term} = [ 'br', $jb ] for @end;
+        $r = $b->emit(op => 'Phi', type => '%Slot', inputs => \@v, attr => { from => \@end });
     }
     elsif ($rphi) {
         # (each way made in the caller's context at its end: ret_way)
