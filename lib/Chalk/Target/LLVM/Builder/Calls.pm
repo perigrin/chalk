@@ -1743,8 +1743,18 @@ sub ctx_way {
         return $sel->( $copy, $b->value($w) );
     }
     # (a sub's, a method's, a code value's: handed this context, it gives its
-    # list's reference or its scalar -- set_want, by $b->{tail})
-    return $b->as( $b->value($w), '%Slot' ) if $kind eq 'call';
+    # list's reference or its scalar -- set_want, by $b->{tail}. A sub T2
+    # made giving one value, `sub g { 5 }`, gives that in either: a list of it
+    # or it, as ret_way makes one)
+    if ($kind eq 'call') {
+        my $r = $b->as( $b->value($w), '%Slot' );
+        my $t = ( $w->dispatch_kind // '' ) eq 'direct' ? $w->target : undef;
+        my $cf = blessed($t) && $t->can('graph') && $t->graph ? $b->{funcs}{ refaddr($t) } : undef;
+        return $r unless $cf && !$cf->{listret} && !_scalar_call($w);
+        my $l = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'APush', type => 'void', inputs => [ $l, $r ]);
+        return $sel->( $l, $r );
+    }
     my @in = grep { blessed($_) } $w->inputs->@*;
     if ( $w->lists_a_hash ) {
         my $h = $b->hash_of( $in[0] );
