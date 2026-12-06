@@ -125,10 +125,12 @@ class Chalk::IR::Serialize::WireReads {
         # target -- is not run, but a sub call there is; nor is a division
         # whose value only an arm's merge takes: it runs in that arm.)
         my $place = sub ($n) { grep { $_->[0]{op} eq 'Assign' && $_->[1] < ( _f( $_->[0] )->{targets} // 1 ) } ( $cons{ $n->{id} } // [] )->@* };
+        # (each closure below that calls itself does so as __SUB__: one that
+        # names itself holds itself and the graph, never freed)
         my $in_arm;
         $in_arm = sub ( $n, $d = 0 ) {
             $d < 8 && grep { $_->[0]{op} eq 'Phi' || $_->[0]{op} =~ /\A(?:TernaryExpr|And|Or|DefinedOr)\z/ && $_->[1] > 0
-                             || $_->[0]{op} eq 'Coerce' && $in_arm->( $_->[0], $d + 1 ) } ( $cons{ $n->{id} } // [] )->@*;
+                             || $_->[0]{op} eq 'Coerce' && __SUB__->( $_->[0], $d + 1 ) } ( $cons{ $n->{id} } // [] )->@*;
         };
         for my $n ( grep { !defined $_->{control_in} } @nodes ) {
             my ( $op, $f ) = ( $n->{op}, _f($n) );
@@ -182,7 +184,7 @@ class Chalk::IR::Serialize::WireReads {
                 return $alias_list{ $c->{id} } if exists $alias_list{ $c->{id} };
                 $alias_list{ $c->{id} } = 0;
                 my @u = grep { $live{ $_->[0]{id} } } ( $cons{ $c->{id} } // [] )->@*;
-                return $alias_list{ $c->{id} } = ( @u && !grep { !$is_place_use->(@$_) } @u ) ? 1 : 0;
+                return $alias_list{ $c->{id} } = ( @u && !grep { !__SUB__->(@$_) } @u ) ? 1 : 0;
             }
             return $i < ( $f->{targets} // 1 ) if $op eq 'Assign';
             return 1 if $op =~ /\A(?:Loop|Region|Proj)\z/ || $op eq 'If' && $i == 0;
@@ -242,7 +244,7 @@ class Chalk::IR::Serialize::WireReads {
                 my $c = $container->($n) or return undef;
                 return 'through-ref' if $c->{op} =~ /\A(?:Subscript|Slice)\z/;
                 return 'through-ref' if $c->{op} eq 'PadAccess' && ( _f($c)->{sigil} // '$' ) eq '$';
-                return $place_class->($c);
+                return __SUB__->($c);
             }
             return ( $n->{stamp} // '' ) =~ /\A(?:Array|List|Hash)\z/ ? undef : 'through-ref';
         };
