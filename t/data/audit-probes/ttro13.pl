@@ -1,0 +1,1 @@
+package V; use overload '<=>' => sub { my ($a, $b, $sw) = @_; my $r = $a->{v} <=> (ref $b ? $b->{v} : $b); $sw ? -$r : $r }; sub new { bless {v => $_[1]}, $_[0] } package main; my @s = sort { $a <=> $b } map { V->new($_) } 3, 1, 2; print join(",", map { $_->{v} } @s), V->new(1) < V->new(2) ? "lt" : "ge", "\n";

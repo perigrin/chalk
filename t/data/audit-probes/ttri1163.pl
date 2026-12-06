@@ -1,0 +1,1 @@
+no strict; sub f { } my $n = 5; my $v = eval { f($n->{a}); 1 }; print defined $v ? "v" : "died", " ", ref($n) || (defined $n ? "plain" : "undef"), "\n";

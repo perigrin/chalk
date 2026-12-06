@@ -1,0 +1,1 @@
+sub depth { my $t = shift; return 0 unless $t; my ($l, $r) = (depth($t->{l}), depth($t->{r})); 1 + ($l > $r ? $l : $r) } my $t = {l => {l => {}, r => undef}, r => {r => {r => {l => {}}}}}; print depth($t), "\n";

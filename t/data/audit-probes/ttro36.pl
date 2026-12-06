@@ -1,0 +1,1 @@
+package V; use overload '""' => sub { $_[0]{n} }; sub new { bless {n => $_[1]}, $_[0] } package main; my $o = V->new("x"); my @l = ($o, "$o"); print ref($l[0]), ref($l[1]) || "plain", " ", join("", @l), "\n";

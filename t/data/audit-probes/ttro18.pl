@@ -1,0 +1,1 @@
+package V; use overload 'neg' => sub { V->new(-$_[0]{v}) }, '""' => sub { "V" . $_[0]{v} }, 'abs' => sub { V->new(abs $_[0]{v}) }; sub new { bless {v => $_[1]}, $_[0] } package main; my $o = V->new(3); print -$o, abs(-$o), "\n";

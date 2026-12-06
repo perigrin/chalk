@@ -1,0 +1,1 @@
+my $tree; sub ins { my ($t, $v) = @_; return {v => $v} unless $t; if ($v < $t->{v}) { $t->{l} = ins($t->{l}, $v) } else { $t->{r} = ins($t->{r}, $v) } $t } sub walk { my $t = shift; $t ? (walk($t->{l}), $t->{v}, walk($t->{r})) : () } $tree = ins($tree, $_) for 5, 3, 8, 1, 4, 9, 7; print join(",", walk($tree)), "\n";

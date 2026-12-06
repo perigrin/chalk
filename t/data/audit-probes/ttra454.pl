@@ -1,0 +1,1 @@
+my $r = [1, 2]; sub c { push @$r, 9; "c" } sub r { return (@$r, c()) } my ($p, $q, $s) = r(); print join(",", map { $_ // "u" } $p, $q, $s), "\n";

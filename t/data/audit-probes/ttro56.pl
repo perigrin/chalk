@@ -1,0 +1,1 @@
+package TA; sub TIEARRAY { bless {a => []}, shift } sub FETCH { $_[0]{a}[$_[1]] } sub STORE { $_[0]{a}[$_[1]] = $_[2] * 2 } sub FETCHSIZE { scalar @{$_[0]{a}} } sub STORESIZE { } sub PUSH { my $s = shift; push @{$s->{a}}, map { $_ * 2 } @_ } sub CLEAR { $_[0]{a} = [] } sub EXTEND { } package main; tie my @a, "TA"; @a = (1, 2); push @a, 3; $a[3] = 4; print "@a ", scalar(@a), "\n";

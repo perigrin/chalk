@@ -1,0 +1,1 @@
+package St; sub new { bless [], shift } sub push { my $s = shift; push @$s, @_; $s } sub pop { pop @{$_[0]} } sub peek { $_[0][-1] } sub size { scalar @{$_[0]} } package main; my $s = St->new; $s->push(1)->push(2, 3); print $s->pop, $s->peek, $s->size, "\n";

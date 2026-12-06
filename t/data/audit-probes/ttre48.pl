@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { method who { "P" } method hi { "hi " . $self->who } } class Q :isa(P) { method who { "Q" } } class R :isa(Q) { method who { "R>" . $self->SUPER::who() } } say R->new->hi;

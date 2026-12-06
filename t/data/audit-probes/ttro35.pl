@@ -1,0 +1,1 @@
+package V; use overload '""' => sub { $_[0]{n} }; sub new { bless {n => $_[1]}, $_[0] } package main; my $o = V->new("a,b"); print join("|", split /,/, $o), " ", $o =~ /b/ ? "m" : "n", " ", uc $o, " ", sprintf("%s", $o), "\n";

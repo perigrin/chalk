@@ -1,0 +1,1 @@
+sub wrap { my ($t, $w) = @_; my @l = (""); for my $x (split " ", $t) { if (length($l[-1]) + length($x) + (length $l[-1] ? 1 : 0) > $w) { push @l, $x } else { $l[-1] .= (length $l[-1] ? " " : "") . $x } } @l } print join("|", wrap("the quick brown fox jumps over the lazy dog", 12)), "\n";

@@ -1,0 +1,1 @@
+my @sieve = (1) x 50; @sieve[0, 1] = (0, 0); for my $i (2 .. 7) { next unless $sieve[$i]; for (my $j = $i * $i; $j < 50; $j += $i) { $sieve[$j] = 0 } } print join(",", grep { $sieve[$_] } 0 .. 49), "\n";

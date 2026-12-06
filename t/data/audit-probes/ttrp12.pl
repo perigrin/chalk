@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.l"; open(my $o, ">", $f) or die; print $o "k1=v1\nk2=v2\n"; close $o; my %h; open(my $i, "<", $f) or die; while (<$i>) { chomp; my ($k, $v) = split /=/; $h{$k} = $v } close $i; unlink $f; print join(",", map { "$_>$h{$_}" } sort keys %h), "\n";

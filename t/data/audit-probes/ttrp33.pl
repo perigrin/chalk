@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.af"; open(my $o, ">", $f) or die; print $o "$_\n" for 1 .. 10; close $o; open(my $i, "<", $f) or die; my @ev = grep { $_ % 2 == 0 } map { chomp; $_ } <$i>; close $i; unlink $f; print "@ev\n";

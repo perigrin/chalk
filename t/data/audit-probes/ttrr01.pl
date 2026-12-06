@@ -1,0 +1,1 @@
+sub hanoi { my ($n, $f, $t, $v, $m) = @_; return 0 if $n == 0; hanoi($n - 1, $f, $v, $t, $m) + do { push @$m, "$f>$t"; 1 } + hanoi($n - 1, $v, $t, $f, $m) } my @m; print hanoi(3, "A", "C", "B", \@m), " @m\n";

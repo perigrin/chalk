@@ -1,0 +1,1 @@
+package V; use overload 'eq' => sub { "$_[0]{v}" eq (ref $_[1] ? $_[1]{v} : $_[1]) }; sub new { bless {v => $_[1]}, $_[0] } package main; print V->new("a") eq "a" ? "eq" : "ne", V->new("a") eq V->new("b") ? "eq" : "ne", "\n";

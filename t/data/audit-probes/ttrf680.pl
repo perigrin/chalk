@@ -1,0 +1,1 @@
+my %x = (k => 1); package O { sub m { shift; $x{k} = 9; join ",", map { $_ // "u" } @_ } } print O->m(values %x), "\n";

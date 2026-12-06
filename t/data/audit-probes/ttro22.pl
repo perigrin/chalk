@@ -1,0 +1,1 @@
+package V; use overload '*' => sub { V->new($_[0]{v} * (ref $_[1] ? $_[1]{v} : $_[1])) }, '""' => sub { $_[0]{v} }; sub new { bless {v => $_[1]}, $_[0] } package main; my $o = V->new(3); print $o * 2, 2 * $o, $o * $o, "\n";

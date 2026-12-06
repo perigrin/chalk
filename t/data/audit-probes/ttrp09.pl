@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.i"; open(my $o, ">", $f) or die; print $o "0123456789"; close $o; open(my $i, "<", $f) or die; seek($i, 3, 0); read($i, my $b, 4); print $b, tell($i); seek($i, -2, 2); read($i, $b, 5); print $b, "\n"; close $i; unlink $f;

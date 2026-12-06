@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.h"; open(my $o, ">", $f) or die; print $o "line1\nline2\nline3\n"; close $o; open(my $i, "<", $f) or die; my $first = <$i>; my @rest = <$i>; print eof($i) ? "eof" : "more", scalar(@rest), $first; close $i; unlink $f;

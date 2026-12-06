@@ -1,0 +1,1 @@
+package K; sub new { bless {}, shift } package main; my $o = K->new; print $o->isa("K") ? "y" : "n", K->isa("UNIVERSAL") ? "y" : "n", UNIVERSAL::isa($o, "HASH") ? "y" : "n", UNIVERSAL::isa([], "ARRAY") ? "y" : "n", "\n";

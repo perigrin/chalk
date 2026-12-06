@@ -1,0 +1,1 @@
+my $s = "Hello, World"; my %f; $f{lc $_}++ for grep { /[a-z]/i } split //, $s; my ($top) = sort { $f{$b} <=> $f{$a} || $a cmp $b } keys %f; print "$top$f{$top} ", join("", map { "$_$f{$_}" } sort keys %f), "\n";

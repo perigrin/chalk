@@ -1,0 +1,1 @@
+my $d = "/tmp/_trp_$$.dir"; mkdir $d or die; print -d $d ? "d" : "n"; open(my $o, ">", "$d/x") or die; close $o; opendir(my $dh, $d) or die; my @e = grep { !/^\./ } readdir $dh; closedir $dh; unlink "$d/x"; rmdir $d; print "@e", -d $d ? "d" : "n", "\n";

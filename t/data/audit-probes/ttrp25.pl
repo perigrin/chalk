@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.x"; open(my $o, ">", $f) or die; print $o "a\nb\n"; close $o; open(my $i, "<", $f) or die; my ($x, $y, $z) = (scalar(<$i>), scalar(<$i>), scalar(<$i>)); close $i; unlink $f; print defined $z ? "d" : "u", $x, $y;

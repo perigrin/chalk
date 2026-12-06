@@ -1,0 +1,1 @@
+sub on { my ($h, $cb) = @_; push @$h, $cb } sub off { my ($h, $cb) = @_; @$h = grep { $_ != $cb } @$h } sub a1 { "a" } sub b1 { "b" } my @h; on(\@h, main->can("a1")); on(\@h, \&b1); off(\@h, \&a1); print join(",", map { $_->() } @h), "\n";

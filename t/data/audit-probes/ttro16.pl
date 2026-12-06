@@ -1,0 +1,1 @@
+package V; use overload '-' => sub { my ($a, $b, $sw) = @_; my $x = ref $b ? $b->{v} : $b; V->new($sw ? $x - $a->{v} : $a->{v} - $x) }, '""' => sub { $_[0]{v} }; sub new { bless {v => $_[1]}, $_[0] } package main; my $o = V->new(5); print $o - 1, " ", 10 - $o, " ", $o - $o, "\n";

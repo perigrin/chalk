@@ -1,0 +1,1 @@
+my $x = 1; my $y = 2; my @a = (1, 2, 3); my %h = (a => 1, b => 2); my $r = [1, 2]; my $s = \$x; our $g = 4; our @ga = (5, 6); my $c = 1; my $o = {f => 1, l => [1, 2]}; sub rx { $x } sub lv :lvalue { $x } sub inc { $_++ for @_ } inc(${\$x}); print join(",", $x, $y, "@a", (map { "$_=$h{$_}" } sort keys %h), "@$r", $g, "@ga", $o->{f}, "@{$o->{l}}"), "\n";

@@ -1,0 +1,1 @@
+package G; sub new { bless {}, shift } sub AUTOLOAD { our $AUTOLOAD; my $n = $AUTOLOAD; $n =~ s/.*:://; return if $n eq "DESTROY"; "auto:$n" } package main; my $o = G->new; print $o->foo, $o->bar(1), G->baz, "\n";

@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { field $x :param = 1; method x { $x } } class Q :isa(P) { field $y :param = 2; method y { $y } method s { $self->x + $y } } my $q = Q->new(x => 5); say $q->x, $q->y, $q->s;

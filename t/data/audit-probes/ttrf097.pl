@@ -1,0 +1,1 @@
+my $x = "ab"; my $g = sub { my $h = sub { chop $x }; $h->(); join ",", map { $_ // "u" } @_ }; print $g->($x), "\n";

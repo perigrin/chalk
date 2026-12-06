@@ -1,0 +1,1 @@
+my %st = (start => {a => "mid", b => "start"}, mid => {a => "end", b => "start"}, end => {}); my $s = "start"; my @path = ($s); for my $c (split //, "abaa") { $s = $st{$s}{$c} // last; push @path, $s } print join(">", @path), "\n";

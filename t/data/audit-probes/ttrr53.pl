@@ -1,0 +1,1 @@
+my %graph = (a => [qw(b c)], b => [qw(d)], c => [qw(d e)], d => [qw(f)], e => [qw(f)], f => []); my (%vis, @order); sub dfs { my $n = shift; return if $vis{$n}++; dfs($_) for @{$graph{$n}}; unshift @order, $n } dfs("a"); print "@order\n";

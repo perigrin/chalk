@@ -1,0 +1,1 @@
+package B1; sub new { bless {}, shift } sub hi { "B1" } package K; our @ISA = ("B1"); sub hi { my $s = shift; "K>" . $s->SUPER::hi() } package L; our @ISA = ("K"); sub hi { my $s = shift; "L>" . $s->SUPER::hi() } package main; print L->new->hi, "\n";

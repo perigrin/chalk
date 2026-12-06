@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.u"; open(my $o, ">", $f) or die; binmode $o; print $o pack("C*", 0, 255, 10, 13); close $o; print -s $f; open(my $i, "<", $f) or die; binmode $i; local $/; my @b = unpack("C*", <$i>); close $i; unlink $f; print "@b\n";

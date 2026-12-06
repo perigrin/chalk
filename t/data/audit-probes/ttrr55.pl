@@ -1,0 +1,1 @@
+my @items = ([60, 10], [100, 20], [120, 30]); my $cap = 50; my @best = (0) x ($cap + 1); for my $it (@items) { my ($v, $w) = @$it; for (my $c = $cap; $c >= $w; $c--) { my $t = $best[$c - $w] + $v; $best[$c] = $t if $t > $best[$c] } } print $best[$cap], "\n";

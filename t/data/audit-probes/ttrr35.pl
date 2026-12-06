@@ -1,0 +1,1 @@
+my @words = qw(apple Banana cherry date Elderberry fig); my %by; push @{$by{length $_}}, $_ for @words; print join("; ", map { "$_: " . join(",", sort { lc $a cmp lc $b } @{$by{$_}}) } sort { $a <=> $b } keys %by), "\n";

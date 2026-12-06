@@ -1,0 +1,1 @@
+my $s = "abcabcbb"; my ($best, $st) = (0, 0); my %last; for my $i (0 .. length($s) - 1) { my $c = substr($s, $i, 1); $st = $last{$c} + 1 if exists $last{$c} && $last{$c} >= $st; $last{$c} = $i; $best = $i - $st + 1 if $i - $st + 1 > $best } print "$best\n";

@@ -1,0 +1,1 @@
+my %dispatch = (add => sub { $_[0] + $_[1] }, mul => sub { $_[0] * $_[1] }, neg => sub { -$_[0] }); print join(",", map { $dispatch{$_->[0]}->(@{$_}[1 .. $#$_]) } ["add", 1, 2], ["mul", 3, 4], ["neg", 5]), "\n";

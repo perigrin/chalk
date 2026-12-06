@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.ag"; open(my $o, ">", $f) or die; print $o "a\nb\nc\n"; close $o; open(my $i, "<", $f) or die; while (<$i>) { next if /b/; last if /c/; print } print "end $.\n"; close $i; unlink $f;

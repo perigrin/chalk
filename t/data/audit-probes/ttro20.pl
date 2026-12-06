@@ -1,0 +1,1 @@
+package V; use overload '++' => sub { $_[0]{v}++; $_[0] }, '""' => sub { $_[0]{v} }, '=' => sub { V->new($_[0]{v}) }; sub new { bless {v => $_[1]}, $_[0] } package main; my $o = V->new(1); my $p = $o; $o++; ++$o; print "$o $p\n";

@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { field $n = 0; method inc { $n++; $self } method n { $n } } class Q :isa(P) { method inc { $self->SUPER::inc(); $self->SUPER::inc() } } say P->new->inc->n, Q->new->inc->n;

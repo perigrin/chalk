@@ -1,0 +1,1 @@
+sub bsearch { my ($a, $t) = @_; my ($lo, $hi) = (0, $#$a); while ($lo <= $hi) { my $mid = int(($lo + $hi) / 2); if ($a->[$mid] < $t) { $lo = $mid + 1 } elsif ($a->[$mid] > $t) { $hi = $mid - 1 } else { return $mid } } -1 } my @a = map { $_ * 3 } 0 .. 20; print bsearch(\@a, 27), bsearch(\@a, 28), bsearch(\@a, 0), bsearch(\@a, 60), "\n";

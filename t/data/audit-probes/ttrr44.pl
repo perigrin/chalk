@@ -1,0 +1,1 @@
+my %inv = (apple => 3, pear => 0, fig => 12); my @rep; for my $k (sort keys %inv) { my $q = $inv{$k}; push @rep, sprintf("%-6s %3d %s", $k, $q, $q == 0 ? "OUT" : $q < 5 ? "low" : "ok") } print join("\n", @rep), "\n";

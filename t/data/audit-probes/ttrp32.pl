@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.ae"; open(my $o, ">", $f) or die; print $o "first\n"; close $o; open($o, ">", $f) or die; print $o "second\n"; close $o; open(my $i, "<", $f) or die; my @l = <$i>; close $i; unlink $f; print scalar(@l), @l;

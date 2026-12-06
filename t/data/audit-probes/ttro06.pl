@@ -1,0 +1,1 @@
+package V; use overload '==' => sub { $_[0]{v} == $_[1]{v} }, '""' => sub { "v" }; sub new { bless {v => $_[1]}, $_[0] } package main; print V->new(1) == V->new(1) ? "eq" : "ne", V->new(1) == V->new(2) ? "eq" : "ne", "\n";

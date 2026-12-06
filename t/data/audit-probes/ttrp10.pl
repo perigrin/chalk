@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.j"; open(my $o, ">", $f) or die; print $o "abc"; close $o; open(my $i, "<", $f) or die; my @c; while (defined(my $c = getc($i))) { push @c, $c } close $i; unlink $f; print join("-", @c), "\n";

@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { field @l; method add ($v) { push @l, $v; $self } method l { "@l" } } class Q :isa(P) { method add ($v) { $self->SUPER::add($v * 2) } } say P->new->add(1)->add(2)->l, "|", Q->new->add(1)->add(2)->l;

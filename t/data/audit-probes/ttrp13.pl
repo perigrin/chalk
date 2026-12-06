@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.m"; open(my $o, ">", $f) or die; print $o "a b\nc d e\n"; close $o; my ($w, $l) = (0, 0); open(my $i, "<", $f) or die; while (<$i>) { $l++; $w += split } close $i; unlink $f; print "$l $w\n";

@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.y"; sub slurp { open(my $i, "<", $_[0]) or return; local $/; <$i> } sub spit { open(my $o, ">", $_[0]) or die; print $o $_[1]; close $o } spit($f, "data\n"); print slurp($f); unlink $f; print defined slurp($f) ? "d" : "u", "\n";

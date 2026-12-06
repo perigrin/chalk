@@ -1,0 +1,1 @@
+my %a = map { $_ => 1 } 1 .. 5; my %b = map { $_ => 1 } 4 .. 8; my @i = sort grep { $b{$_} } keys %a; my @u = sort { $a <=> $b } keys %{{%a, %b}}; my @d = sort grep { !$b{$_} } keys %a; print "@i|@u|@d\n";

@@ -1,0 +1,1 @@
+package Q; sub new { bless {i => [], o => []}, shift } sub enq { push @{$_[0]{i}}, $_[1]; $_[0] } sub deq { my $s = shift; unless (@{$s->{o}}) { push @{$s->{o}}, pop @{$s->{i}} while @{$s->{i}} } pop @{$s->{o}} } package main; my $q = Q->new; $q->enq(1)->enq(2); my @o = ($q->deq); $q->enq(3); push @o, $q->deq, $q->deq, $q->deq // "empty"; print "@o\n";

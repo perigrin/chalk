@@ -1,0 +1,1 @@
+sub dump_ { my $d = shift; ref $d eq "HASH" ? "{" . join(",", map { "$_:" . dump_($d->{$_}) } sort keys %$d) . "}" : ref $d eq "ARRAY" ? "[" . join(",", map { dump_($_) } @$d) . "]" : defined $d ? ($d =~ /^-?\d+$/ ? $d : "\"$d\"") : "null" } print dump_({a => [1, "x", undef, {b => []}], c => {}}), "\n";

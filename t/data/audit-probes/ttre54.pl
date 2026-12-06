@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { field %h; method set ($k, $v) { $h{$k} = $v; $self } method get ($k) { $h{$k} // "u" } method n { scalar keys %h } } my $p = P->new->set(a => 1)->set(b => 2); my $q = P->new; say $p->get("a"), $p->n, $q->get("a"), $q->n;

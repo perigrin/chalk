@@ -1,0 +1,1 @@
+my @a = (3, 1, 4, 1, 5, 9, 2, 6, 5, 3); my %s; my @u = grep { !$s{$_}++ } @a; my ($min, $max, $sum) = ($a[0], $a[0], 0); for (@a) { $min = $_ if $_ < $min; $max = $_ if $_ > $max; $sum += $_ } printf "%s %d %d %.1f %s\n", "@u", $min, $max, $sum / @a, join(",", grep { $s{$_} > 1 } sort keys %s);

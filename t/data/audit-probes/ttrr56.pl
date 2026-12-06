@@ -1,0 +1,1 @@
+my $n = 6; my @sol; my $cnt = 0; sub place { my $r = shift; if ($r == $n) { $cnt++; return } for my $c (0 .. $n - 1) { next if grep { $sol[$_] == $c || abs($sol[$_] - $c) == $r - $_ } 0 .. $r - 1; $sol[$r] = $c; place($r + 1) } } place(0); print "$cnt\n";

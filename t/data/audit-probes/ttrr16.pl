@@ -1,0 +1,1 @@
+sub to_base { my ($n, $b) = @_; return "0" unless $n; my $s = ""; while ($n > 0) { $s = substr("0123456789abcdef", $n % $b, 1) . $s; $n = int($n / $b) } $s } print to_base(255, 2), " ", to_base(255, 16), " ", to_base(8, 8), " ", to_base(0, 2), "\n";

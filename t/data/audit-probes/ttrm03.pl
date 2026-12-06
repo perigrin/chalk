@@ -1,0 +1,1 @@
+my @a = sort { lc($a) cmp lc($b) } qw(b A a B c C); print "@a\n";

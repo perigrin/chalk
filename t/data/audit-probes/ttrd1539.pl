@@ -1,0 +1,1 @@
+my @e; my %eh; my @two = (7, 8); my %one = (k => 1); my $er = []; my $eo = {l => []}; sub e0 { () } sub e1 { e0() } sub x2 { (4, 5) } my $cr = \&e0; sub c1 { my $x = shift; if ($x) { return ("p", "q") } (my @q = e0()) } my $s = c1(0); print defined $s ? "d:$s" : "u", "\n";

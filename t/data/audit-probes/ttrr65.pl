@@ -1,0 +1,1 @@
+my @coins = (1, 5, 10, 25); my $amt = 63; my @ways = (1, (0) x $amt); for my $c (@coins) { $ways[$_] += $ways[$_ - $c] for $c .. $amt } my @use; my $r = $amt; for my $c (reverse @coins) { push @use, int($r / $c) . "x$c" if int($r / $c); $r %= $c } print "$ways[$amt] @use\n";

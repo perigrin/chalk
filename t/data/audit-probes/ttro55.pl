@@ -1,0 +1,1 @@
+package Log; my @log; sub TIESCALAR { bless [], shift } sub FETCH { push @log, "F"; 1 } sub STORE { push @log, "S$_[1]" } sub log { "@log" } package main; tie my $s, "Log"; $s = 5; my $x = $s; $s++; print Log::log(), "\n";

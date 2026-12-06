@@ -1,0 +1,1 @@
+my @recs = map { my ($n, $a, $c) = split /,/; {name => $n, age => $a, city => $c} } "al,30,NY", "bo,25,LA", "cy,35,NY", "di,25,SF"; my %city; $city{$_->{city}} += $_->{age} for @recs; my @young = map { $_->{name} } grep { $_->{age} < 30 } @recs; print join(",", map { "$_=$city{$_}" } sort keys %city), " @young\n";

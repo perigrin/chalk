@@ -1,0 +1,1 @@
+sub msort { my @a = @_; return @a if @a < 2; my $m = int(@a / 2); my @l = msort(@a[0 .. $m - 1]); my @r = msort(@a[$m .. $#a]); my @o; while (@l && @r) { push @o, $l[0] <= $r[0] ? shift @l : shift @r } (@o, @l, @r) } print join(",", msort(5, 2, 9, 1, 7, 3)), "\n";

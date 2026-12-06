@@ -1,0 +1,1 @@
+package G; sub AUTOLOAD { our $AUTOLOAD; my $n = $AUTOLOAD; $n =~ s/.*:://; no strict "refs"; *$AUTOLOAD = sub { "gen:$n" }; goto &$AUTOLOAD } package main; print G::one(), G::one(), G->can("one") ? "can" : "cannot", "\n";

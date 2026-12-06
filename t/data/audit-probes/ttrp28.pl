@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.aa"; open(my $o, ">", $f) or die; print $o "abc"; print tell($o); close $o; open($o, "<", $f); print eof($o) ? "e" : "n"; read($o, my $b, 10); print eof($o) ? "e" : "n", length($b), "\n"; close $o; unlink $f;

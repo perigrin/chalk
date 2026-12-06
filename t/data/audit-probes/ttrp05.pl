@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.e"; open(my $o, ">", $f) or die; print $o "abcdef"; close $o; print -e $f ? "e" : "n", -s $f, -f $f ? "f" : "n", -d $f ? "d" : "n", -r $f ? "r" : "n", -z $f ? "z" : "n"; unlink $f; print -e $f ? "e" : "n", "\n";

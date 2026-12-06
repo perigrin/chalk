@@ -1,0 +1,1 @@
+my @log = ("ERROR disk", "INFO start", "ERROR net", "WARN temp", "INFO stop"); my %n; my %first; for (@log) { my ($lv, $msg) = split " ", $_, 2; $n{$lv}++; $first{$lv} //= $msg } print join(", ", map { "$_ x$n{$_} ($first{$_})" } sort { $n{$b} <=> $n{$a} || $a cmp $b } keys %n), "\n";

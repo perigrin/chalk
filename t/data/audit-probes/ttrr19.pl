@@ -1,0 +1,1 @@
+sub rle { my $s = shift; my $o = ""; while ($s =~ /((.)\2*)/g) { $o .= length($1) . $2 } $o } sub unrle { my $s = shift; $s =~ s/(\d+)(.)/$2 x $1/ge; $s } print rle("aaabccdddd"), " ", unrle(rle("aaabccdddd")), "\n";

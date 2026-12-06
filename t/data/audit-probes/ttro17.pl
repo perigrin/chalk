@@ -1,0 +1,1 @@
+package V; use overload '.' => sub { my ($a, $b, $sw) = @_; $sw ? "$b<" . $a->{v} : $a->{v} . ">$b" }; sub new { bless {v => $_[1]}, $_[0] } package main; my $o = V->new("o"); print $o . "x", " ", "x" . $o, " ", "i:$o:", "\n";

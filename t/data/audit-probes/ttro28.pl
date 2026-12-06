@@ -1,0 +1,1 @@
+package V; use overload '<>' => sub { my $s = shift; $s->{i} < 3 ? $s->{i}++ : undef }; sub new { bless {i => 0}, shift } package main; my $o = V->new; my @g; while (defined(my $x = <$o>)) { push @g, $x } print "@g\n";

@@ -1,0 +1,1 @@
+package V; use overload '+' => sub { V->new($_[0]{v} + (ref $_[1] ? $_[1]{v} : $_[1])) }, '""' => sub { $_[0]{v} }; sub new { bless {v => $_[1]}, $_[0] } package main; my $o = V->new(1); $o += 2; $o = $o + $o; my $s = 0; $s += $_ for V->new(1), V->new(2); print "$o $s\n";

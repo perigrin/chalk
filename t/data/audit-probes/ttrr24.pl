@@ -1,0 +1,1 @@
+sub dclone { my $d = shift; ref $d eq "HASH" ? {map { $_ => dclone($d->{$_}) } keys %$d} : ref $d eq "ARRAY" ? [map { dclone($_) } @$d] : $d } my $a = {l => [1, {k => 2}]}; my $b = dclone($a); $b->{l}[1]{k} = 9; push @{$b->{l}}, 3; print $a->{l}[1]{k}, scalar(@{$a->{l}}), $b->{l}[1]{k}, scalar(@{$b->{l}}), "\n";

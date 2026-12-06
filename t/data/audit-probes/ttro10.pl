@@ -1,0 +1,1 @@
+package V; use overload 'bool' => sub { 0 }; sub new { bless {}, shift } package main; my $o = V->new; my $r = $o || "default"; my $s = $o // "default"; print ref($r) ? "obj" : $r, ref($s) ? "obj" : $s, "\n";

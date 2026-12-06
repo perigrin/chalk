@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { field $n :param; method cmp ($o) { $n <=> $o->n } method n { $n } } my @o = sort { $a->n <=> $b->n } map { P->new(n => $_) } 3, 1, 2; say join ",", map { $_->n } @o;

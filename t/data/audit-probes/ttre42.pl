@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; my @log; class P { ADJUST { push @log, "P" } } class Q :isa(P) { ADJUST { push @log, "Q" } } class R :isa(Q) { ADJUST { push @log, "R" } } R->new; Q->new; say "@log";

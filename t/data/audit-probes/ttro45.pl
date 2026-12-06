@@ -1,0 +1,1 @@
+package V; use overload '""' => sub { "S" }, 'eq' => sub { "$_[0]" eq "$_[1]" }; sub new { bless {}, shift } package main; my $o = V->new; my $p = V->new; print $o eq $p ? "eq" : "ne", $o eq "S" ? "eq" : "ne", "\n";

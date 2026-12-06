@@ -1,0 +1,1 @@
+package Cnt; sub TIESCALAR { my $v = 0; bless \$v, shift } sub FETCH { ++${$_[0]} } package main; tie my $c, "Cnt"; my @l = ($c, $c); my $s = "$c$c"; if ($c > 4) { print "gt" } print " @l $s ", $c, "\n";

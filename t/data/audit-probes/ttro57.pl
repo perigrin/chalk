@@ -1,0 +1,1 @@
+package TA; sub TIEARRAY { bless {a => [1, 2, 3]}, shift } sub FETCH { $_[0]{a}[$_[1]] . "!" } sub FETCHSIZE { scalar @{$_[0]{a}} } package main; tie my @a, "TA"; print "@a $a[0] $#a ", join(",", map { $_ } @a), "\n"; for (@a) { print } print "\n";

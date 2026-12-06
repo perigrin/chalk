@@ -1,0 +1,1 @@
+my $s = "((a)(b(c)))"; my ($d, $max) = (0, 0); my $ok = 1; for my $c (split //, $s) { if ($c eq "(") { $d++; $max = $d if $d > $max } elsif ($c eq ")") { $d--; $ok = 0 if $d < 0 } } print $ok && $d == 0 ? "balanced" : "unbalanced", " $max\n";

@@ -1,0 +1,1 @@
+my $f = "/tmp/_trp_$$.d"; open(my $o, ">", $f) or die; printf $o "%03d|%s\n", 7, "z"; print {$o} "second\n"; close $o; open(my $i, "<", $f) or die; local $/; my $all = <$i>; close $i; unlink $f; print length($all), $all;

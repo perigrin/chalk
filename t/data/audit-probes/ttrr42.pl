@@ -1,0 +1,1 @@
+my @stack; for my $t (split " ", "3 4 + 2 * 7 -") { if ($t =~ /^\d+$/) { push @stack, $t } else { my $b = pop @stack; my $a = pop @stack; push @stack, $t eq "+" ? $a + $b : $t eq "-" ? $a - $b : $t eq "*" ? $a * $b : $a / $b } } print "@stack\n";

@@ -1,0 +1,1 @@
+package P; for my $f (qw(x y)) { no strict "refs"; *{"P::$f"} = sub { my $s = shift; $s->{$f} = shift if @_; $s->{$f} } } package main; my $o = bless {}, "P"; $o->x(3); $o->y(4); print $o->x + $o->y, "\n";

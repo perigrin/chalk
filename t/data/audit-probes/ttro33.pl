@@ -1,0 +1,1 @@
+package V; use overload '""' => sub { "s" }, '==' => sub { 1 }; sub new { bless {}, shift } package main; my $o = V->new; print overload::Overloaded($o) ? "ov" : "no", overload::Method($o, '""') ? "has" : "none", "\n";

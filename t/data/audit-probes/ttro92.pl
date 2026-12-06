@@ -1,0 +1,1 @@
+package K; sub new { my ($c, %a) = @_; bless {%a}, ref($c) || $c } sub clone { my $s = shift; $s->new(%$s, @_) } package main; my $o = K->new(a => 1); my $p = $o->clone(b => 2); print join(",", map { "$_=$p->{$_}" } sort keys %$p), ref($p), scalar(keys %$o), "\n";

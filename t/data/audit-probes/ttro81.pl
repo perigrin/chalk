@@ -1,0 +1,1 @@
+package B1; sub hi { "B1" } package B2; sub hi { "B2" } sub yo { "B2yo" } package K; our @ISA = ("B1", "B2"); package main; print K->hi, K->yo, K->can("yo") ? "c" : "n", K->isa("B2") ? "i" : "n", "\n";

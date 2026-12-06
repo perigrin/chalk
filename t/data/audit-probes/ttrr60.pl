@@ -1,0 +1,1 @@
+my $str = "aAbBcC123"; my ($up, $lo, $dg) = (0, 0, 0); for (split //, $str) { /[A-Z]/ ? $up++ : /[a-z]/ ? $lo++ : /\d/ ? $dg++ : 0 } my $sw = join "", map { /[a-z]/ ? uc : lc } split //, $str; print "$up$lo$dg $sw ", scalar reverse($str), " ", ucfirst(lc "hELLO wORLD"), "\n";

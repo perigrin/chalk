@@ -1,0 +1,1 @@
+my $csv = "name,qty\nbolt,5\nnut,7\nbolt,2\n"; my @l = split /\n/, $csv; my @h = split /,/, shift @l; my %t; for (@l) { my %r; @r{@h} = split /,/; $t{$r{name}} += $r{qty} } print join(";", map { "$_=$t{$_}" } sort keys %t), "\n";

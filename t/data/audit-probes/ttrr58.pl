@@ -1,0 +1,1 @@
+my %h; my @ops = (["set", "a", 1], ["set", "b", 2], ["incr", "a"], ["del", "b"], ["get", "a"], ["get", "b"], ["incr", "c"], ["get", "c"]); my @out; for my $op (@ops) { my ($c, $k, $v) = @$op; if ($c eq "set") { $h{$k} = $v } elsif ($c eq "incr") { $h{$k}++ } elsif ($c eq "del") { delete $h{$k} } elsif ($c eq "get") { push @out, $h{$k} // "nil" } } print "@out\n";

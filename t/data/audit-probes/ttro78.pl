@@ -1,0 +1,1 @@
+package G; sub new { bless {x => 1}, shift } sub AUTOLOAD { our $AUTOLOAD; my $s = shift; (my $n = $AUTOLOAD) =~ s/.*:://; return if $n eq "DESTROY"; die "no $n\n" unless exists $s->{$n}; $s->{$n} = shift if @_; $s->{$n} } package main; my $o = G->new; $o->x(5); print $o->x, eval { $o->y; 1 } ? "ok" : "died:$@";

@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { field $n :param; method n { $n } method twice { __CLASS__->new(n => $n * 2) } } class Q :isa(P) { } say ref(P->new(n => 1)->twice), ref(Q->new(n => 1)->twice), Q->new(n => 2)->twice->n;

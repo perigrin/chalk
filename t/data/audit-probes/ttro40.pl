@@ -1,0 +1,1 @@
+package V; use overload '""' => sub { "err:" . $_[0]{m} }; sub new { bless {m => $_[1]}, $_[0] } sub throw { die $_[0]->new($_[1]) } package main; eval { V->throw("bad") }; print $@, "|", $@->{m}, "\n";

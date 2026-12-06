@@ -1,0 +1,1 @@
+sub perm { my ($done, $rest, $out) = @_; unless (@$rest) { push @$out, join "", @$done; return } for my $i (0 .. $#$rest) { my @r = @$rest; my ($x) = splice(@r, $i, 1); perm([@$done, $x], \@r, $out) } } my @o; perm([], [qw(a b c)], \@o); print "@o\n";
