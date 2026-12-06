@@ -5883,7 +5883,8 @@ fine:
 ; t2_arity(a, off, min, max, name) -> true where a signature takes a\'s count
 ; past its first off (a method\'s invocant) -- max -1: no most; else perl\'s
 ; die, naming the sub and where it was called (@t2_call_at: a method call\'s
-; site), false.
+; site), false. The message counts the invocant, as perl 5.44 does (got
+; and expected both include $self); the test is on the arguments past it.
 @lit_ar_few = private unnamed_addr constant [35 x i8] c"Too few arguments for subroutine \'\00"
 @lit_ar_many = private unnamed_addr constant [36 x i8] c"Too many arguments for subroutine \'\00"
 @lit_ar_got = private unnamed_addr constant [8 x i8] c"\' (got \00"
@@ -5911,7 +5912,7 @@ die:
   %m1 = call %Str @t2_concat(%Str %h, %Str %name)
   %gs0 = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_ar_got, i64 0, i64 0), i64 7)
   %m2 = call %Str @t2_concat(%Str %m1, %Str %gs0)
-  %gn = call %Str @t2_i64_str(i64 %got)
+  %gn = call %Str @t2_i64_str(i64 %all)
   %m3 = call %Str @t2_concat(%Str %m2, %Str %gn)
   %es = call %Str @t2_str(i8* getelementptr ([12 x i8], [12 x i8]* @lit_ar_exp, i64 0, i64 0), i64 11)
   %m4 = call %Str @t2_concat(%Str %m3, %Str %es)
@@ -5922,7 +5923,8 @@ die:
   %q0 = select i1 %few, %Str %ql, %Str %qm
   %q = select i1 %exact, %Str %qn, %Str %q0
   %m5 = call %Str @t2_concat(%Str %m4, %Str %q)
-  %want = select i1 %few, i64 %min, i64 %max
+  %want0 = select i1 %few, i64 %min, i64 %max
+  %want = add i64 %want0, %off
   %wn = call %Str @t2_i64_str(i64 %want)
   %m6 = call %Str @t2_concat(%Str %m5, %Str %wn)
   %en = call %Str @t2_str(i8* getelementptr ([2 x i8], [2 x i8]* @lit_ar_end, i64 0, i64 0), i64 1)
