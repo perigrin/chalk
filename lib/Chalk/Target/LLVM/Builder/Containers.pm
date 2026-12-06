@@ -1168,7 +1168,7 @@ sub list_read_array {
     }
     return do { local $b->{alias_strict} = 0; local $b->{alias_writes} = 0; $b->alias_list($c) }
         if blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
-        && grep( { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
+        && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
         && !grep { $_->operation eq 'Call' } @in;
     local $b->{elem_read} = 1;
     return $b->array_of($c);
