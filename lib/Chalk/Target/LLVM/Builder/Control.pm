@@ -1209,6 +1209,7 @@ sub loop {
         local $b->{scope_in} = [ 'loop', $pre_memo ];
         local $b->{rx_ok} = _rx_arm( $b->{rx_ok}, $cond[0], 0 );   # (a body runs where its condition held)
         local $b->{loopx} = $lx;
+        $b->alias_bind( $cond[0] );
         my $e = $b->walk($bodyp);
         $b->loop_edge( $lx, $e, { block => $b->{cur}, memo => $b->{memo} } )
             || out('a loop body that ends neither going round nor leaving') if defined $e;
@@ -1228,6 +1229,26 @@ sub loop {
     # THE EXIT'S MEMORY is a version too: a read at it, before a store after.
     push $b->{passed}->@*, $region->memory_phis if $region;
     return $region // $exitp;
+}
+
+# alias_bind($cond): A FOREACH OVER A HASH'S VALUES (or an element of one) --
+# its test `Count(list) > i` -- binds item i where its pass begins: an alias
+# of a value freed before its turn stops there by name, as perl dies
+# (t2_alias_bind; its alias is the value's cell, t2_elv_h -- audit 8, trt001).
+sub alias_bind {
+    my ( $b, $c ) = @_;
+    return unless blessed($c) && $c->operation eq 'NumGt';
+    my ( $cnt, $i ) = $c->inputs->@*;
+    return unless blessed($cnt) && $cnt->operation eq 'Count' && blessed($i) && $i->operation eq 'Phi';
+    my $l = $cnt->inputs->[0];
+    return unless blessed($l) && $l->operation eq 'ArrayLiteral' && grep {
+        blessed($_) && ( $_->operation eq 'Call' && ( $_->name // '' ) eq 'values'
+            || $_->operation eq 'Subscript' && ( $_->kind // '' ) eq 'hash'
+            || $_->can('sigil') && ( $_->sigil // '' ) eq '%' )
+    } $l->inputs->@*;
+    my $list = $b->value($l);
+    return unless $list->type eq q{%Array*};
+    $b->emit(op => 'AliasBind', type => 'void', inputs => [ $list, $b->as( $b->value($i), 'i64' ) ]);
 }
 
 # _only_counted($n) -> true where every value use of $n is a Count's (its
@@ -1360,8 +1381,12 @@ sub topic_alias {
             my $c = blessed($x) && $x->operation eq 'Subscript' ? $x->inputs->[0] : undef;
             blessed($c) && !( $c->operation =~ /\A(?:Call|Range)\z/ || $c->operation eq 'ArrayLiteral' && !defined $c->symbol )
         } grep { $_->operation eq 'LocalAlias' && ( $_->name // '' ) eq '_' } @all;
+        # (AND WHERE $_ MAY BE A MAGIC LVALUE -- a substr or $#a item, B::SoN's
+        # Lvalue -- and the program reads $_ by its name: the string or the
+        # array as it is where $_ is read, not a copy made at the pass's start)
+        my $magic = grep { $_->operation eq 'Lvalue' } @all;
         $b->{topic_written} = $writes ? 1 : 0;
-        $aliased && ( $writes || $of_named && $elem_store && $b->reads_topic ) ? 1 : 0;
+        $aliased && ( $writes || ( $of_named && $elem_store || $magic ) && $b->reads_topic ) ? 1 : 0;
     };
 }
 

@@ -254,6 +254,7 @@ sub _extract_fields ($node, $id_remap) {
     }
     if ($op eq 'EntryWrite')    { return { binds => $node->binds ? 1 : 0, ( $node->local ? ( local => 1 ) : () ) } }
     if ($op eq 'LocalAlias')    { return { ( defined $node->name ? ( name => $node->name ) : () ) } }
+    if ($op eq 'Lvalue')        { return { kind => $node->kind } }
     if ($op eq 'PackageMark')   { return { package => $node->package } }
     if ($op eq 'SubDefined') {
         return { name => $node->name, answer => $node->answer, unless => [ ( $node->unless // [] )->@* ] };
@@ -881,6 +882,9 @@ sub _deserialize_graph ($method_data) {
         }
         elsif ($op eq 'LocalAlias') {
             $args{name} = $fields->{name} if defined $fields->{name};
+        }
+        elsif ($op eq 'Lvalue') {
+            $args{kind} = $fields->{kind} // '';
         }
         elsif ($op eq 'PackageMark') {
             $args{package} = $fields->{package};

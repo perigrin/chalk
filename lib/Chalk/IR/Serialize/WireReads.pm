@@ -192,7 +192,7 @@ class Chalk::IR::Serialize::WireReads {
             return 1 if $op eq 'Call' && ( fact( $f->{name}, 'effect_reads' ) // '' ) eq 'variable';
             return 1 if $op =~ /\A(?:AnonSub|RegexSubst|Transliterate|Chomp)\z/;
             return $i == 0
-                if $op =~ /\A(?:Subscript|Exists|Delete|Count|PostfixDeref|ElemRestore|Ref|LocalAlias|VarDecl|MakeCell|CellRead|EntryWrite|CellWrite)\z/;
+                if $op =~ /\A(?:Subscript|Exists|Delete|Count|PostfixDeref|ElemRestore|Ref|LocalAlias|VarDecl|MakeCell|CellRead|EntryWrite|CellWrite|Lvalue)\z/;
             return 0;
         };
         my %mutated;

@@ -11,6 +11,18 @@ require Chalk::Impl;
 # (`my @a = (1, 2)`, `my @a`) is made in the entry block -- first made where it
 # was first used, in a loop body it was made again each pass. (Not one a merge
 # places in an arm or a loop body -- `@p = ()` there: see agg_home.)
+# lvalue_cell($var, $what) -> the cell of the variable a substr LVALUE names
+# (an LVALUE reference's, a magic lvalue alias's): a `my` T2 keeps in memory,
+# a captured one's cell, a package scalar's; refused for any other.
+sub lvalue_cell {
+    my ( $b, $var, $what ) = @_;
+    return $var->operation eq 'PadAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location ? $b->location($var)
+         : $var->operation eq 'CellRead' ? $b->value( $var->inputs->[0] )
+         : $var->operation eq 'MakeCell' ? $b->value($var)
+         : $var->is_package_scalar ? $b->scalar_addr($var)
+         : out("$what to a variable T2 keeps no cell of");
+}
+
 sub make_constant_arrays {
     my ($b, @nodes) = @_;
     for my $lit (grep { $_->operation eq 'ArrayLiteral' } @nodes) {
@@ -766,11 +778,7 @@ sub array_value {
             my $var = $v->lvalue_variable;
             # (a `my` made anew each pass: this pass's own -- fresh_var)
             out('an LVALUE reference to a `my` made anew each pass that T2 keeps one of') if $v->fresh_each_pass && !$b->fresh_var($var);
-            my $cell = $var->operation eq 'PadAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location ? $b->location($var)
-                     : $var->operation eq 'CellRead' ? $b->value( $var->inputs->[0] )
-                     : $var->operation eq 'MakeCell' ? $b->value($var)
-                     : $var->is_package_scalar ? $b->scalar_addr($var)
-                     : out('an LVALUE reference to a variable T2 keeps no cell of');
+            my $cell = $b->lvalue_cell( $var, 'an LVALUE reference' );
             return $b->emit(op => 'LvRef', type => '%Slot',
                 inputs => [ $cell, $b->as( $b->value($off), '%Slot' ), $b->as( $b->value($len), '%Slot' ) ]);
         }

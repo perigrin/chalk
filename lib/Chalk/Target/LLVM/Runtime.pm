@@ -2421,6 +2421,21 @@ entry:
   %islv = icmp eq i8 %lt, 6
   br i1 %islv, label %lvread, label %plain
 lvread:
+  %sub = call %Slot @t2_lvread(%Slot %lv)
+  ret %Slot %sub
+plain:
+  %c = call %Slot* @t2_sderef_cell(%Slot %r, i1 %strict, i8* %at, i64 %n, i8* %pk, i64 %pkn)
+  %z = icmp eq %Slot* %c, null
+  br i1 %z, label %undef, label %load
+undef:
+  ret %Slot zeroinitializer
+load:
+  %v = load %Slot, %Slot* %c
+  ret %Slot %v
+}
+; t2_lvread(e) -> the substring an LVALUE entry e ([\target, offset, length])
+; names now: perl\'s magic_getsubstr (undef outside the string).
+define internal %Slot @t2_lvread(%Slot %lv) {
   %ap = extractvalue %Slot %lv, 1
   %la = inttoptr i64 %ap to %Array*
   %tr = call %Slot @t2_aget_d(%Array* %la, i64 0)
@@ -2436,15 +2451,6 @@ lvread:
   %li = call i64 @t2_slot_i64(%Slot %len)
   %sub = call %Slot @t2_substr(%Str %ts, i64 %oi, i64 %li, i1 %has, i1 1)
   ret %Slot %sub
-plain:
-  %c = call %Slot* @t2_sderef_cell(%Slot %r, i1 %strict, i8* %at, i64 %n, i8* %pk, i64 %pkn)
-  %z = icmp eq %Slot* %c, null
-  br i1 %z, label %undef, label %load
-undef:
-  ret %Slot zeroinitializer
-load:
-  %v = load %Slot, %Slot* %c
-  ret %Slot %v
 }
 @msg_sstore_undef = private unnamed_addr constant [75 x i8] c"chalk: refused at run time: a store through an undefined scalar reference\0A\00"
 ; t2_lvwrite(e, v, at, n): `$$r = V` through an LVALUE reference whose entry
@@ -4505,9 +4511,110 @@ elv:
   %e = call %Slot @t2_elv_a(%Array* %a, i64 %i)
   ret %Slot %e
 }
+; t2_elv_h(h, k) -> an alias of a hash\'s value: THE VALUE\'S SCALAR where it
+; exists in a plain hash -- kind 4, the hash beside the value\'s cell (the hash
+; made one of cells, t2_hcells), which a delete or a clear leaves holding the
+; value, as perl\'s scalar lives on (audit 8, trt001); else the entry (kind 1, the
+; hash and the key, looked up where read): a deferred element, a tied hash\'s.
 define internal %Slot @t2_elv_h(%Slot %h, %Str %k) {
+entry:
+  %t = extractvalue %Slot %h, 0
+  %ish = icmp eq i8 %t, 5
+  br i1 %ish, label %kind, label %ent
+kind:
+  %a = call %Array* @t2_harr(%Slot %h)
+  %m = call %Meta* @t2_meta(%Array* %a)
+  %d = icmp eq %Meta* %m, @t2_meta_default
+  %hc = icmp eq %Meta* %m, @t2_meta_hcells
+  %pl = or i1 %d, %hc
+  br i1 %pl, label %find, label %ent
+find:
+  %i = call i64 @t2_hfind(%Array* %a, %Str %k)
+  %miss = icmp slt i64 %i, 0
+  br i1 %miss, label %ent, label %cell
+cell:
+  %c = call %Slot @t2_helem_ref(%Slot %h, %Str %k)
+  %s4 = call %Slot @t2_elv(i8 4, %Slot %h, %Slot %c)
+  ret %Slot %s4
+ent:
   %x = call %Slot @t2_box_str(%Str %k)
   %s = call %Slot @t2_elv(i8 1, %Slot %h, %Slot %x)
+  ret %Slot %s
+}
+@msg_freed_iter = private unnamed_addr constant [47 x i8] c"chalk: Use of freed value in iteration (perl)\0A\00"
+; t2_alias_bind(list, i): a foreach binding its alias of item i -- one of a
+; hash\'s value (kind 4) no longer in that hash was freed before its turn
+; (perl\'s list does not hold it): perl dies, "Use of freed value in
+; iteration"; stopped by name.
+define internal void @t2_alias_bind(%Array* %l, i64 %i) {
+entry:
+  %isal = call i1 @t2_is_args(%Array* %l)
+  br i1 %isal, label %range, label %ok
+range:
+  %n = call i64 @t2_alen_d(%Array* %l)
+  %lo = icmp slt i64 %i, 0
+  %hi = icmp sge i64 %i, %n
+  %out = or i1 %lo, %hi
+  br i1 %out, label %ok, label %get
+get:
+  %r = call %Slot @t2_aget_d(%Array* %l, i64 %i)
+  %t = extractvalue %Slot %r, 0
+  %iselv = icmp eq i8 %t, 10
+  br i1 %iselv, label %elv, label %ok
+elv:
+  %p = extractvalue %Slot %r, 1
+  %e = inttoptr i64 %p to %Elv*
+  %kp = getelementptr %Elv, %Elv* %e, i32 0, i32 0
+  %k = load i8, i8* %kp
+  %is4 = icmp eq i8 %k, 4
+  br i1 %is4, label %scan, label %ok
+scan:
+  %cp = getelementptr %Elv, %Elv* %e, i32 0, i32 1
+  %hs = load %Slot, %Slot* %cp
+  %xp = getelementptr %Elv, %Elv* %e, i32 0, i32 2
+  %xs = load %Slot, %Slot* %xp
+  %cell = extractvalue %Slot %xs, 1
+  %a = call %Array* @t2_harr(%Slot %hs)
+  %an = call i64 @t2_alen_d(%Array* %a)
+  br label %loop
+loop:
+  %j = phi i64 [ 2, %scan ], [ %j2, %next ]
+  %more = icmp slt i64 %j, %an
+  br i1 %more, label %body, label %freed
+body:
+  %v = call %Slot @t2_aget_d(%Array* %a, i64 %j)
+  %vp = extractvalue %Slot %v, 1
+  %same = icmp eq i64 %vp, %cell
+  br i1 %same, label %ok, label %next
+next:
+  %j2 = add i64 %j, 2
+  br label %loop
+freed:
+  call void @t2_stop(i8* getelementptr ([47 x i8], [47 x i8]* @msg_freed_iter, i64 0, i64 0), i64 46)
+  unreachable
+ok:
+  ret void
+}
+; t2_lv_alias(target, off, len) / t2_arylen_alias(a) -> AN ALIAS OF PERL\'S
+; MAGIC LVALUE, a foreach, map or grep item (B::SoN\'s Lvalue place): an
+; element alias of kind 2, its container the entry [\target, offset, length]
+; an LVALUE reference has (read: t2_lvread, the substring now; stored:
+; t2_lvwrite, the string spliced); of kind 3, its container the array (read:
+; its last index now; stored: its length set, as `$#a = v`).
+define internal %Slot @t2_lv_alias(%Slot* %target, %Slot %off, %Slot %len) {
+  %a = call %Array* @t2_new_array()
+  %tr = call %Slot @t2_sref(%Slot* %target)
+  call void @t2_apush_d(%Array* %a, %Slot %tr)
+  call void @t2_apush_d(%Array* %a, %Slot %off)
+  call void @t2_apush_d(%Array* %a, %Slot %len)
+  %as = call %Slot @t2_aref(%Array* %a)
+  %s = call %Slot @t2_elv(i8 2, %Slot %as, %Slot zeroinitializer)
+  ret %Slot %s
+}
+define internal %Slot @t2_arylen_alias(%Array* %a) {
+  %ai = ptrtoint %Array* %a to i64
+  %c = call %Slot @t2_slot(i8 1, i64 %ai)
+  %s = call %Slot @t2_elv(i8 3, %Slot %c, %Slot zeroinitializer)
   ret %Slot %s
 }
 ; t2_elv_a_viv(a, i) / t2_elv_h_viv(h, k) -> an element alias, the element
@@ -4554,8 +4661,25 @@ elv:
   %cs = load %Slot, %Slot* %cp
   %xp = getelementptr %Elv, %Elv* %e, i32 0, i32 2
   %xs = load %Slot, %Slot* %xp
-  %ish = icmp eq i8 %k, 1
-  br i1 %ish, label %hash, label %arr
+  switch i8 %k, label %arr [ i8 1, label %hash
+                             i8 2, label %lv
+                             i8 3, label %len
+                             i8 4, label %hcell ]
+hcell:
+  %hcp = extractvalue %Slot %xs, 1
+  %hcc = inttoptr i64 %hcp to %Slot*
+  %hcv = load %Slot, %Slot* %hcc
+  ret %Slot %hcv
+lv:
+  %lr = call %Slot @t2_lvread(%Slot %cs)
+  ret %Slot %lr
+len:
+  %lai = extractvalue %Slot %cs, 1
+  %la = inttoptr i64 %lai to %Array*
+  %ln = call i64 @t2_alen(%Array* %la)
+  %lm = sub i64 %ln, 1
+  %lb = call %Slot @t2_box_i64(i64 %lm)
+  ret %Slot %lb
 arr:
   %ai = extractvalue %Slot %cs, 1
   %a = inttoptr i64 %ai to %Array*
@@ -4595,8 +4719,24 @@ elv:
   %cs = load %Slot, %Slot* %cp
   %xp = getelementptr %Elv, %Elv* %e, i32 0, i32 2
   %xs = load %Slot, %Slot* %xp
-  %ish = icmp eq i8 %k, 1
-  br i1 %ish, label %hash, label %arr
+  switch i8 %k, label %arr [ i8 1, label %hash
+                             i8 2, label %lv
+                             i8 3, label %len
+                             i8 4, label %hcell ]
+hcell:
+  %hcp = extractvalue %Slot %xs, 1
+  %hcc = inttoptr i64 %hcp to %Slot*
+  store %Slot %v, %Slot* %hcc
+  ret i1 1
+lv:
+  call void @t2_lvwrite(%Slot %cs, %Slot %v, i8* %at, i64 %atn)
+  ret i1 1
+len:
+  %lai = extractvalue %Slot %cs, 1
+  %la = inttoptr i64 %lai to %Array*
+  %lv_i = call i64 @t2_slot_i64(%Slot %v)
+  call void @t2_aset_len(%Array* %la, i64 %lv_i)
+  ret i1 1
 arr:
   %ai = extractvalue %Slot %cs, 1
   %a = inttoptr i64 %ai to %Array*
@@ -4808,6 +4948,7 @@ done:
 ; stored through it; what moves an element (shift, unshift) moves its cell, a
 ; refill makes new ones. The reference is the cell\'s (tag 9), as `\$x` is.
 @msg_eref_tied = private unnamed_addr constant [71 x i8] c"chalk: refused at run time: a reference to an element of a tied array\0A\00"
+@msg_eref_magic = private unnamed_addr constant [81 x i8] c"chalk: refused at run time: a reference to an alias of a substr or $#a (LVALUE)\0A\00"
 @msg_eref_ro = private unnamed_addr constant [65 x i8] c"chalk: refused at run time: a reference to a read-only argument\0A\00"
 ; t2_acells(a): a\'s elements each boxed in a cell (once; an @_ is already).
 ; A tied array\'s elements are its class\'s: stopped.
@@ -4906,8 +5047,19 @@ elv:
   %cs = load %Slot, %Slot* %cp
   %xp = getelementptr %Elv, %Elv* %e, i32 0, i32 2
   %xs = load %Slot, %Slot* %xp
-  %ish = icmp eq i8 %k, 1
-  br i1 %ish, label %hash, label %arr
+  switch i8 %k, label %arr [ i8 1, label %hash
+                             i8 2, label %magic
+                             i8 3, label %magic
+                             i8 4, label %hcell ]
+hcell:
+  %ep4 = getelementptr %Array, %Array* %a, i32 0, i32 2
+  %els4 = load %Slot*, %Slot** %ep4
+  %p4 = getelementptr %Slot, %Slot* %els4, i64 %j
+  store %Slot %xs, %Slot* %p4
+  ret %Slot %xs
+magic:
+  call void @t2_stop(i8* getelementptr ([81 x i8], [81 x i8]* @msg_eref_magic, i64 0, i64 0), i64 80)
+  unreachable
 arr:
   %ai = extractvalue %Slot %cs, 1
   %inner = inttoptr i64 %ai to %Array*

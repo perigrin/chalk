@@ -6261,7 +6261,7 @@ ttrb800	SAME
 ttrb801	SAME	
 ttrb802	SAME	
 ttrb803	SAME	
-ttrb804	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrb804	SAME	
 ttrb805	REFUSED	B::SoN: GAP: an assignment used as the target of a sub's write through $_[N] is not yet lowered -- the store would be lost
 ttrb806	REFUSED	B::SoN: GAP: an assignment used as the target of a sub's write through $_[N] is not yet lowered -- the store would be lost
 ttrb807	SAME	
@@ -15476,11 +15476,11 @@ ttrs411	REFUSED	B::SoN: GAP: an array flattened into a call's or a map's list is
 ttrs412	SAME	
 ttrs413	SAME	
 ttrs414	SAME	
-ttrt001	REFUSED	B::SoN: GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's alias keeps the deleted value, the wire's is the en
-ttrt002	REFUSED	B::SoN: GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's alias keeps the deleted value, the wire's is the en
-ttrt003	REFUSED	B::SoN: GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's alias keeps the deleted value, the wire's is the en
-ttrt004	REFUSED	B::SoN: GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's alias keeps the deleted value, the wire's is the en
-ttrt005	REFUSED	B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+ttrt001	SAME	
+ttrt002	SAME	
+ttrt003	SAME	
+ttrt004	SAME	
+ttrt005	SAME	
 uua01	SAME	
 uua02	SAME	
 uua03	SAME	
@@ -23444,4 +23444,4 @@ zun80	SAME
 # THE EIGHTH FINAL AUDIT'S PROBES (probes/t/tr*, trt* in perl5-son) are rows, as t<name> (ttr*; all but t/unverified).
 # SAME LOST BY NAME against audit 8's run (f8-c, a dereference that may die where it stands): ttri0111 ttri0287
 # ttri0288 ttri0512 ttri0643 ttri0646 ttri0678 ttri0691 ttri0854 ttri0995 ttri1171 ttri1206 ttri1523 ttri1571
-# ttri1683 ttri1693. Still refused by name: ttrb804 (substr as a foreach item), ttrt001-ttrt005.
+# ttri1683 ttri1693. Lowered since (f8-alias): ttrb804 (substr as a foreach item), ttrt001-ttrt005 (a hash value alias outliving a delete).
