@@ -1,0 +1,1 @@
+package S { sub new { bless {}, shift } sub f { die "GAP: $_[1]\n" if $_[1]; "ok" } } package main; my $s = S->new; for my $a (0, "x", 0) { my $r = eval { $s->f($a) } // "err:$@"; chomp $r; print "$r\n" }

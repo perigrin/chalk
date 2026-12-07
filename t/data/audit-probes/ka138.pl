@@ -1,0 +1,1 @@
+sub dumpit { my $d = shift; ref $d eq 'HASH' ? "{" . join(",", map { "$_:" . dumpit($d->{$_}) } sort keys %$d) . "}" : ref $d eq 'ARRAY' ? "[" . join(",", map { dumpit($_) } @$d) . "]" : $d } print dumpit({ a => [1, { b => 2 }], c => 3 }), "\n";

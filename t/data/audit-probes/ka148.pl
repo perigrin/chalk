@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class R { field $n :param; method n { $n } } my @o = map { R->new(n => $_) } 1 .. 2; my %seen; $seen{$_}++ for @o, $o[0]; say scalar(keys %seen), " ", $seen{$o[0]};

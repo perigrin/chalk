@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class Op { method operation { 'Op' } method str { "<" . $self->operation . ">" } } class Add :isa(Op) { method operation { 'Add' } } say Op->new->str, Add->new->str;

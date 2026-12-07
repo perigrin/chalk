@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class M { field $base :param; method add($x, $y = 1) { $base + $x + $y } method twice($x) { $self->add($x) + $self->add($x, 0) } } say M->new(base => 10)->twice(5);

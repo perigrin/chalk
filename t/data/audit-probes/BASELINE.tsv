@@ -1523,6 +1523,158 @@ io6	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a r
 io7	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
 io8	SAME	
 io9	SAME	
+ka001	SAME	
+ka002	SAME	
+ka003	SAME	
+ka004	SAME	
+ka005	SAME	
+ka006	REFUSED	GAP: T2: out of its slices (Call builtin refaddr)
+ka007	SAME	
+ka008	SAME	
+ka009	SAME	
+ka010	SAME	
+ka011	SAME	
+ka012	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+ka013	SAME	
+ka014	SAME	
+ka015	SAME	
+ka016	SAME	
+ka017	REFUSED	GAP: T2: out of its slices (a bitwise op on what may be strings, in a loop or an arm)
+ka018	SAME	
+ka019	SAME	
+ka020	REFUSED	load: from_json failed: GAP: main::isnum, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered
+ka021	REFUSED	load: from_json failed: GAP: main::nx, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+ka022	SAME	
+ka023	SAME	
+ka024	REFUSED	GAP: T2: out of its slices (EntryDef)
+ka025	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+ka026	SAME	
+ka027	SAME	
+ka028	SAME	
+ka029	REFUSED	GAP: T2: out of its slices (an array through a reference made where it stands, read whole where it is not said (its elements, or the array))
+ka030	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+ka031	SAME	
+ka032	SAME	
+ka033	REFUSED	GAP: T2: out of its slices (an array through an element read whole)
+ka034	REFUSED	GAP: T2: out of its slices (a sort in its caller's context)
+ka035	SAME	
+ka036	SAME	
+ka037	REFUSED	GAP: T2: out of its slices (an unpack taken as a scalar (Call))
+ka038	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+ka039	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+ka040	SAME	
+ka041	SAME	
+ka042	SAME	
+ka043	SAME	
+ka044	SAME	
+ka045	SAME	
+ka046	SAME	
+ka047	REFUSED	GAP: T2: out of its slices (a print to a filehandle other than STDOUT or STDERR)
+ka048	SAME	
+ka050	SAME	
+ka051	SAME	
+ka052	SAME	
+ka053	SAME	
+ka054	SAME	
+ka055	SAME	
+ka056	SAME	
+ka057	SAME	
+ka058	SAME	
+ka059	SAME	
+ka060	SAME	
+ka061	SAME	
+ka062	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+ka063	SAME	
+ka064	SAME	
+ka065	SAME	
+ka066	SAME	
+ka067	LOUD	chalk: refused at run time: a call of a signature of another arity
+ka068	SAME	
+ka069	REFUSED	B::SoN: GAP: an SV perl hands on (rv2sv) is read when its consumer runs, after a later operand may store it -- not yet lowered
+ka070	SAME	
+ka071	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
+ka072	REFUSED	GAP: T2: out of its slices (closure G::adder::__ANON__:1:3 reads a field of its method's object, as a code value)
+ka073	LOUD	a method named at run time by other than a plain name: stopped (chalk, T2)
+ka074	REFUSED	GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
+ka075	SAME	
+ka076	SAME	
+ka077	REFUSED	GAP: T2: out of its slices (a call of a sub with a signature of another arity (perl dies))
+ka078	SAME	
+ka079	SAME	
+ka080	SAME	
+ka081	SAME	
+ka082	SAME	
+ka083	SAME	
+ka084	SAME	
+ka085	SAME	
+ka086	REFUSED	GAP: T2: out of its slices (an array through an element read whole)
+ka087	SAME	
+ka088	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+ka089	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+ka090	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+ka091	REFUSED	GAP: T2: out of its slices (a statement Delete)
+ka092	SAME	
+ka093	SAME	
+ka094	SAME	
+ka095	SAME	
+ka096	SAME	
+ka097	REFUSED	B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+ka098	SAME	
+ka099	SAME	
+ka100	REFUSED	B::SoN: GAP: a sort comparator chosen at runtime (a subref, not a block or a named sub) is not yet lowered -- no static name addresses it
+ka101	SAME	
+ka102	SAME	
+ka103	SAME	
+ka104	SAME	
+ka105	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+ka106	SAME	
+ka107	SAME	
+ka108	SAME	
+ka109	REFUSED	GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+ka110	REFUSED	GAP: T2: out of its slices ($" written)
+ka111	SAME	
+ka112	SAME	
+ka113	SAME	
+ka114	SAME	
+ka115	SAME	
+ka116	SAME	
+ka117	SAME	
+ka118	SAME	
+ka119	SAME	
+ka120	SAME	
+ka121	SAME	
+ka122	REFUSED	GAP: T2: out of its slices (Call builtin rindex)
+ka124	SAME	
+ka125	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
+ka126	SAME	
+ka127	REFUSED	B::SoN: GAP: s///ge on a subject that is not a plain scalar variable is not yet lowered -- an element, deref or field subject is lost to $_
+ka128	SAME	
+ka129	SAME	
+ka130	SAME	
+ka131	SAME	
+ka132	SAME	
+ka133	SAME	
+ka134	SAME	
+ka135	SAME	
+ka136	SAME	
+ka137	REFUSED	B::SoN: GAP: a block eval in list or caller context whose body leaves a list is not yet lowered -- its value merges only the last element
+ka138	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a call)
+ka139	SAME	
+ka140	SAME	
+ka141	SAME	
+ka142	SAME	
+ka143	SAME	
+ka144	SAME	
+ka146	REFUSED	GAP: T2: out of its slices (Call builtin refaddr)
+ka147	SAME	
+ka148	SAME	
+ka149	SAME	
+ka150	SAME	
+ka152	REFUSED	B::SoN: GAP: a short-circuit in a loop body whose arm is not a value not yet lowered
+ka154	REFUSED	B::SoN: GAP: a short-circuit in a loop body whose arm is not a value not yet lowered
+ka162	SAME	
+ka163	REFUSED	B::SoN: GAP: a short-circuit in a loop body whose arm is not a value not yet lowered
+ka165	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -23445,3 +23597,6 @@ zun80	SAME
 # SAME LOST BY NAME against audit 8's run (f8-c, a dereference that may die where it stands): ttri0111 ttri0287
 # ttri0288 ttri0512 ttri0643 ttri0646 ttri0678 ttri0691 ttri0854 ttri0995 ttri1171 ttri1206 ttri1523 ttri1571
 # ttri1683 ttri1693. Lowered since (f8-alias): ttrb804 (substr as a foreach item), ttrt001-ttrt005 (a hash value alias outliving a delete).
+# THE NINTH FINAL AUDIT'S PROBES (aimed at what chalk's lib uses) are rows, as ka<name>, but the 12 WRONG
+# (probes/ka in perl5-son: ka049 ka123 ka151 ka153 ka155 ka156 ka157 ka158 ka159 ka160 ka161 ka164) and ka145,
+# whose wire breaks a verifier rule in List::Util's own subs (probes/ka/unverified; REFUSED, an XS sub).

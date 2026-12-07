@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class Pt { field $x :param = 0; field $y :param = 0; method x { $x } method sum { $x + $y } } my $p = Pt->new(x => 3, y => 4); say $p->x, " ", $p->sum, " ", Pt->new->sum;
