@@ -4325,7 +4325,7 @@ ttm41	SAME
 ttm42	SAME	
 ttm43	SAME	
 ttm44	SAME	
-ttm45	REFUSED	B::SoN: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+ttm45	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
 ttm46	REFUSED	B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
 ttm47	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
 ttm48	SAME	
@@ -13575,7 +13575,7 @@ ttrk0844	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store throu
 ttrk0845	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk0846	SAME	
 ttrk0847	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk0848	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk0848	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
 ttrk0849	SAME	
 ttrk0850	SAME	
 ttrk0851	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
@@ -14067,7 +14067,7 @@ ttrk1336	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store throu
 ttrk1337	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1338	SAME	
 ttrk1339	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1340	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1340	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
 ttrk1341	SAME	
 ttrk1342	SAME	
 ttrk1343	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
@@ -14083,7 +14083,7 @@ ttrk1352	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store throu
 ttrk1353	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
 ttrk1354	SAME	
 ttrk1355	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
-ttrk1356	REFUSED	B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+ttrk1356	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
 ttrk1357	SAME	
 ttrk1358	SAME	
 ttrk1359	REFUSED	B::SoN: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
@@ -16674,7 +16674,7 @@ uug12	SAME
 uug13	REFUSED	no program graph
 uug14	REFUSED	no program graph
 uug15	REFUSED	no program graph
-uug16	REFUSED	B::SoN: GAP: `local` on lvref (a symbolic name, a dereference, a glob expression) is not yet lowered -- no handler saves and restores it
+uug16	REFUSED	B::SoN: GAP: a foreach aliasing its iterator by reference (`for \my @r`) is not yet lowered
 uug17	REFUSED	GAP: T2: out of its slices (a reference to each element taken as a scalar (Call))
 uug18	REFUSED	no program graph
 uug22	SAME	
