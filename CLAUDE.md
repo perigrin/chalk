@@ -18,7 +18,7 @@ different types of fixes belong.
 
 ## Development Environment
 
-**Perl Version**: This project requires Perl 5.42.0 for `feature class` support.
+**Perl Version**: This project runs on Perl 5.44.0 (owner, 2026-12-06); code still declares `use 5.42.0` for `feature class` support.
 
 **CRITICAL**: Always use these skills when working on this project:
 
