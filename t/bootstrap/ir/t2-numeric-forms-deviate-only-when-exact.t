@@ -37,8 +37,32 @@ sub tap ($src) {
         'print "1.0" * 1e15, " ", $s * 1e15, " ", 1e15 * $s, " ", $s * "1e15", "\n";',
         'my $t = $s; $t *= 1e15; my @a = ($s); sub f { $_[0] * 1e15 } print "$t ", $a[0] * 1e15, " ", f($s), "\n";',
         'print $s * 1234567890123456, " ", ($ENV{CHALK_NO_SUCH} // "1.5") * 1e15, " ", $s * 1e17, "\n";';
+    # perl 5.44 takes `*`'s integer path once $s has been read as a number (its
+    # remembered whole IV), as + and - did already: every use of $s after the
+    # first prints 1000000000000000. T2 keeps no such history. Deferred, same
+    # as perl, by the owner (2026-12-07): perigrin/chalk#747.
     my $r = tap($src);
-    is $r->{verdict}, 'SAME', '"1.0" * 1e15 and kin: perl\'s output, no deviation' or diag explain $r;
+    TODO: {
+        local $TODO = 'perl 5.44 prints a later use of $s from its remembered whole IV; T2 keeps no history (chalk#747)';
+        is $r->{verdict}, 'SAME', '"1.0" * 1e15 and kin: perl\'s output, no deviation' or diag explain $r;
+    }
+    # Each first use on its own is perl's float path, in every form above.
+    for my $use ( '$s * 1e15', '1e15 * $s', '$s * "1e15"', 'do { my $t = $s; $t *= 1e15; $t }', 'do { my @a = ($s); $a[0] * 1e15 }',
+        'f($s)', '$s * 1234567890123456', '$s * 1e17' ) {
+        $r = tap(qq{my \$s = \$ENV{CHALK_NO_SUCH} // "1.0"; sub f { \$_[0] * 1e15 } print $use, "\\n";\n});
+        is $r->{verdict}, 'SAME', "first use, $use: perl's output" or diag explain $r;
+    }
+}
+
+# 1b. A LATER USE OF A STRING PERL HAS READ AS A NUMBER, under + : the value is
+# 1000000000000001 and perl prints it whole from the remembered IV; T2 prints
+# %.15g, 1e+15, dropping the 1. A silent wrong answer, deferred (chalk#747).
+{
+    my $r = tap(qq{my \$s = \$ENV{CHALK_NO_SUCH} // "1.0"; print \$s + 1e15, " ", \$s + 1e15, "\\n";\n});
+    TODO: {
+        local $TODO = 'perl prints a later $s + 1e15 whole from the remembered IV; T2 keeps no history (chalk#747)';
+        is $r->{verdict}, 'SAME', '"1.0" + 1e15 twice: perl\'s output' or diag explain $r;
+    }
 }
 
 # 2. AN NV PERL HAS ALREADY READ AS AN INTEGER. sv_2iv_flags on an NV that is
