@@ -1,0 +1,1 @@
+my %n = (sigil => '$'); my $k = $ENV{CHALK_NO_SUCH} // '$x'; print( (($n{sigil} // '') . ($n{symbol} // '')) eq $k ? "eq\n" : "ne\n"); $n{symbol} = 'x'; print( (($n{sigil} // '') . ($n{symbol} // '')) eq $k ? "eq\n" : "ne\n");

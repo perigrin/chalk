@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class Reg { field %by; method put($k, $v) { $by{$k} = $v; return scalar keys %by } method get($k) { $by{$k} // 'none' } } my $r = Reg->new; $r->put(a => 1); say $r->put(b => 2), $r->get('a'), $r->get('z');

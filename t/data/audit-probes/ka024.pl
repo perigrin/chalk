@@ -1,0 +1,1 @@
+my $tmp = "/tmp/chalk_a9_$$.tmp"; my $path = "/tmp/chalk_a9_$$.out"; if (open my $out, '>:raw', $tmp) { print $out "data\n"; close $out; rename $tmp, $path } open my $fh, '<:raw', $path or die "no\n"; my $l = <$fh>; close $fh; unlink $path; print -e $tmp ? "tmp\n" : "gone\n", $l;

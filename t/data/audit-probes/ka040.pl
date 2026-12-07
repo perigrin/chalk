@@ -1,0 +1,1 @@
+package L { sub new { bless { k => [] }, shift } sub kids { $_[0]{k} } } package main; my $l = L->new; push $l->kids->@*, 1, 2; push @{ $l->kids }, 3; print scalar($l->kids->@*), " ", $l->kids->[-1], "\n";

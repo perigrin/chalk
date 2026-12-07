@@ -1,0 +1,1 @@
+use Scalar::Util 'blessed'; package T { sub new { bless {}, shift } sub target { T->new } } package U { sub new { bless {}, shift } } package main; for my $o (T->new, U->new) { print blessed($o->can('target') ? $o->target : undef) // "undef", "\n" }

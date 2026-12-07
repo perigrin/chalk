@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class Q { field @items; method push(@x) { push @items, @x; scalar @items } method all { @items } } my $q = Q->new; $q->push(1, 2); my $n = $q->push(3); my @a = $q->all; say "$n @a";

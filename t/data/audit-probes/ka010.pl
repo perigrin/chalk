@@ -1,0 +1,1 @@
+package N { sub new { my ($c, $i) = @_; bless { id => $i }, $c } sub id { $_[0]{id} } } package main; my @s = map { N->new($_) } ("b", undef, "a", "c"); print join(",", map { $_->id // "u" } sort { ($a->id // '') cmp ($b->id // '') } @s), "\n";

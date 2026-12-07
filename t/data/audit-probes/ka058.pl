@@ -1,0 +1,1 @@
+use v5.42; use experimental 'class'; class Node { field $id :param :reader; field $kids :reader = []; method add($k) { push $kids->@*, $k; return $self } } my $n = Node->new(id => 'r'); $n->add(Node->new(id => 'a'))->add(Node->new(id => 'b')); say $n->id, ":", join(",", map { $_->id } $n->kids->@*);

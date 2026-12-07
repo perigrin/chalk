@@ -1,0 +1,1 @@
+package H { sub new { bless { a => 1, b => 2 }, shift } sub DEL { my ($s, $k) = @_; return delete $s->{$k} } } package main; my $h = H->new; print $h->DEL('a'), "|", $h->DEL('z') // "u", "|", join(",", sort keys %$h), "\n";

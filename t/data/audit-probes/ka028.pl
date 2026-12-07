@@ -1,0 +1,1 @@
+use v5.36; package V { sub new { bless {}, shift } } package main; my $n = { inputs => [V->new, 1, undef, V->new] }; my @vals = grep { defined $_ && ref $_ && $_ isa V } (($n->{inputs} // [])->@*); my @e = grep { defined } (($n->{none} // [])->@*); print scalar(@vals), scalar(@e), "\n";
