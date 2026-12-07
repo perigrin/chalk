@@ -1,0 +1,1 @@
+package N { sub new { my ($c, %a) = @_; bless {%a}, $c } sub key { my $self = shift; my $flavor = $self->{flavor}; return join('|', 'BitAnd', ( $flavor // () ), 'in') } } package main; print N->new->key, " ", N->new(flavor => 'num')->key, "\n";

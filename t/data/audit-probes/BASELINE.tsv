@@ -1571,6 +1571,7 @@ ka045	SAME
 ka046	SAME	
 ka047	REFUSED	GAP: T2: out of its slices (a print to a filehandle other than STDOUT or STDERR)
 ka048	SAME	
+ka049	SAME	
 ka050	SAME	
 ka051	SAME	
 ka052	SAME	
@@ -1644,6 +1645,7 @@ ka119	SAME
 ka120	SAME	
 ka121	SAME	
 ka122	REFUSED	GAP: T2: out of its slices (Call builtin rindex)
+ka123	SAME	
 ka124	SAME	
 ka125	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
 ka126	SAME	
@@ -1670,10 +1672,20 @@ ka147	SAME
 ka148	SAME	
 ka149	SAME	
 ka150	SAME	
+ka151	SAME	
 ka152	REFUSED	B::SoN: GAP: a short-circuit in a loop body whose arm is not a value not yet lowered
+ka153	SAME	
 ka154	REFUSED	B::SoN: GAP: a short-circuit in a loop body whose arm is not a value not yet lowered
+ka155	SAME	
+ka156	SAME	
+ka157	SAME	
+ka158	SAME	
+ka159	SAME	
+ka160	SAME	
+ka161	SAME	
 ka162	SAME	
 ka163	REFUSED	B::SoN: GAP: a short-circuit in a loop body whose arm is not a value not yet lowered
+ka164	SAME	
 ka165	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
 la1	SAME	
 la2	SAME	
@@ -23597,6 +23609,6 @@ zun80	SAME
 # SAME LOST BY NAME against audit 8's run (f8-c, a dereference that may die where it stands): ttri0111 ttri0287
 # ttri0288 ttri0512 ttri0643 ttri0646 ttri0678 ttri0691 ttri0854 ttri0995 ttri1171 ttri1206 ttri1523 ttri1571
 # ttri1683 ttri1693. Lowered since (f8-alias): ttrb804 (substr as a foreach item), ttrt001-ttrt005 (a hash value alias outliving a delete).
-# THE NINTH FINAL AUDIT'S PROBES (aimed at what chalk's lib uses) are rows, as ka<name>, but the 12 WRONG
-# (probes/ka in perl5-son: ka049 ka123 ka151 ka153 ka155 ka156 ka157 ka158 ka159 ka160 ka161 ka164) and ka145,
-# whose wire breaks a verifier rule in List::Util's own subs (probes/ka/unverified; REFUSED, an XS sub).
+# THE NINTH FINAL AUDIT'S PROBES (aimed at what chalk's lib uses) are rows, as ka<name>; the 12 WRONG
+# (S1 ka049 ka151 ka153 ka155 ka161 ka164, S2 ka123 ka156-ka160) since audit9 (SAME), but ka145, whose wire
+# breaks a verifier rule in List::Util's own subs (probes/ka/unverified in perl5-son; REFUSED, an XS sub).
