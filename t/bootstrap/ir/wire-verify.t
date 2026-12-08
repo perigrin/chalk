@@ -109,13 +109,19 @@ sub compile ($file) {
     my $rc = system( "ulimit -v 4000000; PERL_HASH_SEED=0 /usr/bin/timeout $limit $^X -I$SON -Ilib "
             . "-MO=-q,SoN,json,not_package=SoN,partial '$file' > '$base.tmp$$' 2>/dev/null" );
     my $exit = $rc >> 8;
-    my $w = !( $exit == 124 || ( $exit > 128 && $exit < 160 ) || ( $rc & 127 ) ) && -s "$base.tmp$$"
-        ? eval { $json->decode( slurp("$base.tmp$$") ) } : undef;
-    unless ($w) { unlink "$base.tmp$$"; return }
+    keep( "$base.tmp$$", !( $exit == 124 || ( $exit > 128 && $exit < 160 ) || ( $rc & 127 ) ) );
+}
+
+# keep($tmp, $ok): the wire in $tmp into the cache, with the deps it followed,
+# when the compile ended well and wrote JSON; else nothing.
+sub keep ( $tmp, $ok ) {
+    my $w = $ok && -s $tmp ? eval { $json->decode( slurp($tmp) ) } : undef;
+    unless ($w) { unlink $tmp; return }
+    my $base = $tmp =~ s/\.tmp\d*\z//r;
     open my $o, '>', "$base.deps.tmp$$" or die $!;
     print $o $json->encode( { map { ( $_ => sha_of($_) ) } deps_of($w) } );
     close $o;
-    rename "$base.tmp$$", "$base.json";
+    rename $tmp, "$base.json";
     rename "$base.deps.tmp$$", "$base.deps";
 }
 
@@ -123,18 +129,31 @@ my @lib    = do { my @f; my $w; $w = sub ($d) { opendir my $dh, $d or return; fo
 my @probes = sort glob 't/data/audit-probes/*.pl';
 ok( scalar(@lib) > 100 && scalar(@probes) > 100, sprintf( 'the sets: %d lib modules, %d probes', scalar @lib, scalar @probes ) );
 
-# fill the cache, $jobs at a time
+# fill the cache, $jobs at a time: through B::SoN's fork server (B::SoN
+# loaded once, each wire -MO's) where the producer has SoN::WireBatch,
+# else one -MO each
 {
-    my %kids;
-    for my $f ( grep { !cached($_) } @lib, @probes ) {
-        if ( keys %kids >= $jobs ) { delete $kids{ waitpid -1, 0 } }
-        my $pid = fork // die "fork: $!";
-        # _exit, not exec of a program that may not be there (macOS has no
-        # /bin/true): a child that got past this line would run the loop too.
-        if ( !$pid ) { compile($f); POSIX::_exit(0) }
-        $kids{$pid} = 1;
+    my @todo = grep { !cached($_) } @lib, @probes;
+    if ( @todo && eval { local @INC = ( $SON, @INC ); require SoN::WireBatch } ) {
+        local $ENV{PERL_HASH_SEED} = 0;
+        my %seen;    # (one compile per content: two files alike are one cache entry)
+        my %tmp = map { $_ => "$CACHE/" . sha_of($_) . '.tmp' } grep { !$seen{ sha_of($_) }++ } @todo;
+        SoN::WireBatch->new( opts => 'json,not_package=SoN,partial', jobs => $jobs, timeout => $limit,
+            inc => ['lib'], done => sub ( $out, $st ) { keep( $out, !( $st & 127 ) ) } )
+            ->compile( map { [ $_, $tmp{$_} ] } sort keys %tmp );
     }
-    waitpid $_, 0 for keys %kids;
+    else {
+        my %kids;
+        for my $f (@todo) {
+            if ( keys %kids >= $jobs ) { delete $kids{ waitpid -1, 0 } }
+            my $pid = fork // die "fork: $!";
+            # _exit, not exec of a program that may not be there (macOS has no
+            # /bin/true): a child that got past this line would run the loop too.
+            if ( !$pid ) { compile($f); POSIX::_exit(0) }
+            $kids{$pid} = 1;
+        }
+        waitpid $_, 0 for keys %kids;
+    }
 }
 
 # verify each set: every violation is hard, but those %HELD names
