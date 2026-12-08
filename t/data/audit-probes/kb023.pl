@@ -1,0 +1,1 @@
+package A { sub new { bless { l => [] }, shift } sub push_ { my $s = shift; push $s->{l}->@*, @_; $s } sub all { $_[0]{l}->@* } } my $o = A->new; $o->push_(1, 2)->push_(3); print join(',', $o->all), "\n";

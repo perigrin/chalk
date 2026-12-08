@@ -1687,6 +1687,240 @@ ka162	SAME
 ka163	REFUSED	B::SoN: GAP: a short-circuit in a loop body whose arm is not a value not yet lowered
 ka164	SAME	
 ka165	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+kb001	SAME	
+kb002	SAME	
+kb003	SAME	
+kb004	SAME	
+kb005	SAME	
+kb006	SAME	
+kb007	SAME	
+kb008	SAME	
+kb009	SAME	
+kb010	SAME	
+kb011	SAME	
+kb012	SAME	
+kb013	SAME	
+kb014	SAME	
+kb015	SAME	
+kb016	SAME	
+kb017	LOUD	a method named at run time by other than a plain name: stopped (chalk, T2)
+kb018	SAME	
+kb019	LOUD	a method named at run time by other than a plain name: stopped (chalk, T2)
+kb020	SAME	
+kb021	SAME	
+kb022	SAME	
+kb023	REFUSED	GAP: T2: out of its slices (sub A::all returns a list as one value)
+kb024	SAME	
+kb025	SAME	
+kb026	SAME	
+kb027	SAME	
+kb028	SAME	
+kb029	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
+kb030	SAME	
+kb031	SAME	
+kb032	SAME	
+kb033	SAME	
+kb034	SAME	
+kb035	SAME	
+kb036	SAME	
+kb037	SAME	
+kb038	SAME	
+kb039	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kb040	SAME	
+kb041	SAME	
+kb042	SAME	
+kb043	REFUSED	GAP: T2: out of its slices (Call builtin rindex)
+kb044	SAME	
+kb045	SAME	
+kb046	SAME	
+kb047	SAME	
+kb048	SAME	
+kb049	SAME	
+kb050	SAME	
+kb051	SAME	
+kb052	SAME	
+kb053	SAME	
+kb054	SAME	
+kb055	SAME	
+kb056	SAME	
+kb057	SAME	
+kb058	SAME	
+kb059	SAME	
+kb060	SAME	
+kb061	SAME	
+kb062	SAME	
+kb063	SAME	
+kb064	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
+kb065	REFUSED	B::SoN: GAP: local on an array or hash element in an eval or try is not yet lowered -- a die skips the restore
+kb066	SAME	
+kb067	REFUSED	GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (If))
+kb068	SAME	
+kb069	SAME	
+kb070	SAME	
+kb071	SAME	
+kb072	SAME	
+kb073	SAME	
+kb074	SAME	
+kb075	SAME	
+kb076	SAME	
+kb077	SAME	
+kb078	SAME	
+kb079	SAME	
+kb080	SAME	
+kb081	SAME	
+kb082	SAME	
+kb083	SAME	
+kb084	SAME	
+kb085	REFUSED	GAP: T2: out of its slices (a phi stamped HashRef)
+kb086	SAME	
+kb087	SAME	
+kb088	SAME	
+kb089	SAME	
+kb090	SAME	
+kb091	SAME	
+kb092	SAME	
+kb093	SAME	
+kb094	SAME	
+kb095	SAME	
+kb096	SAME	
+kb097	SAME	
+kb098	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kb099	SAME	
+kb100	SAME	
+kb101	REFUSED	GAP: T2: out of its slices (a list assignment to a slice of @_)
+kb102	SAME	
+kb103	SAME	
+kb104	SAME	
+kb105	SAME	
+kb106	REFUSED	GAP: T2: out of its slices (an array through an element read whole)
+kb107	SAME	
+kb108	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kb109	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+kb110	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+kb111	SAME	
+kb112	SAME	
+kb113	SAME	
+kb114	REFUSED	GAP: T2: out of its slices (a list perl may alias (HashLiteral) passed where a sub writes @_)
+kb115	SAME	
+kb116	SAME	
+kb117	SAME	
+kb118	SAME	
+kb119	SAME	
+kb120	SAME	
+kb121	REFUSED	B::SoN: GAP: an anonymous sub closing over $j is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kb122	SAME	
+kb123	SAME	
+kb124	SAME	
+kb125	REFUSED	B::SoN: GAP: a sort comparator chosen at runtime (a subref, not a block or a named sub) is not yet lowered -- no static name addresses it
+kb126	SAME	
+kb127	SAME	
+kb128	REFUSED	B::SoN: GAP: an anonymous sub closing over $k is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kb129	SAME	
+kb130	SAME	
+kb131	SAME	
+kb132	SAME	
+kb133	SAME	
+kb134	SAME	
+kb135	SAME	
+kb136	SAME	
+kb137	SAME	
+kb138	SAME	
+kb139	SAME	
+kb141	SAME	
+kb142	SAME	
+kb143	SAME	
+kb144	SAME	
+kb145	SAME	
+kb146	SAME	
+kb147	SAME	
+kb148	SAME	
+kb149	SAME	
+kb150	SAME	
+kb151	SAME	
+kb152	SAME	
+kb153	SAME	
+kb154	SAME	
+kb155	REFUSED	GAP: T2: out of its slices (a tr: tr///d is not lowered)
+kb157	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kb158	SAME	
+kb159	SAME	
+kb160	SAME	
+kb161	SAME	
+kb162	SAME	
+kb163	SAME	
+kb164	SAME	
+kb165	SAME	
+kb166	REFUSED	B::SoN: GAP: tr/// on a copy into anything but a lexical not yet lowered -- the stack holds only the copied value
+kb167	REFUSED	B::SoN: GAP: tr/// on a copy into anything but a lexical not yet lowered -- the stack holds only the copied value
+kb168	SAME	
+kb169	REFUSED	GAP: T2: out of its slices (an s///g whose replacement is made per match (B::SoN computes it once))
+kb170	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::PostfixDeref` has no slot to store back into
+kb171	SAME	
+kb172	SAME	
+kb174	SAME	
+kb175	SAME	
+kb176	SAME	
+kb177	SAME	
+kb178	SAME	
+kb179	SAME	
+kb180	SAME	
+kb181	SAME	
+kb182	SAME	
+kb183	SAME	
+kb184	SAME	
+kb185	SAME	
+kb186	SAME	
+kb187	SAME	
+kb188	SAME	
+kb189	SAME	
+kb190	REFUSED	B::SoN: GAP: `local` on an array or hash slice is not yet lowered -- its elements would not be put back
+kb191	SAME	
+kb192	SAME	
+kb193	SAME	
+kb194	SAME	
+kb195	SAME	
+kb196	SAME	
+kb197	SAME	
+kb198	SAME	
+kb199	SAME	
+kb200	SAME	
+kb201	SAME	
+kb202	SAME	
+kb203	SAME	
+kb204	SAME	
+kb205	SAME	
+kb206	SAME	
+kb207	SAME	
+kb208	LOUD	chalk: refused at run time: an array element read through no ARRAY reference
+kb209	SAME	
+kb210	SAME	
+kb211	LOUD	unary minus of a "-" string: stopped (chalk, T2)
+kb212	SAME	
+kb213	SAME	
+kb214	SAME	
+kb215	SAME	
+kb216	REFUSED	GAP: T2: out of its slices (a sprintf %b)
+kb217	SAME	
+kb218	SAME	
+kb219	SAME	
+kb220	SAME	
+kb221	SAME	
+kb224	REFUSED	B::SoN: GAP: an x= whose target is a list is not yet lowered -- its store would be lost
+kb227	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kb228	SAME	
+kb230	SAME	
+kb231	REFUSED	B::SoN: GAP: an increment of sassign (a Subscript) is not yet lowered -- its store would be lost
+kb232	SAME	
+kb233	SAME	
+kb236	SAME	
+kb237	SAME	
+kb238	REFUSED	B::SoN: GAP: `||=` into something other than a lexical scalar or an element
+kb239	SAME	
+kb240	SAME	
+kb241	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kb242	REFUSED	B::SoN: GAP: an increment of sassign (a DefinedOr) is not yet lowered -- its store would be lost
+kb243	REFUSED	B::SoN: GAP: an increment of sassign (a DefinedOr) is not yet lowered -- its store would be lost
+kb245	REFUSED	B::SoN: GAP: an increment of sassign (a CellRead) is not yet lowered -- its store would be lost
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -23637,3 +23871,7 @@ zun80	SAME
 # breaks a verifier rule in List::Util's own subs (probes/ka/unverified in perl5-son; REFUSED, an XS sub).
 # THE PRODUCER'S PROBES NOT IN THIS SET BEFORE (probes/w and r/v in perl5-son) are rows, as ww<name>
 # and rev: the gates' ratchet leaves every probe's wire to t/bootstrap/ir/wire-verify.t, which reads this set.
+# THE TENTH FINAL AUDIT'S PROBES (aimed at the memory model and what chalk's lib uses) are rows, as kb<name>; not the 10
+# WRONG (T1: an in-place op on `($x = $y)` / `(my $x = $y)` with $y in memory writes $y: kb156 kb173 kb222 kb223 kb225
+# kb226 kb229 kb234 kb235 kb244, probes/kb in perl5-son) and kb140, whose wire breaks a verifier rule (probes/kb/unverified;
+# REFUSED by the loader, L13).
