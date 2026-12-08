@@ -1841,6 +1841,7 @@ kb152	SAME
 kb153	SAME	
 kb154	SAME	
 kb155	REFUSED	GAP: T2: out of its slices (a tr: tr///d is not lowered)
+kb156	SAME	
 kb157	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
 kb158	SAME	
 kb159	SAME	
@@ -1857,6 +1858,7 @@ kb169	REFUSED	GAP: T2: out of its slices (an s///g whose replacement is made per
 kb170	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::PostfixDeref` has no slot to store back into
 kb171	SAME	
 kb172	SAME	
+kb173	SAME	
 kb174	SAME	
 kb175	SAME	
 kb176	SAME	
@@ -1905,22 +1907,30 @@ kb218	SAME
 kb219	SAME	
 kb220	SAME	
 kb221	SAME	
+kb222	SAME	
+kb223	SAME	
 kb224	REFUSED	B::SoN: GAP: an x= whose target is a list is not yet lowered -- its store would be lost
+kb225	SAME	
+kb226	SAME	
 kb227	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
 kb228	SAME	
+kb229	SAME	
 kb230	SAME	
-kb231	REFUSED	B::SoN: GAP: an increment of sassign (a Subscript) is not yet lowered -- its store would be lost
+kb231	SAME	
 kb232	SAME	
 kb233	SAME	
+kb234	SAME	
+kb235	SAME	
 kb236	SAME	
 kb237	SAME	
 kb238	REFUSED	B::SoN: GAP: `||=` into something other than a lexical scalar or an element
 kb239	SAME	
 kb240	SAME	
-kb241	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
-kb242	REFUSED	B::SoN: GAP: an increment of sassign (a DefinedOr) is not yet lowered -- its store would be lost
-kb243	REFUSED	B::SoN: GAP: an increment of sassign (a DefinedOr) is not yet lowered -- its store would be lost
-kb245	REFUSED	B::SoN: GAP: an increment of sassign (a CellRead) is not yet lowered -- its store would be lost
+kb241	SAME	
+kb242	SAME	
+kb243	SAME	
+kb244	SAME	
+kb245	SAME	
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -16112,7 +16122,7 @@ uub90	SAME
 uub91	SAME	
 uub92	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
 uub93	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
-uub94	REFUSED	B::SoN: GAP: an increment of add (a Add) is not yet lowered -- its store would be lost
+uub94	SAME	
 uub95	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
 uub96	SAME	
 uub97	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Concat` has no slot to store back into
@@ -18656,7 +18666,7 @@ vvd67	SAME
 vvd68	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
 vvd69	SAME	
 vvd70	SAME	
-vvd71	REFUSED	B::SoN: GAP: an increment of sassign (a Constant) is not yet lowered -- its store would be lost
+vvd71	SAME	
 vvd72	SAME	
 vvd73	SAME	
 vvd74	SAME	
@@ -21805,12 +21815,12 @@ yyc01	SAME
 yyc02	REFUSED	B::SoN: GAP: a string op= whose target is multiconcat (a Concat) is not yet lowered -- its store would be lost
 yyc03	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
 yyc04	REFUSED	B::SoN: GAP: `//=` whose result is itself modified
-yyc05	REFUSED	B::SoN: GAP: an increment of sassign (a Constant) is not yet lowered -- its store would be lost
-yyc06	REFUSED	B::SoN: GAP: an increment of sassign (a Constant) is not yet lowered -- its store would be lost
+yyc05	SAME	
+yyc06	SAME	
 yyc07	SAME	
 yyc08	SAME	
 yyc09	SAME	
-yyc10	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+yyc10	SAME	
 yyc100	SAME	
 yyc101	SAME	
 yyc102	SAME	
@@ -21914,7 +21924,7 @@ yyc28	SAME
 yyc29	SAME	
 yyc30	SAME	
 yyc31	SAME	
-yyc32	REFUSED	B::SoN: GAP: an increment of sassign (a Constant) is not yet lowered -- its store would be lost
+yyc32	SAME	
 yyc33	SAME	
 yyc34	SAME	
 yyc35	SAME	
@@ -23019,7 +23029,7 @@ yyq35	SAME
 yyq36	SAME	
 yyq37	SAME	
 yyq38	REFUSED	B::SoN: GAP: a list assignment as the target of a list assignment is not yet lowered -- its value as an lvalue is each of its targets, which the wire does not carry
-yyq39	REFUSED	B::SoN: GAP: an increment of sassign (a Constant) is not yet lowered -- its store would be lost
+yyq39	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
 yyq40	SAME	
 yyq41	REFUSED	B::SoN: GAP: a list assignment as the target of a list assignment is not yet lowered -- its value as an lvalue is each of its targets, which the wire does not carry
 yyq42	REFUSED	B::SoN: GAP: a list assignment as the target of a list assignment is not yet lowered -- its value as an lvalue is each of its targets, which the wire does not carry
@@ -23163,8 +23173,8 @@ zlv17	SAME
 zlv18	SAME	
 zlv19	SAME	
 zlv20	SAME	
-zlv21	REFUSED	B::SoN: GAP: an increment of add (a Add) is not yet lowered -- its store would be lost
-zlv22	REFUSED	B::SoN: GAP: an increment of sassign (a Constant) is not yet lowered -- its store would be lost
+zlv21	SAME	
+zlv22	SAME	
 zlv23	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
 zlv24	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
 zlv25	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
@@ -23199,7 +23209,7 @@ zlv53	SAME
 zlv54	SAME	
 zlv55	SAME	
 zlv56	SAME	
-zlv57	REFUSED	B::SoN: GAP: an increment of sassign (a Constant) is not yet lowered -- its store would be lost
+zlv57	REFUSED	B::SoN: GAP: an increment of an assignment into cond_expr is not yet lowered -- the stack holds the copied value, not the target
 zlv58	REFUSED	B::SoN: GAP: a ?: used as the target of an op= is not yet lowered -- its store would be lost
 zlv59	SAME	
 zlv60	REFUSED	load: from_json failed: GAP: main::t, which the program calls, is refused in its module: GAP: a ?: used as the target of an assignment is not yet lowered -- its store
@@ -23871,7 +23881,7 @@ zun80	SAME
 # breaks a verifier rule in List::Util's own subs (probes/ka/unverified in perl5-son; REFUSED, an XS sub).
 # THE PRODUCER'S PROBES NOT IN THIS SET BEFORE (probes/w and r/v in perl5-son) are rows, as ww<name>
 # and rev: the gates' ratchet leaves every probe's wire to t/bootstrap/ir/wire-verify.t, which reads this set.
-# THE TENTH FINAL AUDIT'S PROBES (aimed at the memory model and what chalk's lib uses) are rows, as kb<name>; not the 10
-# WRONG (T1: an in-place op on `($x = $y)` / `(my $x = $y)` with $y in memory writes $y: kb156 kb173 kb222 kb223 kb225
-# kb226 kb229 kb234 kb235 kb244, probes/kb in perl5-son) and kb140, whose wire breaks a verifier rule (probes/kb/unverified;
-# REFUSED by the loader, L13).
+# THE TENTH FINAL AUDIT'S PROBES (aimed at the memory model and what chalk's lib uses) are rows, as kb<name>; the 10
+# WRONG (T1: an in-place op on `($x = $y)` / `(my $x = $y)` with $y in memory wrote $y: kb156 kb173 kb222 kb223 kb225
+# kb226 kb229 kb234 kb235 kb244) since audit-10 (SAME), but kb140, whose wire breaks a verifier rule (probes/kb/unverified
+# in perl5-son; REFUSED by the loader, L13).
