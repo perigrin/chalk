@@ -24,17 +24,27 @@ sub probes () { return sort glob "$DIR/*.pl" }
 
 sub _one_line ($s) { $s =~ s/\s+at \S+ line \d+\.?\s*\z//; $s =~ s/\s+/ /g; $s =~ s/0x[0-9a-f]+/0x.../g; return substr( $s, 0, 160 ) =~ s/\s+\z//r }
 
-# run_probe($file) -> [verdict, why]. Call it in a child process: it loads chalk.
-sub run_probe ($file) {
+# run_probe($file, $pre) -> [verdict, why]. Call it in a child process: it
+# loads chalk. $pre, when given, is the wire run_all compiled ahead
+# ({out => FILE, status => $?}, its stderr in FILE.err); a compile the fork
+# server killed at its time limit (or none) is compiled here, as without it.
+sub run_probe ( $file, $pre = undef ) {
     my $dir  = tempdir( CLEANUP => 1 );
     my $want = qx($^X $file 2>/dev/null </dev/null);
     my $want_st = $?;
     my $want_ok = $want_st == 0;
     require Chalk::CodeGen::Harness::Producer;
     my $wire = Chalk::CodeGen::Harness::Producer->wire_option;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN$wire $file 2>$dir/son.err);
+    my ( $json, $son_err );
+    if ( $pre && defined $pre->{status} && !( $pre->{status} & 127 ) ) {
+        ( $json, $son_err ) = ( _slurp( $pre->{out} ), "$pre->{out}.err" );
+    }
+    else {
+        $son_err = "$dir/son.err";
+        $json    = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN$wire $file 2>$son_err);
+    }
     unless ( $json =~ /\S/ ) {
-        my $why = do { local ( @ARGV, $/ ) = "$dir/son.err"; <> } // '';
+        my $why = _slurp($son_err);
         # (perl itself did not compile it: st3, `isa` with no feature for it;
         # B::SoN writes no wire for it since tk45 -- perl's first line says why)
         return [ 'REFUSED', 'perl: the program does not compile: ' . _one_line( ( grep { !/had compilation errors/ } split /\n/, $why )[0] // '' ) ]
@@ -52,7 +62,7 @@ sub run_probe ($file) {
     return [ 'REFUSED', 'load: ' . _one_line($err) ] if $err;
     # (B::SoN skipped the program: say why in its words -- re-audit 2026-11-23)
     my $u = ( $units // [] )->[0] or do {
-        my $err = do { local ( @ARGV, $/ ) = "$dir/son.err"; <> } // '';
+        my $err = _slurp($son_err);
         return [ 'REFUSED', 'B::SoN: ' . _one_line($1) ] if $err =~ /skipped main::__PROGRAM__: (.*)/;
         return [ 'REFUSED', 'no program graph' ];
     };
@@ -73,15 +83,32 @@ sub run_probe ($file) {
     return [ 'WRONG', _one_line( "got=[$got] want=[$want]" . ( $got_st == $want_st ? '' : " (exit status $got_st, perl's $want_st)" ) ) ];
 }
 
+sub _slurp ($f) { open my $in, '<', $f or return ''; local $/; return <$in> // '' }
+
+# precompile(\@files, $dir, $jobs, $timeout) -> { file => {out, status} }, or
+# {} when SON_XS names no built XS: every wire through B::SoN's fork server
+# (SoN::WireBatch, B::SoN loaded once), $jobs at a time, each under $timeout.
+sub precompile ( $files, $dir, $jobs, $timeout ) {
+    return {} unless $ENV{SON_XS} && -d $ENV{SON_XS} && eval { local @INC = ( $SON, @INC ); require SoN::WireBatch };
+    require Chalk::CodeGen::Harness::Producer;
+    my %out = map { $_ => "$dir/" . ( s{.*/}{}r ) . '.json' } $files->@*;
+    my $st  = SoN::WireBatch->new( opts => 'json,not_package=SoN' . Chalk::CodeGen::Harness::Producer->wire_option,
+        jobs => $jobs, timeout => $timeout, stderr => 1 )->compile( map { [ $_, $out{$_} ] } $files->@* );
+    return { map { $_ => { out => $out{$_}, status => $st->{ $out{$_} } } } $files->@* };
+}
+
 # run_all(\@files, jobs => 2, timeout => 180) -> { name => [verdict, why] }:
 # one child per probe, so no probe shares chalk state with another and a
-# hung lowering is killed by its own alarm.
+# hung lowering is killed by its own alarm. The wires are compiled first,
+# all of them, through the fork server when there is one (precompile).
 sub run_all ( $files, %opt ) {
     my $jobs    = $opt{jobs}    // $ENV{AUDIT_JOBS} // 2;
     my $timeout = $opt{timeout} // 180;
     require Chalk::CodeGen::Pipeline;    # loaded once, inherited by each child
     my $dir = tempdir( CLEANUP => 1 );
     my ( %pid, %res );
+    mkdir "$dir/wires";
+    my $pre = precompile( $files, "$dir/wires", $jobs, $timeout );
     my $reap = sub {
         my $pid  = wait;
         my $name = delete $pid{$pid} // return;
@@ -99,7 +126,8 @@ sub run_all ( $files, %opt ) {
         my $pid = fork // die "fork: $!";
         if ( !$pid ) {
             alarm $timeout;
-            my $r = eval { run_probe($file) } // [ 'REFUSED', 'harness: ' . _one_line("$@") ];
+            my $r = eval { run_probe( $file, $pre->{$file} ) } // [ 'REFUSED', 'harness: ' . _one_line("$@") ];
+            unlink map { ( $_, "$_.err" ) } $pre->{$file}{out} // ();
             open my $o, '>', "$dir/$name" or exit 1;
             print $o join( "\t", $r->@* ), "\n";
             close $o;
