@@ -7,6 +7,8 @@ use JSON::PP ();
 use Digest::SHA qw(sha256_hex);
 use File::Path qw(make_path);
 use File::Spec;
+use File::Copy ();
+use File::Temp ();
 use POSIX ();
 
 # WHY (wire v2 plan, stage 5; section 8.2). The memory rules the producer is
@@ -135,11 +137,34 @@ ok( scalar(@lib) > 100 && scalar(@probes) > 100, sprintf( 'the sets: %d lib modu
 {
     my @todo = grep { !cached($_) } @lib, @probes;
     if ( @todo && eval { local @INC = ( $SON, @INC ); require SoN::WireBatch } ) {
-        local $ENV{PERL_HASH_SEED} = 0;
         my %seen;    # (one compile per content: two files alike are one cache entry)
-        my %tmp = map { $_ => "$CACHE/" . sha_of($_) . '.tmp' } grep { !$seen{ sha_of($_) }++ } @todo;
+        my @one = grep { !$seen{ sha_of($_) }++ } @todo;
+        # THE PROBES AS THE PROBES GATE COMPILES THEM (AuditProbe::precompile,
+        # through the gates' shared wire cache, SON_WIRE_SHARE: compiled once a
+        # run). A wire that compiled whole (status 0) is the `partial` one, byte
+        # for byte: B::SoN reads `partial` only where perl reported errors; and
+        # -Ilib changes no probe's wire (both measured over all 23594 probes,
+        # 2026-12-08). The others are compiled below, with `partial`.
+        my %probe = map { ( $_ => 1 ) } @probes;
+        my $pre = do {
+            require Chalk::CodeGen::Harness::AuditProbe;
+            my $dir = File::Temp::tempdir( CLEANUP => 1 );
+            Chalk::CodeGen::Harness::AuditProbe::precompile( [ grep { $probe{$_} } @one ], $dir, $jobs, $limit );
+        };
+        for my $f ( sort keys %$pre ) {
+            next unless ( $pre->{$f}{status} // 1 ) == 0;
+            my $tmp = "$CACHE/" . sha_of($f) . ".tmp$$";
+            File::Copy::move( $pre->{$f}{out}, $tmp ) or die "$tmp: $!";
+            keep( $tmp, 1 );
+        }
+        @one = grep { !cached($_) } @one;
+        # (chalk's lib as the producer's ratchet compiles it: the same key)
+        local $ENV{PERL_HASH_SEED}    = 0;
+        local $ENV{PERL_PERTURB_KEYS} = 0;
+        my %tmp   = map { $_ => "$CACHE/" . sha_of($_) . '.tmp' } @one;
+        my $share = $ENV{SON_WIRE_SHARE} && SoN::WireBatch->can('share_key') ? $ENV{SON_WIRE_SHARE} : undef;
         SoN::WireBatch->new( opts => 'json,not_package=SoN,partial', jobs => $jobs, timeout => $limit,
-            inc => ['lib'], done => sub ( $out, $st ) { keep( $out, !( $st & 127 ) ) } )
+            inc => ['lib'], share => $share, done => sub ( $out, $st ) { keep( $out, !( $st & 127 ) ) } )
             ->compile( map { [ $_, $tmp{$_} ] } sort keys %tmp );
     }
     else {
