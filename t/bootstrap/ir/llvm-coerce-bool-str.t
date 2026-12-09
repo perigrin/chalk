@@ -328,7 +328,12 @@ sub run_ll {
     SKIP: {
         skip 'F3A lowering failed', 3 unless defined $ll;
 
-        like($ll, qr/xor i1/, 'F3A: .ll contains xor i1 (Not lowering)');
+        # @main alone: the runtime printed ahead of it has its own i1 logic.
+        # The lowering negates an i1 as `icmp eq i1 %v, false` (no xor i1 is
+        # in @main: the xor this asserted was the runtime's).
+        my ($main) = $ll =~ /^(define i32 \@main\(.*?^\})/ms;
+        like($main // '', qr/= call i1 \@t2_truth_i64\(i64 .*\n.*= add i1 0, 0\n.*= icmp eq i1 %v\d+, %v\d+\n/,
+            'F3A: @main negates the i1 (Not lowering: icmp eq i1 against false)');
 
         my ($exit, $out) = run_ll($ll);
 

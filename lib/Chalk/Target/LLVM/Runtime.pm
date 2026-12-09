@@ -5,7 +5,7 @@ use utf8;
 use experimental 'class';
 no warnings 'experimental::class';
 
-class Chalk::Target::LLVM::Runtime;
+class Chalk::Target::LLVM::Runtime {
 
 # ONLY WHAT THE PROGRAM REACHES (lli compiled ~310 KB of runtime a probe):
 # the runtime's top-level entities -- a define, a declare, a global -- each
@@ -8817,5 +8817,7 @@ next:
   ret %Array* %r
 }
 ' }
+
+}
 
 1;

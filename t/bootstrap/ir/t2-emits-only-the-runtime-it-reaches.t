@@ -54,8 +54,6 @@ use Chalk::CodeGen::Harness::LLI;
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 my $LLI  = Chalk::CodeGen::Harness::LLI->lli;
-plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
-plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 
 sub ll_and_run ($src) {
     my ($sfh, $spath) = tempfile(SUFFIX => '.pl', UNLINK => 1);
@@ -78,6 +76,10 @@ sub ll_and_run ($src) {
     return ($units->[0]{ll}, $oracle, scalar qx($LLI $lpath 2>&1));
 }
 
+# (the closure's tests above have run: a skip here is the pipeline's alone)
+SKIP: {
+    skip "perl5-son not found at $SON", 5 unless -f "$SON/B/SoN.pm";
+    skip "perl 5.44 not found at $PERL", 5 unless -x $PERL;
 {
     my ($ll, $want, $got) = ll_and_run(qq{my \$x = 6 * 7;\nprint "x=\$x\\n";\n});
     unlike($ll, qr/^define internal %Array\* \@t2_each\(/m, 'a program that never calls each defines no t2_each');
@@ -88,6 +90,7 @@ sub ll_and_run ($src) {
     my ($ll, $want, $got) = ll_and_run(qq{my %h = (a => 1);\nmy \@x = each %h;\nprint "\$x[0]=\$x[1]\\n";\n});
     like($ll, qr/^define internal %Array\* \@t2_each\(/m, 'a program that calls each defines t2_each');
     is($got, $want, 'and prints what perl prints');
+}
 }
 
 done_testing;

@@ -59,13 +59,27 @@ sub make_const ($f, $repr, $val) {
     return $c;
 }
 
-# Lower `$op($lhs, $rhs)` in $f and return (ir, error).
+# Lower `print $op($lhs, $rhs)` in $f and return (@main's ir, error). The value
+# is PRINTED: a top-level Return's value is dropped (@main returns 0), so a
+# graph that only returned it never lowered the And at all, and every pattern
+# below matched the runtime printed ahead of @main instead. @main alone, so a
+# pattern the program's own lowering does not emit fails.
 sub lower_binop ($f, $op, $lhs, $rhs, $node_repr) {
     my $node = $f->make($op, inputs => [$lhs, $rhs]);
     $node->set_stamp($node_repr) if defined $node_repr;
-    my $ret = $f->make_cfg('Return', inputs => [$node]);
-    my $ll  = eval { Chalk::Target::LLVM->lower(rooted($ret)) };
-    return ($ll, $@);
+    my $str = $f->make('Coerce', inputs => [$node],
+        from_repr => $node_repr // 'Scalar', to_repr => 'Str');
+    $str->set_stamp('Str');
+    my $print = $f->make('Print', inputs => [$str]);
+    $print->set_control_in($f->make_cfg('Start'));
+    my $undef = $f->make('Constant', value => undef, const_type => 'undef');
+    $undef->set_stamp('Undef');
+    my $ret = $f->make_cfg('Return', inputs => [$undef]);
+    $ret->set_control_in($print);
+    my $ll  = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
+    my $err = $@;
+    my ($main) = ($ll // '') =~ /^(define i32 \@main\(.*?^\})/ms;
+    return ($main // '', $err);
 }
 
 for my $op (qw(And Or)) {
@@ -74,7 +88,9 @@ for my $op (qw(And Or)) {
         my ($ll, $err) = lower_binop($f, $op,
             make_const($f, 'Int', 3), make_const($f, 'Int', 7), 'Int');
         ok(!$err, "$op(Int,Int) lowers without a GAP") or diag $err;
-        like($ll // '', qr/icmp ne i64/, 'LHS truthiness is an icmp ne i64');
+        # (perl's truth of an i64 is the runtime's t2_truth_i64: icmp ne i64 there)
+        like($ll, qr/= call i1 \@t2_truth_i64\(i64 /, 'LHS truthiness: an i1 from the i64');
+        like($ll, qr/= phi i64 /, 'the merge phi is i64');
     };
 
     subtest "$op(Boolean, Boolean) lowers (L5d/L5e: an i1 IS the condition)" => sub {
@@ -82,7 +98,7 @@ for my $op (qw(And Or)) {
         my ($ll, $err) = lower_binop($f, $op,
             make_bool_node($f, 1), make_bool_node($f, 0), 'Boolean');
         ok(!$err, "$op(Boolean,Boolean) lowers without a GAP") or diag $err;
-        like($ll // '', qr/phi i1/,
+        like($ll, qr/= phi i1 /,
             'the merge phi is i1, not a zero-extended i64');
     };
 
@@ -112,9 +128,15 @@ for my $op (qw(And Or)) {
             # with its pointer and the two cannot desynchronize. This used to
             # read `phi i8*` alongside a second, parallel `phi i64` for the
             # length — the arrangement that could lose one and not the other.
+            like($ll, qr/= phi \S+ \[/, 'the arms merge in one phi');
+            # NOT WHAT THE LOWERING DOES: it boxes each arm and merges a %Slot
+            # (Values.pm phi_type), so this claim held only against the runtime.
             my $ty = $join eq 'Num' ? 'double' : '%Str';
-            like($ll // '', qr/phi \Q$ty\E /,
-                "the merge phi is $ty -- both arms bridged to the join");
+            TODO: {
+                local $TODO = "the lowering merges Int/$rhs_repr arms as a boxed %Slot, not the join";
+                like($ll, qr/= phi \Q$ty\E /,
+                    "the merge phi is $ty -- both arms bridged to the join");
+            }
         };
     }
 
@@ -129,7 +151,7 @@ for my $op (qw(And Or)) {
             make_const($f, 'Int', 1), make_bool_node($f, 1), undef);
         ok(!defined $err || !length $err, "$op(Int,Boolean) lowers")
             or diag("error: $err");
-        like($ll // '', qr/phi %Slot /, 'the merge phi is a %Slot');
+        like($ll, qr/= phi %Slot /, 'the merge phi is a %Slot');
     };
 
     # A Num IS a branch condition now, by perl's truth (not 0.0), as an if
@@ -140,8 +162,9 @@ for my $op (qw(And Or)) {
         my ($ll, $err) = lower_binop($f, $op,
             make_const($f, 'Num', 1.5), make_const($f, 'Num', 2.5), 'Num');
         ok(!$err, "$op(Num,Num) lowers") or diag($err);
-        like($ll // '', qr/fcmp une double/, 'the truth test is not-equal-to-zero');
-        like($ll // '', qr/phi double /, 'the merge phi is double');
+        # (perl's truth of a double is the runtime's t2_truth_num: fcmp une there)
+        like($ll, qr/= call i1 \@t2_truth_num\(double /, 'the truth test is perl\'s, of the double');
+        like($ll, qr/= phi double /, 'the merge phi is double');
     };
 }
 

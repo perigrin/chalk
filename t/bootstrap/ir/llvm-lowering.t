@@ -73,13 +73,15 @@ ok(Chalk::Target::LLVM->can('lower'),
     my $add = $f->make('Add', inputs => [$c1, $c2]);
     $add->set_stamp('Int');
 
-    my $ret = $f->make_cfg('Return', inputs => [$add]);
+    # printed: @main drops a top-level Return's value, so `return 1 + 2`
+    # lowered no add at all -- the add i64 this found was the runtime's.
+    my $ret = print_and_return($f, $add);
 
-    my $ll = Chalk::Target::LLVM->lower(rooted($ret));
+    my $ll = Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1);
 
     ok(defined $ll, 'lower() returns defined text');
     like($ll, qr/define.*\@main/, 'generated .ll contains a main function');
-    like($ll, qr/add i64/, 'generated .ll contains i64 add instruction');
+    like(main_body($ll), qr/= add i64 %v\d+, %v\d+/, '@main adds the two i64s');
 }
 
 # L3: the generated .ll contains NO perl C-API calls.
