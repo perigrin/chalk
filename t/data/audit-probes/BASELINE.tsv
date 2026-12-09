@@ -2458,6 +2458,7 @@ rer03	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is 
 rer04	SAME	
 rer05	SAME	
 rer06	SAME	
+rev	REFUSED	load: from_json failed: GAP: class 'JSON::PP' declares sub 'core_bools' with graph key 'JSON::PP::core_bools', which is not in the loaded graph set.
 rn1	REFUSED	GAP: T2: out of its slices (a statement Call builtin srand)
 rn10	SAME	
 rn2	REFUSED	GAP: T2: out of its slices (a statement Call builtin srand)
@@ -20573,6 +20574,28 @@ wa6	SAME
 wa7	SAME	
 wa8	SAME	
 wa9	SAME	
+wwa1	SAME	
+wwa2	SAME	
+wwa3	SAME	
+wwc1	SAME	
+wwc2	SAME	
+wwl1	SAME	
+wwm2	SAME	
+wwm3	SAME	
+wwnest1	SAME	
+wwnest10	SAME	
+wwnest12	SAME	
+wwnest14	SAME	
+wwnest2	SAME	
+wwnest3	SAME	
+wwnest4	SAME	
+wwnest5	SAME	
+wwnest6	SAME	
+wwnest7	SAME	
+wwnest8	SAME	
+wws0	SAME	
+wwwnest4	SAME	
+wwwnest8	SAME	
 xxa01	SAME	
 xxa02	REFUSED	GAP: T2: out of its slices (a list assignment to a slice of @_)
 xxa03	SAME	
@@ -23612,3 +23635,5 @@ zun80	SAME
 # THE NINTH FINAL AUDIT'S PROBES (aimed at what chalk's lib uses) are rows, as ka<name>; the 12 WRONG
 # (S1 ka049 ka151 ka153 ka155 ka161 ka164, S2 ka123 ka156-ka160) since audit9 (SAME), but ka145, whose wire
 # breaks a verifier rule in List::Util's own subs (probes/ka/unverified in perl5-son; REFUSED, an XS sub).
+# THE PRODUCER'S PROBES NOT IN THIS SET BEFORE (probes/w and r/v in perl5-son) are rows, as ww<name>
+# and rev: the gates' ratchet leaves every probe's wire to t/bootstrap/ir/wire-verify.t, which reads this set.
