@@ -1,9 +1,56 @@
-# ABOUTME: The LLVM runtime every T2 module links: its types, declarations, constants and
-# ABOUTME: the t2_* functions, as .ll text (prelude) the printer puts at the module's head.
+# ABOUTME: The LLVM runtime T2 modules link: its types, declarations, constants and the t2_*
+# ABOUTME: functions, as .ll text (prelude); reached() is the part a program's own text reaches.
 use 5.42.0;
 use utf8;
+use experimental 'class';
+no warnings 'experimental::class';
 
-package Chalk::Target::LLVM::Runtime;
+class Chalk::Target::LLVM::Runtime;
+
+# ONLY WHAT THE PROGRAM REACHES (lli compiled ~310 KB of runtime a probe):
+# the runtime's top-level entities -- a define, a declare, a global -- each
+# named, with the @names its text holds (calls, initializers, vtables). Kept:
+# the closure over those names from the program's own text; types, attribute
+# groups and anything unnamed always. Every runtime definition is internal
+# (but t2_msort and t2_sort_cmp_ab, which nothing outside the module calls
+# either), so no name is looked up at run time but through this text: a
+# dropped one the program still names is lli's "use of undefined value",
+# loud, never a wrong answer.
+field $text :param = prelude();
+field @entities;   # [ name or undef, text, { name => 1 } it names ]
+
+ADJUST {
+    my ( @pending, $head, $close );
+    for my $line ( split /\n/, $text, -1 ) {
+        push @pending, $line;
+        if ($close) { next unless $line =~ $close; undef $close }
+        elsif ( $line eq '' || $line =~ /\A;/ ) { next }    # goes with the entity after it
+        else {
+            $head = $line;
+            # its body, up to the `}` or `]` at column 0 (labels are at column 0 too)
+            if ( $line =~ /([\[{])\s*\z/ && $line !~ /\Aattributes / ) { $close = $1 eq '[' ? qr/\A\]/ : qr/\A\}/; next }
+        }
+        my ($name) = $head =~ /\A(?:define|declare)\b[^\@]*\@([-\w.\$]+)/;
+        ($name) = $head =~ /\A\@([-\w.\$]+)\s*=/ unless defined $name;
+        my $body = join "\n", @pending;
+        push @entities, [ $name, $body, { map { $_ => 1 } $body =~ /\@([-\w.\$]+)/g } ];
+        @pending = ();
+    }
+    push @entities, [ undef, join( "\n", @pending ), {} ] if @pending;
+}
+
+# reached($program) -> the runtime's text but the entities $program's text
+# does not reach, transitively; in their order.
+method reached($program) {
+    my %by = map { defined $_->[0] ? ( $_->[0] => $_ ) : () } @entities;
+    my %keep;
+    my @todo = keys { map { $_ => 1 } $program =~ /\@([-\w.\$]+)/g }->%*;
+    while ( defined( my $n = shift @todo ) ) {
+        next if $keep{$n}++ || !$by{$n};
+        push @todo, keys $by{$n}[2]->%*;
+    }
+    return join "\n", map { $_->[1] } grep { !defined $_->[0] || $keep{ $_->[0] } } @entities;
+}
 
 # The runtime a slice-1 module calls: %Str is { i8*, i64 }; %Slot is a tag
 # (0 undef, 1 Int -- an IV, 2 Num -- an NV, 3 Str, 4 a UV past IV_MAX; 5 and

@@ -25,7 +25,7 @@ sub print_module {
     my ($bld) = @_;   # not $b: sort below uses $a and $b
     my $i = 0;
     $_->set_name('%v' . $i++) for map { $_->{nodes}->@* } $bld->{blocks}->@*;
-    my @L = ('; chalk T2: a graph typed in LLVM types, printed', Chalk::Target::LLVM::Runtime::prelude());
+    my @L;   # the runtime goes at its head once the rest names what it reaches
     my $strs = $bld->{strs};
     for my $s (sort { $strs->{$a} <=> $strs->{$b} } keys %$strs) {
         my $len = byte_length($s);
@@ -102,7 +102,9 @@ sub print_module {
         push @L, "  %r = call %Slot $fn->{name}(" . join(', ', map { "%Slot %a$_" } 0 .. $fn->{nargs} - 1) . ')',
             @norm, '}', '';
     }
-    return join("\n", @L);
+    state $runtime = Chalk::Target::LLVM::Runtime->new;
+    my $program = join("\n", @L);
+    return join("\n", '; chalk T2: a graph typed in LLVM types, printed', $runtime->reached($program), $program);
 }
 
 sub _blocks {
