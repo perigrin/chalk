@@ -89,9 +89,9 @@ alc13	SAME
 alc14	SAME	
 alc15	SAME	
 alc16	SAME	
-ald01	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+ald01	SAME	
 ald02	SAME	
-ald03	REFUSED	B::SoN: GAP: a string op= whose target is multiconcat (a Concat) is not yet lowered -- its store would be lost
+ald03	SAME	
 ald04	SAME	
 ald05	SAME	
 ald06	SAME	
@@ -100,7 +100,7 @@ ald08	REFUSED	B::SoN: GAP: a ?: used as the target of an assignment is not yet l
 ald09	SAME	
 ald10	REFUSED	B::SoN: GAP: an assignment used as the target of a sub's write through $_[N] is not yet lowered -- the store would be lost
 ald11	SAME	
-ald12	REFUSED	B::SoN: GAP: a string op= whose target is multiconcat (a Concat) is not yet lowered -- its store would be lost
+ald12	SAME	
 ale01	SAME	
 ale02	SAME	
 ale03	SAME	
@@ -1066,7 +1066,7 @@ fai02	REFUSED	B::SoN: GAP: a ?: used as the target of an op= is not yet lowered 
 fai03	REFUSED	B::SoN: GAP: a ?: used as the target of an assignment is not yet lowered -- its store would be lost (one of two `my` scalars is: an arm that is a package scalar, an ele
 fai04	REFUSED	B::SoN: GAP: a ternary whose arm stores an element is an lvalue (a call argument, a reference or a foreach list); the alias is not yet lowered
 fai05	SAME	
-fai06	REFUSED	B::SoN: GAP: a string op= whose target is multiconcat (a Concat) is not yet lowered -- its store would be lost
+fai06	SAME	
 fai07	SAME	
 fai08	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
 fai09	SAME	
@@ -1086,7 +1086,7 @@ fai22	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
 fai23	REFUSED	B::SoN: GAP: `//=` whose result is itself modified
 fai24	SAME	
 fai25	REFUSED	B::SoN: GAP: a ternary whose arm stores an element is an lvalue (a call argument, a reference or a foreach list); the alias is not yet lowered
-fai26	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+fai26	SAME	
 fai27	SAME	
 fai28	SAME	
 faj01	SAME	
@@ -1842,7 +1842,7 @@ kb153	SAME
 kb154	SAME	
 kb155	REFUSED	GAP: T2: out of its slices (a tr: tr///d is not lowered)
 kb156	SAME	
-kb157	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kb157	SAME	
 kb158	SAME	
 kb159	SAME	
 kb160	SAME	
@@ -1912,7 +1912,7 @@ kb223	SAME
 kb224	REFUSED	B::SoN: GAP: an x= whose target is a list is not yet lowered -- its store would be lost
 kb225	SAME	
 kb226	SAME	
-kb227	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kb227	SAME	
 kb228	SAME	
 kb229	SAME	
 kb230	SAME	
@@ -1933,8 +1933,8 @@ kb244	SAME
 kb245	SAME	
 kc001	SAME	
 kc002	SAME	
-kc003	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
-kc004	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kc003	SAME	
+kc004	SAME	
 kc005	REFUSED	B::SoN: GAP: `||=` into something other than a lexical scalar or an element
 kc006	SAME	
 kc007	SAME	
@@ -1944,6 +1944,7 @@ kc010	SAME
 kc011	SAME	
 kc012	SAME	
 kc013	SAME	
+kc014	SAME	
 kc015	REFUSED	B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
 kc016	SAME	
 kc017	SAME	
@@ -1953,6 +1954,7 @@ kc020	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet
 kc021	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
 kc022	SAME	
 kc023	SAME	
+kc024	SAME	
 kc025	SAME	
 kc026	SAME	
 kc027	SAME	
@@ -2082,27 +2084,54 @@ kc150	SAME
 kc151	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a hash store)
 kc152	SAME	
 kc153	SAME	
+kc154	SAME	
+kc155	SAME	
+kc156	SAME	
+kc157	SAME	
 kc158	REFUSED	B::SoN: GAP: an x= whose target is a list is not yet lowered -- its store would be lost
-kc159	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
-kc162	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kc159	SAME	
+kc160	SAME	
+kc161	SAME	
+kc162	SAME	
 kc163	REFUSED	B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
-kc164	REFUSED	GAP: T2: out of its slices (a reference to a hash element B::SoN gives no place (perl takes it where its statement runs))
+kc164	SAME	
+kc165	SAME	
+kc166	SAME	
+kc167	SAME	
+kc168	SAME	
+kc169	SAME	
+kc170	SAME	
 kc171	SAME	
 kc172	SAME	
 kc173	SAME	
 kc174	SAME	
+kc175	REFUSED	B::SoN: GAP: an append of an assignment into rv2sv is not yet lowered -- the stack holds the copied value, not the target
+kc176	SAME	
+kc177	SAME	
 kc178	SAME	
 kc179	SAME	
+kc180	SAME	
+kc181	SAME	
 kc182	REFUSED	B::SoN: GAP: `||=` into something other than a lexical scalar or an element
-kc184	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: an assignment used as the target of an op= is not yet lowered -- its sto
-kc186	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
-kc188	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kc184	SAME	
+kc185	SAME	
+kc186	SAME	
+kc187	SAME	
+kc188	SAME	
 kc189	REFUSED	B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
 kc190	SAME	
-kc197	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kc191	SAME	
+kc192	SAME	
+kc193	SAME	
+kc194	REFUSED	B::SoN: GAP: an append of an assignment into helem is not yet lowered -- the stack holds the copied value, not the target
+kc195	SAME	
+kc196	SAME	
+kc197	SAME	
+kc198	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kc199	SAME	
 kc200	SAME	
 kc201	REFUSED	GAP: T2: out of its slices (a capture read where its match may have failed (perl reads the last match that succeeded))
-kc202	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kc202	SAME	
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -5107,7 +5136,7 @@ ttn79	SAME
 ttn80	SAME	
 ttn82	SAME	
 ttn83	REFUSED	B::SoN: GAP: an assignment used as the target of a sub's write through $_[N] is not yet lowered -- the store would be lost
-ttn84	REFUSED	B::SoN: GAP: a string op= whose target is multiconcat (a Concat) is not yet lowered -- its store would be lost
+ttn84	SAME	
 ttn85	SAME	
 ttn86	SAME	
 ttn87	SAME	
@@ -6097,7 +6126,7 @@ ttrb055	SAME
 ttrb056	SAME	
 ttrb057	SAME	
 ttrb058	SAME	
-ttrb059	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+ttrb059	SAME	
 ttrb060	SAME	
 ttrb061	SAME	
 ttrb062	SAME	
@@ -6117,7 +6146,7 @@ ttrb075	SAME
 ttrb076	SAME	
 ttrb077	SAME	
 ttrb078	SAME	
-ttrb079	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+ttrb079	SAME	
 ttrb080	SAME	
 ttrb081	SAME	
 ttrb082	SAME	
@@ -6137,7 +6166,7 @@ ttrb095	SAME
 ttrb096	SAME	
 ttrb097	SAME	
 ttrb098	SAME	
-ttrb099	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+ttrb099	SAME	
 ttrb100	SAME	
 ttrb101	SAME	
 ttrb102	SAME	
@@ -6177,7 +6206,7 @@ ttrb135	SAME
 ttrb136	SAME	
 ttrb137	SAME	
 ttrb138	SAME	
-ttrb139	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+ttrb139	SAME	
 ttrb140	SAME	
 ttrb141	SAME	
 ttrb142	SAME	
@@ -6197,7 +6226,7 @@ ttrb155	SAME
 ttrb156	SAME	
 ttrb157	SAME	
 ttrb158	SAME	
-ttrb159	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+ttrb159	SAME	
 ttrb160	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
 ttrb161	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
 ttrb162	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
@@ -6534,7 +6563,7 @@ ttrb492	SAME
 ttrb493	SAME	
 ttrb494	SAME	
 ttrb495	REFUSED	B::SoN: GAP: a `local` under a condition (`local ... if`, `and local`, `?:`) is not yet lowered -- its restore would be made on every path or none
-ttrb496	SAME	
+ttrb496	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
 ttrb497	SAME	
 ttrb498	SAME	
 ttrb499	SAME	
@@ -6811,7 +6840,7 @@ ttrb769	SAME
 ttrb770	SAME	
 ttrb771	SAME	
 ttrb772	SAME	
-ttrb773	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+ttrb773	SAME	
 ttrb774	SAME	
 ttrb775	SAME	
 ttrb776	SAME	
@@ -16292,7 +16321,7 @@ uub88	SAME
 uub89	SAME	
 uub90	SAME	
 uub91	SAME	
-uub92	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+uub92	SAME	
 uub93	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
 uub94	SAME	
 uub95	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
@@ -17261,7 +17290,7 @@ uug18	REFUSED	no program graph
 uug22	SAME	
 uug23	SAME	
 uug24	REFUSED	B::SoN: GAP: a ternary whose arm stores an element is an lvalue (a call argument, a reference or a foreach list); the alias is not yet lowered
-uug25	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+uug25	SAME	
 uug26	SAME	
 uug27	SAME	
 uug28	SAME	
@@ -21984,7 +22013,7 @@ yyb54	SAME
 yyb55	SAME	
 yyb56	SAME	
 yyc01	SAME	
-yyc02	REFUSED	B::SoN: GAP: a string op= whose target is multiconcat (a Concat) is not yet lowered -- its store would be lost
+yyc02	SAME	
 yyc03	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
 yyc04	REFUSED	B::SoN: GAP: `//=` whose result is itself modified
 yyc05	SAME	
@@ -23006,7 +23035,7 @@ yyp128	SAME
 yyp129	SAME	
 yyp130	SAME	
 yyp131	SAME	
-yyp132	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+yyp132	SAME	
 yyp133	SAME	
 yyp134	SAME	
 yyp135	SAME	
@@ -23019,7 +23048,7 @@ yyp141	REFUSED	B::SoN: GAP: an x= whose target is a list is not yet lowered -- i
 yyp142	REFUSED	B::SoN: GAP: `||=` into something other than a lexical scalar or an element
 yyp143	SAME	
 yyp144	SAME	
-yyp145	LOUD	Modification of a read-only value attempted
+yyp145	SAME	
 yyp146	SAME	
 yyp147	SAME	
 yyp148	SAME	
@@ -23201,7 +23230,7 @@ yyq35	SAME
 yyq36	SAME	
 yyq37	SAME	
 yyq38	REFUSED	B::SoN: GAP: a list assignment as the target of a list assignment is not yet lowered -- its value as an lvalue is each of its targets, which the wire does not carry
-yyq39	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+yyq39	SAME	
 yyq40	SAME	
 yyq41	REFUSED	B::SoN: GAP: a list assignment as the target of a list assignment is not yet lowered -- its value as an lvalue is each of its targets, which the wire does not carry
 yyq42	REFUSED	B::SoN: GAP: a list assignment as the target of a list assignment is not yet lowered -- its value as an lvalue is each of its targets, which the wire does not carry
@@ -23340,7 +23369,7 @@ zlv12	REFUSED	B::SoN: GAP: a ?: used as the target of an assignment is not yet l
 zlv13	SAME	
 zlv14	REFUSED	B::SoN: GAP: `//=` whose result is itself modified
 zlv15	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
-zlv16	REFUSED	B::SoN: GAP: a string op= whose target is multiconcat (a Concat) is not yet lowered -- its store would be lost
+zlv16	SAME	
 zlv17	SAME	
 zlv18	SAME	
 zlv19	SAME	
@@ -23402,7 +23431,7 @@ zlv74	SAME
 zlv75	SAME	
 zlv76	SAME	
 zlv77	SAME	
-zlv78	LOUD	Modification of a read-only value attempted
+zlv78	SAME	
 zlv79	SAME	
 zlv80	SAME	
 zmi01	SAME	
@@ -23870,7 +23899,7 @@ zqd43	SAME
 zqd44	SAME	
 zqd45	SAME	
 zqd46	SAME	
-zqd47	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+zqd47	SAME	
 zqd48	SAME	
 zqd49	SAME	
 zqd50	SAME	
@@ -24057,9 +24086,12 @@ zun80	SAME
 # WRONG (T1: an in-place op on `($x = $y)` / `(my $x = $y)` with $y in memory wrote $y: kb156 kb173 kb222 kb223 kb225
 # kb226 kb229 kb234 kb235 kb244) since audit-10 (SAME), but kb140, whose wire breaks a verifier rule (probes/kb/unverified
 # in perl5-son; REFUSED by the loader, L13).
-# THE ELEVENTH FINAL AUDIT'S PROBES (T1's neighbours and memory-model shapes no audit covered) are rows, as kc<name>,
-# but 29 WRONG at producer audit-11 5e26ee08 (probes/kc in perl5-son): U1, a `.=` (multiconcat APPEND) on an assignment
-# whose source is not a `my` scalar (`(my $x = $h{k}) .= 'z'`) writes the source: kc024 kc154 kc155 kc156 kc157 kc160
-# kc161 kc167 kc168 kc169 kc170 kc175 kc176 kc177 kc180 kc181 kc185 kc191 kc192 kc193 kc194 kc196 kc199; U2, a reference
-# to an assignment into a declared `my` (`\($t = $s)`) is to the source: kc014 kc165 kc166 kc187 kc195 kc198. And kc183,
-# whose wire breaks a verifier rule (probes/kc/unverified in perl5-son; REFUSED by the loader, L11).
+# THE ELEVENTH FINAL AUDIT'S PROBES (T1's neighbours and memory-model shapes no audit covered) are rows, as kc<name>;
+# the 29 WRONG at producer audit-11 5e26ee08 (probes/kc in perl5-son) since the audit-11 fix (26 SAME, 3 REFUSED):
+# U1, a `.=` (multiconcat APPEND) on an assignment whose source is not a `my` scalar (`(my $x = $h{k}) .= 'z'`) wrote the
+# source: kc024 kc154 kc155 kc156 kc157 kc160 kc161 kc167 kc168 kc169 kc170 kc175 kc176 kc177 kc180 kc181 kc185 kc191
+# kc192 kc193 kc194 kc196 kc199 (kc175 kc194, into `our $X` / `$o{x}`, refused); U2, a reference to an assignment into a
+# declared scalar (`\($t = $s)`) was to the source: kc014 kc165 kc166 kc187 kc195 kc198 (kc198, into `our $X`, refused by T2:
+# a deref of a package scalar's reference). SAME LOST BY NAME with that fix: ttrb496, `ref(\(local $_ = $x))`, SAME only
+# because B::SoN referred to a copy (a store through it was lost); now to the localized $_, which T2 refuses.
+# And kc183, whose wire breaks a verifier rule (probes/kc/unverified in perl5-son; REFUSED by the loader, L11).
