@@ -1,0 +1,1 @@
+my %h = (a => 1); for my $k (keys %h) { $k =~ s/a/A/; print "$k\n" }

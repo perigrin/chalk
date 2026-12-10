@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { field @a; method add ($x) { push @a, $x; scalar @a } method all { "@a" } } my $o = P->new; for my $x ('a', 'b') { print $o->add($x), $o->all, ' ' } print "\n";
