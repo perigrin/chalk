@@ -178,7 +178,7 @@ SKIP: {
         'Phase 5: accepts old-style scalar dereference $$ref');
 
     # Full file recognition ("every .pm file under lib/Chalk/") is
-    # t/grammar-conformance.t's PARSE_OK over all of lib/: the same grammar,
+    # t/grammar-conformance/part-N.t's PARSE_OK over all of lib/: the same grammar,
     # reordered and desugared the same way (TestPipeline), parsed with
     # FilterComposite, whose first layer is this Boolean recognizer and whose
     # other layers can only reject. A file it parses, this recognizer accepts.

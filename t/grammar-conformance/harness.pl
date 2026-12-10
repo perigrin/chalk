@@ -1,10 +1,10 @@
-# ABOUTME: Grammar conformance harness: every lib/ .pm file must parse and produce zero unresolved ties.
-# ABOUTME: Excluded files are listed explicitly with a comment explaining why each skip exists.
+# ABOUTME: Grammar conformance harness, run by t/grammar-conformance/part-N.t on one part of lib/:
+# ABOUTME: each .pm file must parse with zero unresolved ties; skips are listed with their reasons.
 use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Find ();
+use Chalk::Test::ConformanceParts qw(part_files);
 
 use lib 't/bootstrap/lib';
 use TestPipeline qw(perl_pipeline build_perl_recognizer build_perl_ir_parser);
@@ -13,7 +13,7 @@ use Chalk::Bootstrap::Semiring::FilterComposite;
 
 # ============================================================================
 # Skip list: files excluded from the conformance corpus.
-# Each entry is an absolute path suffix to match against File::Find results.
+# Each entry is a path under lib/, as part_files returns it.
 # The comment after each entry is the required explanation.
 # (A skipped file is also not recognized anywhere: t/bootstrap/chalk-recognizes-
 # its-own-source.t leaves lib/'s files to this test.)
@@ -54,18 +54,10 @@ unless (defined $parser) {
 }
 
 # ============================================================================
-# Collect .pm files under lib/, sorted for deterministic ordering.
+# This part's .pm files under lib/ ($main::PART of $main::PARTS, set by the
+# part-N.t that runs this harness; parts-cover-lib.t holds them a partition).
 # ============================================================================
-my @pm_files;
-File::Find::find(
-    sub {
-        return unless /\.pm$/;
-        return if $File::Find::name =~ m{/\..};   # skip hidden paths
-        push @pm_files, $File::Find::name;
-    },
-    'lib',
-);
-@pm_files = sort @pm_files;
+my @pm_files = part_files($main::PART, $main::PARTS);
 
 # ============================================================================
 # Per-file test loop.
