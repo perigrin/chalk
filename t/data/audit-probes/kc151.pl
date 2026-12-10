@@ -1,0 +1,1 @@
+sub cst { my ($g, $v) = @_; return $g->{const}{"i$v"} //= { v => $v, id => scalar keys %{ $g->{const} } } } my $g = {}; my $x = cst($g, 3); my $y = cst($g, 3); my $z = cst($g, 4); print "$x->{id} $y->{id} $z->{id}\n";

@@ -1931,6 +1931,178 @@ kb242	SAME
 kb243	SAME	
 kb244	SAME	
 kb245	SAME	
+kc001	SAME	
+kc002	SAME	
+kc003	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kc004	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kc005	REFUSED	B::SoN: GAP: `||=` into something other than a lexical scalar or an element
+kc006	SAME	
+kc007	SAME	
+kc008	SAME	
+kc009	SAME	
+kc010	SAME	
+kc011	SAME	
+kc012	SAME	
+kc013	SAME	
+kc015	REFUSED	B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
+kc016	SAME	
+kc017	SAME	
+kc018	REFUSED	B::SoN: GAP: a string op= whose target is substr (a Call) is not yet lowered -- its store would be lost
+kc019	REFUSED	B::SoN: GAP: s/// into a substr of other than a `my` scalar, or without a length, is not yet lowered
+kc020	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kc021	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kc022	SAME	
+kc023	SAME	
+kc025	SAME	
+kc026	SAME	
+kc027	SAME	
+kc028	SAME	
+kc029	REFUSED	B::SoN: GAP: an x= whose target is a list is not yet lowered -- its store would be lost
+kc030	SAME	
+kc031	SAME	
+kc032	SAME	
+kc033	SAME	
+kc034	SAME	
+kc035	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kc036	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::PostfixDeref` has no slot to store back into
+kc037	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::HashLiteral` has no slot to store back into
+kc038	REFUSED	B::SoN: GAP: `||=` into something other than a lexical scalar or an element
+kc039	SAME	
+kc040	SAME	
+kc041	SAME	
+kc042	SAME	
+kc043	REFUSED	GAP: T2: out of its slices (a local of an element restored other than once)
+kc044	REFUSED	GAP: T2: out of its slices (a local)
+kc045	SAME	
+kc046	REFUSED	B::SoN: GAP: local on an array or hash element (restored at scope exit) not yet lowered
+kc047	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kc048	REFUSED	B::SoN: GAP: s/// into a substr of other than a `my` scalar, or without a length, is not yet lowered
+kc049	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kc050	SAME	
+kc051	REFUSED	B::SoN: GAP: untranslatable op inside a guarded arm (arm stopped at `iter`, not the join) not yet lowered
+kc052	SAME	
+kc053	SAME	
+kc054	SAME	
+kc055	REFUSED	GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
+kc056	SAME	
+kc057	SAME	
+kc058	SAME	
+kc059	SAME	
+kc060	REFUSED	load: from_json failed: GAP: main::bump, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliase
+kc061	SAME	
+kc062	SAME	
+kc063	SAME	
+kc064	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc065	SAME	
+kc066	SAME	
+kc067	SAME	
+kc068	SAME	
+kc069	SAME	
+kc070	SAME	
+kc071	REFUSED	B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
+kc072	SAME	
+kc073	SAME	
+kc074	SAME	
+kc075	SAME	
+kc076	SAME	
+kc077	SAME	
+kc078	SAME	
+kc079	REFUSED	GAP: T2: out of its slices (a store through an element not made a hash or array first)
+kc080	SAME	
+kc081	SAME	
+kc082	SAME	
+kc083	SAME	
+kc084	SAME	
+kc085	SAME	
+kc086	SAME	
+kc087	REFUSED	B::SoN: GAP: `//=` into an element whose value is read across another write
+kc088	SAME	
+kc089	SAME	
+kc090	SAME	
+kc091	SAME	
+kc092	SAME	
+kc093	SAME	
+kc094	SAME	
+kc095	SAME	
+kc096	SAME	
+kc097	SAME	
+kc098	SAME	
+kc099	SAME	
+kc100	SAME	
+kc101	SAME	
+kc102	SAME	
+kc103	SAME	
+kc104	SAME	
+kc105	REFUSED	GAP: T2: out of its slices (a call of a sub returning a list, in a context its uses do not agree with)
+kc106	SAME	
+kc107	SAME	
+kc108	SAME	
+kc109	SAME	
+kc110	REFUSED	GAP: T2: out of its slices (sub main::one returns a list as one value)
+kc111	SAME	
+kc112	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+kc113	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kc114	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kc115	SAME	
+kc116	SAME	
+kc117	SAME	
+kc118	SAME	
+kc119	SAME	
+kc120	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+kc121	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc122	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc123	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc124	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc125	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc126	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc127	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc128	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc129	REFUSED	B::SoN: GAP: nested and/or inside a loop body not yet lowered
+kc130	SAME	
+kc131	REFUSED	GAP: T2: out of its slices (Call builtin aeach)
+kc132	REFUSED	GAP: T2: out of its slices (a statement Delete)
+kc133	REFUSED	B::SoN: GAP: `delete local` is not yet lowered -- the element would not be put back
+kc134	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+kc135	SAME	
+kc136	SAME	
+kc137	SAME	
+kc138	SAME	
+kc139	SAME	
+kc140	SAME	
+kc141	SAME	
+kc142	SAME	
+kc143	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+kc144	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+kc145	SAME	
+kc146	SAME	
+kc147	SAME	
+kc148	SAME	
+kc149	REFUSED	B::SoN: GAP: `//=` into an element whose value is read across another write
+kc150	SAME	
+kc151	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+kc152	SAME	
+kc153	SAME	
+kc158	REFUSED	B::SoN: GAP: an x= whose target is a list is not yet lowered -- its store would be lost
+kc159	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kc162	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kc163	REFUSED	B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
+kc164	REFUSED	GAP: T2: out of its slices (a reference to a hash element B::SoN gives no place (perl takes it where its statement runs))
+kc171	SAME	
+kc172	SAME	
+kc173	SAME	
+kc174	SAME	
+kc178	SAME	
+kc179	SAME	
+kc182	REFUSED	B::SoN: GAP: `||=` into something other than a lexical scalar or an element
+kc184	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: an assignment used as the target of an op= is not yet lowered -- its sto
+kc186	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kc188	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kc189	REFUSED	B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
+kc190	SAME	
+kc197	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
+kc200	SAME	
+kc201	REFUSED	GAP: T2: out of its slices (a capture read where its match may have failed (perl reads the last match that succeeded))
+kc202	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -23885,3 +24057,9 @@ zun80	SAME
 # WRONG (T1: an in-place op on `($x = $y)` / `(my $x = $y)` with $y in memory wrote $y: kb156 kb173 kb222 kb223 kb225
 # kb226 kb229 kb234 kb235 kb244) since audit-10 (SAME), but kb140, whose wire breaks a verifier rule (probes/kb/unverified
 # in perl5-son; REFUSED by the loader, L13).
+# THE ELEVENTH FINAL AUDIT'S PROBES (T1's neighbours and memory-model shapes no audit covered) are rows, as kc<name>,
+# but 29 WRONG at producer audit-11 5e26ee08 (probes/kc in perl5-son): U1, a `.=` (multiconcat APPEND) on an assignment
+# whose source is not a `my` scalar (`(my $x = $h{k}) .= 'z'`) writes the source: kc024 kc154 kc155 kc156 kc157 kc160
+# kc161 kc167 kc168 kc169 kc170 kc175 kc176 kc177 kc180 kc181 kc185 kc191 kc192 kc193 kc194 kc196 kc199; U2, a reference
+# to an assignment into a declared `my` (`\($t = $s)`) is to the source: kc014 kc165 kc166 kc187 kc195 kc198. And kc183,
+# whose wire breaks a verifier rule (probes/kc/unverified in perl5-son; REFUSED by the loader, L11).
