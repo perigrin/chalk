@@ -2636,6 +2636,7 @@ ke025	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is 
 ke026	SAME	
 ke027	SAME	
 ke028	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a foreach, map or grep over a variable, a hash element or an array beside o
+ke029	SAME	
 ke030	SAME	
 ke031	SAME	
 ke032	SAME	
@@ -2659,6 +2660,7 @@ ke049	SAME
 ke050	SAME	
 ke051	SAME	
 ke052	REFUSED	GAP: T2: out of its slices (PadAccess)
+ke053	SAME	
 ke054	SAME	
 ke055	REFUSED	GAP: T2: out of its slices (PadAccess)
 ke056	SAME	
@@ -2698,12 +2700,15 @@ ke089	REFUSED	GAP: T2: out of its slices (a slice of an array B::SoN reads at no
 ke090	SAME	
 ke091	SAME	
 ke092	SAME	
+ke093	SAME	
 ke094	SAME	
 ke095	SAME	
 ke096	REFUSED	GAP: T2: out of its slices (PadAccess)
 ke097	SAME	
 ke098	SAME	
 ke099	SAME	
+ke100	SAME	
+ke101	SAME	
 ke102	SAME	
 ke103	SAME	
 ke104	SAME	
@@ -2742,10 +2747,13 @@ ke136	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed wh
 ke137	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 ke138	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
 ke139	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+ke140	SAME	
+ke141	SAME	
 ke142	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 ke143	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 ke144	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 ke145	SAME	
+ke146	SAME	
 ke147	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 ke148	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 ke149	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
@@ -2775,18 +2783,41 @@ ke172	SAME
 ke173	SAME	
 ke174	SAME	
 ke175	SAME	
+ke176	SAME	
+ke177	SAME	
+ke178	SAME	
+ke179	SAME	
+ke180	SAME	
+ke181	SAME	
 ke182	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+ke183	SAME	
 ke184	SAME	
 ke185	SAME	
 ke186	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
 ke187	SAME	
 ke188	SAME	
+ke189	SAME	
 ke190	SAME	
+ke191	SAME	
+ke192	SAME	
 ke193	REFUSED	B::SoN: GAP: a demoted foreach iterator (1) its ops show rebound, and the walk did not, not yet lowered -- its write-back is the pass's end, made only for one they do n
 ke194	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+ke195	SAME	
 ke196	REFUSED	GAP: T2: out of its slices (a loop body that ends neither going round nor leaving)
 ke197	SAME	
+ke198	SAME	
+ke199	SAME	
+ke200	SAME	
+ke201	SAME	
+ke202	SAME	
 ke203	SAME	
+ke204	SAME	
+ke205	SAME	
+ke206	SAME	
+ke207	SAME	
+ke208	SAME	
+ke209	SAME	
+ke210	SAME	
 ke211	SAME	
 ke212	SAME	
 ke213	SAME	
@@ -2831,9 +2862,12 @@ ke251	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed wh
 ke252	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
 ke253	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
 ke254	SAME	
+ke255	SAME	
 ke256	REFUSED	GAP: T2: out of its slices (an s/// with an empty pattern (the last pattern that matched))
+ke257	SAME	
 ke258	SAME	
 ke259	SAME	
+ke260	SAME	
 ke261	SAME	
 ke262	SAME	
 ke263	SAME	
@@ -2890,13 +2924,68 @@ ke313	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet low
 ke314	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
 ke315	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
 ke316	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+ke317	SAME	
+ke318	SAME	
+ke319	SAME	
 ke320	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
 ke321	SAME	
-ke325	LOUD	Modification of a read-only value attempted.
+ke322	SAME	
+ke323	SAME	
+ke324	SAME	
+ke325	SAME	
 ke326	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
 ke327	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 ke328	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a foreach whose body writes its alias and may reshape the array (a shift
 ke329	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a foreach whose body writes its alias and may reshape the array (a shift, p
+ke330	SAME	
+kew01	SAME	
+kew02	SAME	
+kew03	SAME	
+kew04	SAME	
+kew05	SAME	
+kew06	SAME	
+kew07	SAME	
+kew08	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew09	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew10	SAME	
+kew11	REFUSED	B::SoN: GAP: a demoted foreach iterator (1) its ops show rebound, and the walk did not, not yet lowered -- its write-back is the pass's end, made only for one they do n
+kew12	SAME	
+kew13	SAME	
+kew14	SAME	
+kew15	SAME	
+kew16	REFUSED	GAP: T2: out of its slices (an s///g whose replacement is made per match (B::SoN computes it once))
+kew17	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kew18	SAME	
+kew19	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+kew20	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+kew21	SAME	
+kew22	SAME	
+kew23	SAME	
+kew24	SAME	
+kew25	SAME	
+kew26	SAME	
+kew27	SAME	
+kew28	SAME	
+kew29	SAME	
+kew30	SAME	
+kew31	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew32	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew33	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew34	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew35	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew36	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew37	SAME	
+kew38	SAME	
+kew39	SAME	
+kew40	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kew41	SAME	
+kew42	REFUSED	B::SoN: GAP: a foreach over an outer `my` whose body writes it, hands it to a call, refers to it or closes over it is not yet lowered -- perl's loop scalar is not the o
+kew43	SAME	
+kew44	SAME	
+kew45	SAME	
+kew46	SAME	
+kew47	SAME	
+kew48	SAME	
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -22269,7 +22358,7 @@ xxk20	SAME
 xxk21	SAME	
 xxk22	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
 xxk23	REFUSED	B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
-xxk24	REFUSED	GAP: T2: out of its slices (PadAccess)
+xxk24	REFUSED	B::SoN: GAP: loop-carried value loses its stamp (unstamped back-edge); fixpoint restamping not yet lowered
 xxk25	SAME	
 xxk26	REFUSED	load: from_json failed: GAP: main::su, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference
 xxk27	SAME	
@@ -24877,9 +24966,15 @@ zun80	SAME
 # THE THIRTEENTH FINAL AUDIT'S PROBES (storage kinds x aliasing constructs, lists that are not places, fields in methods,
 # closures, :reader, :param, ADJUST, then string ++, wantarray, each/delete, element references, local on elements, nested
 # stores, sprintf/join over aliased lists) are rows, as ke<name>; the 41 WRONG at producer audit-13 32a3c632 (probes/ke in
-# perl5-son) are not:
+# perl5-son) since the audit-13 fix (all SAME):
 # W1, an s/// or tr/// through a `my` foreach iterator over a list that is not a place (a call's list, values, a hash
-# slice, a class field, `$x . ''`, `lc $x`) stores the op's count, not the new string, into the iterator and its item:
+# slice, a class field, `$x . ''`, `lc $x`) stored the op's count, not the new string, into the iterator and its item:
 # ke029 ke053 ke093 ke100 ke101 ke140 ke141 ke146 ke176 ke177 ke178 ke179 ke180 ke181 ke183 ke189 ke191 ke192 ke195
 # ke198 ke199 ke200 ke201 ke202 ke204 ke205 ke206 ke207 ke208 ke209 ke210 ke255 ke257 ke260 ke317 ke318 ke319 ke322
 # ke323 ke324 ke330
+# With that fix ke325 (LOUD: `for my $e ("$x")` died on a read-only value) is SAME. And W1's neighbours, probed with
+# the fix, are rows as kew<name> (chop/chomp, s///r, tr///r, ++, substr, x=, a count, several ops, a write after the
+# s///-tr, through a call's list, values, a field, a slice, lc, map/grep lists, "$x"); at 32a3c632 these were WRONG:
+# kew12 kew13 kew14 kew18 kew21 kew22 kew23 kew24 (W1) kew25 kew26 kew27 kew28 kew30 kew37 kew38 kew39 kew41 kew43 kew44
+# kew45 (W1, and a write after the s///-tr reached the iterator's slot but not its item: the fix stores the item too),
+# and LOUD as ke325: kew46 kew47 kew48 ("$x" as a foreach, map or call list item).
