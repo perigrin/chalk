@@ -2141,7 +2141,9 @@ kd006	SAME
 kd007	SAME	
 kd008	SAME	
 kd009	SAME	
+kd010	REFUSED	GAP: T2: out of its slices (a loop body that ends neither going round nor leaving)
 kd011	SAME	
+kd012	REFUSED	GAP: T2: out of its slices (a loop body that ends neither going round nor leaving)
 kd013	SAME	
 kd014	SAME	
 kd015	SAME	
@@ -2368,8 +2370,10 @@ kd235	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not 
 kd236	SAME	
 kd237	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `state` variable with no initialiser, where it can be reached more tha
 kd238	SAME	
+kd239	SAME	
 kd240	SAME	
 kd241	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kd242	SAME	
 kd243	SAME	
 kd244	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
 kd245	SAME	
@@ -2382,6 +2386,7 @@ kd251	SAME
 kd252	SAME	
 kd253	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
 kd254	REFUSED	B::SoN: GAP: grep block did not produce a single predicate value
+kd255	SAME	
 kd256	SAME	
 kd257	SAME	
 kd258	SAME	
@@ -2419,7 +2424,12 @@ kd289	SAME
 kd290	REFUSED	B::SoN: GAP: an assignment used as the target of a sub's write through $_[N] is not yet lowered -- the store would be lost
 kd291	REFUSED	GAP: T2: out of its slices (a list perl may alias (HashLiteral) passed where a sub writes @_)
 kd292	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kd293	SAME	
 kd294	SAME	
+kd295	SAME	
+kd296	SAME	
+kd297	SAME	
+kd298	SAME	
 kd299	SAME	
 kd300	SAME	
 kd301	SAME	
@@ -2434,20 +2444,31 @@ kd309	SAME
 kd310	SAME	
 kd311	SAME	
 kd312	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd313	SAME	
 kd314	SAME	
 kd315	SAME	
 kd316	REFUSED	B::SoN: GAP: `||=` whose result is itself modified
 kd317	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
 kd318	SAME	
 kd319	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kd320	REFUSED	GAP: T2: out of its slices (a loop body that ends neither going round nor leaving)
+kd321	SAME	
 kd322	SAME	
 kd323	REFUSED	GAP: T2: out of its slices (PadAccess)
-kd329	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a chomp/chop whose subject is a `SoN::IR::Node::FieldAccess` has no slot to
+kd324	SAME	
+kd325	SAME	
+kd326	SAME	
+kd327	SAME	
+kd328	SAME	
+kd329	SAME	
 kd330	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
-kd331	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an assignment to a `my` scalar kept in no memory, as a foreach, map or grep
+kd331	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an assignment to a class field, as a foreach, map or grep item, is not yet
+kd332	SAME	
+kd333	SAME	
 kd334	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an x= whose target is a list is not yet lowered -- its store would be lost
 kd335	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
-kd336	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an assignment to a `my` scalar kept in no memory, as a foreach, map or grep
+kd336	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an assignment to a class field, as a foreach, map or grep item, is not yet
+kd337	SAME	
 kd338	REFUSED	GAP: T2: out of its slices (the value of a list assignment to an array or hash)
 kd339	SAME	
 kd340	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
@@ -2456,16 +2477,42 @@ kd342	REFUSED	B::SoN: GAP: a chomp/chop of an assignment whose target (padsv) is
 kd343	SAME	
 kd344	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
 kd345	SAME	
+kd346	SAME	
+kd347	SAME	
+kd348	SAME	
+kd349	SAME	
+kd350	SAME	
+kd351	SAME	
 kd352	SAME	
 kd353	REFUSED	GAP: T2: out of its slices (a reference to an element at an index not a constant (perl takes it where its statement runs; B::SoN gives it no place))
 kd354	SAME	
+kd355	SAME	
+kd356	SAME	
+kd357	SAME	
+kd358	SAME	
 kd359	REFUSED	GAP: T2: out of its slices (an array B::SoN reads at no version, aliased where it may be written)
 kd360	SAME	
+kd361	SAME	
 kd362	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
 kd363	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kd364	SAME	
 kd365	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kd366	SAME	
+kd367	SAME	
+kd368	SAME	
+kd369	SAME	
+kd370	SAME	
 kd371	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kd372	SAME	
 kd373	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd374	SAME	
+kd375	SAME	
+kd376	SAME	
+kd377	SAME	
+kd378	SAME	
+kd379	SAME	
+kd380	SAME	
+kd381	SAME	
 kd382	SAME	
 kd383	SAME	
 kd384	SAME	
@@ -2478,32 +2525,62 @@ kd390	SAME
 kd391	SAME	
 kd392	SAME	
 kd393	SAME	
+kd394	SAME	
+kd395	SAME	
+kd396	SAME	
 kd397	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference or a
 kd398	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an append of an assignment into aelem is not yet lowered -- the stack holds
 kd399	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kd400	SAME	
+kd401	SAME	
 kd402	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
 kd403	SAME	
+kd404	SAME	
+kd405	SAME	
 kd406	SAME	
 kd407	SAME	
+kd408	SAME	
 kd409	SAME	
 kd410	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd411	SAME	
+kd412	SAME	
 kd413	SAME	
 kd414	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+kd415	SAME	
 kd416	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
 kd417	SAME	
+kd418	SAME	
+kd419	SAME	
+kd420	SAME	
+kd421	SAME	
 kd422	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kd423	SAME	
+kd424	SAME	
 kd425	SAME	
 kd426	SAME	
 kd427	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kd428	SAME	
+kd429	SAME	
+kd430	SAME	
 kd431	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: `||=` into something other than a lexical scalar or an element
+kd432	SAME	
+kd433	SAME	
 kd434	SAME	
 kd435	SAME	
 kd436	SAME	
 kd437	SAME	
 kd438	SAME	
 kd439	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an x= whose target is a list is not yet lowered -- its store would be lost
+kd440	SAME	
+kd441	SAME	
+kd442	SAME	
 kd443	SAME	
 kd444	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not
+kd445	SAME	
+kd446	SAME	
+kd447	SAME	
+kd448	SAME	
+kd449	SAME	
 kd450	SAME	
 kd451	SAME	
 kd452	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
@@ -2521,10 +2598,16 @@ kd463	SAME
 kd464	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference or a
 kd465	SAME	
 kd466	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
-kd467	REFUSED	GAP: T2: out of its slices (an s///g whose replacement is made per match (B::SoN computes it once))
-kd469	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli --jit
+kd467	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kd468	SAME	
+kd469	SAME	
 kd470	REFUSED	GAP: T2: out of its slices (a tr: tr///d is not lowered)
-kd476	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a chomp/chop whose subject is a `SoN::IR::Node::FieldAccess` has no slot to
+kd471	SAME	
+kd472	SAME	
+kd473	SAME	
+kd474	SAME	
+kd475	SAME	
+kd476	SAME	
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -4284,7 +4367,7 @@ tte0605	SAME
 tte0606	SAME	
 tte0607	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (preinc) is read when the list is used, after a later item may store it -- not yet lowered
 tte0608	SAME	
-tte0609	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+tte0609	REFUSED	B::SoN: GAP: a reference to an assignment among other items is not yet lowered -- each is to its target
 tte0610	SAME	
 tte0611	SAME	
 tte0612	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (preinc) is read when the list is used, after a later item may store it -- not yet lowered
@@ -4301,7 +4384,7 @@ tte0622	SAME
 tte0623	SAME	
 tte0624	SAME	
 tte0625	SAME	
-tte0626	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+tte0626	REFUSED	B::SoN: GAP: a reference to an assignment among other items is not yet lowered -- each is to its target
 tte0627	SAME	
 tte0628	SAME	
 tte0629	SAME	
@@ -4317,7 +4400,7 @@ tte0638	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
 tte0639	SAME	
 tte0640	SAME	
 tte0641	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (multiconcat) is read when the list is used, after a later item may store it -- not yet lowered
-tte0643	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+tte0643	REFUSED	B::SoN: GAP: a reference to an assignment among other items is not yet lowered -- each is to its target
 tte0644	SAME	
 tte0645	SAME	
 tte0646	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (multiconcat) is read when the list is used, after a later item may store it -- not yet lowered
@@ -4334,7 +4417,7 @@ tte0656	SAME
 tte0657	SAME	
 tte0658	SAME	
 tte0659	SAME	
-tte0660	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+tte0660	REFUSED	B::SoN: GAP: a reference to an assignment among other items is not yet lowered -- each is to its target
 tte0661	SAME	
 tte0662	SAME	
 tte0663	SAME	
@@ -17755,7 +17838,7 @@ uuh12	REFUSED	GAP: T2: out of its slices (sub main::f has an optional parameter 
 uuh13	SAME	
 uuh14	SAME	
 uuh15	SAME	
-uuh16	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli /tmp/
+uuh16	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli --jit
 uuh17	SAME	
 uuh18	SAME	
 uuh19	REFUSED	GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
@@ -18905,7 +18988,7 @@ vva69	SAME
 vva70	REFUSED	GAP: T2: out of its slices (a local)
 vva71	SAME	
 vva72	SAME	
-vva73	LOUD	Instruction does not dominate all uses! %v16 = call %Slot @t2_sref(ptr %v15) store %Slot %v16, ptr @g_bind_main_x, align 4 Bad module: 0x...
+vva73	LOUD	Instruction does not dominate all uses! %v16 = call %Slot @__orc_lcl.t2_sref.31(ptr %v15) store %Slot %v16, ptr @__orc_lcl.g_bind_main_x.147, align 4 Bad module
 vva74	REFUSED	B::SoN: GAP: void-context 'and' arm did not converge (statement-modifier loop or unhandled arm op)
 vva75	SAME	
 vva76	SAME	
@@ -23486,7 +23569,7 @@ yyp184	SAME
 yyp185	SAME	
 yyp186	SAME	
 yyp187	SAME	
-yyp188	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli /tmp/
+yyp188	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli --jit
 yyp189	SAME	
 yyp19	SAME	
 yyp190	SAME	
@@ -24489,14 +24572,16 @@ zun80	SAME
 # because B::SoN referred to a copy (a store through it was lost); now to the localized $_, which T2 refuses.
 # And kc183, whose wire breaks a verifier rule (probes/kc/unverified in perl5-son; REFUSED by the loader, L11).
 # THE TWELFTH FINAL AUDIT'S PROBES (every consumer of an assignment operand, then foreach aliases and class fields) are rows,
-# as kd<name>, but 77 WRONG at producer audit-12 a24f2724 (probes/kd in perl5-son): V1, a foreach over an assignment into
-# a `my` (`for my $e (my $x = $h{k}) { $e .= 'z'; print $x }`) is a copy written back at the pass's end, read stale:
+# as kd<name>; the 77 WRONG at producer audit-12 a24f2724 (probes/kd in perl5-son) since the audit-12 fix (all SAME):
+# V1, a foreach over an assignment into a `my` (`for my $e (my $x = $h{k}) { $e .= 'z'; print $x }`) was a copy written
+# back at the pass's end, read stale:
 # kd255 kd293 kd295 kd296 kd297 kd298 kd313 kd321 kd346 kd347 kd348 kd349 kd350 kd351 kd355 kd356 kd357 kd358 kd361
 # kd364 kd366 kd367 kd368 kd369 kd370 kd372 kd401 kd404 kd405 kd408 kd411 kd412 kd415 kd418 kd419 kd420 kd421 kd423
 # kd424
 # V2, `s///`/`tr///` on a class field, and chop/chomp/op=/a list match/a $_[0] write on `($field = SRC)`, never
-# store into the field:
+# stored into the field:
 # kd239 kd242 kd324 kd325 kd326 kd327 kd328 kd332 kd333 kd337 kd374 kd375 kd376 kd377 kd378 kd379 kd381 kd394 kd395
 # kd400 kd428 kd429 kd430 kd432 kd433 kd440 kd441 kd445 kd446 kd447 kd448 kd449 kd468 kd471 kd472 kd473 kd474 kd475
-# And kd010 kd012 kd320 kd380 kd396 kd442, whose wires break a verifier rule (probes/kd/unverified in perl5-son;
-# REFUSED by the loader, L4 and L13).
+# With that fix kd469 (LOUD, V2's endless loop) and kd329 kd476 (`chop`/`chomp` of a field, REFUSED) are SAME; and
+# kd010 kd012 kd320 kd380 kd396 kd442, whose wires broke a verifier rule (probes/kd/unverified in perl5-son), verify and
+# are rows: kd380 kd396 kd442 SAME, kd010 kd012 kd320 (a `return` in a foreach over a `my` copy) REFUSED by T2 by name.
