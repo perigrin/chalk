@@ -177,36 +177,12 @@ SKIP: {
     ok($recognizer->parse('my $x = $$scalarref;'),
         'Phase 5: accepts old-style scalar dereference $$ref');
 
-    # Full file recognition — test against real .pm files under lib/Chalk/
-    # (Plan requirement: "test against every .pm file under lib/Chalk/")
-    use File::Find;
-    my @pm_files;
-    File::Find::find(
-        sub { push @pm_files, $File::Find::name if /\.pm$/ },
-        'lib/Chalk'
-    );
-
-    my %todo_files;
-
-    for my $file (sort @pm_files) {
-        open my $fh, '<:utf8', $file or do {
-            fail("Phase 5: cannot read $file: $!");
-            next;
-        };
-        local $/;
-        my $source = <$fh>;
-        close $fh;
-        if (my $reason = $todo_files{$file}) {
-            TODO: {
-                local $TODO = $reason;
-                ok($recognizer->parse($source),
-                    "Phase 5: recognizes $file");
-            }
-        } else {
-            ok($recognizer->parse($source),
-                "Phase 5: recognizes $file");
-        }
-    }
+    # Full file recognition ("every .pm file under lib/Chalk/") is
+    # t/grammar-conformance.t's PARSE_OK over all of lib/: the same grammar,
+    # reordered and desugared the same way (TestPipeline), parsed with
+    # FilterComposite, whose first layer is this Boolean recognizer and whose
+    # other layers can only reject. A file it parses, this recognizer accepts.
+    # Parsing lib/ twice cost about 17 minutes of a core per suite run.
 
     # Negative cases
     # Note: 'if $x { }' and 'while { }' are accepted because keywords are not

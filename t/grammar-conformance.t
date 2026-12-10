@@ -15,6 +15,8 @@ use Chalk::Bootstrap::Semiring::FilterComposite;
 # Skip list: files excluded from the conformance corpus.
 # Each entry is an absolute path suffix to match against File::Find results.
 # The comment after each entry is the required explanation.
+# (A skipped file is also not recognized anywhere: t/bootstrap/chalk-recognizes-
+# its-own-source.t leaves lib/'s files to this test.)
 # ============================================================================
 my %SKIP = (
 );
