@@ -3296,6 +3296,317 @@ kf316	SAME
 kf317	SAME	
 kf318	SAME	
 kf319	SAME	
+kg001	SAME	
+kg002	SAME	
+kg003	SAME	
+kg004	SAME	
+kg005	SAME	
+kg006	SAME	
+kg007	SAME	
+kg008	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg011	REFUSED	GAP: T2: out of its slices (a store into @_ of no site, in a program with an eval)
+kg012	REFUSED	GAP: T2: out of its slices (a store into @_ of no site, in a program with an eval)
+kg013	REFUSED	GAP: T2: out of its slices (a store into @_ of no site, in a program with an eval)
+kg014	REFUSED	GAP: T2: out of its slices (a store into @_ of no site, in a program with an eval)
+kg016	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg017	SAME	
+kg018	SAME	
+kg019	REFUSED	GAP: T2: out of its slices (a store into @_ of no site, in a program with an eval)
+kg020	REFUSED	GAP: T2: out of its slices (a store into @_ of no site, in a program with an eval)
+kg021	REFUSED	GAP: T2: out of its slices (a store into @_ of no site, in a program with an eval)
+kg022	REFUSED	GAP: T2: out of its slices (a store into @_ of no site, in a program with an eval)
+kg023	SAME	
+kg024	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg025	SAME	
+kg026	SAME	
+kg027	SAME	
+kg028	SAME	
+kg029	SAME	
+kg030	SAME	
+kg031	SAME	
+kg032	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg033	SAME	
+kg034	SAME	
+kg035	SAME	
+kg036	SAME	
+kg037	SAME	
+kg038	SAME	
+kg039	SAME	
+kg040	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg041	SAME	
+kg042	SAME	
+kg043	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg044	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg045	SAME	
+kg046	SAME	
+kg047	SAME	
+kg048	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg049	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kg050	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kg051	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kg052	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kg053	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kg054	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kg055	REFUSED	GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kg056	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg057	SAME	
+kg058	SAME	
+kg059	SAME	
+kg060	SAME	
+kg061	SAME	
+kg062	SAME	
+kg063	SAME	
+kg064	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg065	SAME	
+kg066	SAME	
+kg067	SAME	
+kg068	SAME	
+kg069	SAME	
+kg070	SAME	
+kg071	SAME	
+kg072	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg073	SAME	
+kg074	SAME	
+kg075	SAME	
+kg076	SAME	
+kg077	SAME	
+kg078	SAME	
+kg079	SAME	
+kg080	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg081	SAME	
+kg082	SAME	
+kg083	SAME	
+kg084	SAME	
+kg085	SAME	
+kg086	SAME	
+kg087	SAME	
+kg088	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg089	SAME	
+kg090	SAME	
+kg091	SAME	
+kg092	SAME	
+kg093	SAME	
+kg094	SAME	
+kg095	SAME	
+kg096	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg097	SAME	
+kg098	SAME	
+kg099	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg100	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg101	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg102	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg103	SAME	
+kg104	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg105	SAME	
+kg106	SAME	
+kg107	SAME	
+kg108	SAME	
+kg109	SAME	
+kg110	SAME	
+kg111	SAME	
+kg112	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg113	SAME	
+kg114	SAME	
+kg115	SAME	
+kg116	SAME	
+kg117	SAME	
+kg118	SAME	
+kg120	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg121	REFUSED	GAP: T2: out of its slices (a sprintf %v)
+kg122	REFUSED	GAP: T2: out of its slices (a sprintf %v)
+kg123	REFUSED	GAP: T2: out of its slices (a sprintf %v)
+kg124	REFUSED	GAP: T2: out of its slices (a sprintf %v)
+kg125	REFUSED	GAP: T2: out of its slices (a sprintf %v)
+kg126	REFUSED	GAP: T2: out of its slices (a sprintf %v)
+kg127	REFUSED	GAP: T2: out of its slices (a sprintf %v)
+kg128	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kg144	SAME	
+kg145	REFUSED	GAP: T2: out of its slices (a sprintf %n)
+kg149	SAME	
+kg150	SAME	
+kg151	SAME	
+kg152	SAME	
+kg153	SAME	
+kg154	SAME	
+kg155	SAME	
+kg156	SAME	
+kg157	SAME	
+kg158	SAME	
+kg159	SAME	
+kg160	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+kg161	REFUSED	GAP: T2: out of its slices (a slice of kind )
+kg162	SAME	
+kg163	SAME	
+kg164	SAME	
+kg165	SAME	
+kg166	SAME	
+kg167	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+kg168	SAME	
+kg169	SAME	
+kg170	SAME	
+kg171	SAME	
+kg172	SAME	
+kg173	SAME	
+kg174	SAME	
+kg175	SAME	
+kg176	SAME	
+kg177	SAME	
+kg178	SAME	
+kg179	SAME	
+kg180	SAME	
+kg181	SAME	
+kg182	SAME	
+kg183	SAME	
+kg184	SAME	
+kg185	SAME	
+kg186	SAME	
+kg187	SAME	
+kg188	SAME	
+kg189	SAME	
+kg190	SAME	
+kg191	REFUSED	GAP: T2: out of its slices (an argument perl aliases (DefinedOr) passed where a sub writes @_)
+kg192	REFUSED	GAP: T2: out of its slices (an argument perl aliases (Phi) passed where a sub writes @_)
+kg193	REFUSED	GAP: T2: out of its slices (an argument perl aliases (Phi) passed where a sub writes @_)
+kg194	REFUSED	GAP: T2: out of its slices (an argument perl aliases (DefinedOr) passed where a sub writes @_)
+kg195	REFUSED	GAP: T2: out of its slices (a slice of kind )
+kg196	SAME	
+kg197	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+kg198	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+kg199	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+kg200	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+kg201	SAME	
+kg202	SAME	
+kg203	SAME	
+kg215	SAME	
+kg216	SAME	
+kg219	REFUSED	B::SoN: GAP: grep block did not produce a single predicate value
+kg220	REFUSED	GAP: T2: out of its slices (a {...} of an odd list)
+kg221	REFUSED	GAP: T2: out of its slices (a loop body that ends neither going round nor leaving)
+kg222	REFUSED	B::SoN: GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's alias keeps the deleted value, the wire's is the en
+kg223	REFUSED	B::SoN: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kg224	REFUSED	B::SoN: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kg225	REFUSED	B::SoN: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kg226	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+kg227	REFUSED	B::SoN: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kg228	REFUSED	B::SoN: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kg229	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg230	REFUSED	B::SoN: GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its body may store by name, is not yet lowered -- perl's alias
+kg231	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kg232	REFUSED	GAP: T2: out of its slices (a reference to an element at an index not a constant (perl takes it where its statement runs; B::SoN gives it no place))
+kg233	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg234	REFUSED	B::SoN: GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its body may store by name, is not yet lowered -- perl's alias
+kg235	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kg236	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg237	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg238	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg239	SAME	
+kg240	REFUSED	GAP: T2: out of its slices (an array B::SoN reads at no version, aliased where it may be written)
+kg241	SAME	
+kg242	SAME	
+kg243	SAME	
+kg244	REFUSED	GAP: T2: out of its slices (an array B::SoN reads at no version, aliased where it may be written)
+kg245	SAME	
+kg246	SAME	
+kg247	REFUSED	GAP: T2: out of its slices (an array B::SoN reads at no version, aliased where it may be written)
+kg248	SAME	
+kg249	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+kg250	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+kg251	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+kg252	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+kg253	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg254	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
+kg255	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
+kg256	REFUSED	GAP: T2: out of its slices (PadAccess)
+kg257	REFUSED	GAP: T2: out of its slices (PadAccess)
+kg258	REFUSED	GAP: T2: out of its slices (PadAccess)
+kg259	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg260	REFUSED	B::SoN: GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its body may store by name, is not yet lowered -- perl's alias
+kg261	REFUSED	GAP: T2: out of its slices (PadAccess)
+kg262	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg263	REFUSED	B::SoN: GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its body may store by name, is not yet lowered -- perl's alias
+kg264	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg265	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg266	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg267	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg268	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg269	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kg270	REFUSED	B::SoN: GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its body may store by name, is not yet lowered -- perl's alias
+kg271	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg272	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg273	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kg274	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kg275	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kg276	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kg277	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg278	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg279	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg280	SAME	
+kg281	SAME	
+kg282	SAME	
+kg283	SAME	
+kg284	SAME	
+kg285	SAME	
+kg286	SAME	
+kg287	SAME	
+kg288	SAME	
+kg289	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kg290	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kg291	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kg292	REFUSED	B::SoN: GAP: a foreach over a package variable whose body calls a sub (the callee sees the variable, not the element) not yet lowered
+kg293	REFUSED	B::SoN: GAP: a foreach over a package variable whose body calls a sub (the callee sees the variable, not the element) not yet lowered
+kg294	REFUSED	B::SoN: GAP: a foreach over a package variable whose body calls a sub (the callee sees the variable, not the element) not yet lowered
+kg295	REFUSED	B::SoN: GAP: a foreach over a package variable whose body calls a sub (the callee sees the variable, not the element) not yet lowered
+kg296	REFUSED	GAP: T2: out of its slices (a $_ aliased to an item of a list written out, where the program writes $_ (B::SoN may have folded the item))
+kg297	REFUSED	GAP: T2: out of its slices (a $_ aliased to an item of a list written out, where the program writes $_ (B::SoN may have folded the item))
+kg298	REFUSED	GAP: T2: out of its slices (a read of $_ B::SoN folds to the element it aliases, where the program writes $_ (B::SoN sees no write through $_))
+kg299	REFUSED	B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kg300	REFUSED	B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kg301	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg302	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg303	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (each), whose body may store, is not yet lowered
+kg304	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (each), whose body may store, is not yet lowered
+kg305	REFUSED	GAP: T2: out of its slices (a value stamped List (Assign))
+kg306	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kg307	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kg308	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Call))
+kg310	REFUSED	B::SoN: GAP: a loop body writes an aggregate after a read that flattened it (1), where its header's scan does not show the write, not yet lowered
+kg311	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Call))
+kg312	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kg313	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+kg314	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+kg315	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statements i
+kg316	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per
+kg317	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a foreach, map or grep over a variable, a hash element or an array beside o
+kg318	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg319	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kg320	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+kg321	REFUSED	B::SoN: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kg322	REFUSED	B::SoN: GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's alias keeps the deleted value, the wire's is the en
+kg323	REFUSED	B::SoN: GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's alias keeps the deleted value, the wire's is the en
+kg324	SAME	
+kg325	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+kg326	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+kg327	REFUSED	B::SoN: GAP: a foreach with several iterator variables not yet lowered
+kg328	SAME	
+kg329	SAME	
+kg330	SAME	
+kg331	SAME	
+kg332	SAME	
+kg333	REFUSED	B::SoN: GAP: a loop body writes an aggregate after a read that flattened it (1), where its header's scan does not show the write, not yet lowered
+kg334	SAME	
+kg335	SAME	
+kg336	REFUSED	GAP: T2: out of its slices (a printf whose first operand is no format written out (a handle in a variable, or a format made at run time))
+kg337	SAME	
+kg338	SAME	
+kg339	REFUSED	B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kg340	REFUSED	B::SoN: GAP: a loop body writes an aggregate after a read that flattened it (1), where its header's scan does not show the write, not yet lowered
+kg341	SAME	
+kg342	SAME	
+kg344	SAME	
+kg345	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kg354	SAME	
+kg355	REFUSED	GAP: T2: out of its slices (a sprintf %n)
+kg356	REFUSED	GAP: T2: out of its slices (a sprintf %n)
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -25311,3 +25622,21 @@ zun80	SAME
 # And kf318 kf319 (since the audit-14 fix's gate): a `printf` of a foreach iterator over `sort keys` beside a call
 # taking it -- chalk's corpus curly/dijkstra.pl. The fix's slot-write scan read printf's OPf_MOD operand as a write, and
 # the loop was refused; under the alias, `printf "%s", $s, $far{$s}` read the bare slot (`=1` for `A=1`). SAME.
+# THE FIFTEENTH FINAL AUDIT'S PROBES (the audit-14 fixes' neighbours: ops perl flags OPf_MOD on operands they only read,
+# through a foreach/map/grep alias; operands whose consumer is not the next op; writes to a copied iterator the slot rule
+# may not see; printf/sprintf %n; then shapes no audit covered) are rows, as kg<name>; the 46 WRONG at producer audit-15
+# 05e500a4 (probes/kg in perl5-son) are not:
+# Y1, a sprintf with %n whose value is dead (unused, a void statement, assigned to an unused `my`, or only concatenated)
+# is dropped: EffectTable makes sprintf pure, so the store %n makes into its argument is lost; chalk refuses %n (by
+# name) only where it emits the sprintf:
+# kg129 kg130 kg131 kg132 kg133 kg134 kg135 kg136 kg137 kg138 kg139 kg140 kg141 kg142 kg143 kg146 kg147 kg148 kg357
+# kg358 kg359
+# Y2, an s/// (/r, or destructive in list context) in a loop body (foreach, while, map) whose subject is stacked -- a
+# package scalar, `$@`, an `our` iterator, `(my $t = $s)` -- also yields its subject: the list gets the subject, then
+# the result (`print $@ =~ s/\n//r` prints the message twice):
+# kg009 kg010 kg015 kg204 kg205 kg206 kg207 kg208 kg209 kg210 kg211 kg213 kg214 kg217 kg218 kg343
+# Y3, a sort comparator (a block or a named sub) that writes $a or $b (.=, ++, =, s///) never writes the element:
+# neither the sorted array nor the sort's result changes:
+# kg309 kg346 kg347 kg348 kg349 kg350 kg351 kg352 kg353
+# And kg119 kg212, whose wires break a verifier rule (probes/kg/unverified in perl5-son; REFUSED by the loader, L13),
+# are not rows.
