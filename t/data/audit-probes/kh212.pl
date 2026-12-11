@@ -1,0 +1,1 @@
+pipe(my $r, my $w) or die; my $rin = ''; vec($rin, fileno($r), 1) = 1; print unpack('b*', $rin) =~ tr/1//, ";"; my $n = select(my $rout = $rin, undef, undef, 0); print "[$n]", unpack('b*', $rout) =~ tr/1//, "\n";

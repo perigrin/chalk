@@ -1,0 +1,1 @@
+sub reduce(&@) { my $c = shift; no strict 'refs'; my $acc = shift; for (@_) { local *::b = \$_; local $::a = $acc; $acc = $c->() } return $acc } my @a = (1, 2); my $s = reduce { $::b .= '!'; $::a . $::b } 'x', @a; print "[$s][@a]\n";

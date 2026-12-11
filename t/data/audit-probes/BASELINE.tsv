@@ -3653,6 +3653,319 @@ kg356	REFUSED	B::SoN: GAP: a sprintf or printf format with %n stores into its ar
 kg357	REFUSED	GAP: T2: out of its slices (a sort comparator with no body)
 kg358	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a sprintf or printf format with %n stores into its argument -- not yet l
 kg359	REFUSED	B::SoN: GAP: a sprintf or printf format with %n stores into its argument -- not yet lowered
+kh001	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh002	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh003	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh004	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh005	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh006	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh007	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh008	SAME	
+kh009	SAME	
+kh010	SAME	
+kh011	SAME	
+kh012	SAME	
+kh013	SAME	
+kh014	SAME	
+kh015	SAME	
+kh016	SAME	
+kh017	SAME	
+kh018	SAME	
+kh019	SAME	
+kh020	SAME	
+kh021	SAME	
+kh022	SAME	
+kh023	SAME	
+kh024	SAME	
+kh025	SAME	
+kh026	SAME	
+kh027	SAME	
+kh028	SAME	
+kh029	SAME	
+kh030	SAME	
+kh036	SAME	
+kh037	SAME	
+kh038	SAME	
+kh039	SAME	
+kh040	SAME	
+kh041	SAME	
+kh042	SAME	
+kh043	SAME	
+kh044	SAME	
+kh045	SAME	
+kh046	SAME	
+kh047	SAME	
+kh048	SAME	
+kh049	SAME	
+kh064	REFUSED	B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh065	REFUSED	B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh066	REFUSED	B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh067	REFUSED	B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh068	REFUSED	B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh069	REFUSED	B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh070	REFUSED	B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh071	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kh072	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kh073	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kh074	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kh075	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kh076	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kh077	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kh078	SAME	
+kh079	SAME	
+kh080	SAME	
+kh081	SAME	
+kh082	SAME	
+kh083	SAME	
+kh084	SAME	
+kh085	SAME	
+kh086	SAME	
+kh087	REFUSED	B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kh088	SAME	
+kh089	REFUSED	B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kh090	REFUSED	B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kh091	REFUSED	B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kh092	SAME	
+kh093	SAME	
+kh094	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+kh095	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+kh096	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+kh097	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+kh098	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
+kh099	SAME	
+kh100	SAME	
+kh101	SAME	
+kh102	SAME	
+kh103	SAME	
+kh104	SAME	
+kh105	SAME	
+kh106	SAME	
+kh107	SAME	
+kh108	SAME	
+kh109	SAME	
+kh110	SAME	
+kh111	SAME	
+kh112	SAME	
+kh113	SAME	
+kh114	SAME	
+kh115	SAME	
+kh116	SAME	
+kh117	SAME	
+kh118	SAME	
+kh119	SAME	
+kh127	SAME	
+kh128	SAME	
+kh129	SAME	
+kh130	SAME	
+kh131	SAME	
+kh132	SAME	
+kh133	SAME	
+kh134	SAME	
+kh135	REFUSED	GAP: T2: out of its slices (an array first made in an arm or a loop body)
+kh141	SAME	
+kh142	SAME	
+kh143	SAME	
+kh144	SAME	
+kh145	SAME	
+kh146	SAME	
+kh147	SAME	
+kh148	SAME	
+kh149	SAME	
+kh150	SAME	
+kh151	SAME	
+kh152	SAME	
+kh153	SAME	
+kh154	SAME	
+kh155	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh156	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh157	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh158	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh159	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh160	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh161	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh162	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh163	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh164	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh165	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh166	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh167	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh168	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh169	REFUSED	GAP: T2: out of its slices (a `my $fh` shared with a sub)
+kh170	REFUSED	GAP: T2: out of its slices (a statement Call builtin pipe_op)
+kh171	REFUSED	GAP: T2: out of its slices (a statement Call builtin pipe_op)
+kh172	SAME	
+kh173	SAME	
+kh174	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh175	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh176	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh177	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::HashLiteral` has no slot to store back into
+kh178	SAME	
+kh179	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Subscript` has no slot to store back into
+kh180	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Subscript` has no slot to store back into
+kh181	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh182	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh183	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Phi` has no slot to store back into
+kh184	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh185	SAME	
+kh186	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh187	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kh188	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kh189	REFUSED	B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
+kh190	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh191	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh192	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh193	REFUSED	GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh194	SAME	
+kh195	SAME	
+kh196	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh197	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh198	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh199	REFUSED	GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh200	SAME	
+kh201	SAME	
+kh202	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh203	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh204	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh205	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh206	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh207	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kh208	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kh212	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh213	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh214	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh215	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh216	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh217	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh218	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh219	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh220	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh221	SAME	
+kh222	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kh223	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kh224	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kh225	REFUSED	GAP: T2: out of its slices (Call builtin aeach)
+kh226	REFUSED	GAP: T2: out of its slices (Call builtin aeach)
+kh227	SAME	
+kh228	REFUSED	GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kh229	SAME	
+kh230	SAME	
+kh231	SAME	
+kh232	SAME	
+kh233	SAME	
+kh234	REFUSED	B::SoN: GAP: undef(EXPR) on this operand not yet lowered (helem) -- on an aggregate it EMPTIES the container rather than rebinding a name, which is not `@a = undef`
+kh235	SAME	
+kh236	SAME	
+kh237	REFUSED	GAP: T2: out of its slices (a statement Call builtin study)
+kh238	REFUSED	GAP: T2: out of its slices (a statement Call builtin study)
+kh239	REFUSED	GAP: T2: out of its slices (a length where a string goes past ASCII)
+kh240	REFUSED	GAP: T2: out of its slices (utf8::encode is XS: there is no Perl source to compile)
+kh241	REFUSED	GAP: T2: out of its slices (utf8::decode is XS: there is no Perl source to compile)
+kh242	REFUSED	GAP: T2: out of its slices (utf8::upgrade is XS: there is no Perl source to compile)
+kh243	REFUSED	GAP: T2: out of its slices (a statement Call builtin reset)
+kh244	REFUSED	GAP: T2: out of its slices (a statement Call builtin reset)
+kh245	REFUSED	GAP: T2: out of its slices (a formline outside a format of STDOUT)
+kh246	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh247	REFUSED	GAP: T2: out of its slices (a statement Call builtin getc)
+kh248	SAME	
+kh249	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Call` has no slot to store back into
+kh250	REFUSED	B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh251	SAME	
+kh252	SAME	
+kh253	SAME	
+kh254	REFUSED	B::SoN: GAP: a store to an array's last index (`$#a = ...`) is not yet lowered
+kh261	SAME	
+kh262	SAME	
+kh270	SAME	
+kh271	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kh272	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kh273	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+kh276	SAME	
+kh277	SAME	
+kh282	SAME	
+kh283	SAME	
+kh284	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kh285	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kh287	SAME	
+kh292	SAME	
+kh293	SAME	
+kh296	REFUSED	B::SoN: GAP: void-context 'and' arm did not converge (statement-modifier loop or unhandled arm op)
+kh303	REFUSED	B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kh310	REFUSED	load: from_json failed: GAP: main::each_arg, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ al
+kh311	REFUSED	B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kh312	REFUSED	B::SoN: GAP: an anonymous sub closing over $a, $b has a capture that does not resolve to a slot in the enclosing pad (a nested closure's grandparent capture)
+kh313	REFUSED	GAP: T2: out of its slices (sub main::reduce reads @_ other than by shifts, $_[N] or a signature)
+kh314	REFUSED	load: from_json failed: GAP: main::reduce, which the program calls, is refused in its module: GAP: a reference to a package foreach iterator is not yet lowered -- the
+kh315	SAME	
+kh316	SAME	
+kh317	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh318	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh321	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh322	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
+kh323	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh324	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh325	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh326	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh327	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh328	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh329	REFUSED	GAP: T2: out of its slices (a sort comparator with no body)
+kh330	REFUSED	B::SoN: GAP: a sort comparator block that localises a variable is not yet lowered -- perl unwinds it after each comparison, and the block has no scope exit to restore i
+kh331	SAME	
+kh332	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh333	SAME	
+kh334	SAME	
+kh335	REFUSED	B::SoN: GAP: a sort comparator chosen at runtime (a subref, not a block or a named sub) is not yet lowered -- no static name addresses it
+kh336	SAME	
+kh337	SAME	
+kh338	SAME	
+kh339	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh340	SAME	
+kh341	REFUSED	B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh342	REFUSED	GAP: T2: out of its slices (a glob given a sub where its package defines one by that name (main::f))
+kh343	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+kh344	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+kh345	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+kh346	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
+kh347	REFUSED	GAP: T2: out of its slices (a glob bind of a package aggregate)
+kh348	REFUSED	GAP: T2: out of its slices (a glob given a sub where its package defines one by that name (main::f))
+kh349	SAME	
+kh350	SAME	
+kh351	SAME	
+kh352	REFUSED	GAP: T2: out of its slices (EntryDef)
+kh353	REFUSED	GAP: T2: out of its slices (a glob given a sub where its package defines one by that name (A::hi))
+kh354	SAME	
+kh355	SAME	
+kh356	SAME	
+kh357	SAME	
+kh358	SAME	
+kh359	SAME	
+kh360	SAME	
+kh361	SAME	
+kh362	SAME	
+kh363	SAME	
+kh364	SAME	
+kh365	SAME	
+kh366	SAME	
+kh369	SAME	
+kh370	REFUSED	GAP: T2: out of its slices (a statement Call builtin read)
+kh371	REFUSED	GAP: T2: out of its slices (an open for writing of a file (or of what is not a `my` scalar))
+kh372	SAME	
+kh373	SAME	
+kh375	SAME	
+kh376	SAME	
+kh377	SAME	
+kh378	SAME	
+kh379	SAME	
+kh380	SAME	
+kh381	SAME	
+kh382	SAME	
+kh383	SAME	
+kh384	SAME	
+kh385	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+kh386	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+kh387	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kh388	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kh394	SAME	
+kh398	SAME	
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -25690,3 +26003,25 @@ zun80	SAME
 # refused by T2); Y2 SAME (the loop-body walker takes the main walker's s/// handler); Y3 REFUSED by name (B::SoN: a
 # sort comparator that may write $a or $b). kf271 (`sort { $a =~ s/z/Z/; ... }` whose pattern never matches) went
 # SAME -> REFUSED by that name: it may write $a. kd254 kg219 kg220 went REFUSED -> SAME.
+# THE SIXTEENTH FINAL AUDIT'S PROBES (the audit-15 fixes' neighbours: each op a walker may handle itself -- match, tr,
+# substr, splice, push, local, assignments, chop/chomp, sprintf, join, s/// -- in the main walk, an arm, a loop, an arm in
+# a loop, a loop in an arm; builtins that store into an argument; callbacks with package or aliased variables; then shapes
+# no audit covered) are rows, as kh<name>; the 62 WRONG at producer audit-16 d7071645 (probes/kh in perl5-son) are not:
+# Z1, a destructive s/// or a tr/// on a package scalar (`our $g`, `$main::g`, `$_`) takes as its subject the value the
+# walk last bound to the name, not the variable as it is: in a loop (foreach, while, map, grep, C-style, do-while) every
+# pass after the first substitutes into the value from before the loop; outside one, after a write the walk does not
+# bind -- a sub that stores it, `f($g)` storing `$_[0]`, an `if` arm, an `eval {}`, `${"g"}`, `eval '...'` -- the s///
+# runs on the old value (`sub f { $g = "zz" } f(); $g =~ s/z/y/` leaves `aa`):
+# kh031 kh032 kh033 kh034 kh035 kh136 kh137 kh138 kh139 kh140 kh255 kh256 kh257 kh258 kh259 kh260 kh263 kh264 kh265
+# kh266 kh267 kh268 kh269 kh274 kh275 kh278 kh279 kh280 kh281 kh286 kh288 kh289 kh290 kh291 kh294 kh295 kh297 kh298
+# kh299 kh367 kh368
+# Z2, a code value (`$c->()`, `&$c`, `$_[0]->()`, `$h{k}->()`) called in a `$_` foreach, map or grep inside a sub: the
+# called anonymous sub reads `$_` as undef and its writes to `$_` are lost, where neither the program nor a package sub
+# reads `$_` on the wire (chalk's reads_topic scans the program's and package subs' graphs, not anonymous subs', so
+# the pass's LocalAlias is a no-op):
+# kh300 kh301 kh302 kh304 kh305 kh306 kh307 kh308 kh309 kh389 kh390 kh391 kh392 kh393 kh395
+# Z3, a sort comparator that calls a sub (named, nested, or a code value) which writes $a or $b by name: the element is
+# never written (audit 15's refusal looks at the comparator's own ops and the calls handed $a/$b only):
+# kh319 kh320 kh396 kh397 kh399 kh400
+# And kh050-kh063 kh120-kh126 kh209 kh210 kh211 kh374, whose wires break a verifier rule (probes/kh/unverified in
+# perl5-son; REFUSED by the loader, L13), are not rows.
