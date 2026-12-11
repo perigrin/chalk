@@ -1,0 +1,1 @@
+use v5.42; sub d ($s) { my %h = ($s => 1); \%h } my %g = (A => 1, B => 2); my %far; for my $s (sort keys %g) { my $d = d($s); $far{$s} = $d->{$s}; printf STDOUT "%s=%d\n", $s, $far{$s} } print join(",", map { "$_$far{$_}" } sort keys %far), "\n";

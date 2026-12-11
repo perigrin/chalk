@@ -3294,6 +3294,8 @@ kf314	SAME
 kf315	SAME	
 kf316	SAME	
 kf317	SAME	
+kf318	SAME	
+kf319	SAME	
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -4930,7 +4932,7 @@ tte0481	REFUSED	GAP: T2: out of its slices (a slice of kind )
 tte0482	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
 tte0483	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
 tte0484	SAME	
-tte0485	REFUSED	GAP: T2: out of its slices (PadAccess)
+tte0485	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
 tte0486	SAME	
 tte0487	SAME	
 tte0488	REFUSED	B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
@@ -6394,7 +6396,7 @@ tto77	REFUSED	B::SoN: GAP: s///ge on a subject that is not a plain scalar variab
 tto78	SAME	
 tto79	REFUSED	GAP: T2: out of its slices (an array first made in an arm or a loop body)
 tto80	REFUSED	GAP: T2: out of its slices (a slice of kind )
-tto81	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+tto81	SAME	
 tto82	SAME	
 tto83	SAME	
 ttp01	SAME	
@@ -25306,3 +25308,6 @@ zun80	SAME
 # the arm's merge was stored into every item, the literal's too; they are SAME. And kf105 kf106 kf115 kf204 kf205 kf285
 # kf286 kf287 kf288, whose wires break a verifier rule (probes/kf/unverified in perl5-son; REFUSED by the loader, L13),
 # are not rows.
+# And kf318 kf319 (since the audit-14 fix's gate): a `printf` of a foreach iterator over `sort keys` beside a call
+# taking it -- chalk's corpus curly/dijkstra.pl. The fix's slot-write scan read printf's OPf_MOD operand as a write, and
+# the loop was refused; under the alias, `printf "%s", $s, $far{$s}` read the bare slot (`=1` for `A=1`). SAME.
