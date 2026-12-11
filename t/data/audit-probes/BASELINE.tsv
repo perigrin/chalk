@@ -3762,6 +3762,10 @@ kh132	SAME
 kh133	SAME	
 kh134	SAME	
 kh135	REFUSED	GAP: T2: out of its slices (an array first made in an arm or a loop body)
+kh136	SAME	
+kh138	SAME	
+kh139	SAME	
+kh140	SAME	
 kh141	SAME	
 kh142	SAME	
 kh143	SAME	
@@ -3889,6 +3893,7 @@ kh287	SAME
 kh292	SAME	
 kh293	SAME	
 kh296	REFUSED	B::SoN: GAP: void-context 'and' arm did not converge (statement-modifier loop or unhandled arm op)
+kh298	SAME	
 kh303	REFUSED	B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
 kh310	REFUSED	load: from_json failed: GAP: main::each_arg, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ al
 kh311	REFUSED	B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
@@ -26025,3 +26030,8 @@ zun80	SAME
 # kh319 kh320 kh396 kh397 kh399 kh400
 # And kh050-kh063 kh120-kh126 kh209 kh210 kh211 kh374, whose wires break a verifier rule (probes/kh/unverified in
 # perl5-son; REFUSED by the loader, L13), are not rows.
+# Since producer audit-16's fix: kh136 kh138 kh139 kh140 kh298 are rows, SAME. Those five were REFUSED at audit 15's
+# base (L13: the loop body's own s/// left its stacked `$g` in the list at no memory version; kh298 a grep block with
+# two values) and WRONG at d7071645, whose loop body takes the main walker's s/// handler: the stack was right and Z1
+# showed. An s/// on a package scalar now reads its subject as the gvsv read does (a foreach alias or a loop-carried
+# Phi the graph bound; else the variable at the memory version). The other 57 stay in probes/kh, not rows.
