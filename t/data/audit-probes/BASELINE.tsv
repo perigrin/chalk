@@ -1178,7 +1178,7 @@ fal13	SAME
 fal14	SAME	
 fal15	SAME	
 fal16	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
-fal17	LOUD	Modification of a read-only value attempted.
+fal17	SAME	
 fal18	SAME	
 fal19	SAME	
 fal20	SAME	
@@ -3015,8 +3015,12 @@ kf026	SAME
 kf027	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 kf028	REFUSED	GAP: T2: out of its slices (EntryDef)
 kf029	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf030	SAME	
+kf031	SAME	
 kf032	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
 kf033	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf034	SAME	
+kf035	SAME	
 kf036	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
 kf037	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
 kf038	REFUSED	B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
@@ -3034,11 +3038,14 @@ kf049	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is ref
 kf050	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
 kf051	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
 kf052	REFUSED	B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kf053	SAME	
 kf054	SAME	
 kf055	SAME	
 kf056	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference o
 kf057	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference o
 kf058	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf059	SAME	
+kf060	SAME	
 kf061	SAME	
 kf062	SAME	
 kf063	SAME	
@@ -3078,46 +3085,91 @@ kf096	SAME
 kf097	SAME	
 kf098	SAME	
 kf099	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf100	SAME	
 kf101	SAME	
 kf102	SAME	
+kf103	SAME	
+kf104	SAME	
+kf107	SAME	
+kf108	SAME	
+kf109	SAME	
+kf110	SAME	
+kf111	SAME	
+kf112	SAME	
 kf113	SAME	
+kf114	SAME	
 kf116	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf117	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
 kf118	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
 kf119	SAME	
+kf120	SAME	
+kf121	SAME	
+kf122	SAME	
 kf123	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
 kf124	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a written foreach iterator over a list a call returns is not yet lowered --
-kf125	REFUSED	load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach,
+kf125	SAME	
 kf126	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
 kf127	REFUSED	GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
 kf128	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
 kf129	SAME	
+kf130	SAME	
+kf131	SAME	
+kf132	SAME	
 kf133	SAME	
+kf134	SAME	
+kf135	SAME	
 kf136	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Subscript` has no slot t
+kf137	SAME	
+kf138	SAME	
+kf139	SAME	
+kf140	SAME	
+kf141	SAME	
 kf142	SAME	
 kf143	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
 kf144	SAME	
+kf145	SAME	
+kf146	SAME	
+kf147	SAME	
 kf148	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
 kf149	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
 kf150	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kf151	SAME	
+kf152	SAME	
+kf153	SAME	
+kf154	SAME	
+kf155	SAME	
+kf156	SAME	
 kf157	SAME	
+kf158	SAME	
+kf159	SAME	
 kf160	REFUSED	GAP: T2: out of its slices (method P::g reads @_)
 kf161	SAME	
 kf162	SAME	
 kf163	SAME	
 kf164	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 kf165	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf166	SAME	
 kf167	SAME	
 kf168	SAME	
+kf169	SAME	
 kf170	REFUSED	GAP: T2: out of its slices (a reference to what is not an array)
-kf172	LOUD	Modification of a read-only value attempted.
+kf171	SAME	
+kf172	SAME	
 kf173	REFUSED	B::SoN: GAP: a demoted foreach iterator (3) its ops show rebound, and the walk did not, not yet lowered -- its write-back is the pass's end, made only for one they do n
+kf174	SAME	
+kf175	SAME	
 kf176	REFUSED	B::SoN: GAP: a loop body writes its iterator (3) where its ops do not show it, not yet lowered
 kf177	REFUSED	GAP: T2: out of its slices (PadAccess)
 kf178	SAME	
 kf179	REFUSED	GAP: T2: out of its slices (PadAccess)
 kf180	SAME	
-kf183	LOUD	Modification of a read-only value attempted.
-kf184	LOUD	Modification of a read-only value attempted.
+kf181	SAME	
+kf182	SAME	
+kf183	SAME	
+kf184	SAME	
+kf185	SAME	
+kf186	REFUSED	GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
+kf187	SAME	
 kf188	REFUSED	GAP: T2: out of its slices (PadAccess)
 kf189	REFUSED	GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
 kf190	REFUSED	GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
@@ -3127,13 +3179,15 @@ kf193	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as al
 kf194	SAME	
 kf195	SAME	
 kf196	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
-kf197	LOUD	Modification of a read-only value attempted.
-kf198	LOUD	Modification of a read-only value attempted.
-kf199	LOUD	Modification of a read-only value attempted.
+kf197	SAME	
+kf198	SAME	
+kf199	SAME	
 kf200	REFUSED	GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
 kf201	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
 kf202	REFUSED	GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
 kf203	SAME	
+kf206	SAME	
+kf207	SAME	
 kf208	SAME	
 kf209	REFUSED	GAP: T2: out of its slices (a sort comparator with no body)
 kf210	SAME	
@@ -3169,6 +3223,7 @@ kf239	REFUSED	GAP: T2: out of its slices (Call builtin avalues)
 kf240	SAME	
 kf241	REFUSED	GAP: T2: out of its slices (PadAccess)
 kf242	SAME	
+kf243	SAME	
 kf244	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
 kf245	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
 kf246	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (leave), whose body may store, is not yet lowered
@@ -3205,32 +3260,40 @@ kf276	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape
 kf277	REFUSED	B::SoN: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
 kf278	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
 kf279	SAME	
-kf280	REFUSED	GAP: T2: out of its slices (utf8::upgrade is XS: there is no Perl source to compile)
+kf280	REFUSED	B::SoN: GAP: a call's value that may alias a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the callee can return or keep a r
 kf281	REFUSED	GAP: T2: out of its slices (utf8::upgrade is XS: there is no Perl source to compile)
 kf282	SAME	
 kf283	SAME	
 kf284	SAME	
 kf289	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
-kf291	REFUSED	B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+kf290	SAME	
+kf291	SAME	
 kf292	REFUSED	GAP: T2: out of its slices (PadAccess)
 kf293	REFUSED	GAP: T2: out of its slices (PadAccess)
 kf294	REFUSED	GAP: T2: out of its slices (PadAccess)
 kf295	REFUSED	GAP: T2: out of its slices (PadAccess)
 kf296	REFUSED	GAP: T2: out of its slices (PadAccess)
-kf297	LOUD	Modification of a read-only value attempted.
+kf297	SAME	
 kf298	SAME	
 kf299	SAME	
 kf300	REFUSED	B::SoN: GAP: a demoted foreach iterator (3) its ops show rebound, and the walk did not, not yet lowered -- its write-back is the pass's end, made only for one they do n
 kf301	SAME	
+kf302	SAME	
+kf303	SAME	
 kf304	SAME	
 kf305	SAME	
 kf306	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
 kf307	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
 kf308	SAME	
 kf309	REFUSED	B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kf310	SAME	
 kf311	REFUSED	GAP: T2: out of its slices (a list perl may alias (Subscript) passed where a sub writes @_)
 kf312	REFUSED	GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
 kf313	SAME	
+kf314	SAME	
+kf315	SAME	
+kf316	SAME	
+kf317	SAME	
 la1	SAME	
 la2	SAME	
 la3	SAME	
@@ -18461,7 +18524,7 @@ uuh12	REFUSED	GAP: T2: out of its slices (sub main::f has an optional parameter 
 uuh13	SAME	
 uuh14	SAME	
 uuh15	SAME	
-uuh16	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli --jit
+uuh16	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli /tmp/
 uuh17	SAME	
 uuh18	SAME	
 uuh19	REFUSED	GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
@@ -19611,7 +19674,7 @@ vva69	SAME
 vva70	REFUSED	GAP: T2: out of its slices (a local)
 vva71	SAME	
 vva72	SAME	
-vva73	LOUD	Instruction does not dominate all uses! %v16 = call %Slot @__orc_lcl.t2_sref.31(ptr %v15) store %Slot %v16, ptr @__orc_lcl.g_bind_main_x.147, align 4 Bad module
+vva73	LOUD	Instruction does not dominate all uses! %v16 = call %Slot @t2_sref(ptr %v15) store %Slot %v16, ptr @g_bind_main_x, align 4 Bad module: 0x...
 vva74	REFUSED	B::SoN: GAP: void-context 'and' arm did not converge (statement-modifier loop or unhandled arm op)
 vva75	SAME	
 vva76	SAME	
@@ -22234,7 +22297,7 @@ xxb35	SAME
 xxb36	REFUSED	B::SoN: GAP: a foreach whose body reassigns the array it iterates not yet lowered
 xxb37	REFUSED	B::SoN: GAP: a foreach whose body reshapes the array it iterates not yet lowered
 xxb38	SAME	
-xxb39	LOUD	Modification of a read-only value attempted.
+xxb39	SAME	
 xxb40	SAME	
 xxb41	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
 xxb42	REFUSED	GAP: T2: out of its slices (an array B::SoN reads at no version, aliased where it may be written)
@@ -24192,7 +24255,7 @@ yyp184	SAME
 yyp185	SAME	
 yyp186	SAME	
 yyp187	SAME	
-yyp188	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli --jit
+yyp188	LOUD	PLEASE submit a bug report to https://github.com/llvm/llvm-project/issues/ and include the crash backtrace. Stack dump: 0. Program arguments: /usr/bin/lli /tmp/
 yyp189	SAME	
 yyp19	SAME	
 yyp190	SAME	
@@ -25225,19 +25288,21 @@ zun80	SAME
 # and LOUD as ke325: kew46 kew47 kew48 ("$x" as a foreach, map or call list item).
 # THE FOURTEENTH FINAL AUDIT'S PROBES (W1's neighbours: in-place ops through a `my` iterator over lists that are not places,
 # map/grep/sort blocks, keys/values/each, while shift, slices, ?:, do, returns; then shapes no audit covered) are rows, as
-# kf<name>; the 63 WRONG at producer audit-14 0c04d3fe (probes/kf in perl5-son) are not:
+# kf<name>; the 63 WRONG at producer audit-14 0c04d3fe (probes/kf in perl5-son) are rows since the audit-14 fix:
 # X1, a 4-argument or lvalue substr through a `my` foreach iterator over a list that is not a place (a hash or hash-ref
-# slice, a class field, `do { $x }`, `(@a, @b)`) writes the iterator, never its item:
+# slice, a class field, `do { $x }`, `(@a, @b)`) wrote the iterator, never its item:
 # kf030 kf031 kf034 kf035 kf103 kf104 kf107 kf108 kf109 kf110 kf111 kf112 kf114 kf117 kf120 kf121 kf122 kf130 kf131
 # kf132 kf290 kf303 kf314
 # X2, a sub writing `$_[N]` (directly, through `\$_[0]`, or a nested call) of a foreach or map alias over a call's list,
-# `lc $x`, `$x . ''`, `"$x"`, a class field or a hash slice: the write misses the alias (and the slice's item):
+# `lc $x`, `$x . ''`, `"$x"`, a class field or a hash slice: the write missed the alias (and the slice's item):
 # kf053 kf059 kf060 kf134 kf135 kf137 kf138 kf139 kf140 kf141 kf145 kf146 kf147 kf151 kf152 kf153 kf154 kf155 kf156
 # kf158 kf159 kf166 kf169 kf206 kf207 kf310
 # X3, an s/// in a conditional arm (`if`, `unless`, `or`, an if-block) through a `my` foreach iterator over a list that
-# is not a place (`(@a, 'ef')`, `(@a, @b)`, a hash slice, a field) never reaches the item:
+# is not a place (`(@a, 'ef')`, `(@a, @b)`, a hash slice, a field) never reached the item:
 # kf100 kf171 kf174 kf175 kf181 kf182 kf185 kf186 kf187 kf243 kf302 kf315 kf316 kf317
-# The 7 LOUD rows (kf172 kf183 kf184 kf197 kf198 kf199 kf297: a literal in such a list, an arm writing the alias) die
-# "Modification of a read-only value": the arm's merge is stored into every item, the literal's too. And kf105 kf106
-# kf115 kf204 kf205 kf285 kf286 kf287 kf288, whose wires break a verifier rule (probes/kf/unverified in perl5-son;
-# REFUSED by the loader, L13), are not rows.
+# All SAME but kf117 (REFUSED by name: B::SoN's "(scope)", the substr writes `do { $x }`) and kf186 (REFUSED by name: a
+# slice of an array B::SoN reads at no version, aliased where it may be written). The 7 LOUD rows (kf172 kf183 kf184
+# kf197 kf198 kf199 kf297: a literal in such a list, an arm writing the alias) died "Modification of a read-only value":
+# the arm's merge was stored into every item, the literal's too; they are SAME. And kf105 kf106 kf115 kf204 kf205 kf285
+# kf286 kf287 kf288, whose wires break a verifier rule (probes/kf/unverified in perl5-son; REFUSED by the loader, L13),
+# are not rows.

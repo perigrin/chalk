@@ -1162,7 +1162,7 @@ sub array_var {
 # item's own, as it then is (B::SoN's R5: `for ((@a, @$r)) { $a[0] = 6;
 # print $_ }`); else the array (array_of, through undef an undef element).
 sub list_read_array {
-    my ($b, $c) = @_;
+    my ($b, $c, $for_arg) = @_;
     # (read, not stored through: no @_ is written. Not a list with a
     # call's in it, which alias_list copies)
     my @in;
@@ -1174,10 +1174,30 @@ sub list_read_array {
         elsif ( $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) { push @q, $x->inputs->@* }
         else { push @in, $x }
     }
-    return do { local $b->{alias_strict} = 0; local $b->{alias_writes} = 0; $b->alias_list($c) }
-        if blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
-        && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
-        && !grep { $_->operation eq 'Call' } @in;
+    # (A SLICE, a map's or grep's list: its elements are its aggregate's own,
+    # aliased -- perl's map over `@h{...}` makes and aliases each -- so a sub
+    # writing `$_[0]` of one writes the aggregate; read from a copy of the
+    # slice, `%h` was unchanged -- audit 14, kf206)
+    # (FOR AN ARGUMENT a sub may write -- $for_arg, arg_alias's -- what perl
+    # aliases and T2 cannot reach is refused as alias_list refuses it: an
+    # array read at no version, a list a builtin made -- `reverse @a` is
+    # @a's own -- not copied (a sub's list is: its copies). audit 14: vvt16-18, kf058, kf164, kf312)
+    my $strict = $for_arg && $b->may_write_args;
+    if ($strict) {
+        for my $x (@in) {
+            out('an array B::SoN reads at no version, aliased where it may be written') if _folded($x);
+            # (a scalar a call makes -- `lc $x` -- is a temporary; `values %h`
+            # is the hash's own, which the array is)
+            next unless $x->operation eq 'Call' && _is_list($x) && ( $x->lists_a_hash // '' ) ne 'values';
+            my @t = $x->is_sub_call ? $b->call_targets($x) : ();
+            out('a list perl may alias (Call) passed where a sub writes @_') unless @t && !grep { $_->can('lvalue') && $_->lvalue } @t;
+        }
+    }
+    return do { local $b->{alias_strict} = 0 unless $strict; local $b->{alias_writes} = 0 unless $strict; $b->alias_list($c) }
+        if blessed($c) && ( $c->operation eq 'Slice'
+            || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
+            && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
+            && !grep { $_->operation eq 'Call' } @in );
     local $b->{elem_read} = 1;
     return $b->array_of($c);
 }

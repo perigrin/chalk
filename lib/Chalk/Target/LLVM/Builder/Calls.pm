@@ -816,12 +816,17 @@ sub arg_alias {
             return $b->emit(op => ( $n->can('vivify') && $n->vivify ? 'ElvHViv' : 'ElvH' ), type => '%Slot', inputs => [ $b->hash_of($c), $key ]);
         }
         my $ix = $b->as($b->value($k), 'i64');
-        # (an element of a list written out -- a foreach's over `($x, @a[1, 2])`
-        # -- is its item's own: an element of the list's aliases)
+        # (AN ELEMENT OF A LIST WRITTEN OUT -- a foreach's over `($x, @a[1, 2])`,
+        # `f()`, `lc $x` -- is the element of the array the loop's reads read,
+        # list_read_array: its item's alias where the list holds places, the
+        # list's own value where it holds temporaries. One list, one array:
+        # built again for the argument, a sub writing $_[0] wrote another copy
+        # and the body read the old value -- audit 14, X2)
         # (through an element: where @_ may be written, the array it holds --
         # one undef there stops, perl's call makes one; else read as an
         # element is, through undef undef)
-        my $arr = blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array' ? $b->alias_list($c)   # static type
+        my $arr = blessed($c) && ( $c->operation eq 'Slice'
+                || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array' ) ? $b->list_read_array($c, 1)   # static type
             : do { local $b->{ $b->may_write_args ? 'writing' : 'elem_read' } = 1; $b->array_of($c) };
         return $b->emit(op => ( $n->can('vivify') && $n->vivify ? 'ElvAViv' : 'ElvA' ), type => '%Slot', inputs => [ $arr, $ix ]);
     }
