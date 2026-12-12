@@ -2,7 +2,8 @@
 # ABOUTME: named by mem_in / mem_out from a MemStart, its binding Assigns records.
 use 5.42.0;
 use utf8;
-use Test2::V0;
+use lib "t/lib";
+use Test::Chalk;
 use lib 'lib';
 use Chalk::Regex::Graph;
 use Chalk::IR::Serialize::JSON;
@@ -34,13 +35,13 @@ for my $c (@graphs) {
     is( scalar( grep { $_->{op} eq 'MemStart' } @n ), 1, "$name: one MemStart" );
     my @calls = grep { $_->{op} eq 'Call' && defined $_->{control_in} } @n;
     ok( @calls, "$name: has pinned calls" ) unless $name eq q(tr);   # (tr: none)
-    is( [ grep { !$_->{mem_out} || !defined $_->{mem_in} } @calls ], [], "$name: every pinned call is a version that follows one" );
-    is( [ grep { !defined $_->{mem_in} } grep { $_->{op} eq 'Return' } @n ], [], "$name: every Return names its memory" );
-    is( [ grep { defined $_->{mem_in} && !( $_->{mem_in} < $_->{id} && $version->( $_->{mem_in} ) ) } @n ], [],
+    is_deeply( [ grep { !$_->{mem_out} || !defined $_->{mem_in} } @calls ], [], "$name: every pinned call is a version that follows one" );
+    is_deeply( [ grep { !defined $_->{mem_in} } grep { $_->{op} eq 'Return' } @n ], [], "$name: every Return names its memory" );
+    is_deeply( [ grep { defined $_->{mem_in} && !( $_->{mem_in} < $_->{id} && $version->( $_->{mem_in} ) ) } @n ], [],
         "$name: every mem_in names a version made before it" );
-    is( [ grep { !( $_->{fields} // {} )->{record} } grep { $_->{op} eq 'Assign' && !defined $_->{control_in} } @n ], [],
+    is_deeply( [ grep { !( $_->{fields} // {} )->{record} } grep { $_->{op} eq 'Assign' && !defined $_->{control_in} } @n ], [],
         "$name: an Assign off the chain is a record" );
-    is( [ grep { ( $_->{fields} // {} )->{memory_input} } @n ], [], "$name: no v1 memory_input" );
+    is_deeply( [ grep { ( $_->{fields} // {} )->{memory_input} } @n ], [], "$name: no v1 memory_input" );
     ok( lives { Chalk::IR::Serialize::JSON::_deserialize_graph($g) }, "$name: loads as it is" ) or note $@;
 }
 

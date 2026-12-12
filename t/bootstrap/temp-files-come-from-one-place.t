@@ -59,4 +59,15 @@ find( { no_chdir => 1, wanted => sub {
 } }, 't' );
 is_deeply( \@uses, [], 'no test file loads File::Temp' ) or diag( scalar(@uses) . " uses" );
 
+# NOR Test2: tests use Test::Chalk, which chalk compiles. Only the test that
+# holds Test::Chalk to Test::More and Test2's output loads them (its oracle).
+my $t2 = join "", "Test", "2";
+my @t2;
+find( { no_chdir => 1, wanted => sub {
+    return unless /\.(?:t|pm|pl)\z/ && -f && !m{test-chalk-under-perl\.t\z|lib/Test/Chalk\.pm\z};
+    open my $fh, "<", $_ or return;
+    while ( my $l = <$fh> ) { push @t2, "$File::Find::name:$." if $l =~ /^\s*use\s+\Q$t2\E::/ }
+} }, "t" );
+is_deeply( \@t2, [], "no test file loads Test2" );
+
 done_testing;
