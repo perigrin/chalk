@@ -24,23 +24,31 @@ class Chalk::Test::Temp {
     # file($suffix) -> ($fh, $path): a new file in the run directory, open
     # for reading and writing.
     sub file ( $class, $suffix = '' ) {
-        my $path = $class->root . '/' . $class->_name . $suffix;
+        my $path = $class->_free($suffix);
         open my $fh, '+>', $path or die "Chalk::Test::Temp: $path: $!\n";
         return ( $fh, $path );
     }
 
     # dir() -> a new directory in the run directory.
     sub dir ($class) {
-        my $path = $class->root . '/' . $class->_name;
+        my $path = $class->_free('');
         mkdir $path or die "Chalk::Test::Temp: $path: $!\n";
         return $path;
     }
 
-    # (the process and a count: unique within a run; a stale one from an
-    # earlier run of the same pid is written over)
-    sub _name ($class) {
-        $n = $n + 1;
-        return "t$$-$n-" . int( rand 1e9 );
+    # _free($suffix) -> a path in the run directory nothing has: the process,
+    # a count and a random part, and the next count while that is taken. The
+    # run removes nothing until it ends, pids come round again over thousands
+    # of probes, and a harness may seed rand the same each time (the audit
+    # probes lost 3371 answers to "File exists").
+    sub _free ( $class, $suffix ) {
+        my $root = $class->root;
+        my $r    = int( rand 1e9 );
+        while (1) {
+            $n = $n + 1;
+            my $path = "$root/t$$-$n-$r$suffix";
+            return $path unless -e $path;
+        }
     }
 }
 
