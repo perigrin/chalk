@@ -5,8 +5,7 @@
 
 Chalk's optimization passes operate on the Sea of Nodes IR before code
 generation. Because the IR is hash-consed, immutable, and target-agnostic,
-a pass is written once and benefits every backend (Perl, XS, C, and future
-LLVM IR). Passes live under `lib/Chalk/Bootstrap/Optimizer/`.
+a pass is written once and benefits every backend (Perl and LLVM IR). Passes live under `lib/Chalk/Bootstrap/Optimizer/`.
 
 For the IR structure passes operate on, see
 [`sea-of-nodes-ir.md`](sea-of-nodes-ir.md).
@@ -21,10 +20,9 @@ The base class `Chalk::Bootstrap::Optimizer::Pass` prescribes two methods:
 
 The input shape depends on scope:
 
-- **Method-scope passes** (local rewrites like DCE) take a
+- **Method-scope passes** (local rewrites like DefinedOrFold) take a
   `Chalk::IR::Graph` and return one.
-- **Program-scope passes** (whole-program analyses like
-  StructPromotion) take a `Chalk::MOP` and return one. The MOP is the
+- **Program-scope passes** (whole-program analyses) take a `Chalk::MOP` and return one. The MOP is the
   program-scope container — its classes own per-method graphs that the
   pass can walk via `$method->graph`.
 
@@ -33,14 +31,6 @@ keeps passes composable: the output of one pass is a valid input to
 another of the same scope. See [`mop.md`](mop.md) for the MOP layer
 and [`sea-of-nodes-ir.md`](sea-of-nodes-ir.md) for the per-method
 Graph.
-
-Current reality diverges from this. DCE takes an arrayref of IR root
-nodes; StructPromotion takes an arrayref of `{ class_name, ir, ... }`
-bundles. These are residue from pre-MOP pass authorship and are
-tracked for reconciliation as part of the MOP migration
-(see
-[`../plans/2026-04-21-chalk-mop-migration-plan.md`](../plans/2026-04-21-chalk-mop-migration-plan.md),
-Phase 5).
 
 Passes preserve IR immutability: build new nodes via the `NodeFactory`
 rather than mutating existing ones; the hash-cons table automatically
@@ -56,41 +46,6 @@ Constant folding happens at graph construction time via hash consing. A
 single `Constant` node immediately; subsequent uses of the same constant
 value share the folded object. Not a separate pass — an invariant of the
 `NodeFactory`.
-
-### Dead code elimination
-
-`Chalk::Bootstrap::Optimizer::DCE` (extends `Optimizer::Pass`) removes
-nodes that are unreachable from the graph's roots.
-
-- **Algorithm:** mark-and-sweep. Mark phase walks from the roots and
-  their transitive `inputs()` via an iterative worklist, collecting
-  reachable node IDs. Sweep phase asks the `NodeFactory` for every
-  allocated node ID, subtracts the reachable set, removes each dead
-  node from its inputs' `consumers()` lists, and evicts the dead nodes
-  from the factory cache.
-- **Current I/O shape:** takes an arrayref of IR root nodes, returns
-  the same arrayref. The target is `run(Graph) -> Graph` — reshape
-  pending with the MOP migration's Phase 5.
-
-### Struct promotion
-
-`Chalk::Bootstrap::Optimizer::StructPromotion` detects hashes with known
-key sets and rewrites them to struct-shaped nodes, enabling C-target
-optimizations the hash form would prevent. Design:
-[`../archive/specs/2026-03-24-struct-promotion-peephole-design.md`](../archive/specs/2026-03-24-struct-promotion-peephole-design.md).
-
-- **Algorithm:** two-pass. `analyze()` collects promotable schemas by
-  scanning every method body for hash literal patterns across all
-  compiled classes (escape analysis requires whole-program scope).
-  `rewrite()` replaces the detected patterns with `StructRef` /
-  `StructFieldAccess` nodes. New node types live alongside the regular
-  IR taxonomy under `Chalk::IR::Node::`.
-- **Current I/O shape:** takes an arrayref of `{ class_name, ir, ... }`
-  bundles, returns `($rewritten_classes, $schemas)` in list context.
-  Does not subclass `Optimizer::Pass` — the class-bundle input shape
-  doesn't fit the base class's single-input-single-output contract.
-  The target is `run($mop) -> $mop` (program-scope passes take the
-  MOP). Reshape pending with the MOP migration's Phase 5.
 
 ## Planned
 
@@ -130,16 +85,9 @@ and are orthogonal to the IR passes listed here.
 2. Implement `name()` returning a short string identifier.
 3. Implement `run($X) -> $X` where `$X` is `Chalk::IR::Graph` for
    method-scope passes or `Chalk::MOP` for program-scope passes.
-   Interim workarounds in existing passes (root arrayrefs,
-   class-bundle hashes) are accepted but new passes should not add
-   to the reshape debt.
 4. Preserve immutability: build new nodes via the factory, don't mutate
    existing ones.
 5. Be deterministic: sort hash iteration, use content-addressed IDs.
 6. Add tests under `t/bootstrap/optimizer-*.t`.
 
-`lib/Chalk/Bootstrap/Optimizer/DCE.pm` is the closest current example;
-its root-arrayref I/O shape is residue to be reconciled.
-`lib/Chalk/Bootstrap/Optimizer/StructPromotion.pm` shows a
-program-scope pass and the class-bundle workaround it uses pending
-the MOP-input migration.
+`lib/Chalk/Bootstrap/Optimizer/DefinedOrFold.pm` is the current example.

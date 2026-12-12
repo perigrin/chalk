@@ -170,7 +170,6 @@ use Test::Chalk;
 # Phase 4: Optimizer preserves correctness
 {
     use Chalk::Bootstrap::Optimizer;
-    use Chalk::Bootstrap::Optimizer::DCE;
     use Chalk::IR::NodeFactory;
 
     my $ir = optimized_pipeline();

@@ -231,8 +231,8 @@ Specifically:
 - `MethodInfo->body` (an arrayref of IR statement nodes) is still
   DUAL-WRITTEN alongside the graph, but the production Perl emission
   path no longer walks it (schedule-driven since the scheduler campaign).
-  Remaining `->body` readers: the legacy Perl path, StructPromotion, and
-  the Actions dual-write itself.
+  Remaining `->body` readers: the legacy Perl path and the Actions
+  dual-write itself.
 - The graph bridge is value-level sharing, not delegation:
   `MethodDefinition` builds the graph and stores it on `MethodInfo`
   (Actions.pm); `ClassBlock` then copies `$item->graph()` into

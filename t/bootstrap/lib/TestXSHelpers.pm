@@ -1,25 +1,19 @@
 # ABOUTME: Shared test utilities for XS compilation tests across tiers.
-# ABOUTME: Exports helpers for grammar setup, file parsing to IR, XS build/load, and fork-safe behavioral tests.
+# ABOUTME: Exports helpers for grammar setup, file parsing to IR, and fork-safe behavioral tests.
 use 5.42.0;
 use utf8;
 
 package TestXSHelpers;
 
 use Exporter 'import';
-our @EXPORT_OK = qw(setup_xs_grammar parse_file_ir build_and_load fork_test);
+our @EXPORT_OK = qw(setup_xs_grammar parse_file_ir fork_test);
 
-use File::Temp qw(tempdir);
-use File::Path qw(make_path);
-use File::Basename qw(dirname);
-use File::Copy;
-use Cwd;
+use File::Temp;
 use Test::Chalk;
 
-use Config;
 use TestPipeline qw(perl_pipeline build_perl_ir_parser);
 use Chalk::IR::NodeFactory;
 use Chalk::Bootstrap::BNF::Target::Perl;
-use Chalk::Bootstrap::Perl::Target::C;
 
 # Sets up the grammar pipeline for tests.
 # Accepts a namespace string used to rename the generated grammar module.
@@ -83,142 +77,6 @@ sub parse_file_ir($gen_grammar, $file) {
     }
 
     return wantarray ? ($ir, $sa, $sem_ctx, \%cfg_snapshot) : $ir;
-}
-
-# Builds, compiles, and loads a C-based XS module from IR.
-# Uses Target::C to generate .c/.h/.xs, then compiles and loads.
-# Returns ($result_hashref, $error_string). On success, $error_string is undef.
-sub build_and_load($ir, $sa, $sem_ctx, $module_name, %opts) {
-    my $field_types = $opts{field_types} // {};
-
-    my $target = Chalk::Bootstrap::Perl::Target::C->new(
-        module_name => $module_name,
-        ($field_types->%* ? (field_types => $field_types) : ()),
-    );
-
-    # Generate C files from IR
-    my $result;
-    try {
-        $target->_reset_cfg_lookup();
-        $target->_build_cfg_lookup($sa, $sem_ctx);
-        $result = $target->_generate_c_files($ir, $sa, $sem_ctx);
-    } catch ($e) {
-        return (undef, "_generate_c_files died: $e");
-    }
-    return (undef, "_generate_c_files failed") unless ref($result) eq 'HASH';
-
-    # Generate XS wrapper
-    my $xs_text;
-    try {
-        $xs_text = $target->generate_xs_wrapper(
-            $ir,
-            $result->{exported_functions},
-            $result->{anon_sub_registrations},
-        );
-    } catch ($e) {
-        return (undef, "generate_xs_wrapper died: $e");
-    }
-    return (undef, "generate_xs_wrapper failed") unless defined $xs_text;
-
-    # Extract slug from generated file names (Target::C derives slug from IR class name)
-    my ($slug) = map { /^(\w+)\.c$/ ? $1 : () } keys $result->{files}->%*;
-    return (undef, "No .c file found in generated files") unless defined $slug;
-
-    # Module slug may differ from IR slug (e.g., module_name='Test::Symbol' but IR class='Chalk::Grammar::Symbol')
-    my ($module_slug) = $module_name =~ /(\w+)$/;
-    $module_slug = lc($module_slug);
-
-    my $c_text = $result->{files}{"${slug}.c"};
-    my $h_text = $result->{files}{"${slug}.h"};
-
-    # Write files to temp directory
-    my $tmpdir = tempdir(CLEANUP => 1);
-
-    # Emit chalk.h via Target::C (same source as production builds)
-    require Chalk::Bootstrap::BNF::Target::C;
-    {
-        my $target_c = Chalk::Bootstrap::BNF::Target::C->new();
-        open my $fh, '>', "$tmpdir/chalk.h"
-            or return (undef, "Cannot write $tmpdir/chalk.h: $!");
-        print $fh $target_c->generate_runtime_header();
-        close $fh;
-    }
-
-    # Write generated files
-    _write_file("$tmpdir/${slug}.c", $c_text);
-    _write_file("$tmpdir/${slug}.h", $h_text) if defined $h_text;
-    _write_file("$tmpdir/${slug}.xs", $xs_text);
-
-    # If module slug differs from IR slug, the XS wrapper includes
-    # "${module_slug}.h" but the generated file is "${slug}.h".
-    # Create a symlink so the include resolves.
-    if ($module_slug ne $slug && defined $h_text) {
-        symlink("${slug}.h", "$tmpdir/${module_slug}.h");
-    }
-
-    # Compile .c → .o
-    my $cc      = $Config{cc};
-    my $ccflags = $Config{ccflags};
-    my $archlib = $Config{archlib};
-
-    my $c_file = "$tmpdir/${slug}.c";
-    my $o_file = "$tmpdir/${slug}.o";
-    my $cmd = "$cc -c -fPIC $ccflags -I$archlib/CORE -I$tmpdir $c_file -o $o_file 2>&1";
-    my $out = `$cmd`;
-    return (undef, "C compile failed:\n$out\nCommand: $cmd") if $? >> 8 != 0;
-
-    my $so_ext = $Config{so_ext} // $Config{dlext};
-
-    # xsubpp: .xs → _xs.c
-    my $xsubpp = "$Config{privlibexp}/ExtUtils/xsubpp";
-    my $typemap = "$Config{privlibexp}/ExtUtils/typemap";
-    my $xs_c = "$tmpdir/${slug}_xs.c";
-    $cmd = "$^X $xsubpp -typemap $typemap $tmpdir/${slug}.xs > $xs_c 2>&1";
-    $out = `$cmd`;
-    return (undef, "xsubpp failed:\n$out\nCommand: $cmd") if $? >> 8 != 0;
-
-    # Compile _xs.c → _xs.o
-    my $xs_o = "$tmpdir/${slug}_xs.o";
-    $cmd = "$cc -c -fPIC $ccflags -I$archlib/CORE -I$tmpdir $xs_c -o $xs_o 2>&1";
-    $out = `$cmd`;
-    return (undef, "XS compile failed:\n$out\nCommand: $cmd") if $? >> 8 != 0;
-
-    # Link _xs.o + implementation .o → per-class .so (statically linked)
-    # XSLoader expects auto/<pkg_path>/<last_component>.so
-    my $pkg_path = $module_name =~ s{::}{/}gr;
-    my ($last_component) = $module_name =~ /(\w+)$/;
-    my $out_dir = "$tmpdir/auto/$pkg_path";
-    make_path($out_dir);
-    my $class_so = "$out_dir/${last_component}.$so_ext";
-    $cmd = "$cc -shared -fPIC $xs_o $o_file -o $class_so 2>&1";
-    $out = `$cmd`;
-    return (undef, "XS link failed:\n$out\nCommand: $cmd") if $? >> 8 != 0;
-
-    # Write a .pm stub that loads the XS .so via DynaLoader
-    my $pm_path = "$tmpdir/$pkg_path.pm";
-    _write_file($pm_path, <<"PMSTUB");
-package $module_name;
-use XSLoader;
-XSLoader::load('$module_name');
-PMSTUB
-
-    # Load the module
-    unshift @INC, $tmpdir;
-    my $load_ok = eval "require $module_name; 1";
-    return (undef, "Load failed: $@") unless $load_ok;
-
-    # Include XS text in result for structural inspection by tests
-    $result->{files}{"${slug}.xs"} = $xs_text if defined $xs_text;
-
-    return ($result, undef);
-}
-
-sub _write_file($path, $content) {
-    my $dir = dirname($path);
-    make_path($dir) unless -d $dir;
-    open(my $fh, '>:encoding(UTF-8)', $path) or die "Cannot write $path: $!";
-    print $fh $content;
-    close $fh;
 }
 
 # Runs a behavioral test in a forked child process to catch segfaults.

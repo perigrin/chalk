@@ -1,11 +1,10 @@
 <!-- ABOUTME: Architecture of Chalk's IR lowering and code generation targets. -->
-<!-- ABOUTME: Covers Perl, XS, and C target backends, emission patterns, and the codegen pipeline. -->
+<!-- ABOUTME: Covers the Perl and LLVM target backends, emission patterns, and the codegen pipeline. -->
 
 # IR Lowering and Code Generation
 
 This document describes Chalk's intermediate representation (IR) lowering pipeline and
-its code generation targets: Perl (primary), XS (performance), C (native
-table compilation), and LLVM (runtime-free, ACTIVE — `Chalk::Target::LLVM`,
+its code generation targets: Perl and LLVM (runtime-free, ACTIVE — `Chalk::Target::LLVM`,
 driven by the constructive mdtest corpus; see
 [`sea-of-nodes-ir.md`](sea-of-nodes-ir.md) "LLVM lowering of the canonical MOP
 and aggregate vocabulary" for the node-to-LLVM map, and
@@ -18,7 +17,7 @@ The target namespace is consolidating under `Chalk::Target::*`:
 `lib/Chalk/Target.pm` is the `generate($ir)`-contract base (with
 `Chalk::Bootstrap::Target` as a compat alias for the legacy consumers), and
 `Chalk::Target::LLVM` (a `Chalk::IR::Target`, the typed-IR `lower` contract)
-already lives there. The Bootstrap-namespaced Perl/XS/C family migrates in a
+already lives there. The Bootstrap-namespaced Perl family migrates in a
 separate rename-tied issue (filed in git-zhi, 2026-06-10).
 
 ---
@@ -29,7 +28,7 @@ Chalk has two distinct codegen pipelines that share IR infrastructure but serve
 different purposes:
 
 1. **BNF pipeline**: BNF grammar source is parsed into a list of `Chalk::Grammar::Rule`
-   objects, which are then lowered by a target into Perl, XS, or C. This pipeline
+   objects, which are then lowered by a target into Perl. This pipeline
    produces grammar modules (recognizers).
 
 2. **Perl pipeline**: Perl source files are parsed by the Earley parser into a
@@ -50,19 +49,14 @@ parse-time backchannel is gone. The base class still has `die`-stubs for
 both `generate($input)` and `generate_distribution($input)`, and individual
 targets diverge:
 
-- **BNF targets** (`BNF/Target/Perl.pm`, `BNF/Target/XS.pm`, `BNF/Target/C.pm`)
-  implement both `generate` and `generate_distribution`. `generate` sometimes
-  returns a string and sometimes a hashref (e.g., `BNF/Target/C::generate`
-  returns `{'dfa_tables.c' => ..., 'dfa_tables.h' => ...}`), so the return
-  shape is already leaky.
+- **BNF target** (`BNF/Target/Perl.pm`) implements both `generate` and
+  `generate_distribution`.
 - **`Perl/Target/Perl.pm`** implements both `generate` and
   `generate_distribution`. `generate($input)` polymorphically accepts either
   a `Chalk::MOP` (the post-Phase-4 path) or a `Chalk::IR::Program` (the
   legacy path that walks `MethodInfo->body`). Both paths feed the same
   `_emit_*_decl` helpers; the MOP path synthesizes legacy-shaped wrappers
   around `MOP::Method->graph`/`MOP::Sub->graph` for now.
-- **`Perl/Target/C.pm`** implements `generate($mop)` and
-  `generate_xs_wrapper($ir, $exported_functions, $anon_sub_registrations)`.
 
 The remaining migration step is to **collapse the interface to
 `generate($mop) -> HashRef[Str]`**. The `($sa, $ctx)` parse-time
@@ -89,15 +83,11 @@ docs/chalk-bootstrap.bnf
     Grammar IR (arrayref of Chalk::Grammar::Rule objects)
          |
     BNF::Target::Perl  --->  lib/Chalk/Grammar/BNF/Generated.pm
-    BNF::Target::XS    --->  lib/Chalk/Grammar/BNF/Rules.xs + .pm + Build.PL
-    BNF::Target::C     --->  dfa_tables.c + dfa_tables.h
 ```
 
 The BNF pipeline reads the bootstrap grammar, constructs `Rule` and `Symbol` objects
 from parse results, and emits them using the chosen target. The Perl target produces
-`feature class` source equivalent to the hand-written `Chalk::Grammar::BNF`. The XS
-target produces a `.xs` file with one XSUB per rule. The C target builds an LR0 DFA
-from the grammar and serializes the automaton tables as static C arrays.
+`feature class` source equivalent to the hand-written `Chalk::Grammar::BNF`.
 
 ### Perl Source Round-Trip
 
@@ -139,69 +129,6 @@ Key behaviors:
   the required `use` declarations. The postamble closes the `grammar` sub and class body.
 - `generate_distribution` returns a single-entry hashref:
   `lib/Chalk/Grammar/BNF/Generated.pm` mapped to the generated source.
-
----
-
-## BNF Target: XS
-
-**File**: `lib/Chalk/Bootstrap/BNF/Target/XS.pm`
-
-The XS target generates one XSUB per grammar rule. Each XSUB constructs the rule's
-`Chalk::Grammar::Symbol` and `Chalk::Grammar::Rule` objects using the Perl C API
-(`call_method("new", G_SCALAR)` with `dSP`/`PUSHMARK`/`XPUSHs`/`PUTBACK` scaffolding).
-
-Key behaviors:
-
-- Per-rule counters (`$sym_counter`, `$expr_counter`) reset at the start of each
-  `_emit_rule` call. This ensures generated C variable names (`sym_0`, `expr_0`) are
-  stable and unique within each XSUB.
-- Terminal values use `newSVpvn` with explicit byte-length when C escape sequences
-  change the string length, and `newSVpvs` otherwise.
-- Non-printable bytes in all string values are emitted as `\xHH` hex escapes.
-- The distribution includes three files: the `.xs` source, a `.pm` stub that loads the
-  compiled extension via `XSLoader`, and a `Build.PL` that configures `Module::Build`
-  for compilation.
-
-The XS target uses an internal AST (`BNF::Target::XS::AST::*`) to represent the
-generated XS structure before final string emission via `CompositeNode->emit()`.
-
----
-
-## BNF Target: C
-
-**File**: `lib/Chalk/Bootstrap/BNF/Target/C.pm`
-
-The C target does not directly emit grammar construction code. Instead, it builds a
-complete `LR0DFA` from the grammar rules and serializes the automaton's state tables
-as static C arrays. This approach precomputes the recognizer at compile time, eliminating
-all runtime grammar construction cost.
-
-### Pipeline
-
-1. Normalize rules: strip `/…/` delimiters from terminal symbol values.
-2. Build `CoreItemIndex` (maps core item IDs to rule/alt/dot positions).
-3. Build `LR0DFA` (states, transitions, terminal maps, completion maps, goto tables,
-   prediction items, nullable set).
-4. Emit the tables as static C arrays into `dfa_tables.c`.
-5. Emit struct typedefs and extern declarations into `dfa_tables.h`.
-
-### Generated Files
-
-`dfa_tables.h` provides:
-- `#define` constants for all array sizes (`NUM_CORE_ITEMS`, `NUM_DFA_STATES`, etc.)
-- Four struct typedefs: `TMapSlice`, `CMapSlice`, `GotoEntry`, `PredictionEntry`
-- `extern const` declarations for every array in `dfa_tables.c`
-
-`dfa_tables.c` provides:
-- 8 `CoreItemIndex` parallel arrays indexed by core item ID
-- Terminal map arrays (deduplicated pattern table + per-state slice index)
-- Completion map arrays (same encoding, keyed by nonterminal name)
-- Goto table arrays (flat entries + per-state offset/count)
-- Prediction table arrays (per-nonterminal prediction items with skip-count)
-- Nullable nonterminal string array
-
-All hash iteration is sorted (`sort keys %{...}`) to guarantee deterministic output
-across runs.
 
 ---
 
@@ -435,87 +362,6 @@ boundary rather than inside expressions, which is where `_emit_node` expects the
 
 ---
 
-## XS Wrappers for Perl Source
-
-**File**: `lib/Chalk/Bootstrap/Perl/Target/C.pm` (method `generate_xs_wrapper`)
-
-The XS path for parsed Perl source is not a standalone target class. `Target/C.pm`
-emits C code from the IR and also emits thin per-class XS wrappers that bind into
-a shared `chalk.so` library via `generate_xs_wrapper()`. This is distinct from the
-BNF XS target (`BNF/Target/XS.pm`), which emits grammar recognizer XSUBs; the
-wrappers described here instead expose the compiled Perl class's public methods.
-
-A hand-written standalone `Perl/Target/XS.pm` was evaluated and abandoned (GitHub
-issue #662) in favor of the unified C-with-XS-wrappers approach above. See
-`xs_target_evolution.md` in project memory for the narrative.
-
-Key design decisions:
-
-- **Per-class XS, not multi-class bundles**: Multi-class XS was evaluated and abandoned.
-  Bundling all classes into one `.so` provides no speedup because `_run_parse` still
-  falls back to `eval_pv`, making it no faster than pure Perl.
-- **`_impl_` static helpers**: Methods that are called only within the same class are
-  emitted as static C functions prefixed with `_impl_`. This eliminates `call_method`
-  overhead for same-class calls, resulting in approximately 92 direct C calls versus
-  64 remaining `call_method` calls in the Earley.pm XS.
-- **BOOT block field initialization**: Uses the Perl 5.42 class C API
-  (`setup_stash`, `prepare_initfield_parse`, `set_field_defop`) for field initialization.
-- **CV cache correctness**: Static CV caches are used for non-`:param` fields
-  (whose type is stable). `:param` fields are excluded from CV caching because they
-  can hold objects of varying type per instance.
-- **UTF-8 string handling**: `sv_len_utf8()` is used for character-count length
-  rather than `SvCUR()` (which returns byte length). `sv_pos_u2b()` converts character
-  offsets to byte offsets for `substr()` operations.
-
----
-
-## Dependency Resolution
-
-**File**: `lib/Chalk/Bootstrap/DepChaser.pm`
-
-XS-wrapper and `chalk.so` compilation needs to know which Chalk classes a given class depends on — you can't compile `Chalk::Bootstrap::Earley` to XS without also compiling its `use`d Chalk modules. `DepChaser` resolves the transitive closure of Chalk module dependencies starting from a root file.
-
-Mechanism (IR-driven, not source-scanning):
-
-1. Parse the root file through the full Chalk pipeline into a `Chalk::IR::Program`.
-2. Call `extract_use_decls($ir)` on the Program to get the list of module names from its `UseInfo` children.
-3. Filter to `Chalk::*` names only — core and CPAN modules are assumed available via the runtime Perl environment and don't need Chalk compilation.
-4. Map each module name to a `lib/X/Y/Z.pm` path via `module_to_path($name)`.
-5. Recurse: for each dependency file, parse its IR, extract its `UseDecl`s, add to the queue.
-6. Return the ordered list of transitive Chalk dependencies, excluding the root.
-
-The `chalk.so` build script uses this result to decide which `.c` files to compile and link into the shared library. Because dependency extraction runs against the IR (not a text scan of `use` lines), it inherits the same grammar-level accuracy as the rest of the pipeline — no false positives from commented-out `use` statements or misparsed strings.
-
----
-
-## C Target: chalk.so Pipeline
-
-The C target produces `dfa_tables.c`/`dfa_tables.h` as part of the `chalk.so` pipeline.
-This pipeline compiles the automaton tables into a shared library linked against the
-Perl XS extension, allowing the hot path of the Boolean recognizer to execute entirely
-in C without crossing the Perl/C bridge on each state transition.
-
-The C target's `generate()` method returns a hashref with two keys rather than a single
-string, matching the multi-file distribution shape:
-
-```perl
-{
-    'dfa_tables.c' => $c_body,
-    'dfa_tables.h' => $self->_emit_header(),
-}
-```
-
-The `.c` file includes `chalk.h` (which sets up the Perl environment) and `dfa_tables.h`
-(struct typedefs and extern declarations), followed by the array definitions with
-external linkage (`const` arrays, not `static`).
-
-This approach has been validated for the Boolean recognizer (proof of concept, 48 passing
-tests in Phase 1 of the chalk.so architecture). The XS Boolean recognizer processes
-`XS.pm` (5821 lines) in approximately 1 second; pure Perl takes over 20 minutes on
-the same input.
-
----
-
 ## Tier Validation System
 
 The Tier system provides progressive validation of the Perl pipeline against the actual
@@ -533,27 +379,13 @@ behaves identically to the original for a representative operation.
 ### Tier B: Moderate Complexity
 
 Files with intermediate constructs: multiple method dispatch, simple hash/array
-operations, conditional expressions. XS Tier B tests (`perl-target-xs-tier-b.t`)
-additionally compile and load the generated XS module.
+operations, conditional expressions.
 
 ### Tier C: Complex Constructs
 
 Files with advanced patterns: postfix deref chains, complex method calls, AnonSub
 arguments to builtins, regex substitutions, try/catch blocks. The Perl IR Tier C
 tests (`perl-ir-tier-c.t`) and Perl target Tier C tests validate the full pipeline.
-
-### Tier D: Full Codebase
-
-Tier D tests scan `lib/` dynamically and attempt to parse and compile every `.pm`
-file. Tests are split across multiple files (`perl-target-xs-tier-d.t`,
-`perl-target-xs-tier-d2.t`, `perl-target-xs-tier-d3.t`, `perl-target-xs-tier-d5.t`)
-to manage test runtime. Individual tests use `skip_build` (marks a test as TODO for
-XS compilation failures) and `todo_parse` (marks a test as TODO for parse failures)
-to track known issues without failing the suite.
-
-Current status as of the most recent commits: 16 of 29 files in the original Tier D
-batch eval cleanly; the full Tier D population across all split files is tracked in
-GitHub issues #691-#696.
 
 ---
 
@@ -562,7 +394,7 @@ GitHub issues #691-#696.
 ### map BLOCK LIST with Bare Expressions
 
 `map { $_->method() } @arr` where the block contains a bare method call expression
-(not an `AnonSubExpr`) is emitted incorrectly by the XS target. The IR has the block
+(not an `AnonSubExpr`) was emitted incorrectly by the (since deleted) XS target. The IR has the block
 as a plain `MethodCallExpr` rather than an `AnonSubExpr`, so the block emission path
 is not triggered. GitHub issue #691.
 
@@ -585,13 +417,7 @@ affects a small number of files that use numeric loop patterns. Tracked in
 `$!`, `$@`, `$_`, `$1`, `$2` and similar punctuation variables require special handling
 in both the grammar (scan-time recognition) and the emitter (correct sigil/name
 separation). Coverage is partial; several files with heavy use of `$@` in eval-based
-error handling are marked TODO in Tier D.
-
-### XS Reader Emission
-
-Field `:reader` attributes do not currently emit named XSUBs. The structural checks in
-Tier D tests for `type(self)`, `value(self)`, `name(self)`, and `id(self)` are marked
-TODO pending this feature.
+error handling are marked TODO.
 
 ---
 
@@ -603,7 +429,6 @@ All code generation must produce byte-identical output across runs:
 
 - Hash keys are always iterated in sorted order (`sort keys %{...}`).
 - Node IDs are content-based (hash-consed), not creation-order-based.
-- Per-rule counters (XS target) reset at rule boundaries, not globally.
 - The DFA state ID assignment is deterministic from the grammar structure.
 
 ### Immutability

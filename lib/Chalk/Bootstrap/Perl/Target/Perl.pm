@@ -101,8 +101,7 @@ class Chalk::Bootstrap::Perl::Target::Perl :isa(Chalk::Bootstrap::Target) {
     }
 
     # Polymorphic entry point. Accepts either:
-    #   - Chalk::IR::Program: emits a single source-string (legacy path,
-    #     kept alive transitionally for Target::C-via-Phase-7).
+    #   - Chalk::IR::Program: emits a single source-string (legacy path).
     #   - Chalk::MOP: emits a HashRef[Str] keyed by class-or-module name
     #     (production path, scheduler-driven as of Phase 5).
     method generate($input) {

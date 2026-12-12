@@ -36,11 +36,11 @@ Sea of Nodes IR
     |
     v
 +---------------------------+
-|  Target Lowering          |  Perl, XS, or C code generation
+|  Target Lowering          |  Perl or LLVM IR code generation
 +---------------------------+
     |
     v
-Output (Perl / XS / C)
+Output (Perl / LLVM IR)
 ```
 
 ## Parsing Pipeline
@@ -78,7 +78,7 @@ full design rationale.
 | [Context Comonad](docs/architecture/context-comonad.md) | Context, extract/extend/duplicate, parse history threading |
 | [Sea of Nodes IR](docs/architecture/sea-of-nodes-ir.md) | IR node types, hash consing, use-def chains, Graph container |
 | [MOP Layer](docs/architecture/mop.md) | Class/Method/Sub/Field/Phaser containers, per-parse factory ownership |
-| [IR Lowering](docs/architecture/ir-lowering.md) | Target backends, Perl/XS/C code generation (LLVM IR planned) |
+| [IR Lowering](docs/architecture/ir-lowering.md) | Target backends: Perl and LLVM IR code generation |
 | [IR, Types, and Lowering](docs/architecture/ir-and-lowering.md) | Type vs. representation axes, the graph-to-graph lowering transformation, access provenance and the MOP — marked BUILT/DESIGNED/OPEN |
 | [Optimization](docs/architecture/optimization.md) | Implemented and planned IR-level passes |
 
@@ -133,7 +133,5 @@ full design rationale.
 | MOP Phaser (abstract + Adjust) | `lib/Chalk/MOP/Phaser.pm`, `lib/Chalk/MOP/Phaser/Adjust.pm` |
 | MOP Import | `lib/Chalk/MOP/Import.pm` |
 | BNF → Perl Target | `lib/Chalk/Bootstrap/BNF/Target/Perl.pm` |
-| BNF → C Target | `lib/Chalk/Bootstrap/BNF/Target/C.pm` |
 | Perl → Perl Target | `lib/Chalk/Bootstrap/Perl/Target/Perl.pm` |
-| Perl → C Target (+ XS wrappers) | `lib/Chalk/Bootstrap/Perl/Target/C.pm` |
-| EmitHelpers (shared base) | `lib/Chalk/Bootstrap/Perl/Target/EmitHelpers.pm` |
+| IR → LLVM IR Target | `lib/Chalk/Target/LLVM.pm`, `lib/Chalk/Target/LLVM/` |

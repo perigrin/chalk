@@ -344,10 +344,6 @@ class Chalk::Bootstrap::Semiring::FilterComposite {
     # not in add; calling add() on type slots is undefined behavior).
     # Identity-equal slot values are skipped (both alternatives identical for this slot).
     #
-    # Verdict string names ('left_loses', 'right_loses') are kept as-is for
-    # compatibility with XS codegen in EmitHelpers.pm, which pattern-matches
-    # them in generated C code.
-    #
     # Returns: 'right_loses' | 'left_loses' | 'neither'
     method _filter_compare($left, $right) {
         # _slot_verdict: classify one semiring's add() result against ($li, $ri).

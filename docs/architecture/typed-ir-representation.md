@@ -193,8 +193,8 @@ The contract a node must satisfy to lower runtime-free, restated under this mode
 2. **Representation** — falls out of §1: a value's representation IS the machine
    type of its def. There is no separate late "boxed-vs-unboxed inference"; the
    IR-builder commits a representation at value creation, and `Coerce` nodes
-   bridge between representations. (Today representation is decided LATE in the
-   C-backend `StructPromotion` pass; under this model it must be carried ON THE
+   bridge between representations. (Representation used to be decided LATE in the
+   now-deleted C-backend `StructPromotion` pass; under this model it must be carried ON THE
    GRAPH from value creation. That move is the substance of Phase 3c.)
 3. **Coercion explicitness** — the IR-builder/front-end MUST materialize Perl's
    implicit coercions as explicit `Coerce` nodes governed by the lattice. This is

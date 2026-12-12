@@ -1,4 +1,4 @@
-# ABOUTME: Struct field access node from the StructPromotion optimizer.
+# ABOUTME: Struct field access node; its producer (StructPromotion) is deleted, Target::Perl still lowers it.
 # ABOUTME: Accesses a named field on a promoted struct (distinct from class FieldAccess).
 use 5.42.0;
 use utf8;

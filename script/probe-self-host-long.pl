@@ -16,14 +16,10 @@ use Chalk::MOP;
 # Files that timed out in the initial probe at 60s. Ordered smallest-first.
 my @files = (
     'lib/Chalk/Bootstrap/Semiring/TypeInference.pm',
-    'lib/Chalk/Bootstrap/BNF/Target/C.pm',
     'lib/Chalk/Bootstrap/Semiring/FilterComposite.pm',
     'lib/Chalk/Bootstrap/Semiring/Precedence.pm',
-    'lib/Chalk/Bootstrap/Optimizer/StructPromotion.pm',
     'lib/Chalk/Bootstrap/Perl/Target/Perl.pm',
     'lib/Chalk/Bootstrap/Earley.pm',
-    'lib/Chalk/Bootstrap/Perl/Target/C.pm',
-    'lib/Chalk/Bootstrap/Perl/Target/EmitHelpers.pm',
     'lib/Chalk/Bootstrap/Perl/Actions.pm',
 );
 

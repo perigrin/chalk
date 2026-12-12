@@ -51,13 +51,10 @@ through LLVM directly instead of via C/XS.
 
 ## Relationship to C / XS targets
 
-The C and XS targets (`lib/Chalk/Bootstrap/Perl/Target/C.pm`, the `BNF/Target/*`
-targets) still exist and are documented in
-[`architecture/ir-lowering.md`](architecture/ir-lowering.md). They are no longer a
-*prerequisite* for LLVM; LLVM and the source/native targets exercise the IR
-through different lowering paths and can proceed independently. (If/when native
-object-code emission beyond `lli` is wanted, `llc`/`clang` over the same emitted IR
-is the path — no per-architecture backend needed.)
+The C and XS targets (`Perl/Target/C.pm`, `BNF/Target/C.pm`, `BNF/Target/XS.pm`)
+have been deleted; LLVM is the native backend. (If/when native object-code
+emission beyond `lli` is wanted, `llc`/`clang` over the same emitted IR is the
+path — no per-architecture backend needed.)
 
 ## History (superseded sequencing)
 

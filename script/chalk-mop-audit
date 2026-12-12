@@ -33,7 +33,7 @@ eval $g; die $@ if $@;
 my $parser = build_perl_ir_parser(Chalk::Grammar::Perl::MOPAudit::grammar(),
                                   start => 'Program');
 
-# Collect lib/ files (skip the 6 known timeout files unless BUDGET is set high).
+# Collect lib/ files (skip the 3 known timeout files unless BUDGET is set high).
 my @files;
 File::Find::find(sub { return unless /\.pm$/; push @files, $File::Find::name; },
                  'lib');
@@ -41,12 +41,9 @@ File::Find::find(sub { return unless /\.pm$/; push @files, $File::Find::name; },
 
 my $budget = $ENV{BUDGET} // 120;
 my %skip_by_default = map { $_ => 1 } (
-    'lib/Chalk/Bootstrap/Optimizer/StructPromotion.pm',
     'lib/Chalk/Bootstrap/Perl/Target/Perl.pm',
     'lib/Chalk/Bootstrap/Earley.pm',
-    'lib/Chalk/Bootstrap/Perl/Target/C.pm',
     'lib/Chalk/Bootstrap/Perl/Actions.pm',
-    'lib/Chalk/Bootstrap/Perl/Target/EmitHelpers.pm',
 );
 if ($budget < 600) {
     @files = grep { !$skip_by_default{$_} } @files;

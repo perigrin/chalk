@@ -1,4 +1,4 @@
-# ABOUTME: Struct reference constructor from the StructPromotion optimizer.
+# ABOUTME: Struct reference constructor; its producer (StructPromotion) is deleted, Target::Perl still lowers it.
 # ABOUTME: Represents a promoted hash-to-struct with a named schema and field values.
 use 5.42.0;
 use utf8;

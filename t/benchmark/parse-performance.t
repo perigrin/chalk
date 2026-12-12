@@ -1,4 +1,4 @@
-# ABOUTME: Parse performance benchmark comparing pure-Perl and XS Earley parser.
+# ABOUTME: Parse performance benchmark for the pure-Perl Earley parser.
 # ABOUTME: Skipped unless CHALK_BENCHMARK=1. Measures single-file detail + multi-file throughput.
 use 5.42.0;
 use utf8;
@@ -156,50 +156,6 @@ subtest 'Multi-file throughput: Semiring classes' => sub {
         my $status = $r->{success} ? 'OK' : 'FAIL';
         diag sprintf("    %-35s %5d bytes  %7.3fs  %s",
             $short, $r->{bytes}, $r->{elapsed}, $status);
-    }
-    diag '';
-};
-
-# === XS comparison (if chalk.so built) ===
-
-subtest 'XS comparison (if available)' => sub {
-    my $build_dir = '.build/chalk-so-gen';
-    unless (-d $build_dir) {
-        plan skip_all => "chalk.so not built (run script/build-chalk-so-generated first)";
-    }
-
-    # Try to load the XS-compiled modules
-    my $xs_available = eval {
-        # Add the build dir to @INC for XSLoader to find .so files
-        unshift @INC, $build_dir;
-        require Chalk::Bootstrap::Semiring::Boolean;
-        true;
-    };
-    unless ($xs_available) {
-        plan skip_all => "XS modules not loadable: $@";
-    }
-
-    # Re-parse Boolean.pm with XS modules loaded
-    my $file = 'lib/Chalk/Bootstrap/Semiring/Boolean.pm';
-    my $perl_result = parse_file_timed($grammar, $file);
-    ok($perl_result->{success}, 'Perl parse succeeds');
-
-    # The XS modules are now loaded — the parser will use them automatically
-    # if FilterComposite dispatches to XS-compiled semirings
-    my $xs_result = parse_file_timed($grammar, $file);
-    ok($xs_result->{success}, 'XS-loaded parse succeeds');
-
-    # XS should not be slower than Perl
-    cmp_ok($xs_result->{elapsed}, '<=', $perl_result->{elapsed} * 1.5,
-        'XS parse not significantly slower than Perl (within 1.5x)');
-
-    diag '';
-    diag "--- XS comparison: Boolean.pm ---";
-    diag sprintf("  Perl parse: %.3fs", $perl_result->{elapsed});
-    diag sprintf("  XS parse:   %.3fs", $xs_result->{elapsed});
-    if ($perl_result->{elapsed} > 0) {
-        my $speedup = $perl_result->{elapsed} / ($xs_result->{elapsed} || 0.001);
-        diag sprintf("  Speedup:    %.2fx", $speedup);
     }
     diag '';
 };

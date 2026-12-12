@@ -22,7 +22,6 @@ use Chalk::Bootstrap::Desugar;
 use Chalk::Grammar::BNF;
 use Chalk::IR::NodeFactory;
 use Chalk::Bootstrap::Optimizer;
-use Chalk::Bootstrap::Optimizer::DCE;
 use Chalk::Bootstrap::Semiring::Precedence;
 use Chalk::Bootstrap::Semiring::TypeInference;
 use Chalk::Grammar::Perl::PrecedenceTable;

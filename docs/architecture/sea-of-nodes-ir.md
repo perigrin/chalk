@@ -160,7 +160,7 @@ During the MOP migration, an earlier `Chalk::IR::Shim` translation layer mapped 
 
 #### Struct Promotion Nodes
 
-These nodes are produced by the StructPromotion optimizer, which promotes hash references with known schemas into typed structs for XS code generation.
+These nodes were produced by the StructPromotion optimizer of the old C/XS backend, which has been deleted; nothing produces them now, and `Target::Perl` still lowers them back to hashes.
 
 | Node | Description |
 |------|-------------|
@@ -595,8 +595,6 @@ The Sea of Nodes representation supports several optimization passes that operat
 **Dead code elimination.** Any data node not reachable backward from a `Return` node's value input contributes no output. Such nodes can be removed. The use-def chains (consumers lists) make reachability straightforward to compute.
 
 **Global Code Motion (GCM).** Because data nodes carry no inherent block membership, they can be moved to any point in the schedule that satisfies their data dependences. GCM (Click 1995b) finds the earliest and latest legal schedule for each node and places it optimally.
-
-**StructPromotion.** Hash references whose keys are statically known can be promoted to typed structs. The `StructRef` and `StructFieldAccess` nodes represent the output of this promotion pass, enabling the XS code generator to emit direct struct field accesses rather than hash lookups.
 
 ---
 

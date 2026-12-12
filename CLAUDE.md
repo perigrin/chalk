@@ -362,24 +362,13 @@ Specifically:
    scheduler at golden parity; commit c7361f3c's prototype behavior is
    retired.
 
-   Still open (do not call this migration done): the `($sa,$ctx)`
-   backchannel survives privately — Target::C's real entry is
-   `_generate_c_files($ir,$sa,$ctx)` and its public `generate($mop)` is a
-   stub (the same "literal moved, contract didn't" pattern compat_class
-   had); `Context::cfg_state()` is a legacy read adapter with codegen +
-   22 test-file consumers; `body` arrayrefs are dual-written on
+   Still open (do not call this migration done): `Context::cfg_state()`
+   is a legacy read adapter with codegen + 22 test-file consumers; `body` arrayrefs are dual-written on
    MethodInfo / ClassInfo / SubInfo *and* MOP::Method / MOP::Sub with 15
    reader sites left; the `compat_class` field is still on Node (17 test
    files); `Actions::Program()` still returns `Chalk::IR::Program`, not
-   the MOP; StructPromotion's MOP path is analyze-only (`rewrite_mop`
-   unfiled); DCE is `run($graph,$factory)`, not `run($X)→$X`.
-
-   **Highest-leverage single unblock:** migrate Target::C's entry point
-   onto the schedule-driven MOP path (the Perl target already proves it)
-   — it is the last load-bearing consumer keeping the backchannel,
-   `cfg_state()`, the legacy Perl path, and the body dual-write alive.
-   Per the LLVM-first decision it parks near-capstone with the C/XS axis
-   (chain filed as zhi "MOP migration 1/4..4/4").
+   the MOP. (The old C/XS backend — Target::C, StructPromotion, DCE —
+   is deleted; T2/LLVM is the backend.)
    **Structs decision (architecture review, 2026-06-11,
    `docs/plans/2026-06-11-target-ir-architecture-review-resolution.md`):**
    the metadata structs DELETE eventually — the LLVM backend will read

@@ -3,8 +3,8 @@
 **Chalk** is a self-hosted optimizing compiler for Perl, written in Perl.
 It compiles a restricted subset of Perl — small enough to analyze
 statically, large enough to express Chalk itself — to a Sea-of-Nodes
-intermediate representation, and from there to Perl, XS/C, and (planned)
-LLVM IR backends. The parser emits Sea-of-Nodes IR directly; there is
+intermediate representation, and from there to Perl and LLVM IR
+backends. The parser emits Sea-of-Nodes IR directly; there is
 no intermediate parse tree or Shared Packed Parse Forest stage.
 
 Progressive disambiguation during the parse — via a composition of five
