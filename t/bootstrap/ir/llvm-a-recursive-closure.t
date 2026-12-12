@@ -75,14 +75,16 @@ for my $case (
 # sub, and nothing proves a captured lexical is stored once (another closure,
 # `\$w`, an alias may store it; ModSets::_code_ref_of covers a sub's own
 # lexical only). Fail closed: no answer, never a wrong one.
-{
-    my $src = 'my $t = 0; my $w; $w = sub { my $n = shift; return 0 if $n <= 0; $t = $t + $n; $w->($n - 1) }; $w->(4); print "$t\n";';
-    my $pl = write_pl($src);
-    my $err = qx($^X -I$SON -MO=-q,SoN,json $pl 2>&1 >/dev/null);
-    like($err, qr/skipped \S*__ANON__\S*: GAP: a sub whose exits merge a call of an unknown callee/,
-        'writing another capture as it recurses: B::SoN refuses the closure by name');
-    eval { through_llvm($src, {}) };
-    like($@, qr/\Alower: GAP: .*a closure of no sub/, '... and chalk lowers nothing');
+# LOWERED AGAIN: the call is made in the caller's context (audit 8, R11 R16
+# R23), so it keeps its own count beside an exit of one value, whatever `$w`
+# holds -- V4's `sub { () }` prints perl's answer too (the producer's
+# t/a-method-call-merges-with-one-value-exits.t).
+for my $src (
+    'my $t = 0; my $w; $w = sub { my $n = shift; return 0 if $n <= 0; $t = $t + $n; $w->($n - 1) }; $w->(4); print "$t\n";',
+    'my $f = sub { () }; my $g = sub { ("a","b") }; sub c { my ($x, $h) = @_; return "t" if $x; $h->() } my @a = c(0, $f); my $s = c(0, $f); my @b = c(0, $g); my $u = c(0, $g); print scalar(@a), " ", defined $s ? $s : "undef", " ", scalar(@b), " $u\n";',
+) {
+    my ($got, $pl) = eval { through_llvm($src, {}) };
+    is($got, perl_says($pl // write_pl($src), {}), "a code value's call beside an exit of one value: perl's answer") or diag $@;
 }
 
 # Perl dies on a call of another arity than the signature: refused by name.
