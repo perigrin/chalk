@@ -19,7 +19,6 @@ my %KNOWN = (
     'lib/Chalk/Impl.pm'               => [qw(JSON::PP File::Spec File::Path File::Basename Digest::SHA)],
     'lib/Chalk/IR/Graph/TypedInvariant.pm'    => [qw(Carp)],
     'lib/Chalk/Target/LLVM.pm'        => [qw(parent)],
-    'lib/Chalk/Bootstrap/Runtime.pm'  => [qw(DynaLoader Config)],
 );
 
 my %seen;    # "file module" => 1

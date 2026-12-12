@@ -16,7 +16,7 @@ plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 # The measured sample. Running B::SoN over ALL ~160 lib/ files is minutes of
 # subprocess time (each -MO=SoN compiles the whole producer + deps), so this
 # gate measures a representative SAMPLE spanning the layers: IR nodes, the MOP,
-# the grammar, the schedule passes, and the two plain-package files. To measure
+# the grammar and the schedule passes. To measure
 # the whole tree, set PHASE5_ALL=1 (slow) and it globs every lib/**/*.pm.
 # ---------------------------------------------------------------------------
 my @files;
@@ -36,7 +36,6 @@ else {
         lib/Chalk/MOP/Method.pm
         lib/Chalk/MOP/Class.pm
         lib/Chalk/IR/Schedule/Item.pm
-        lib/Chalk/Bootstrap/IR/Optimizer.pm
     );
     @files = grep { -f $_ } @files;
 }

@@ -65,7 +65,7 @@ my sub rejects($src, $label) {
 # Grammar gap: ScalarSignatureParam only admitted ScalarVariable (which requires
 # a name: /\$[a-zA-Z_]\w*/). Bare $ (anonymous skip) was not admitted.
 # Fix: add /\$(?![\w{])/ as a third alternative in ScalarSignatureParam.
-# Site: lib/Chalk/Bootstrap/IR/Optimizer.pm:10 (sub collapse_phi($, $phi))
+# Site (file since deleted): lib/Chalk/Bootstrap/IR/Optimizer.pm:10 (sub collapse_phi($, $phi))
 # ============================================================================
 
 {
