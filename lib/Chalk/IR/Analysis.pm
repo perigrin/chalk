@@ -2480,7 +2480,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
         # alternates -- so the descent needs its own argument, not the absence
         # of the old one.
         #
-        # It is BackwardInference's, already in the tree: fold the node's own
+        # It is the argument B::SoN's _infer_backward makes: fold the node's own
         # stamp INTO the meet, "so a later round cannot move the stamp
         # SIDEWAYS between two incomparable types and the loop need never
         # settle". `meet` is monotone downward over a finite lattice, `None` is
