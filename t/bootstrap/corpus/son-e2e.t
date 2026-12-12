@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON ();
 use Chalk::Target::LLVM;
@@ -110,7 +110,7 @@ sub run_through_bson ($source) {
     my @pkgs = ('package=main', map { "package=$_" } @$class_names);
     my $pkg_opts = join(',', @pkgs);
 
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh $prog;
     close $fh;
 
@@ -139,7 +139,7 @@ sub run_through_bson ($source) {
     my $ll = $unit->{ll};
 
     # Run the emitted IR through lli.
-    my ($lfh, $lltmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lfh, $lltmp) = Chalk::Test::Temp->file('.ll');
     print $lfh $ll;
     close $lfh;
     my $out = qx($LLI $lltmp 2>&1);
@@ -157,7 +157,7 @@ sub perl_oracle ($source) {
     my $prog = "use 5.42.0;\nuse utf8;\n"
              . join("\n", @$head) . "\n"
              . print_wrap_driver($driver) . "\n";
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     binmode $fh, ':utf8';
     print $fh $prog;
     close $fh;

@@ -107,8 +107,8 @@ subtest 'Str :param field + Int-returning method: %StrPair must be declared (I3)
                 . "First 800 chars:\n" . substr($ll, 0, 800));
 
     # lli must accept the .ll
-    require File::Temp;
-    my ($fh, $tmpf) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $tmpf) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;
@@ -165,8 +165,8 @@ subtest 'Str-returning method: exactly one %StrPair (I3 no double-declare)' => s
         'exactly one %Str declaration (no double-declare from post-class re-emit, I3)')
         or diag("Found " . scalar(@str_decls) . " declarations;\nFirst 600 chars:\n" . substr($ll, 0, 600));
 
-    require File::Temp;
-    my ($fh, $tmpf) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $tmpf) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;

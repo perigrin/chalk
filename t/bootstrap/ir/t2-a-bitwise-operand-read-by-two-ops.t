@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -13,7 +13,7 @@ require Chalk::CodeGen::Pipeline;
 
 # t2($src) -> (the module T2 alone made, or undef; the program's path; T2's reason)
 sub t2 ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
@@ -27,7 +27,7 @@ sub t2 ($src) {
 sub run ($cmd, $env) {
     local @ENV{ keys %$env } = values %$env;
     delete @ENV{ grep { !defined $env->{$_} } keys %$env };
-    my (undef, $ef) = tempfile(UNLINK => 1);
+    my (undef, $ef) = Chalk::Test::Temp->file;
     my $out = qx($cmd 2>$ef);
     my $err = do { local (@ARGV, $/) = $ef; <> } // '';
     return [ $out, $err ];
@@ -58,7 +58,7 @@ for my $case (
     my ($ll, $pl, $why) = t2("$src\n");
     if ($refused) { ok(!defined $ll, "$name: not T2's"); like($why // '', qr/\AT2: out of its slices \(/, "$name: refused by name"); next }
     ok(defined $ll, "$name: T2's") or do { diag $why; next };
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     for my $i (0 .. $#envs) {
         my $env = $envs[$i];

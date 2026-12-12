@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON;
 
 # WHY (third final audit, risk 5). SoN::Verify's two alias rules caught nine
@@ -17,7 +17,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 unshift @INC, $SON;
 require SoN::Verify;
 
-my $dir = tempdir( CLEANUP => 1 );
+my $dir = Chalk::Test::Temp->dir;
 my $n   = 0;
 sub wire ($src) {
     my $f = "$dir/p" . ++$n . '.pl';

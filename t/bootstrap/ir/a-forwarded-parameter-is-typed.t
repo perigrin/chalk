@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Pipeline;
 
@@ -47,7 +47,7 @@ plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
 plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 
 sub compile_and_run ($src) {
-    my ($sfh, $spath) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($sfh, $spath) = Chalk::Test::Temp->file('.pl');
     print {$sfh} $src;
     close $sfh;
 
@@ -67,7 +67,7 @@ sub compile_and_run ($src) {
     return ($oracle, undef, 'no lowerable unit') unless @$units;
     return ($oracle, undef, $units->[0]{err})    unless $units->[0]{ok};
 
-    my ($lfh, $lpath) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lfh, $lpath) = Chalk::Test::Temp->file('.ll');
     binmode $lfh, ':utf8';
     print {$lfh} $units->[0]{ll};
     close $lfh;

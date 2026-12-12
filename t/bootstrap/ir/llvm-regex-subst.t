@@ -17,8 +17,8 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 sub lli_run {
     my ($ret, %lower_opts) = @_;
     my $ll = Chalk::Target::LLVM->lower(rooted($ret, $lower_opts{mop}), program_mode => 1, %lower_opts);
-    require File::Temp;
-    my ($fh, $f) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $f) = Chalk::Test::Temp->file('.ll');
     print $fh $ll;
     close $fh;
     my $out = `$LLI $f 2>&1`;

@@ -4,7 +4,7 @@ package Chalk::CodeGen::Harness::TapDiff;
 
 use 5.42.0;
 
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Pipeline;
 
 # The oracle is perl; the candidate is the T2 path ONLY. A program T2 declines
@@ -25,7 +25,7 @@ sub compare ( $class, $path, %opt ) {
     my $inc  = join ' ', map {"-I$_"} @{ $opt{inc} // [] };
     my %perl = _run("$PERL $inc $path");
 
-    my ( undef, $err ) = tempfile( UNLINK => 1 );
+    my ( undef, $err ) = Chalk::Test::Temp->file;
     my $json = qx($PERL $inc -I$SON -MO=-q,SoN,json $path 2>$err);
     return _refused( \%perl, 'B::SoN produced no JSON: ' . _first_line( _slurp($err) ) )
         unless $json =~ /\S/;
@@ -44,7 +44,7 @@ sub compare ( $class, $path, %opt ) {
     return _refused( \%perl, ( $u->{path_why} // $u->{err} // 'declined' ) =~ s/\A(?!T2: )/T2: /r )
         unless ( $u->{path} // '' ) eq 't2' && $u->{ok};
 
-    my ( $lfh, $ll ) = tempfile( SUFFIX => '.ll', UNLINK => 1 );
+    my ( $lfh, $ll ) = Chalk::Test::Temp->file('.ll');
     binmode $lfh, ':utf8';
     print $lfh $u->{ll};
     close $lfh;
@@ -66,7 +66,7 @@ sub _refused ( $perl, $why ) {
 
 # _run($cmd) -> (out => ..., err => ..., exit => ...)
 sub _run ($cmd) {
-    my ( undef, $err ) = tempfile( UNLINK => 1 );
+    my ( undef, $err ) = Chalk::Test::Temp->file;
     my $out = qx($cmd 2>$err);
     my $exit = $? & 127 ? 128 + ( $? & 127 ) : $? >> 8;
     return ( out => $out // '', err => _slurp($err), exit => $exit );

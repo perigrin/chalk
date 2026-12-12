@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON ();
 use Chalk::IR::Analysis ();
 
@@ -25,7 +25,7 @@ plan skip_all => "perl 5.44 not found"         unless -x $PERL;
 # GAP." This test is that "until".
 
 sub load ($src) {
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);

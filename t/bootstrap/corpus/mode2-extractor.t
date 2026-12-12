@@ -126,8 +126,8 @@ subtest 'no silent drops: harvested + skipped == total assertions seen' => sub {
 #     comparator-carrying path is exercised (op literal -> case cmp).
 # ---------------------------------------------------------------------------
 subtest 'cmp_ok(SUBJECT, OP, literal) carries the operator as the comparator' => sub {
-    use File::Temp qw(tempfile);
-    my ($fh, $tmp) = tempfile(SUFFIX => '.t', UNLINK => 1);
+    use Chalk::Test::Temp;
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.t');
     print {$fh} "use Test::More;\n";
     print {$fh} "cmp_ok(2 + 3, '==', 5, 'addition');\n";
     print {$fh} "cmp_ok(\$x, '==', 5, 'non-literal subject var');\n";

@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON ();
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
@@ -35,7 +35,7 @@ sub g { return f() }
 say(g());
 PROG
 
-my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
 print $fh $prog;
 close $fh;
 my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);

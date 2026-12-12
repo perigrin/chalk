@@ -4,7 +4,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -24,7 +24,7 @@ require Chalk::Target::LLVM;
 # recovery-by-scanning the metadata channel exists to retire: a Parameter's
 # INDEX already says which argument it is.
 sub run_it ($program) {
-    my ( $fh, $tmp ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
 
@@ -43,7 +43,7 @@ sub run_it ($program) {
     };
     if ($@) { my $e = $@; $e =~ s/\n.*//s; return ( 'gap', $e, $want ) }
 
-    my ( $lfh, $lltmp ) = tempfile( SUFFIX => '.ll', UNLINK => 1 );
+    my ( $lfh, $lltmp ) = Chalk::Test::Temp->file('.ll');
     print $lfh $ll;
     close $lfh;
     my $got = qx($LLI $lltmp 2>&1);

@@ -5,7 +5,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::Deviation qw(ground_of read_declared judge declared_path);
 
@@ -25,7 +25,7 @@ sub dies_like ($code, $re, $name) {
 }
 
 sub tsv (@lines) {
-    my $dir = tempdir(CLEANUP => 1);
+    my $dir = Chalk::Test::Temp->dir;
     open my $f, '>:utf8', "$dir/d.tsv" or die $!;
     print $f map { "$_\n" } @lines;
     close $f;

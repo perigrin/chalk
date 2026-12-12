@@ -7,7 +7,7 @@ use Test::Chalk;
 
 use lib 't/bootstrap/lib';
 
-use File::Temp ();
+use Chalk::Test::Temp;
 use TestXSHelpers qw(fork_test);
 
 # ============================================================
@@ -31,7 +31,7 @@ subtest 'fork_test: success case' => sub {
 # isolate the failing test from our TAP stream.
 subtest 'fork_test: runtime failure is real fail' => sub {
     # Fork a child that runs fork_test and captures the TAP output
-    my $outfile = File::Temp::tmpnam();
+    my $outfile = (Chalk::Test::Temp->file)[1];
     my $pid = fork();
     if ($pid == 0) {
         # In child: redirect TAP output to file (Test::Chalk writes its TAP,
@@ -101,7 +101,7 @@ subtest 'fork_test: signal death is TODO' => sub {
 # ============================================================
 
 subtest 'fork_test: runtime failure with todo is TODO' => sub {
-    my $outfile = File::Temp::tmpnam();
+    my $outfile = (Chalk::Test::Temp->file)[1];
     my $pid = fork();
     if ($pid == 0) {
         open STDOUT, '>', $outfile or exit(99);

@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::AuditProbe qw(run_probe);
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -12,7 +12,7 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 
 sub verdict ($src) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
     return run_probe($pl);
@@ -28,7 +28,7 @@ require JSON::PP;
 # it followed), or '' where it loads. B::SoN places these nodes since its
 # `placement`; the check is for a wire that does not.
 sub floated ( $src, $is ) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
     my $wire  = JSON::PP->new->utf8->decode( scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null) );

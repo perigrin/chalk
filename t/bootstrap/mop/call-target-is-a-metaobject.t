@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
@@ -12,7 +12,7 @@ my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 plan skip_all => "perl5-son not found at $SON"  unless -f "$SON/B/SoN.pm";
 
-my $dir = tempdir(CLEANUP => 1);
+my $dir = Chalk::Test::Temp->dir;
 
 sub load ($src, $name) {
     my $file = "$dir/$name.pl";

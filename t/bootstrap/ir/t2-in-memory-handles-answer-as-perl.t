@@ -9,11 +9,11 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 require Chalk::CodeGen::Harness::T2Case;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 # perl's answer: the program from a file (__DATA__ is a file's).
 sub perl_says ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     return scalar qx($^X $pl 2>/dev/null);
 }

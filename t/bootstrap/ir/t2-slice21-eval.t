@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -13,7 +13,7 @@ require Chalk::CodeGen::Pipeline;
 
 # run($cmd) -> [stdout, stderr, exit code]
 sub run ($cmd) {
-    my (undef, $ef) = tempfile(UNLINK => 1);
+    my (undef, $ef) = Chalk::Test::Temp->file;
     my $out = qx($cmd 2>$ef);
     my $code = $? >> 8;
     my $err = do { local (@ARGV, $/) = $ef; <> } // '';
@@ -28,7 +28,7 @@ for my $case (
     [ q{sub f { die "uncaught\n" } my $r = eval { 1 }; print "ok $r\n"; f(); print "never\n";}, 'a die outside any eval still exits' ],
 ) {
     my ($src, $name) = @$case;
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
@@ -36,7 +36,7 @@ for my $case (
     my $ll = !$err && $units->[0]{ok} ? $units->[0]{ll} : undef;
     ok(defined $ll && $ll =~ /^; chalk T2/m, "$name: lowered through T2") or diag $err // $units->[0]{err};
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     my $got  = run("timeout 20 $LLI $llp");
     my $want = run("$^X $pl");
@@ -54,14 +54,14 @@ perl_or_refused(q{my $o = eval { my $i = eval { die "in\n" }; print "inner: $@";
 perl_or_refused(q{my $x = $ENV{NO_SUCH_VAR} // [1]; my $r = eval { my $v = $$x; 1 }; print defined $r ? "ran\n" : "died\n";}, "a dead deref in an eval");
 
 sub perl_or_refused ($src, $name) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     my $ll = !$err && $units->[0]{ok} ? $units->[0]{ll} : undef;
     if (defined $ll) {
-        my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+        my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
         print $lf $ll; close $lf;
         is(run("timeout 20 $LLI $llp")->[0], run("$^X $pl")->[0], "$name: perl's output");
     }

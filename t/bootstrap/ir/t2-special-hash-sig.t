@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -13,7 +13,7 @@ require Chalk::CodeGen::Pipeline;
 
 # run($cmd) -> [stdout, stderr, exit code]
 sub run ($cmd) {
-    my (undef, $ef) = tempfile(UNLINK => 1);
+    my (undef, $ef) = Chalk::Test::Temp->file;
     my $out = qx($cmd 2>$ef);
     my $code = $? >> 8;
     my $err = do { local (@ARGV, $/) = $ef; <> } // '';
@@ -22,7 +22,7 @@ sub run ($cmd) {
 
 # t2($src) -> (the .ll T2 made, or undef; why not)
 sub t2 ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
@@ -56,7 +56,7 @@ for my $case (
     my ($ll, $why, $pl) = t2($src);
     ok(defined $ll, "$name: lowered through T2") or diag $why;
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     my $got  = run("timeout 20 $LLI $llp");
     my $want = run("$^X $pl");
@@ -69,7 +69,7 @@ for my $case (
 {
     require Chalk::Impl;
     my $wire = sub ($src) {
-        my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+        my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
         print $fh $src; close $fh;
         return scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     };
@@ -97,7 +97,7 @@ for my $case (
     my ($ll, $why, $pl) = t2($src);
     ok(defined $ll, "$name: lowered through T2") or diag $why;
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     my $got  = run("timeout 20 $LLI $llp");
     my $want = run("$^X $pl");
@@ -137,7 +137,7 @@ for my $src (
     my ($ll, $why, $pl) = t2($src);
     ok(defined $ll, '#!perl -X: perl raises none of its own, lowered') or diag $why;
     if (defined $ll) {
-        my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+        my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
         print $lf $ll; close $lf;
         is(run("timeout 20 $LLI $llp")->[0], run("$^X $pl")->[0], "#!perl -X: perl's output");
     }
@@ -153,7 +153,7 @@ for my $src (
     my ($ll, $why, $pl) = t2($src);
     ok(defined $ll, "a handler that does nothing: lowered: $src") or diag $why;
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     my $got  = run("timeout 20 $LLI $llp");
     my $want = run("$^X $pl");
@@ -179,7 +179,7 @@ for my $src (
 # A WIRE THAT DOES NOT SAY perl's warning switches (an older B::SoN): %SIG
 # is refused by name, never guessed.
 {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh q{$SIG{__WARN__} = sub { print "h: $_[0]" }; warn "a\n";}; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     require JSON::PP;

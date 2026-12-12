@@ -5,7 +5,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp ();
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON;
 
@@ -43,8 +43,8 @@ my $PKG_EXCLUDE = join(',', map { "not_package=$_" } qw(
 ));
 
 sub load_program ($body) {
-    require File::Temp;
-    my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print {$fh} "use 5.42.0;\nuse feature 'class';\n"
               . "no warnings 'experimental::class';\n$body\n";
     close $fh;
@@ -134,7 +134,7 @@ PROG
 # carry quotes of both kinds, which no amount of shell escaping survives
 # reliably.
 sub run_perl ($src) {
-    my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print {$fh} $src;
     close $fh;
     return scalar qx($^X $tmp 2>&1);

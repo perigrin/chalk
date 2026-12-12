@@ -6,7 +6,7 @@ use 5.42.0;
 use utf8;
 
 use Carp         qw(croak);
-use File::Temp   qw(tempfile);
+use Chalk::Test::Temp;
 use JSON::PP;
 use Scalar::Util qw(looks_like_number);
 use IPC::Open3;
@@ -230,7 +230,7 @@ sub run_program {
     croak "run_program: program must be a non-empty string"
         unless defined $program && length $program;
 
-    my ($fh, $filename) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $filename) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
 

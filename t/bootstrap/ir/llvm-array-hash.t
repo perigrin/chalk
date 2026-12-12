@@ -19,8 +19,8 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 # Helper: run LLVM IR text through lli and return output
 sub run_ll {
     my ($ll) = @_;
-    use File::Temp qw(tempfile);
-    my ($fh, $tmpfile) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    use Chalk::Test::Temp;
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.ll');
     print $fh $ll;
     close $fh;
     my $out = `$LLI $tmpfile 2>/dev/null`;

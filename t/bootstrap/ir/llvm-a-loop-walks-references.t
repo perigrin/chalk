@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -14,7 +14,7 @@ require Chalk::CodeGen::Pipeline;
 
 # The whole program through B::SoN, chalk's pipeline and lli; its stdout.
 sub through_llvm ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
@@ -27,7 +27,7 @@ sub through_llvm ($src) {
         Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     die "load: $err\n" if $err;
     die "lower: $units->[0]{err}\n" unless $units->[0]{ok};
-    my ($lf, $ll) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $ll) = Chalk::Test::Temp->file('.ll');
     print $lf $units->[0]{ll};
     close $lf;
     my $out = qx($LLI $ll 2>&1);
@@ -42,7 +42,7 @@ for my $src (
     q{use v5.42; sub find ($n) { my $cur = $n; while (defined $cur) { if (ref $cur eq 'ARRAY') { return $cur->[0] eq 'x' ? 'found' : 'other' } if (ref $cur eq 'HASH') { $cur = $cur->{next}; next; } return 'stop'; } return 'end'; } print find({ next => { next => ['x'] } }), " ", find({ next => 5 }), " ", find({ next => undef }), "\n";},
     q{sub f { my ($c) = @_; my ($name, $base); my $k = 0; while ($k++ < 5) { if (ref $c eq 'HASH') { $name = $c->{n}; my $a = $c->{a}; $base = $a->[0] if @$a > 0; last } $c = { n => "x", a => [] } } return ($name // 'u') . ($base // 'u') } print f({ n => "e", a => ["b"] }), f(1), "\n";},
 ) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
     my $want = qx($^X $pl 2>/dev/null);

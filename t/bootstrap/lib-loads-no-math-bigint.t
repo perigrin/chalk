@@ -31,9 +31,9 @@ require Chalk::Target::LLVM;
 require Chalk::Target::LLVM::Builder;
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 if ( -f "$SON/B/SoN.pm" ) {
-    require File::Temp;
+    require Chalk::Test::Temp;
     require Chalk::CodeGen::Pipeline;
-    my ( $fh, $pl ) = File::Temp::tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh 'my $u = 18446744073709551615; my $x = 4611686018427387904; my $r = $x * 2; my $s = 0; for my $i (1 .. 10) { $s = $s + $i } print "$u $r $s\n";';
     close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $pl 2>/dev/null);

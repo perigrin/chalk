@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
@@ -12,7 +12,7 @@ Chalk::CodeGen::Harness::LLI->lli;
 require Chalk::CodeGen::Harness::TapDiff;
 
 sub tap ($src) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     return Chalk::CodeGen::Harness::TapDiff->compare($pl);
 }
@@ -20,7 +20,7 @@ sub tap ($src) {
 # A MODULE SUB with an eval of code not known here, never called (Test::More's
 # use_ok in a test that calls only is()): the answer holds. (The program's own
 # subs are all loaded, so each counts as one that may run.)
-my $lib = File::Temp::tempdir( CLEANUP => 1 );
+my $lib = Chalk::Test::Temp->dir;
 open my $pm, '>', "$lib/EvalMod.pm" or die $!;
 print $pm "package EvalMod; sub f { eval \$main::x } sub g { my \$c = sub { eval \$main::x }; \$c } sub h { 2 } 1;\n";
 close $pm;
@@ -48,7 +48,7 @@ is $r2->{verdict}, 'SAME', 'a sub not on the wire that nothing running calls' or
 require Chalk::CodeGen::Pipeline;
 require JSON::PP;
 sub lower_naming ($src, $site) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $d = JSON::PP->new->decode( scalar qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $pl 2>/dev/null) );
     for my $m ( values %{ $d->{methods} } ) {

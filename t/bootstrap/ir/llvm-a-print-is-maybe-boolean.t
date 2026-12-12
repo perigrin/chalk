@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -44,7 +44,7 @@ for my $src (
     q{my $r = print NOWHERE "x"; my $x = !defined $r || $r; print defined($x) ? "d" : "u", "[$x]\n";},
     q{my $r = print ""; my $x = !defined $r || $r; print defined($x) ? "d" : "u", "[$x]\n";},
 ) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
@@ -59,7 +59,7 @@ for my $src (
     }
     ok(defined $ll, "$src: lowered") or diag $err // $units->[0]{err};
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     is( run("timeout 20 $LLI $llp"), run("$^X $pl"), "$src: perl's answer" );
 }

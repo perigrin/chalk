@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -13,7 +13,7 @@ require Chalk::CodeGen::Pipeline;
 
 # run($cmd) -> [stdout, stderr, exit code]
 sub run ($cmd) {
-    my (undef, $ef) = tempfile(UNLINK => 1);
+    my (undef, $ef) = Chalk::Test::Temp->file;
     my $out = qx($cmd 2>$ef);
     my $code = $? >> 8;
     my $err = do { local (@ARGV, $/) = $ef; <> } // '';
@@ -47,7 +47,7 @@ print P->can("hi") ? "y" : "n", " ", P->new->hi, "\\n";
 ~, 'a glob given a closure', q~a glob given a closure~ ],
 ) {
     my ($src, $name, $refuse) = @$case;
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
@@ -60,7 +60,7 @@ print P->can("hi") ? "y" : "n", " ", P->new->hi, "\\n";
     my $ll = !$err && $u->{ok} && ( $u->{path} // '' ) eq 't2' ? $u->{ll} : undef;
     ok(defined $ll, "$name: lowered through T2") or diag $err // $u->{path_why} // $u->{err};
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     binmode $lf, ':utf8'; print $lf $ll; close $lf;
     my $got  = run("timeout 20 $LLI $llp");
     my $want = run("$^X $pl");

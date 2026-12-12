@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::AuditProbe qw(run_probe run_all read_baseline $DIR);
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -15,7 +15,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 # loads it once (B::SoN's docs/memory/a-fork-server-unit-is-not-the-main-program.md)
 # and its wires are -MO's, byte for byte. The probes gate compiled 23594 of them
 # one -MO at a time.
-my $dir = tempdir( CLEANUP => 1 );
+my $dir = Chalk::Test::Temp->dir;
 sub write_file ( $name, $src ) {
     open my $o, '>', "$dir/$name" or die $!;
     print $o $src;

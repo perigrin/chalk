@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -30,7 +30,7 @@ my @cases = (
 );
 for my $case (@cases) {
     my ($src, $name) = @$case;
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $want = qx($^X $pl 2>&1);
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
@@ -40,7 +40,7 @@ for my $case (@cases) {
     my $ll = !$err && $u->{ok} && ( $u->{path} // '' ) eq 't2' ? $u->{ll} : undef;
     ok(defined $ll, "$name: lowered through T2") or diag $err // $u->{path_why} // $u->{err};
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     my $got = qx(timeout 20 $LLI $llp 2>&1);
     $got =~ s/ at \S+ line/ at FILE line/g;

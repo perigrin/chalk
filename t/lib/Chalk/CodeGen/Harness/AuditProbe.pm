@@ -2,7 +2,7 @@
 # ABOUTME: chalk's T2 and lli, judging each against perl: SAME, REFUSED, LOUD, WRONG or TIMEOUT.
 package Chalk::CodeGen::Harness::AuditProbe;
 use v5.42.0;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Exporter 'import';
 our @EXPORT_OK = qw(probes run_probe run_all read_baseline write_baseline $DIR $BASELINE);
 
@@ -29,7 +29,7 @@ sub _one_line ($s) { $s =~ s/\s+at \S+ line \d+\.?\s*\z//; $s =~ s/\s+/ /g; $s =
 # ({out => FILE, status => $?}, its stderr in FILE.err); a compile the fork
 # server killed at its time limit (or none) is compiled here, as without it.
 sub run_probe ( $file, $pre = undef ) {
-    my $dir  = tempdir( CLEANUP => 1 );
+    my $dir  = Chalk::Test::Temp->dir;
     my $want = qx($^X $file 2>/dev/null </dev/null);
     my $want_st = $?;
     my $want_ok = $want_st == 0;
@@ -110,7 +110,7 @@ sub run_all ( $files, %opt ) {
     my $jobs    = $opt{jobs}    // $ENV{AUDIT_JOBS} // 2;
     my $timeout = $opt{timeout} // 180;
     require Chalk::CodeGen::Pipeline;    # loaded once, inherited by each child
-    my $dir = tempdir( CLEANUP => 1 );
+    my $dir = Chalk::Test::Temp->dir;
     my ( %pid, %res );
     mkdir "$dir/wires";
     my $pre = precompile( $files, "$dir/wires", $jobs, $timeout );

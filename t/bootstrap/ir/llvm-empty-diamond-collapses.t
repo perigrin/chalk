@@ -133,8 +133,8 @@ sub build_effectful_diamond () {
 
 # run_ll($ll) -> what the module prints under lli.
 sub run_ll ($ll) {
-    require File::Temp;
-    my ($fh, $path) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $path) = Chalk::Test::Temp->file('.ll');
     print $fh $ll; close $fh;
     require Chalk::CodeGen::Harness::LLI;
     my $lli = Chalk::CodeGen::Harness::LLI->path;

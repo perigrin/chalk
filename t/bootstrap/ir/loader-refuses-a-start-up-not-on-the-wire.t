@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON;
 
 # WHY (third final audit, N9). The wire starts the main line from a followed
@@ -16,7 +16,7 @@ use Chalk::IR::Serialize::JSON;
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 
-my $dir = tempdir( CLEANUP => 1 );
+my $dir = Chalk::Test::Temp->dir;
 my $n   = 0;
 sub refused ($src) {
     my $f = "$dir/p" . ++$n . '.pl';

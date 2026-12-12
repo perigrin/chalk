@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Scalar::Util qw(blessed refaddr);
 use Chalk::IR::Serialize::JSON;
 use Chalk::IR::Transform::UnreadPhis;
@@ -12,7 +12,7 @@ my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 
 sub graphs ($src) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     return Chalk::IR::Serialize::JSON::from_json($json);

@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Pipeline;
 
@@ -43,7 +43,7 @@ plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 
 # Load a program through the real pipeline and hand back its entry graph.
 sub load_program ($src) {
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print {$fh} $src;
     close $fh;
 

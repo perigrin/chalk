@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::IR::Analysis ();
 use Chalk::IR::Serialize::JSON ();
 
@@ -33,7 +33,7 @@ class Counter {
 say(Counter->new(n => 7)->val);
 PROG
 
-my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
 print $fh $prog;
 close $fh;
 my $json = qx($PERL -I$SON -MO=SoN,json,package=main,package=Counter $tmp 2>/dev/null);

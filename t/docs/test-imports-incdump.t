@@ -3,9 +3,9 @@
 use 5.42.0;
 use lib 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 
-my $dir = tempdir(CLEANUP => 1);
+my $dir = Chalk::Test::Temp->dir;
 sub put ($name, $body) { open my $fh, '>', "$dir/$name" or die "$name: $!"; print $fh $body; close $fh }
 put('IDBase.pm', "package IDBase; sub hi { 1 } 1;\n");
 put('IDKid.pm',  "package IDKid; use parent 'IDBase'; 1;\n");

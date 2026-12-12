@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::Rooted qw(rooted body reader);
 
 use Chalk::IR::Graph;
@@ -59,7 +59,7 @@ sub print_returned_value {
 
 sub run_lli {
     my ($ll) = @_;
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;

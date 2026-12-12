@@ -1,1 +1,1 @@
-use File::Temp qw(tempfile); print "loaded\n";
+use Chalk::Test::Temp; print "loaded\n";

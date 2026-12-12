@@ -17,8 +17,8 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 # Returns undef if lli exits non-zero (invalid IR).
 sub run_ll {
     my ($ll) = @_;
-    require File::Temp;
-    my ($fh, $tmpfile) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.ll');
     print $fh $ll;
     close $fh;
     my $out = `$LLI $tmpfile 2>/dev/null`;
@@ -30,8 +30,8 @@ sub run_ll {
 # Helper: run lli and return exit status (0 = valid IR, non-zero = invalid/error).
 sub ll_exit_code {
     my ($ll) = @_;
-    require File::Temp;
-    my ($fh, $tmpfile) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.ll');
     print $fh $ll;
     close $fh;
     `$LLI $tmpfile 2>/dev/null`;

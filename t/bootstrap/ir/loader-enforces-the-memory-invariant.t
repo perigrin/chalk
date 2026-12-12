@@ -109,7 +109,7 @@ for my $case (
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 SKIP: {
     skip "perl5-son not found at $SON (set PERL5_SON_LIB)", 3 unless -f "$SON/B/SoN.pm";
-    require File::Temp;
+    require Chalk::Test::Temp;
     for my $case (
         [ q{sub g { (5, 2) } sub f { my ($lo, $used); ($lo, $used) = g(); $used += 1; "$lo $used" } print f(), "\n";},
           'a list assignment from a call into `my` scalars' ],
@@ -119,7 +119,7 @@ SKIP: {
           'a store through an :lvalue call' ],
     ) {
         my ( $src, $name ) = @$case;
-        my ( $fh, $pl ) = File::Temp::tempfile( SUFFIX => '.pl', UNLINK => 1 );
+        my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
         print $fh $src;
         close $fh;
         is( refused( scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null) ), '', "$name: its v2 wire loads" );

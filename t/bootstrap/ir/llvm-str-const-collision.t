@@ -135,8 +135,8 @@ subtest 'two method bodies with Str constants: no duplicate @str_const_0' => sub
                 . "First 1000 chars of .ll:\n" . substr($ll, 0, 1000));
 
     # lli must accept the .ll
-    require File::Temp;
-    my ($fh, $f2) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $f2) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;
@@ -167,8 +167,8 @@ subtest 'three method bodies with Str constants: no duplicate globals (I1)' => s
         or diag("Duplicate globals: " . join(', ', @dups2) . "\nFirst 1000 chars:\n" . substr($ll, 0, 1000));
 
     # lli must accept the .ll
-    require File::Temp;
-    my ($fh2, $f2b) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh2, $f2b) = Chalk::Test::Temp->file('.ll');
     binmode $fh2, ':utf8';
     print $fh2 $ll;
     close $fh2;

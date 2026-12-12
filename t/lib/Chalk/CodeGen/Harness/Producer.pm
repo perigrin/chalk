@@ -12,7 +12,7 @@ use experimental 'class';
 # would pass a chalk that refuses everything; these tests ask which wire they
 # have and assert its one outcome.
 class Chalk::CodeGen::Harness::Producer {
-    use File::Temp ();
+    use Chalk::Test::Temp;
     use JSON::PP   ();
 
     my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -24,7 +24,7 @@ class Chalk::CodeGen::Harness::Producer {
 
     # nodes($src) -> the wire's nodes of the program's own graph.
     sub nodes ($class, $src) {
-        my ( $fh, $pl ) = File::Temp::tempfile( SUFFIX => '.pl', UNLINK => 1 );
+        my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
         print $fh $src;
         close $fh;
         my $wire = eval { JSON::PP::decode_json( scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null) ) } // {};

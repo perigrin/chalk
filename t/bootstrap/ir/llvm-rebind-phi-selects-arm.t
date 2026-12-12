@@ -106,11 +106,11 @@ sub build_rebind_diamond ($guard_value) {
 # inspection would not catch a wrong-arm select: the IR is well-formed either
 # way, and only the value differs.
 sub run_ll ($ret) {
-    require File::Temp;
+    require Chalk::Test::Temp;
     my $ll = eval { Chalk::Target::LLVM->lower($ret, program_mode => 1) };
     return (undef, $@) unless defined $ll;
 
-    my ($fh, $path) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $path) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;

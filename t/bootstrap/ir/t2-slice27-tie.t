@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -13,7 +13,7 @@ require Chalk::CodeGen::Pipeline;
 
 # run($cmd) -> [stdout, stderr, exit code]
 sub run ($cmd) {
-    my (undef, $ef) = tempfile(UNLINK => 1);
+    my (undef, $ef) = Chalk::Test::Temp->file;
     my $out = qx($cmd 2>$ef);
     my $code = $? >> 8;
     my $err = do { local (@ARGV, $/) = $ef; <> } // '';
@@ -35,7 +35,7 @@ for my $case (
     [ q{package TH; sub TIEHASH { bless {}, shift } sub STORE { my ($s, $k, $v) = @_; $main::L .= "S$k"; $s->{$k} = $v } sub FETCH { my ($s, $k) = @_; $main::L .= "F$k"; $s->{$k} } package main; my %h; tie %h, "TH"; $h{a} = 1; $h{b} = 2; my $c = shift; my $x = $c // $h{b}; print "$x $main::L\n";}, 'a tied read in a // arm' ],
 ) {
     my ($src, $name) = @$case;
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
@@ -43,7 +43,7 @@ for my $case (
     my $ll = !$err && $units->[0]{ok} ? $units->[0]{ll} : undef;
     ok(defined $ll && $ll =~ /^; chalk T2/m, "$name: lowered through T2") or diag $err // $units->[0]{err};
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     my $got  = run("timeout 20 $LLI $llp");
     my $want = run("$^X $pl");
@@ -55,7 +55,7 @@ for my $case (
 # A REFERENCE TO A TIED AGGREGATE reads it where nothing orders the calls: B::SoN
 # refuses it by name.
 {
-    my ($fh, $pl) = tempfile(SUFFIX => ".pl", UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file(".pl");
     print $fh q{package TA; sub TIEARRAY { my $c = shift; $TA::n = shift // 3; bless {}, $c } sub FETCH { my ($s, $i) = @_; $main::L .= "F$i"; "e$i" } sub STORE { my ($s, $i, $v) = @_; $main::L .= "S$i=$v"; 1 } sub FETCHSIZE { $main::L .= "Z"; $TA::n } sub PUSH { $main::L .= "P" . scalar(@_) . $_[1] . ($_[2] // ""); $TA::n = $TA::n + scalar(@_) - 1; $TA::n } sub POP { $main::L .= "O"; $TA::n = $TA::n - 1; "popped" } sub SHIFT { $main::L .= "H"; $TA::n = $TA::n - 1; "shifted" } sub UNSHIFT { $main::L .= "U" . scalar(@_) . $_[1] . ($_[2] // ""); $TA::n = $TA::n + scalar(@_) - 1; $TA::n } package main; my @a; tie @a, "TA"; my $r = \@a; push @$r, 9; print "$$r[0]\n";};
     close $fh;
     like(scalar qx($^X -I$SON -MO=SoN,json $pl 2>&1 >/dev/null), qr/GAP: a reference to a tied aggregate/, "a tied array through a reference: refused by name");

@@ -4,7 +4,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON qw(from_json);
 use Chalk::Target::LLVM;
@@ -48,7 +48,7 @@ plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
 # return what the program prints for corpus_case's value (see print_program). An array in scalar context (assigned
 # to a scalar pad) must yield its element count as an Int.
 sub run_i64 ($body) {
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh "package main;\nsub corpus_case { $body }\n"; close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
     return (undef, "no JSON") unless $json =~ /\S/;
@@ -58,7 +58,7 @@ sub run_i64 ($body) {
     my $ret = $g->returns->[0] or return (undef, "no Return");
     my $ll  = eval { Chalk::Target::LLVM->lower(print_program($ret), (defined $mop ? (mop => $mop) : ())) };
     return (undef, "lower: $@") if $@;
-    my ($lfh, $lltmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lfh, $lltmp) = Chalk::Test::Temp->file('.ll');
     print $lfh $ll; close $lfh;
     my $out = qx($LLI $lltmp 2>&1);
     my $exit = $? >> 8;
@@ -86,7 +86,7 @@ subtest 'array assigned to a scalar yields the count (019f300f)' => sub {
 # load of the %Hash count field) -- perl's modern scalar %h. Assert against the
 # perl oracle rather than a hardcoded number.
 sub oracle_int ($body) {
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh "use 5.42.0;\nmy \$_result = do {\n$body\n};\nprint qq{[\$_result]};\n";
     close $fh;
     my $out = qx($PERL $tmp 2>&1); return $out;

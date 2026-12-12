@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::NodeFactory;
 use Chalk::Target::LLVM;
@@ -30,7 +30,7 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 # it.
 
 sub run_ll ($ll) {
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;

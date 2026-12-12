@@ -6,7 +6,7 @@ use 5.42.0;
 use utf8;
 
 use Carp         qw(croak);
-use File::Temp   qw(tempfile);
+use Chalk::Test::Temp;
 use JSON::PP;
 use Chalk::CodeGen::Harness::Deviation ();
 
@@ -970,12 +970,12 @@ sub _run_expr_under_perl {
     (my $clean_source = $source) =~ s/^\s*#[^\n]*\n//gm;
     $clean_source =~ s/^\s+|\s+$//g;
 
-    my ($fh, $tmpfile) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.pl');
     binmode $fh, ':utf8';
     print $fh $clean_source, "\n";
     close $fh;
 
-    my ($efh, $etmp) = tempfile(SUFFIX => '.err', UNLINK => 1);
+    my ($efh, $etmp) = Chalk::Test::Temp->file('.err');
     close $efh;
     my $stdout = qx($PERL_BIN $tmpfile 2>$etmp);
     my $exit   = $? >> 8;

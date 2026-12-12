@@ -4,7 +4,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -51,7 +51,7 @@ sub print_program ($ret) {
 # so no package=<class> filter is added. Returns ('value',$out)/('gap',$e)/
 # ('err',$msg).
 sub lower_and_run ($program) {
-    my ( $fh, $tmp ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
@@ -64,7 +64,7 @@ sub lower_and_run ($program) {
             ( defined $mop ? ( mop => $mop ) : () ) );
     };
     return ( 'gap', $@ ) if $@;
-    my ( $lfh, $lltmp ) = tempfile( SUFFIX => '.ll', UNLINK => 1 );
+    my ( $lfh, $lltmp ) = Chalk::Test::Temp->file('.ll');
     print $lfh $ll;
     close $lfh;
     my $out = qx($LLI $lltmp 2>&1);
@@ -74,7 +74,7 @@ sub lower_and_run ($program) {
 # Run the same program under real perl (calling corpus_case) as the oracle.
 # Print the value as print_program does: between brackets, undef as [].
 sub perl_val ($program) {
-    my ( $fh, $tmp ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program,
       qq{\nmy \$r = main::corpus_case();\n}
       . qq{print "[", ( \$r // "" ), "]";\n};

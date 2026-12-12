@@ -4,7 +4,7 @@ our $LAST_LL;
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -14,7 +14,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 require Chalk::CodeGen::Pipeline;
 
 sub through_llvm ($src, $env) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
@@ -28,7 +28,7 @@ sub through_llvm ($src, $env) {
     die "load: $err\n" if $err;
     die "lower: $units->[0]{err}\n" unless $units->[0]{ok};
     $LAST_LL = $units->[0]{ll};
-    my ($lf, $ll) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $ll) = Chalk::Test::Temp->file('.ll');
     print $lf $units->[0]{ll};
     close $lf;
     local @ENV{ keys %$env } = values %$env;
@@ -43,7 +43,7 @@ sub perl_says ($pl, $env) {
 }
 
 sub write_pl ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     return $pl;
 }

@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::ProgramRunner;
 
@@ -72,7 +72,7 @@ SRC
 
 for my $p (@PROBES) {
     my ($name, $src, $want) = @$p;
-    my ($fh, $path) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $path) = Chalk::Test::Temp->file('.pl');
     binmode $fh, ':utf8';
     print $fh $src;
     close $fh;

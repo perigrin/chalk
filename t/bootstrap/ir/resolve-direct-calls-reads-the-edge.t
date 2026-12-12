@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON ();
 use Chalk::IR::Analysis ();
@@ -37,7 +37,7 @@ my $a = f(1);
 say($a);
 SRC
 
-my ($fh, $path) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+my ($fh, $path) = Chalk::Test::Temp->file('.pl');
 binmode $fh, ':utf8';
 print $fh $SRC;
 close $fh;

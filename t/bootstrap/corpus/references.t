@@ -132,8 +132,8 @@ L: GREEN
 ```
 END_MD
 
-    use File::Temp qw(tempfile);
-    my ($fh, $tmpfile) = tempfile(SUFFIX => '.md', UNLINK => 1);
+    use Chalk::Test::Temp;
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.md');
     binmode $fh, ':utf8';
     print $fh $fake_green_md;
     close $fh;

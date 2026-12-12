@@ -2,7 +2,7 @@
 # ABOUTME: SAME, DIFFERS, DEVIATES (declared) or REFUSED with T2's reason. Cases: file:N or cNNN.
 package Chalk::CodeGen::Harness::T2Case;
 use v5.42.0;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Exporter 'import';
 use Chalk::CodeGen::Harness::Deviation ();
 our @EXPORT_OK = qw(cases case_by_id run_case);
@@ -39,7 +39,7 @@ sub case_by_id ($id) {
 # never SAME (Chalk::CodeGen::Harness::Deviation has the rule).
 sub run_case ( $c, $declared = Chalk::CodeGen::Harness::Deviation::declared() ) {
     require Chalk::CodeGen::Pipeline;
-    my $dir = tempdir(CLEANUP => 1);
+    my $dir = Chalk::Test::Temp->dir;
     open my $o, '>', "$dir/p.pl" or die $!; print $o $c->{src}; close $o;
     my $json = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>/dev/null);
     return { verdict => 'REFUSED', why => 'B::SoN produced no graph' } unless $json =~ /\S/;

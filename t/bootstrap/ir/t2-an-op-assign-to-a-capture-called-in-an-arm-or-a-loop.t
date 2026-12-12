@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -15,7 +15,7 @@ require Chalk::CodeGen::Harness::TapDiff;
 # through($src) -> { path, out, exit, why, perl }: the whole pipeline (T2, or its
 # refusal) and lli.
 sub through ($src) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $perl = qx($^X $pl 2>&1);
     my $json = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $pl 2>/dev/null);
@@ -24,7 +24,7 @@ sub through ($src) {
     $err //= $@ if $@;
     my $u = ( $units // [] )->[0];
     return { perl => $perl, why => $err // ( $u ? $u->{err} : 'no unit' ) } unless !$err && $u && $u->{ok};
-    my ( $lf, $ll ) = tempfile( SUFFIX => '.ll', UNLINK => 1 );
+    my ( $lf, $ll ) = Chalk::Test::Temp->file('.ll');
     binmode $lf, ':utf8'; print $lf $u->{ll}; close $lf;
     my $out = qx(timeout 20 $LLI $ll 2>&1);
     return { perl => $perl, path => $u->{path}, out => $out, exit => $? >> 8 };
@@ -40,7 +40,7 @@ for my $src (
     q{my $t = 1; my $add = sub { $t *= 2 }; for my $i (1 .. 3) { $add->() } print "$t\n";},
     q{my $t = 1; my $add = sub { $t += $_[0] }; if (@ARGV) { 1 } else { $add->(4) } print "$t\n";},
 ) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.t', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.t');
     print $fh "$src\n"; close $fh;
     my $r = Chalk::CodeGen::Harness::TapDiff->compare($pl);
     is $r->{verdict}, 'SAME', "T2 lowers it as perl: $src" or diag $r->{why} // explain $r;

@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
@@ -14,10 +14,10 @@ require Chalk::CodeGen::Harness::TapDiff;
 # THE ORACLE IS TEST::MORE: each probe runs once with `use Test::More` under
 # perl, and once with `use Test::Chalk` through T2; the bytes must match.
 sub same_as_test_more ($body, $name) {
-    my ( $fh, $tc ) = tempfile( SUFFIX => '.t', UNLINK => 1 );
+    my ( $fh, $tc ) = Chalk::Test::Temp->file('.t');
     print $fh "use lib 't/lib';\nuse Test::Chalk;\n$body";
     close $fh;
-    my ( $gh, $tm ) = tempfile( SUFFIX => '.t', UNLINK => 1 );
+    my ( $gh, $tm ) = Chalk::Test::Temp->file('.t');
     print $gh "use lib 't/lib';\nuse Test::More;\n$body";
     close $gh;
     my $r = Chalk::CodeGen::Harness::TapDiff->compare($tc);
@@ -34,7 +34,7 @@ same_as_test_more( qq{ok(1, 'a');\nok(1);\ndone_testing;\n}, 'ok passing' );
 # A VERSION ASKED OF IT (`use Test::More 0.88`) is one Test::Chalk answers:
 # it stands in for Test::More of that version.
 {
-    my ( $fh, $tc ) = tempfile( SUFFIX => '.t', UNLINK => 1 );
+    my ( $fh, $tc ) = Chalk::Test::Temp->file('.t');
     print $fh "use lib 't/lib';\nuse Test::Chalk 0.88;\nok(1);\ndone_testing;\n"; close $fh;
     is Chalk::CodeGen::Harness::TapDiff->compare($tc)->{verdict}, 'SAME', 'use Test::Chalk 0.88';
 }
@@ -63,7 +63,7 @@ same_as_test_more( qq{my \$one = 1;\ncmp_ok(\$one, '==', 1, 'eq num');\ncmp_ok(\
 # nothing compiles yet: refused by name -- the producer once dropped it, and
 # the skipped tests ran.
 {
-    my ( $fh, $tc ) = tempfile( SUFFIX => '.t', UNLINK => 1 );
+    my ( $fh, $tc ) = Chalk::Test::Temp->file('.t');
     print $fh "use lib 't/lib';\nuse Test::Chalk;\nSKIP: {\n    skip 'no reason', 2 if \$ENV{NOPE} // 1;\n    ok(0);\n}\ndone_testing;\n";
     close $fh;
     my $r = Chalk::CodeGen::Harness::TapDiff->compare($tc);

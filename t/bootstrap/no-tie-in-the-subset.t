@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use File::Find ();
 
 # WHY A GREP TEST AND NOT AN IR PASS. A tied variable's every read and write
@@ -57,7 +57,7 @@ sub offenders ($root) {
 # each run that it would still SEE a violation. The fixture below is what the
 # assertion over lib/ is worth.
 subtest 'the patterns catch tie where it is actually written' => sub {
-    my $dir = tempdir( CLEANUP => 1 );
+    my $dir = Chalk::Test::Temp->dir;
     my @fixtures = (
         [ 'plain.pm'  => qq{package P;\ntie my \@a, 'Foo';\n1;\n} ],
         [ 'scalar.pm' => qq{package S;\ntie \$x, 'Bar', 1;\n1;\n} ],
@@ -78,7 +78,7 @@ subtest 'the patterns catch tie where it is actually written' => sub {
 
     # And the prose that fills lib/ is NOT caught. A pattern that flags
     # "tie-break" gets switched off, which is the same as having no test.
-    my $prose = tempdir( CLEANUP => 1 );
+    my $prose = Chalk::Test::Temp->dir;
     open my $ph, '>:encoding(UTF-8)', "$prose/prose.pm" or die;
     print $ph join "\n",
         'package Q;',

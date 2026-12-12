@@ -60,8 +60,8 @@ subtest 'a well-formed has_default field still lowers' => sub {
     my $lli = Chalk::CodeGen::Harness::LLI->path;
     SKIP: {
         skip Chalk::CodeGen::Harness::LLI->skip_reason // "nothing lowered", 1 if defined Chalk::CodeGen::Harness::LLI->skip_reason || !defined $ll;
-        require File::Temp;
-        my ($fh, $path) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+        require Chalk::Test::Temp;
+        my ($fh, $path) = Chalk::Test::Temp->file('.ll');
         print $fh $ll; close $fh;
         is(scalar qx($lli $path 2>&1), '5', 'and prints its default, 5');
     }

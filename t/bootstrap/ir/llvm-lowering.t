@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Node::Constant;
@@ -120,7 +120,7 @@ ok(Chalk::Target::LLVM->can('lower'),
     my $ll = Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1);
 
     # Write to temp file and run through lli
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;
@@ -164,7 +164,7 @@ ok(Chalk::Target::LLVM->can('lower'),
     unlike($main, qr/= add i64 %/,
         'L4b .ll: no i64 add for the Num Add');
 
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;
@@ -198,7 +198,7 @@ ok(Chalk::Target::LLVM->can('lower'),
     unlike($main, qr/fadd double/, 'L4c .ll: no fadd double for the Int Add');
     unlike($main, qr/sitofp/,      'L4c .ll: no sitofp for all-Int arithmetic');
 
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;
@@ -277,7 +277,7 @@ ok(Chalk::Target::LLVM->can('lower'),
         unlike($ll, qr/Perl_/, 'And .ll: no Perl_ C-API');
         unlike($ll, qr/\bSV\b/, 'And .ll: no SV type');
 
-        my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+        my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
         binmode $fh, ':utf8';
         print $fh $ll;
         close $fh;
@@ -317,7 +317,7 @@ ok(Chalk::Target::LLVM->can('lower'),
         unlike($ll, qr/Perl_/, 'Or .ll: no Perl_ C-API');
         unlike($ll, qr/\bSV\b/, 'Or .ll: no SV type');
 
-        my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+        my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
         binmode $fh, ':utf8';
         print $fh $ll;
         close $fh;

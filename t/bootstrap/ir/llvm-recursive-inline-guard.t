@@ -5,7 +5,7 @@ use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::ProgramRunner ();
 
 # ---------------------------------------------------------------------------
@@ -28,7 +28,7 @@ sub f { my $n = shift; $n <= 0 ? 0 : f($n-1) }
 f(3)
 PERL
 
-my ($fh, $path) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+my ($fh, $path) = Chalk::Test::Temp->file('.pl');
 binmode $fh, ':utf8';
 print $fh $RECURSIVE;
 close $fh;

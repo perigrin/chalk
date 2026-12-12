@@ -4,7 +4,7 @@ our $LAST_LL;
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -14,7 +14,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 require Chalk::CodeGen::Pipeline;
 
 sub through_llvm ($src, $env) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
@@ -28,7 +28,7 @@ sub through_llvm ($src, $env) {
     die "load: $err\n" if $err;
     die "lower: $units->[0]{err}\n" unless $units->[0]{ok};
     $LAST_LL = $units->[0]{ll};
-    my ($lf, $ll) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $ll) = Chalk::Test::Temp->file('.ll');
     print $lf $units->[0]{ll};
     close $lf;
     local @ENV{ keys %$env } = values %$env;
@@ -43,7 +43,7 @@ sub perl_says ($pl, $env) {
 }
 
 sub write_pl ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     return $pl;
 }
@@ -70,11 +70,11 @@ for my $case (
 # A STORE BEFORE THE START dies as perl does: its message, where, its status.
 {
     my $src = q{my @a = (1); $a[-3] = 5; print "no\n";};
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1); print $fh $src; close $fh;
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl'); print $fh $src; close $fh;
     my $want = qx($^X $pl 2>&1); my $want_rc = $? >> 8;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my ($units) = Chalk::CodeGen::Pipeline->new->run_detail($json, sub ($g, $m) { ([ 'main::__PROGRAM__', $g->{'main::__PROGRAM__'}->returns->[0] ]) }, program_mode => 1);
-    my ($lf, $ll) = tempfile(SUFFIX => '.ll', UNLINK => 1); print $lf $units->[0]{ll}; close $lf;
+    my ($lf, $ll) = Chalk::Test::Temp->file('.ll'); print $lf $units->[0]{ll}; close $lf;
     my $got = qx(timeout 20 $LLI $ll 2>&1);
     # shortcut: B::SoN gives a store no site yet, so the " at FILE line N." tail
     # is not checked -- give Assign a site in the producer, then compare whole.

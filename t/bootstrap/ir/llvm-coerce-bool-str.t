@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::Rooted qw(rooted);
 
 use Chalk::IR::NodeFactory;
@@ -111,7 +111,7 @@ sub make_not_bool_str_program {
 
 sub run_ll {
     my ($ll) = @_;
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;

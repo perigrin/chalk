@@ -53,8 +53,8 @@ sub lli_run {
     my $factory = delete $opts{factory};
     $ret = print_returned_value($factory, $ret) if $factory;
     my $ll = Chalk::Target::LLVM->lower(rooted($ret, $opts{mop}), %opts, program_mode => 1);
-    require File::Temp;
-    my ($fh, $f) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $f) = Chalk::Test::Temp->file('.ll');
     print $fh $ll;
     close $fh;
     my $out = `$LLI $f 2>&1`;

@@ -5,7 +5,7 @@ use utf8;
 use feature 'class';
 no warnings 'experimental::class';
 
-use File::Temp ();
+use Chalk::Test::Temp;
 use JSON::PP;
 
 use Chalk::IR::Serialize::JSON ();
@@ -137,7 +137,7 @@ class Chalk::CodeGen::Harness::Mode2Adapter {
         my $prog = "use 5.42.0;\nuse utf8;\npackage main;\n"
                  . "sub corpus_case {\n$body\n}\n";
 
-        my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
+        my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
         binmode $fh, ':utf8';
         print $fh $prog;
         close $fh;
@@ -184,7 +184,7 @@ class Chalk::CodeGen::Harness::Mode2Adapter {
         return (undef, "lower: $unit->{err}", $g) unless $unit->{ok};
         my $ll = $unit->{ll};
 
-        my ($lfh, $lltmp) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+        my ($lfh, $lltmp) = Chalk::Test::Temp->file('.ll');
         binmode $lfh, ':utf8';
         print $lfh $ll;
         close $lfh;

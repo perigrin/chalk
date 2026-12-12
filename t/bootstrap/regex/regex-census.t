@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 sub census (@files) {
     my $out = qx($^X script/regex-census.pl --rows @files 2>&1);
@@ -12,7 +12,7 @@ sub census (@files) {
            grep { /\t/ } split /\n/, $out;
 }
 
-my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
 print $fh <<'EOT';
 my $s = "abc";
 my $v = "b";

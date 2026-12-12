@@ -10,10 +10,10 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 require Chalk::CodeGen::Harness::T2Case;
 require Chalk::CodeGen::Pipeline;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 sub perl_says ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     return scalar qx($^X $pl 2>/dev/null);
 }
@@ -21,7 +21,7 @@ sub perl_says ($src) {
 # The loaded Length keeps the wire's Maybe[Int]: a later pass that re-stamps
 # it Int claims length(undef) is a number.
 sub length_stamps ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) {

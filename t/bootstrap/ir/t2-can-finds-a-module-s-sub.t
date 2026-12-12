@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile tempdir);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
@@ -11,11 +11,11 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 require Chalk::CodeGen::Harness::TapDiff;
 
-my $lib = tempdir( CLEANUP => 1 );
+my $lib = Chalk::Test::Temp->dir;
 { open my $fh, '>', "$lib/R.pm" or die $!; print $fh "package R; sub new { bless {}, shift } sub name { 1 } sub other { 2 } 1;\n" }
 
 sub tap ($src) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.t', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.t');
     print $fh "use lib '$lib'; use R;\n$src"; close $fh;
     return Chalk::CodeGen::Harness::TapDiff->compare($pl);
 }

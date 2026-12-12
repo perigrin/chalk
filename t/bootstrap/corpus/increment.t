@@ -96,7 +96,7 @@ subtest 'K1: the block builds; T2 refuses it by name' => sub {
 # ---------------------------------------------------------------------------
 
 subtest 'guard: L: GREEN for a real GAP FAILS' => sub {
-    use File::Temp qw(tempfile);
+    use Chalk::Test::Temp;
     my $fake_green_md = <<'END_MD';
 # Fake
 
@@ -122,7 +122,7 @@ L: GREEN
 ```
 END_MD
 
-    my ($fh, $tmpfile) = tempfile(SUFFIX => '.md', UNLINK => 1);
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.md');
     binmode $fh, ':utf8';
     print $fh $fake_green_md;
     close $fh;

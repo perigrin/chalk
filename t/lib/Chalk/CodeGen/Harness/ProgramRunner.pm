@@ -6,7 +6,7 @@ use 5.42.0;
 use utf8;
 no warnings 'experimental::class';
 
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use JSON::PP;
 
 use Chalk::IR::Serialize::JSON ();
@@ -179,7 +179,7 @@ sub _perl_oracle ($path) {
 # On any failure to compile returns (undef, undef, $reason, undef).
 # ---------------------------------------------------------------------------
 sub _compile_and_run ($path) {
-    my ($efh, $etmp) = tempfile(SUFFIX => '.err', UNLINK => 1);
+    my ($efh, $etmp) = Chalk::Test::Temp->file('.err');
     close $efh;
     my $json = qx($PERL -I$SON -MO=SoN,json,$PKG_EXCLUDE $path 2>$etmp);
     my $producer_err = do { local (@ARGV, $/) = ($etmp); <> } // '';
@@ -223,7 +223,7 @@ sub _compile_and_run ($path) {
     return (undef, undef, "lower: $unit->{err}", $g) unless $unit->{ok};
     my $ll = $unit->{ll};
 
-    my ($lfh, $lltmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lfh, $lltmp) = Chalk::Test::Temp->file('.ll');
     binmode $lfh, ':utf8';
     print $lfh $ll;
     close $lfh;

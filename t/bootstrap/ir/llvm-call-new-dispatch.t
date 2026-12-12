@@ -20,8 +20,8 @@ sub perl_oracle {
     my $prog = "use 5.42.0; use utf8;\n"
              . "my \$_result = do { $src };\n"
              . "print '[', \$_result // '', \"]\\n\";\n";
-    require File::Temp;
-    my ($fh, $f) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $f) = Chalk::Test::Temp->file('.pl');
     binmode $fh, ':utf8';
     print $fh $prog;
     close $fh;
@@ -69,8 +69,8 @@ sub lli_run {
     my ($ret_node, $mop, $factory) = @_;
     $ret_node = print_returned_value($factory, $ret_node) if $factory;
     my $ll = Chalk::Target::LLVM->lower(rooted($ret_node, $mop), mop => $mop, program_mode => 1);
-    require File::Temp;
-    my ($fh, $f) = File::Temp::tempfile(SUFFIX => '.ll', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $f) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;

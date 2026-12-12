@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use JSON::PP;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -14,7 +14,7 @@ require Chalk::CodeGen::Pipeline;
 
 # run($cmd) -> [stdout, stderr, exit code]
 sub run ($cmd) {
-    my (undef, $ef) = tempfile(UNLINK => 1);
+    my (undef, $ef) = Chalk::Test::Temp->file;
     my $out = qx($cmd 2>$ef);
     my $code = $? >> 8;
     my $err = do { local (@ARGV, $/) = $ef; <> } // '';
@@ -25,7 +25,7 @@ sub run ($cmd) {
 # .pl): through B::SoN and chalk's whole pipeline (T2), the wire edited by
 # $edit first.
 sub lower ($src, $edit = undef) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     if ($edit) {
@@ -53,7 +53,7 @@ for my $case (
     ok(defined $ll, "$name: lowered") or diag $why;
     is($path, 't2', "$name: by T2");
     next unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     my $got  = run("timeout 20 $LLI $llp");
     my $want = run("$^X $pl");

@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::NodeFactory;
 use Chalk::Target::LLVM;
@@ -66,7 +66,7 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 
 sub run_lli {
     my ($ll_text) = @_;
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll_text;
     close $fh;

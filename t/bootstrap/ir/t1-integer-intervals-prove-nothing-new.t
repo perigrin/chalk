@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Digest::MD5 qw(md5_hex);
 use Encode ();
 
@@ -79,7 +79,7 @@ PL
 }
 
 # (one file for every program: a node's id carries its file's name, less $DIR)
-my $DIR = tempdir( CLEANUP => 1 );
+my $DIR = Chalk::Test::Temp->dir;
 sub wire ($src) {
     my $pl = "$DIR/p.pl";
     open my $fh, '>', $pl or die "$pl: $!";

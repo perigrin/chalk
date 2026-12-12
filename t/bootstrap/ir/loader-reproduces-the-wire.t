@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP ();   # no import: its to_json/from_json collide with Chalk's
-use File::Temp;
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON qw(to_json from_json);
 
@@ -53,7 +53,7 @@ my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
 sub wire_for ($src) {
-    my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
     my $json = qx{$PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null};

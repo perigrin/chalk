@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::ProgramRunner;
 
@@ -20,7 +20,7 @@ plan skip_all => "perl5 t/base not found at $BASE" unless -d $BASE;
 my $R = 'Chalk::CodeGen::Harness::ProgramRunner';
 
 sub write_prog ($src) {
-    my ($fh, $path) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $path) = Chalk::Test::Temp->file('.pl');
     binmode $fh, ':utf8';
     print $fh $src;
     close $fh;

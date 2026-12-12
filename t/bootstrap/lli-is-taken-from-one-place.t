@@ -5,13 +5,13 @@ use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use File::Find;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::LLI;
 my $H = 'Chalk::CodeGen::Harness::LLI';
 
 # A stand-in lli that says which LLVM it is.
-my $dir = tempdir( CLEANUP => 1 );
+my $dir = Chalk::Test::Temp->dir;
 sub fake_lli ($name, $version_text) {
     my $p = "$dir/$name";
     open my $fh, '>', $p or die "$p: $!";

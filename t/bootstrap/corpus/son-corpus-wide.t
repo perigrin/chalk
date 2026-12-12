@@ -5,7 +5,7 @@ use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON ();
 use Chalk::IR::Graph::TypedInvariant;
@@ -70,7 +70,7 @@ sub run_through_bson ($source) {
     my $pkg_opts = join(',', 'package=main', map { "package=$_" } @$class_names)
         . Chalk::CodeGen::Harness::Producer->wire_option;
 
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh $prog;
     close $fh;
 
@@ -108,14 +108,14 @@ sub run_through_bson ($source) {
     return (undef, "lower: $unit->{err}", $g) unless $unit->{ok};
     my $ll = $unit->{ll};
 
-    my ($lfh, $lltmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lfh, $lltmp) = Chalk::Test::Temp->file('.ll');
     print $lfh $ll; close $lfh;
 
     # STDERR captured separately, matching the perl oracle. On the success path
     # an lli diagnostic would otherwise be indistinguishable from the program's
     # own output; on a failure path it is the useful part of the report, so the
     # error branches below surface it rather than discarding it.
-    my ($elfh, $eltmp) = tempfile(SUFFIX => '.err', UNLINK => 1);
+    my ($elfh, $eltmp) = Chalk::Test::Temp->file('.err');
     close $elfh;
     my $out = qx($LLI $lltmp 2>$eltmp);
     my $lli_err = sub {
@@ -145,7 +145,7 @@ sub perl_oracle ($source) {
     # it. The wrapper supplied a value context a program's top level lacks, so
     # the two sides were being asked different questions.
     my $prog = $clean;
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     binmode $fh, ':utf8';
     print $fh $prog; close $fh;
 
@@ -160,7 +160,7 @@ sub perl_oracle ($source) {
     # outright would let a case whose perl side dies compare empty-to-empty and
     # read as a pass. So a nonzero exit returns the diagnostic as the result,
     # which cannot match any lli output.
-    my ($efh, $etmp) = tempfile(SUFFIX => '.err', UNLINK => 1);
+    my ($efh, $etmp) = Chalk::Test::Temp->file('.err');
     close $efh;
     my $out  = qx($PERL $tmp 2>$etmp);
     my $exit = $? >> 8;

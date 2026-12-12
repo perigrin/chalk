@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON;
 
@@ -37,7 +37,7 @@ plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
 plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 
 sub load ($src) {
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print {$fh} $src;
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
@@ -53,7 +53,7 @@ sub nodes_of ($g, $op) {
 subtest 'the producer really does stamp the source list List' => sub {
     # Measured on the WIRE, before the loader touches it -- otherwise this
     # file would be asserting the loader's behaviour against itself.
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print {$fh} "my \@g = grep { \$_ > 1 } (3,1,2); say(scalar(\@g));\n";
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);

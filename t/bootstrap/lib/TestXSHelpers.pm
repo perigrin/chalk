@@ -8,7 +8,7 @@ package TestXSHelpers;
 use Exporter 'import';
 our @EXPORT_OK = qw(setup_xs_grammar parse_file_ir fork_test);
 
-use File::Temp;
+use Chalk::Test::Temp;
 use Test::Chalk;
 
 use TestPipeline qw(perl_pipeline build_perl_ir_parser);
@@ -88,7 +88,7 @@ sub parse_file_ir($gen_grammar, $file) {
 sub fork_test($module, $test_code, $label, %opts) {
     my $timeout = $opts{timeout} // 10;
     my $todo_reason = $opts{todo};
-    my $outfile = File::Temp::tmpnam();
+    my $outfile = (Chalk::Test::Temp->file)[1];
 
     my $pid = fork();
     if (!defined $pid) {

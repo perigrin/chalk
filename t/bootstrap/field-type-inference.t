@@ -4,7 +4,7 @@
 use 5.42.0;
 use lib 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON qw(from_json);
 
@@ -21,7 +21,7 @@ class $class { field \$$field :param; method get { \$$field } }
 package main;
 sub corpus_case { my \$o = $class->new($field => $literal); \$o->get }
 PL
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main,package=$class $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;

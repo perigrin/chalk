@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::Rooted qw(rooted);
 
 use Chalk::IR::NodeFactory;
@@ -33,7 +33,7 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 
 sub run_lli {
     my ($ll) = @_;
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     print $fh $ll;
     close $fh;
     my $out  = qx($LLI $tmp 2>&1);

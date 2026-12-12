@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::AuditProbe ();
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -16,7 +16,7 @@ local $ENV{SON_XS} = $xs;
 # compiled the same ~24k probes (B::SoN's docs/memory/
 # one-wire-cache-keyed-on-every-input.md): one cache, keyed on every input,
 # lets the second ask take the first one's wire.
-my $dir = tempdir( CLEANUP => 1 );
+my $dir = Chalk::Test::Temp->dir;
 local $ENV{SON_WIRE_SHARE} = "$dir/share";
 open my $o, '>', "$dir/a.pl" or die $!;
 print $o qq{my %h = (a => 1, b => 2);\nprint join(",", sort keys %h), "\\n";\n};

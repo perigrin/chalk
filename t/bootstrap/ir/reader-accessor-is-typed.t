@@ -36,8 +36,8 @@ my $PKG_EXCLUDE = join(',', map { "not_package=$_" } qw(
 ));
 
 sub load_program ($body) {
-    require File::Temp;
-    my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
+    require Chalk::Test::Temp;
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print {$fh} "use 5.42.0;\nuse feature 'class';\n"
               . "no warnings 'experimental::class';\n$body\n";
     close $fh;

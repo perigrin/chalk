@@ -3,10 +3,10 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::AuditProbe qw(write_baseline read_baseline);
 
-my $f = tempdir( CLEANUP => 1 ) . '/BASELINE.tsv';
+my $f = Chalk::Test::Temp->dir . '/BASELINE.tsv';
 open my $o, '>', $f or die $!;
 print $o "# header\n# name\tverdict\twhy\nold\tSAME\t\n# left out (N3): yp06 yp07\n";
 close $o;

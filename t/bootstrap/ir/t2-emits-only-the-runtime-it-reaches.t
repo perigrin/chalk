@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::Target::LLVM::Runtime;
 use Chalk::CodeGen::Pipeline;
@@ -56,7 +56,7 @@ my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 my $LLI  = Chalk::CodeGen::Harness::LLI->lli;
 
 sub ll_and_run ($src) {
-    my ($sfh, $spath) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($sfh, $spath) = Chalk::Test::Temp->file('.pl');
     print {$sfh} $src;
     close $sfh;
     my $oracle = qx($PERL $spath 2>/dev/null);
@@ -69,7 +69,7 @@ sub ll_and_run ($src) {
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     die "load: $err" if $err;
     die $units->[0]{err} // 'no unit' unless @$units && $units->[0]{ok};
-    my ($lfh, $lpath) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lfh, $lpath) = Chalk::Test::Temp->file('.ll');
     binmode $lfh, ':utf8';
     print {$lfh} $units->[0]{ll};
     close $lfh;

@@ -17,7 +17,7 @@ use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 
 
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 # Wrap a Str-repr value node in a program: print it bracketed by literal
 # sentinels, then return Undef. A program's observable contract is stdout plus
@@ -46,7 +46,7 @@ sub print_program {
 
 sub run_lli {
     my ($ll) = @_;
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll;
     close $fh;

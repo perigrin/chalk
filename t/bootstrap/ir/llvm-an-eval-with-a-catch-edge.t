@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
@@ -35,7 +35,7 @@ my ($ll, $why) = lower($json);
 ok(defined $ll, 'the eval with a catch edge is lowered through T2') or diag $why;
 SKIP: {
     skip 'not lowered', 1 unless defined $ll;
-    my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     my $got = qx(timeout 20 $LLI $llp 2>&1);
     is($got, "1 x\n", 'the local is put back on the die\'s way out, and $@ is what the die threw');

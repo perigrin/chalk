@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 # THE ORACLE IS TEST::MORE, both under perl: each probe runs once with
 # `use Test::More` and once with `use Test::Chalk`; stdout, stderr and the exit
@@ -11,11 +11,11 @@ use File::Temp qw(tempfile);
 # t/bootstrap/ir/test-chalk-gives-test-more-s-tap.t's job.) Stdout is a pipe,
 # as under prove, so it is block-buffered unless the module flushes it.
 sub run_probe ($module, $body) {
-    my ( $fh, $file ) = tempfile( SUFFIX => '.t', UNLINK => 1 );
+    my ( $fh, $file ) = Chalk::Test::Temp->file('.t');
     my $head = $module =~ /\n/ ? $module : "use $module;\n";
     print $fh "use lib 't/lib';\n$head$body";
     close $fh;
-    my ( undef, $err ) = tempfile( UNLINK => 1 );
+    my ( undef, $err ) = Chalk::Test::Temp->file;
     my $out  = qx($^X $file 2>$err);
     my $exit = $? & 127 ? 128 + ( $? & 127 ) : $? >> 8;
     open my $eh, '<', $err or die "$err: $!";

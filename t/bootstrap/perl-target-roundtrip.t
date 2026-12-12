@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use lib 't/bootstrap/lib';
 
 use Chalk::MOP;
@@ -20,7 +20,7 @@ eval $generated;
 is($@, '', 'grammar evals') or BAIL_OUT("eval: $@");
 my $gen_grammar = Chalk::Grammar::Perl::RoundTripTest::grammar();
 
-my $dir = tempdir(CLEANUP => 1);
+my $dir = Chalk::Test::Temp->dir;
 
 sub emit($source) {
     my $parser = build_perl_ir_parser($gen_grammar, start => 'Program');

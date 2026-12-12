@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -25,7 +25,7 @@ sub good { my $x = 1; return $x + 1 }
 sub also_good { my $y = 2; return $y + 2 }
 PROG
 
-my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
 binmode $fh, ':utf8';
 print $fh $prog;
 close $fh;

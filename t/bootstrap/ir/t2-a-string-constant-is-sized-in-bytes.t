@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -12,7 +12,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 require Chalk::CodeGen::Pipeline;
 
 sub t2 ($src) {
-    my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     binmode $fh; print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
@@ -28,7 +28,7 @@ sub t2 ($src) {
     my ($ll, $why, $pl) = t2(qq{my \$s = "caf\\xe9 \\xe2\\x80\\x94\\n"; print \$s;\n});
     ok(defined $ll, 'characters up to 0xFF: lowered through T2') or diag $why;
     if (defined $ll) {
-        my ($lf, $llp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+        my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
         binmode $lf, ':utf8'; print $lf $ll; close $lf;
         my $got  = qx(timeout 20 $LLI $llp 2>&1);
         my $want = qx($^X $pl 2>&1);

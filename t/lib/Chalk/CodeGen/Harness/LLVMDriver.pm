@@ -6,7 +6,7 @@ use 5.42.0;
 use utf8;
 
 use Carp      qw(croak);
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::Target::LLVM;
 use Chalk::CodeGen::Harness::Rooted qw(rooted);   # a hand-written block begins at a Start, as B::SoN's graphs do
@@ -138,7 +138,7 @@ sub run {
 sub _run_lli {
     my ($ll_text) = @_;
 
-    my ( $fh, $tmp ) = tempfile( SUFFIX => '.ll', UNLINK => 1 );
+    my ( $fh, $tmp ) = Chalk::Test::Temp->file('.ll');
     binmode $fh, ':utf8';
     print $fh $ll_text;
     close $fh;

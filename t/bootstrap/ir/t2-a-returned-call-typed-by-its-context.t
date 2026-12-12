@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
@@ -21,7 +21,7 @@ sub resolve { my ($node) = @_; return undef unless defined $node; return $node i
 my $vd = N->new('VarDecl', []); my $pa = N->new('PadAccess', [$vd]);
 for my $x ($vd, $pa, N->new('Other', []), undef) { my $r = resolve($x); print defined $r ? $r->operation : 'undef', "\n" }
 PERL
-my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
 print $fh $src; close $fh;
 my $r = Chalk::CodeGen::Harness::TapDiff->compare($pl);
 unlike $r->{why} // '', qr/untyped Value node/, 'the merge of the returned call is typed';

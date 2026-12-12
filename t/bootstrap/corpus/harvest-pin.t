@@ -5,7 +5,7 @@ use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 
 binmode STDOUT, ':encoding(UTF-8)';   # (Test::Chalk's TAP and TODO output)
 binmode STDERR, ':encoding(UTF-8)';   # (its failure output)
@@ -37,7 +37,7 @@ subtest 'the pinned perl5 SHA is 94e5086608, recorded in the module' => sub {
 # helper: build a throwaway git repo at a known SHA (never touches ~/dev/perl5)
 sub _make_repo {
     my ($sha_body) = @_;
-    my $dir = tempdir(CLEANUP => 1);
+    my $dir = Chalk::Test::Temp->dir;
     system("git -C $dir init -q");
     system("git -C $dir config user.email t\@t");
     system("git -C $dir config user.name t");

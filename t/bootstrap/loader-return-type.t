@@ -4,7 +4,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -23,7 +23,7 @@ require Chalk::IR::Serialize::JSON;
 # lets it swallow a known type (measured: join(Int,Unknown) = Unknown). That
 # weakening is exactly what this layer forbids.
 sub sub_meta ( $program, $class, $name ) {
-    my ( $fh, $tmp ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
@@ -80,7 +80,7 @@ subtest 'an undetermined return type arrives as Unknown, not undef' => sub {
 # THE DIE MUST SURVIVE for genuinely unrelated types, which is the second
 # subtest. A check that accepts everything is not a check.
 sub method_meta ( $program, $class, $name ) {
-    my ( $fh, $tmp ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main,package=$class $tmp 2>/dev/null);

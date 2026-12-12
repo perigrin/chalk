@@ -5,7 +5,7 @@ use utf8;
 
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Node::Constant;
@@ -171,7 +171,7 @@ L: GREEN
 ```
 END_MD
 
-    my ($fh, $tmpfile) = tempfile(SUFFIX => '.md', UNLINK => 1);
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.md');
     binmode $fh, ':utf8';
     print $fh $scratch_md;
     close $fh;
@@ -244,7 +244,7 @@ L: GREEN
 ```
 END_MD
 
-    my ($fh, $tmpfile) = tempfile(SUFFIX => '.md', UNLINK => 1);
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.md');
     binmode $fh, ':utf8';
     print $fh $bad_md;
     close $fh;
@@ -289,7 +289,7 @@ L: GREEN
 ```
 END_MD
 
-    my ($fh, $tmpfile) = tempfile(SUFFIX => '.md', UNLINK => 1);
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.md');
     binmode $fh, ':utf8';
     print $fh $bad_ir_md;
     close $fh;
@@ -337,7 +337,7 @@ L: GREEN
 ```
 END_MD
 
-    my ($fh, $tmpfile) = tempfile(SUFFIX => '.md', UNLINK => 1);
+    my ($fh, $tmpfile) = Chalk::Test::Temp->file('.md');
     binmode $fh, ':utf8';
     print $fh $fake_green_md;
     close $fh;

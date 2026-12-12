@@ -7,7 +7,7 @@ use Test::Chalk;
 use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use JSON::PP;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON ();
 
@@ -113,7 +113,7 @@ subtest 'the loaded loop graph lowers and runs, printing 6' => sub {
     my $ll = eval { Chalk::Target::LLVM->lower($ret, program_mode => 1) };
     is($@, '', 'lower() does not die') or return;
 
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     print {$fh} $ll;
     close $fh;
     my $out = qx($LLI $tmp 2>&1);

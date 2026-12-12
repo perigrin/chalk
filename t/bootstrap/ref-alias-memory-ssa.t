@@ -4,7 +4,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -21,7 +21,7 @@ require Chalk::IR::NodeFactory;
 # Drive a snippet through B::SoN -> Chalk load -> LLVM lower -> lli; return
 # ('value', $lli_out) or ('gap', $err) or ('err', $why).
 sub lower_and_run ($body) {
-    my ($fh, $tmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh "package main;\nsub corpus_case { $body }\n";
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
@@ -34,7 +34,7 @@ sub lower_and_run ($body) {
             program_mode => 1, (defined $mop ? (mop => $mop) : ()));
     };
     return ('gap', $@) if $@;
-    my ($lfh, $lltmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($lfh, $lltmp) = Chalk::Test::Temp->file('.ll');
     print $lfh $ll; close $lfh;
     my $out = qx($LLI $lltmp 2>&1);
     chomp $out;

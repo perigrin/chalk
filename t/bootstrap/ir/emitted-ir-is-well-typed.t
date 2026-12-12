@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON;
 use Chalk::Target::LLVM;
@@ -90,7 +90,7 @@ plan tests => scalar(@CASES) * scalar(@MODES);
 
 sub emit_ll {
     my ($src, %opt) = @_;
-    my ($pf, $ptmp) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+    my ($pf, $ptmp) = Chalk::Test::Temp->file('.pl');
     print $pf "use 5.42.0;\n$src\n";
     close $pf;
 
@@ -126,7 +126,7 @@ for my $case (@CASES) {
     SKIP: {
         skip "$name — nothing emitted ($why)", 1 unless defined $ll;
 
-        my ($lf, $ltmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+        my ($lf, $ltmp) = Chalk::Test::Temp->file('.ll');
         binmode $lf, ':utf8';
         print $lf $ll;
         close $lf;

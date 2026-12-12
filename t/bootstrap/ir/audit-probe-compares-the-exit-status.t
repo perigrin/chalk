@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
@@ -12,7 +12,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 # program succeeded, so a program that died (perl's 255) and one that exited
 # 1, or crashed, were the same verdict. lli here is a stand-in that prints
 # what perl prints and exits as it is told: only the status differs.
-my $dir = tempdir( CLEANUP => 1 );
+my $dir = Chalk::Test::Temp->dir;
 sub fake_lli ($status) {
     my $f = "$dir/lli-$status";
     open my $o, '>', $f or die $!;

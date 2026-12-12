@@ -5,7 +5,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::ProgramRunner;
 
@@ -62,7 +62,7 @@ PERL
 
 for my $name (sort keys %CASES) {
     subtest $name => sub {
-        my ($fh, $path) = tempfile(SUFFIX => '.pl', UNLINK => 1);
+        my ($fh, $path) = Chalk::Test::Temp->file('.pl');
         print $fh $CASES{$name};
         close $fh;
 

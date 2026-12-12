@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON ();
 use Chalk::Grammar::Perl::TypeLibrary ();
@@ -48,7 +48,7 @@ my %ORDER = (
 );
 
 sub load ($src) {
-    my ( $fh, $path ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $path ) = Chalk::Test::Temp->file('.pl');
     binmode $fh, ':utf8';
     print $fh $src;
     close $fh;

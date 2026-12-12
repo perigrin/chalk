@@ -8,7 +8,7 @@ use Digest::SHA qw(sha256_hex);
 use File::Path qw(make_path);
 use File::Spec;
 use File::Copy ();
-use File::Temp ();
+use Chalk::Test::Temp;
 use POSIX ();
 
 # WHY (wire v2 plan, stage 5; section 8.2). The memory rules the producer is
@@ -148,7 +148,7 @@ ok( scalar(@lib) > 100 && scalar(@probes) > 100, sprintf( 'the sets: %d lib modu
         my %probe = map { ( $_ => 1 ) } @probes;
         my $pre = do {
             require Chalk::CodeGen::Harness::AuditProbe;
-            my $dir = File::Temp::tempdir( CLEANUP => 1 );
+            my $dir = Chalk::Test::Temp->dir;
             Chalk::CodeGen::Harness::AuditProbe::precompile( [ grep { $probe{$_} } @one ], $dir, $jobs, $limit );
         };
         for my $f ( sort keys %$pre ) {

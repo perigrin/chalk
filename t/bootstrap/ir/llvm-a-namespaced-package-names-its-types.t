@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -16,7 +16,7 @@ require Chalk::CodeGen::Pipeline;
 for my $src (
     qq{package Foo::Bar;\nsub f { 3 }\npackage main;\nour \$answer = 1;\nprint Foo::Bar::f(), exists \$::{answer} ? "y" : "n", "\\n";\n},
 ) {
-    my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail( $json,
@@ -24,7 +24,7 @@ for my $src (
         program_mode => 1 );
     my $u = $units->[0] // {};
     ok( $u->{ok}, 'it lowers' ) or diag $err // $u->{err};
-    my ( $lf, $ll ) = tempfile( SUFFIX => '.ll', UNLINK => 1 );
+    my ( $lf, $ll ) = Chalk::Test::Temp->file('.ll');
     print $lf $u->{ll} // ''; close $lf;
     is( scalar qx(timeout 20 $LLI $ll 2>&1), scalar qx($^X $pl 2>&1), "perl's answer: " . ( $src =~ s/\n/ /gr ) );
 }

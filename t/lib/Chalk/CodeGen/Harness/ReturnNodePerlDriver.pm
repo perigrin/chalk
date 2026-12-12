@@ -6,7 +6,7 @@ use 5.42.0;
 use utf8;
 
 use Carp         qw(croak);
-use File::Temp   qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::BehaviorRecord;
 use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
@@ -311,7 +311,7 @@ sub _resolve_padaccess {
 sub _run_perl {
     my ($snippet) = @_;
 
-    my ( $fh, $tmp ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
+    my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     binmode $fh, ':utf8';
     print $fh $snippet;
     close $fh;

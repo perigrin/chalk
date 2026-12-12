@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
-use File::Temp qw(tempfile);
+use Chalk::Test::Temp;
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Serialize::JSON ();
@@ -85,7 +85,7 @@ sub run_ternary ($cond_value) {
     my $f = Chalk::IR::NodeFactory->new;
     my $ll = eval { Chalk::Target::LLVM->lower(print_returned_value($f, $ret), program_mode => 1) };
     return (undef, $@) if $@;
-    my ($fh, $tmp) = tempfile(SUFFIX => '.ll', UNLINK => 1);
+    my ($fh, $tmp) = Chalk::Test::Temp->file('.ll');
     print {$fh} $ll;
     close $fh;
     my $out = qx($LLI $tmp 2>&1);
