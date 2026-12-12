@@ -28,7 +28,7 @@ sub golden_to_source($golden_name) {
     my $stem = $golden_name;
     $stem =~ s{\.pl\.golden$}{};
     $stem =~ s{__}{/}g;
-    return "lib/$stem.pm";
+    return -e "lib/$stem.pm" ? "lib/$stem.pm" : "t/lib/$stem.pm";
 }
 
 # Generate via the SCHEDULER path (not the legacy MOP synthesis layer).

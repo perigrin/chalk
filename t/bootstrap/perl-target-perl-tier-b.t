@@ -90,7 +90,7 @@ my sub parse_and_generate($file) {
 # ============================================================
 
 {
-    my $code = parse_and_generate('lib/Chalk/Bootstrap/BNF/Target/XS/AST/Node.pm');
+    my $code = parse_and_generate('t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Node.pm');
     ok(defined $code, 'XS::AST::Node.pm: generated Perl code');
 
     SKIP: {
@@ -116,7 +116,7 @@ my sub parse_and_generate($file) {
 # ============================================================
 
 {
-    my $code = parse_and_generate('lib/Chalk/Bootstrap/BNF/Target/XS/AST/Statement.pm');
+    my $code = parse_and_generate('t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Statement.pm');
     ok(defined $code, 'Statement.pm: generated Perl code');
 
     SKIP: {
@@ -147,7 +147,7 @@ my sub parse_and_generate($file) {
 # ============================================================
 
 {
-    my $code = parse_and_generate('lib/Chalk/Bootstrap/BNF/Target/XS/AST/Module.pm');
+    my $code = parse_and_generate('t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Module.pm');
     ok(defined $code, 'Module.pm: generated Perl code');
 
     SKIP: {

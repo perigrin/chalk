@@ -2353,7 +2353,7 @@ class Chalk::Bootstrap::Perl::Target::C :isa(Chalk::Bootstrap::Perl::Target::Emi
 
     # Emit defop lines for a field default value in an XS wrapper BOOT block.
     # Returns a list of C lines (indented for the field registration block).
-    # This handles the same IR node types as Target::XS's _emit_defop method.
+    # This handles the IR node types a DefOp can carry.
     method _emit_defop_for_xs_wrapper($default) {
         my @lines;
         push @lines, '        {';

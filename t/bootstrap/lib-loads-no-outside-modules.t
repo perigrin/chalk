@@ -19,7 +19,6 @@ my %KNOWN = (
     'lib/Chalk/Impl.pm'               => [qw(JSON::PP File::Spec File::Path File::Basename Digest::SHA)],
     'lib/Chalk/IR/Graph/TypedInvariant.pm'    => [qw(Carp)],
     'lib/Chalk/Target/LLVM.pm'        => [qw(parent)],
-    'lib/Chalk/Bootstrap/BNF/Target/XS.pm' => [qw(XSLoader)],
     'lib/Chalk/Bootstrap/Runtime.pm'  => [qw(DynaLoader Config)],
 );
 

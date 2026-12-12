@@ -187,7 +187,7 @@ my sub is_constant($node, $expected_value, $msg) {
 # ============================================================
 
 {
-    my $ir = parse_file('lib/Chalk/Bootstrap/BNF/Target/XS/AST/Node.pm');
+    my $ir = parse_file('t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Node.pm');
     ok(defined $ir, 'XS::AST::Node.pm: parse produces IR');
 
     SKIP: {
@@ -218,7 +218,7 @@ my sub is_constant($node, $expected_value, $msg) {
 # ============================================================
 
 {
-    my $ir = parse_file('lib/Chalk/Bootstrap/BNF/Target/XS/AST/Statement.pm');
+    my $ir = parse_file('t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Statement.pm');
     ok(defined $ir, 'Statement.pm: parse produces IR');
 
     SKIP: {
@@ -272,7 +272,7 @@ my sub is_constant($node, $expected_value, $msg) {
 # ============================================================
 
 {
-    my $ir = parse_file('lib/Chalk/Bootstrap/BNF/Target/XS/AST/Module.pm');
+    my $ir = parse_file('t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Module.pm');
     ok(defined $ir, 'Module.pm: parse produces IR');
 
     SKIP: {

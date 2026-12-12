@@ -133,7 +133,6 @@ full design rationale.
 | MOP Phaser (abstract + Adjust) | `lib/Chalk/MOP/Phaser.pm`, `lib/Chalk/MOP/Phaser/Adjust.pm` |
 | MOP Import | `lib/Chalk/MOP/Import.pm` |
 | BNF → Perl Target | `lib/Chalk/Bootstrap/BNF/Target/Perl.pm` |
-| BNF → XS Target | `lib/Chalk/Bootstrap/BNF/Target/XS.pm` |
 | BNF → C Target | `lib/Chalk/Bootstrap/BNF/Target/C.pm` |
 | Perl → Perl Target | `lib/Chalk/Bootstrap/Perl/Target/Perl.pm` |
 | Perl → C Target (+ XS wrappers) | `lib/Chalk/Bootstrap/Perl/Target/C.pm` |

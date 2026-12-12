@@ -23,9 +23,9 @@ my @candidates = qw(
     lib/Chalk/IR/Node/Constant.pm
     lib/Chalk/Bootstrap/Target.pm
     lib/Chalk/Bootstrap/Optimizer/Pass.pm
-    lib/Chalk/Bootstrap/BNF/Target/XS/AST/Node.pm
-    lib/Chalk/Bootstrap/BNF/Target/XS/AST/Statement.pm
-    lib/Chalk/Bootstrap/BNF/Target/XS/AST/Module.pm
+    t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Node.pm
+    t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Statement.pm
+    t/lib/Chalk/Bootstrap/BNF/Target/XS/AST/Module.pm
     lib/Chalk/Grammar/Symbol.pm
     lib/Chalk/Grammar/Rule.pm
     lib/Chalk/MOP/Field.pm
