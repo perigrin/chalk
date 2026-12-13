@@ -4960,6 +4960,17 @@ define internal void @t2_apush_alias(%Array* %a, %Slot %r) {
   call void @t2_apush_d(%Array* %a, %Slot %r)
   ret void
 }
+; t2_apush_alias_if(list, raw, c): grep\'s kept element -- its alias -- put on
+; its list of aliases where its condition held
+define internal void @t2_apush_alias_if(%Array* %a, %Slot %r, i1 %c) {
+entry:
+  br i1 %c, label %push, label %done
+push:
+  call void @t2_apush_d(%Array* %a, %Slot %r)
+  br label %done
+done:
+  ret void
+}
 ; t2_aappend_alias(args, s): each element of s aliased on @_ -- an @_\'s own
 ; aliases handed on as they are (`f(@_)`), another array\'s elements each
 ; an element alias.

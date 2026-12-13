@@ -63,6 +63,14 @@ sub make_constant_arrays ($b, @nodes) {
 
 # scope_key($ctl) -> the key of a loop's body (its Proj, or the Loop of a body
 # walked from it), 'top' for the function's own.
+# grep_of_places($v) -> $v is a grep's ListAppend that keeps each element's
+# place (B::SoN's Subscript place): its list is one of aliases.
+sub grep_of_places ($b, $v) {
+    return 0 unless blessed($v) && $v->operation eq 'ListAppend' && $v->can('collector') && ( $v->collector // '' ) eq 'grep';
+    my $x = $v->inputs->[1];
+    return blessed($x) && $x->operation eq 'Subscript' && $x->can('place') && $x->place ? 1 : 0;
+}
+
 sub scope_key ($n) { return !blessed($n) || $n->operation eq 'Start' ? 'top' : refaddr($n) }
 
 # _loop_scope($ctl) -> the entry of the loop body the control $ctl stands in
@@ -857,7 +865,14 @@ sub array_value ($b, $v, $op) {
         my ($acc, $x, $cond) = @in;
         my $arr = $b->array_of($acc);
         my $c = $v->can('collector') ? $v->collector // '' : '';
-        if ($c eq 'grep') {
+        # (GREP RETURNS THE ELEMENT'S SCALAR: B::SoN's place of it, its alias
+        # appended to a list of aliases -- the loop's NewArgs, Control.pm --
+        # read when the list is, a store after the pass seen)
+        if ($c eq 'grep' && $b->grep_of_places($v)) {
+            my $alias = do { local $b->{alias_strict} = 1; $b->arg_alias($x) };
+            $b->emit(op => 'APushAliasIf', type => 'void', inputs => [ $arr, $alias, $b->truth($b->value($cond)) ]);
+        }
+        elsif ($c eq 'grep') {
             $b->emit(op => 'APushIf', type => 'void', inputs => [ $arr, $b->as($b->value($x), '%Slot'), $b->truth($b->value($cond)) ]);
         }
         # (map's: each value its block yields, in order -- `map { $k => $v }`

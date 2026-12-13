@@ -1150,11 +1150,12 @@ sub loop ($b, $L) {
     # A LIST THE LOOP BUILDS starts empty each time the loop is entered: a
     # fresh array here (the empty literal, made once at entry, was every
     # pass's of an outer loop: "xa c ya c a c" for "xa c ya c").
+    # (a grep's of its elements' places: a list of aliases, as @_ is)
     my @init = map {
         my $i0 = $_->inputs->[0];
-        $b->loop_type($_) eq '%Array*' && blessed($i0) && $i0->operation eq 'ArrayLiteral' && !$i0->inputs->@*
-            && ( grep { blessed($_) && $_->operation eq "ListAppend" } $_->inputs->@* )
-            ? $b->emit(op => 'NewArray', type => '%Array*')
+        my @app = grep { blessed($_) && $_->operation eq "ListAppend" } $_->inputs->@*;
+        $b->loop_type($_) eq '%Array*' && blessed($i0) && $i0->operation eq 'ArrayLiteral' && !$i0->inputs->@* && @app
+            ? $b->emit(op => ( ( grep { $b->grep_of_places($_) } @app ) ? 'NewArgs' : 'NewArray' ), type => '%Array*')
             : $b->as($b->value($i0), $b->loop_type($_))
     } @phis;
     my $pre_end = $b->{cur};
@@ -1415,11 +1416,12 @@ sub loop_breaks ($b, $L) {
     $b->reads_before($_) for $b->{passed}->@*;
     $b->agg_settle;
     my $pre_memo = { $b->{memo}->%* };   # (what is made before the loop, its phis not yet: see agg_made_here)
+    # (a grep's of its elements' places: a list of aliases, as @_ is)
     my @init = map {
         my $i0 = $_->inputs->[0];
-        $b->loop_type($_) eq '%Array*' && blessed($i0) && $i0->operation eq 'ArrayLiteral' && !$i0->inputs->@*
-            && ( grep { blessed($_) && $_->operation eq "ListAppend" } $_->inputs->@* )
-            ? $b->emit(op => 'NewArray', type => '%Array*')
+        my @app = grep { blessed($_) && $_->operation eq "ListAppend" } $_->inputs->@*;
+        $b->loop_type($_) eq '%Array*' && blessed($i0) && $i0->operation eq 'ArrayLiteral' && !$i0->inputs->@* && @app
+            ? $b->emit(op => ( ( grep { $b->grep_of_places($_) } @app ) ? 'NewArgs' : 'NewArray' ), type => '%Array*')
             : $b->as($b->value($i0), $b->loop_type($_))
     } @phis;
     my $pre_end = $b->{cur};

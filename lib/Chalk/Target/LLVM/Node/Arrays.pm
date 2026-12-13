@@ -79,6 +79,7 @@ class Chalk::Target::LLVM::Node::ASetLen :isa(Chalk::Target::LLVM::Node) { metho
 # a hash's element, a fresh cell holding a temporary.
 class Chalk::Target::LLVM::Node::NewArgs :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Array* @t2_new_args()' } }
 class Chalk::Target::LLVM::Node::APushAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_apush_alias') } }
+class Chalk::Target::LLVM::Node::APushAliasIf :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_apush_alias_if') } }
 class Chalk::Target::LLVM::Node::AAppendAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_aappend_alias') } }
 class Chalk::Target::LLVM::Node::ElvA :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_elv_a_cell') } }
 class Chalk::Target::LLVM::Node::ElvH :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_elv_h') } }
