@@ -18,8 +18,7 @@ use utf8;
 # store the global $_? A store to it (EntryWrite, Assign), an s///, tr///
 # or chomp of it, or a call whose callee is not a direct one known here
 # (a method, a code reference) counts.
-sub _may_write_topic {
-    my ($graph, $seen) = @_;
+sub _may_write_topic ($graph, $seen = undef) {
     $seen //= {};
     return 0 if $seen->{ refaddr($graph) }++;
     my $is_topic = sub ($n) {
@@ -53,8 +52,7 @@ sub _may_write_topic {
 # assignment `my (...) = @_`" on a source containing none: a correct refusal
 # with a wrong diagnosis. A sigil check fixed that; a separate node kind means
 # the two cannot be confused even in principle.
-sub _is_args_array {
-    my ($node) = @_;
+sub _is_args_array ($node) {
     return $node->operation eq 'ArgsSource';
 }
 
@@ -65,9 +63,7 @@ sub _is_args_array {
 # order. Dies (loud GAP) on any OTHER access to @_ that inlining cannot bind:
 # a `pop @_`, a list assignment `my (...) = @_`, or a `$_[N]` subscript — those
 # shapes do not carry the positional binding the caller's args need.
-sub _collect_positional_arg_reads {
-    my ($self, $graph, $name) = @_;
-
+sub _collect_positional_arg_reads ($self, $graph, $name) {
     my @shifts;
     my @list_assigns; # `my (...) = @_`
     my %subscripts;   # index => the $_[index] Subscript node

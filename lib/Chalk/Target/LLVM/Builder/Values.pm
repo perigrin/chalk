@@ -53,8 +53,7 @@ my %PATH_NODE = (is_directory => 'FtDir', is_present => 'FtIs', changes_director
 # family's is its stamp's, as any value's (reverse's a list in a list). An
 # object family's is a %Slot: a reference, its class or its kind, each the
 # runtime's answer, read by its tag.
-sub builtin_type {
-    my ($v) = @_;
+sub builtin_type ($v) {
     return undef unless $v->operation eq 'Call';
     my $fam = $v->builtin_family // return undef;
     return undef if $fam eq 'scalar';
@@ -64,8 +63,7 @@ sub builtin_type {
 
 # builtin_emitter($node) -> the name of T2's emitter of a builtin's value, by
 # its family, else undef.
-sub builtin_emitter {
-    my ($v) = @_;
+sub builtin_emitter ($v) {
     return undef unless $v->operation eq 'Call';
     my $fam = $v->builtin_family // return undef;
     return $FAMILY_VALUE{$fam};
@@ -73,8 +71,7 @@ sub builtin_emitter {
 
 # phi_type($Phi) -> a merge's T2 type: its stamp's, except a Str (a Num may
 # reach it) or a stamp T1 could not give (a recursive sub's result) -- boxed.
-sub phi_type {
-    my ($b, $phi) = @_;
+sub phi_type ($b, $phi) {
     return '%Slot' if $b && $b->{ret_phi} && $b->{ret_phi}{ refaddr($phi) };   # (a merge returned: see func)
     my $st = $phi->stamp // ''; # static type
     # THE LIST A SUB RETURNS, merged from its returns (`return` in one arm, a
@@ -128,8 +125,7 @@ sub phi_type {
 # Return(list, scalar)), or a merge, stamped a list, each of whose uses is a
 # way into one: the bare returns of nested arms merged arm by arm (`return
 # unless ...; if (...) { return }`), each way's value a list of it.
-sub _way_into_returned_list {
-    my ($phi, $seen) = @_;
+sub _way_into_returned_list ($phi, $seen) {
     return 0 if $seen->{ refaddr($phi) }++;
     my @uses = grep { blessed($_) } ( $phi->consumers // [] )->@*;
     return 1 if grep { $_->operation eq 'Return' && $_->inputs->@* == 2 && refaddr( $_->inputs->[0] ) == refaddr($phi) } @uses;
@@ -145,8 +141,7 @@ sub _way_into_returned_list {
 # typed before its back edge is: the merge a way in reaches back to is taken
 # as its stamp's machine type while it is being typed, and a type found so
 # is not kept (a %Slot found reaching back is: it only widens).
-sub number_phi_type {
-    my ($b, $phi, $st) = @_;
+sub number_phi_type ($b, $phi, $st) {
     my $k = refaddr($phi);
     return $b->{phi_ty}{$k} if exists $b->{phi_ty}{$k};
     if ( $b->{phi_busy}{$k} ) { $b->{phi_prov}++; return $SCALAR{$st} }
@@ -163,8 +158,7 @@ sub number_phi_type {
 # _eval_want_of($Phi) -> the context of the eval whose value $Phi is (B::SoN's
 # eval_want: undef for scalar or void, 'list', or 'scalar' in a sub's copy for
 # a scalar call), or undef for a phi at no eval's join.
-sub _eval_want_of {
-    my ($phi) = @_;
+sub _eval_want_of ($phi) {
     my $r = $phi->region;
     return undef unless blessed($r) && $r->operation eq 'Region' && defined $r->eval_entry && !$phi->memory;
     return $r->eval_want;
@@ -178,8 +172,7 @@ sub _eval_want_of {
 # array, as the deref is); else undef. No way in is another variable's: a
 # write after the join writes only what the way taken held. (Not where
 # _fresh_arrays places an array merge in its variable: its join copies.)
-sub agg_versions {
-    my ($b, $phi) = @_;
+sub agg_versions ($b, $phi) {
     # (a list a loop builds: phi_type's own)
     return undef if ( $phi->stamp // '' ) =~ /\A(?:Array|List)\z/ && grep { blessed($_) && $_->operation eq 'ListAppend' } $phi->inputs->@*;   # static type
     my $pad = {};
@@ -230,8 +223,7 @@ sub agg_versions {
 # through that, nothing orders a read. (A store to an element is on the
 # chain, as is a builtin that changes the array it is given first: B::SoN
 # gives each the memory it runs at.)
-sub _written_off_memory {
-    my ($n) = @_;
+sub _written_off_memory ($n) {
     my $is = sub ($x) { blessed($x) && refaddr($x) == refaddr($n) };
     for my $c (grep { blessed($_) } ( $n->consumers // [] )->@*) {
         my $op = $c->operation;
@@ -244,8 +236,7 @@ sub _written_off_memory {
 
 # _written($n) -> some node writes the aggregate $n in place: a builtin that
 # changes the array it is given first, a store to (or a delete of) an element.
-sub _written {
-    my ($n) = @_;
+sub _written ($n) {
     my $is = sub ($x) { blessed($x) && refaddr($x) == refaddr($n) };
     for my $c (grep { blessed($_) } ( $n->consumers // [] )->@*) {
         my $op = $c->operation;
@@ -260,8 +251,7 @@ sub _written {
 # _fresh_arrays($Phi, $seen, \%pad) -> true for a merge (not a loop's) each of
 # whose ways in is a fresh array -- a list literal made into one -- or a `my`
 # array (put in %pad by name), or such a merge.
-sub _fresh_arrays {
-    my ($phi, $seen, $pad) = @_;
+sub _fresh_arrays ($phi, $seen, $pad) {
     return 1 if $seen->{ refaddr($phi) }++;
     return 0 unless blessed( $phi->region ) && $phi->region->operation eq 'Region';
     for my $in ($phi->inputs->@*) {
@@ -282,8 +272,7 @@ sub _fresh_arrays {
 
 # phi_input($Phi, $in, $ty) -> the value a merge takes from one way in, made
 # at that way's end: an array's list (a `my` array's merge: copied into it).
-sub phi_input {
-    my ($b, $p, $in, $ty) = @_;
+sub phi_input ($b, $p, $in, $ty) {
     local $b->{at_way} = 1;   # (a whole aggregate it is: made at its way's end, where it stands)
     if ( my $want = ( $b->{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
     return $b->as($b->value($in), $ty) unless $ty eq '%Array*';
@@ -296,11 +285,10 @@ sub phi_input {
 
 # A LOOP PHI'S TYPE: its stamp, except a Str one, which a Num may reach on a
 # later pass -- boxed, as a merge of differing arms is.
-sub loop_type { my ($b, $phi) = @_; return $b->phi_type($phi) }
+sub loop_type ($b, $phi) { return $b->phi_type($phi) }
 
 # The T2 type a T1 value is, decided once.
-sub type_of {
-    my ($b, $v) = @_;
+sub type_of ($b, $v) {
     my $op = $v->operation;
     return $b->type_of( $v->inputs->[0] ) if $op eq 'Copy' || $op eq 'ReadOnly';   # (B::SoN's new scalar of its input's value)
     return '%Array*' if $op eq 'AliasList';   # (B::SoN's element scalars of an array: an array of its cells)
@@ -432,8 +420,7 @@ sub type_of {
 
 # _uv_constant($Constant) -> where it is an integer past IV_MAX and within
 # UV_MAX (a UV perl folded), its bits as a signed i64's decimal; else undef.
-sub _uv_constant {
-    my ($v) = @_;
+sub _uv_constant ($v) {
     return undef unless $v->operation eq 'Constant' && ( $v->const_type // '' ) eq 'integer';
     return uv_bits( $v->value // return undef );
 }
@@ -460,8 +447,7 @@ sub uv_bits ($d) {
 #           perl's, exactly
 #   double  a double and an operand perl never reads as an integer (a
 #           constant that is no whole number): the doubles' result is perl's
-sub arith_type {
-    my ($b, $v) = @_;
+sub arith_type ($b, $v) {
     my @in = $b->num_operands($v);
     my @t = map { $b->type_of($_) } @in;
     return '%Slot' if grep { $_ ne 'i64' && $_ ne 'double' && $_ ne 'i1' } @t;
@@ -474,8 +460,7 @@ sub arith_type {
 # an NV by what it holds -- where through the Coerce an i64 past 2**53 was
 # made a double first, and lost its low bits ((IV_MIN) / -1 printed
 # 9.22337203685478e+18 for 9223372036854775808).
-sub num_operands {
-    my ($b, $v) = @_;
+sub num_operands ($b, $v) {
     return map {
         my $n = $_;
         $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Coerce' && ( $n->stamp // '' ) =~ /\A(?:Int|Num)\z/ && blessed( $n->inputs->[0] );   # static type
@@ -484,8 +469,7 @@ sub num_operands {
 }
 
 # _not_whole_constant($n) -> a numeric constant that is no whole number (0.5).
-sub _not_whole_constant {
-    my ($n) = @_;
+sub _not_whole_constant ($n) {
     $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Coerce' && blessed( $n->inputs->[0] );
     return 0 unless blessed($n) && $n->operation eq 'Constant' && defined $n->value;
     my $c = $n->value;
@@ -497,14 +481,12 @@ sub _not_whole_constant {
 # value($t1) -> the T2 node for a T1 value, built once.
 # not_died_here($n): refused where $n is a read that died in an eval whose way
 # out is being made (close_eval): its value is past its die (audit 7, tf56).
-sub not_died_here {
-    my ($b, $n) = @_;
+sub not_died_here ($b, $n) {
     out('a value read on the way out of the eval it died in (what reads it is past its die)')
         if $b->{died_here} && blessed($n) && $b->{died_here}{ refaddr($n) };
 }
 
-sub value {
-    my ($b, $v) = @_;
+sub value ($b, $v) {
     # (one made the same anywhere is made again here: a constant, `$ENV{X} // "a"`)
     out('a value an eval made, read past its end')
         if delete $b->{past_eval}{ refaddr($v) } and !$v->all_made_the_same;
@@ -520,8 +502,7 @@ sub value {
     return $t;
 }
 
-sub _value {
-    my ($b, $v) = @_;
+sub _value ($b, $v) {
     # A COPY (B::SoN): its input's value. It is no place, so a call or an
     # alias list makes a fresh cell of it (arg_alias), not the input's.
     # (PERL'S IMMORTAL yes, no or undef, B::SoN's ReadOnly: its input's
@@ -1075,8 +1056,7 @@ sub _value {
 # -e PATH: something there (1), nothing (undef). chdir PATH: 1, or '' where
 # it could not. A require of a file B::SoN followed is done -- its subs are
 # compiled in (1); of any other, not T2's.
-sub path_value {
-    my ($b, $v, $ty) = @_;
+sub path_value ($b, $v, $ty) {
     my @a = grep { blessed($_) } $v->inputs->@*;
     out( 'a ' . $v->name . ' of no argument' ) unless @a;
     if ( $v->loads_a_file ) {
@@ -1100,8 +1080,7 @@ sub path_value {
 # int(X): X's integer (pp_int: an IV or a UV while one holds it). rand(X):
 # a number in [0, X), X 1 when absent or 0 (perl's), from libc's generator --
 # not perl's. abs(X): pp_abs's. hex(X), oct(X): pp_oct's, a UV past IV_MAX.
-sub number_value {
-    my ($b, $v, $ty) = @_;
+sub number_value ($b, $v, $ty) {
     my $name = $v->name;
     my @a = grep { blessed($_) } $v->inputs->@*;
     out("a $name of no argument (of \$_)") if $v->defaults_to_topic && !@a;
@@ -1119,8 +1098,7 @@ sub number_value {
 # substr($s, $off, $len) READ (not an lvalue: B::SoN pins a store): from
 # either end, the rest or a length (negative leaves that many off the end);
 # undef outside the string, as perl's (see below). index($s, $t, $pos): -1 for none.
-sub substr_value {
-    my ($b, $v, $ty) = @_;
+sub substr_value ($b, $v, $ty) {
     my @a = grep { blessed($_) } $v->inputs->@*;
     return $b->{memo}{ refaddr($v) } // out('a four-argument substr read before it is made') if $v->builtin_kind eq 'piece' && @a == 4;
     out('a ' . $v->name . ' of more than three arguments') if @a > 3;
@@ -1149,8 +1127,7 @@ sub substr_value {
 # (special_startup); $^ "STDOUT_TOP", the top-of-page format name of STDOUT --
 # in a program that selects no other handle. A write to one is refused at the
 # write (walk).
-sub special_scalar {
-    my ($b, $v) = @_;
+sub special_scalar ($b, $v) {
     my $k = $v->special_scalar;
     if ($k eq 'warnings_switch') {
         my $on = ( $Chalk::IR::Serialize::JSON::DOWARN // {} )->{on} ? 1 : 0;
@@ -1171,8 +1148,7 @@ sub special_scalar {
 # (`\2` and `\"2"` alike): a program that dereferences a scalar anywhere is
 # refused, so neither is ever read. Its type, its truth, its definedness and
 # what it is as a reference are perl's.
-sub const_ref {
-    my ($b, $v) = @_;
+sub const_ref ($b, $v) {
     out('a reference to a constant where the program dereferences a scalar (a write through it dies; its referent\'s type is not given)')
         if grep { $_->operation eq 'PostfixDeref' && ( $_->sigil // '' ) eq '$' } _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
     my $d = $v->value;
@@ -1186,15 +1162,13 @@ sub const_ref {
 
 # _glob_name($n) -> the qualified name of the glob a constant `*name` is
 # (B::SoN leaves main's unqualified), or undef for what is no glob.
-sub _glob_name {
-    my ($n) = @_;
+sub _glob_name ($n) {
     return undef unless blessed($n) && $n->operation eq 'Constant' && ( $n->const_type // '' ) eq 'glob' && defined $n->value;
     return $n->value =~ /::/ ? $n->value : 'main::' . $n->value;
 }
 
 # _glob_of($n) -> the glob's name where $n is a reference to a glob (`\*name`).
-sub _glob_of {
-    my ($n) = @_;
+sub _glob_of ($n) {
     return undef unless blessed($n) && $n->operation eq 'Ref';
     return _glob_name( $n->inputs->[0] );
 }
@@ -1204,8 +1178,7 @@ sub _glob_of {
 # runs is its place on the control chain; one B::SoN puts on none runs
 # nowhere it says: refused. A message not ending in a newline gets " at FILE
 # line N.\n", the site B::SoN gives the warn (as a die's).
-sub warn_value {
-    my ($b, $v, $ty) = @_;
+sub warn_value ($b, $v, $ty) {
     out('a warn B::SoN places on no control chain (when it runs is not known)')
         unless $v->can('control_in') && blessed( $v->control_in );
     out('a warn B::SoN gives no file and line (perl names them where its message does not end in a newline)')
@@ -1227,8 +1200,7 @@ sub warn_value {
 # by what it does (builtin_kind): a character's (chr), a code point (ord),
 # the time, a string reversed (reverse in scalar context), sprintf's,
 # formline's, a prototype, a packed string, lock's operand.
-sub builtin_value {
-    my ($b, $v, $ty) = @_;
+sub builtin_value ($b, $v, $ty) {
     my $name = $v->name;
     my $kind = $v->builtin_kind // '';
     my @a = grep { blessed($_) } $v->inputs->@*;
@@ -1299,8 +1271,7 @@ sub builtin_value {
 # shares stands for two: its op floats, and is refused here). Anything else
 # reading the operand as a number is refused.
 my %BITOP = (BitAnd => 0, BitOr => 1, BitXor => 2, Complement => 3);
-sub bitwise {
-    my ($b, $v) = @_;
+sub bitwise ($b, $v) {
     my $op = $v->operation;
     my @in = $op eq 'Complement' ? ( $v->inputs->[0] ) : $v->inputs->@[0, 1];
     # (B::SoN's numeric reading of an operand is not perl's: the value is)
@@ -1341,8 +1312,7 @@ sub bitwise {
 # string) a number, where bitwise op $op reads it; undef where none has. Each
 # reader of $leaf must be pinned (made in the order perl runs them), and none
 # before made where its i1 is not seen here (a loop, an arm, an eval).
-sub bit_flag {
-    my ($b, $v, $leaf) = @_;
+sub bit_flag ($b, $v, $leaf) {
     out('a bitwise op on what may be a string another bitwise op reads, not both pinned where perl runs them')
         if grep { !( $_->can('control_in') && blessed( $_->control_in ) ) } $b->_bit_ops_of($leaf);
     my $f = $b->{bitflag}{ refaddr($leaf) };
@@ -1352,8 +1322,7 @@ sub bit_flag {
 
 # bit_numified($op, $leaf, $x, $num): bitwise op $op, done on numbers where
 # i1 $num, made $leaf (its value $x) a number if it was a string.
-sub bit_numified {
-    my ($b, $v, $leaf, $x, $num) = @_;
+sub bit_numified ($b, $v, $leaf, $x, $num) {
     my $k = refaddr($leaf);
     return if defined $b->{bitflag}{$k} && !ref $b->{bitflag}{$k};
     # (where its i1 would not be seen after: lost)
@@ -1365,8 +1334,7 @@ sub bit_numified {
 my $BIT = qr/\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
 
 # _value_users($n) -> the nodes that take $n's value (not as their memory).
-sub _value_users {
-    my ($n) = @_;
+sub _value_users ($n) {
     my %seen;
     return grep {
         my $u = $_;
@@ -1375,15 +1343,13 @@ sub _value_users {
 }
 
 # _bit_leaf($n) -> $n under B::SoN's numeric Coerces of a bitwise operand.
-sub _bit_leaf {
-    my ($n) = @_;
+sub _bit_leaf ($n) {
     $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Coerce' && ( $n->stamp // '' ) =~ /\A(?:Int|Num)\z/ && blessed( $n->inputs->[0] );   # static type
     return $n;
 }
 
 # _bit_inner($op) -> only other bitwise ops read its value.
-sub _bit_inner {
-    my ($n) = @_;
+sub _bit_inner ($n) {
     my @u = _value_users($n);
     my @other = grep { $_->operation !~ $BIT && !( $_->operation eq 'Coerce' && ( $_->stamp // '' ) =~ /\A(?:Int|Num)\z/ && _bit_inner($_) ) } @u;   # static type
     return @u && !@other ? 1 : 0;
@@ -1391,8 +1357,7 @@ sub _bit_inner {
 
 # _bit_readers($leaf) -> how many bitwise ops read it; -1 where something
 # else reads it but as a string (print, a join, a concatenation).
-sub _bit_readers {
-    my ($b, $n) = @_;
+sub _bit_readers ($b, $n) {
     my $k = 0;
     for my $u ($b->value_readers($n)) {
         my $o = $u->operation;
@@ -1416,8 +1381,7 @@ sub _bit_readers {
 # element itself, and a `//` copies it with its number. B::SoN makes one node
 # of each `$ENV{K}`; an @ARGV element read counts for each it may be (the
 # same index, or one not a constant).
-sub _bit_source_numified {
-    my ($b, $leaf) = @_;
+sub _bit_source_numified ($b, $leaf) {
     my (@src, %chain);
     my @todo = ($leaf);
     while (defined( my $n = shift @todo )) {
@@ -1453,23 +1417,20 @@ sub _bit_source_numified {
 }
 
 # _argv_element($n) -> an element of @ARGV read by index.
-sub _argv_element {
-    my ($n) = @_;
+sub _argv_element ($n) {
     return blessed($n) && $n->operation eq 'Subscript' && blessed( $n->inputs->[0] ) && $n->inputs->[0]->is_argv;
 }
 
 # _argv_may_be($x, $y) -> @ARGV elements $x and $y may be one: their indices
 # are not two different constants.
-sub _argv_may_be {
-    my ($x, $y) = @_;
+sub _argv_may_be ($x, $y) {
     my @i = map { my $i = $_->inputs->[1]; blessed($i) && $i->operation eq 'Constant' && defined $i->value && $i->value =~ /\A-?\d+\z/ ? $i->value : undef } $x, $y;
     return !( defined $i[0] && defined $i[1] && $i[0] != $i[1] );
 }
 
 # _bit_ops_of($leaf) -> the bitwise ops (a shift too) reading $leaf, directly
 # or through B::SoN's numeric Coerce.
-sub _bit_ops_of {
-    my ($b, $n) = @_;
+sub _bit_ops_of ($b, $n) {
     return map {
         $_->operation =~ $BIT ? ($_) : $b->_bit_ops_of($_)
     } grep { $_->operation =~ $BIT || $_->operation eq 'Coerce' && ( $_->stamp // '' ) =~ /\A(?:Int|Num)\z/ } $b->value_readers($n);   # static type
@@ -1479,8 +1440,7 @@ sub _bit_ops_of {
 # their memory), found by their inputs: a consumer list may miss a reader
 # (a Coerce Analysis remade lists none -- `$ARGV[2] // 6` read by a bitwise
 # op had no reader).
-sub value_readers {
-    my ($b, $n) = @_;
+sub value_readers ($b, $n) {
     my $ix = $b->{value_readers} //= do {
         my (%ix, %seen);
         for my $u (grep { blessed($_) && !$seen{ refaddr($_) }++ } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} )) {
@@ -1499,8 +1459,7 @@ sub value_readers {
 # text and its @<<< / @>>> fields (one value each), its trailing spaces
 # chopped, as formline's are. Another field kind, another handle, or a
 # formline elsewhere is not T2's.
-sub format_write {
-    my ($b, $v, $ty, $pic, @vals) = @_;
+sub format_write ($b, $v, $ty, $pic, @vals) {
     out('a formline outside a format of STDOUT') unless ( $b->{format_of} // '' ) =~ /\A(?:main::)?STDOUT\z/;
     out('a format written in a program that selects a handle') if $b->selects;
     out('a formline of a picture made at run time') unless blessed($pic) && $pic->operation eq 'Constant' && defined $pic->value;
@@ -1529,8 +1488,7 @@ sub format_write {
 
 # print_to_handle($Print) -> it prints to an in-memory handle (a `my $fh`,
 # or with none in a program that selects one): its value 1 or undef.
-sub print_to_handle {
-    my ($b, $p) = @_;
+sub print_to_handle ($b, $p) {
     return 1 if !( $p->can('has_filehandle') && $p->has_filehandle ) && $b->selects;
     return 0 unless $p->can('has_filehandle') && $p->has_filehandle;
     my $fh = $p->inputs->[0];
@@ -1539,8 +1497,7 @@ sub print_to_handle {
 
 # past_ascii -> a string constant of the program goes past ASCII (T2's
 # strings are bytes; perl's past ASCII are characters).
-sub past_ascii {
-    my ($b) = @_;
+sub past_ascii ($b) {
     return $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }
         _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
 }
@@ -1548,8 +1505,7 @@ sub past_ascii {
 # sprintf_value($Call, $ty, $format, @args) -> sprintf of a constant format:
 # its literal text kept, each conversion one snprintf (t2_fmt) of its
 # argument -- a * width or precision the next argument, as perl's.
-sub sprintf_value {
-    my ($b, $v, $ty, $f, @args) = @_;
+sub sprintf_value ($b, $v, $ty, $f, @args) {
     out('a sprintf of no format') unless blessed($f);
     out('a sprintf of a format made at run time') unless $f->operation eq 'Constant' && defined $f->value;
     out('a sprintf of a list') if grep { _is_list($_) } @args;
@@ -1601,8 +1557,7 @@ sub sprintf_value {
 # has_filehandle), so a first operand that is no string written out -- a
 # handle in a variable, a format made at run time -- cannot be told apart
 # and is refused; a bareword handle is a Glob constant, which no format is.
-sub printf_stmt {
-    my ($b, $s) = @_;
+sub printf_stmt ($b, $s) {
     my @a = grep { blessed($_) } $s->inputs->@*;
     my $fd = 1;
     if ( @a && $a[0]->operation eq 'Constant' && ( $a[0]->const_type // '' ) eq 'glob' ) {
@@ -1619,16 +1574,14 @@ sub printf_stmt {
 }
 
 # truth($node) -> an i1: perl's truth of a value of any slice type.
-sub truth {
-    my ($b, $n) = @_;
+sub truth ($b, $n) {
     return $n if $n->type eq 'i1';
     $n = $b->as($n, 'i64') if $n->type eq '%Array*';
     return $b->emit(op => 'Truth', type => 'i1', inputs => [$n]);
 }
 
 # as($node, $type) -> the node converted to that type (itself if it is one).
-sub as {
-    my ($b, $n, $ty) = @_;
+sub as ($b, $n, $ty) {
     return $n if $n->type eq $ty;
     # AN ARRAY AS A SCALAR is its count (`if (@a)`, `@a + 3`). A list that is
     # no array -- a slice, a range, an unpack, a choice of lists -- is not:
@@ -1647,8 +1600,7 @@ sub as {
 # binds to a new scalar (B::SoN's EntryWrite `local`, design B section 4),
 # or a glob bind (`*x = \EXPR`) to another: its name is a binding (bind::NAME,
 # a reference to the scalar's cell, undef for its global), read through on each access. Any other is its global.
-sub bound_scalar {
-    my ($b, $n) = @_;
+sub bound_scalar ($b, $n) {
     $b->{bound_scalars} //= { map { ( $b->global_of( $_->inputs->[0] ) => 1 ) }
         grep { $_->operation eq 'EntryWrite' && ( $_->binds || $_->can('local') && $_->local ) && blessed( $_->inputs->[0] ) && $_->inputs->[0]->is_package_scalar }
         _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ),
@@ -1657,8 +1609,7 @@ sub bound_scalar {
 }
 # literal_bound($EntryDef) -> a package scalar some glob bind gives a literal
 # (`*x = \42`): perl's scalar is then read-only, and a store dies.
-sub literal_bound {
-    my ($b, $n) = @_;
+sub literal_bound ($b, $n) {
     $b->{literal_bound} //= { map { ( $b->global_of( $_->inputs->[0] ) => 1 ) }
         grep { $_->operation eq 'EntryWrite' && $_->binds && blessed( $_->inputs->[0] ) && $_->inputs->[0]->is_package_scalar
                && blessed( $_->inputs->[1] ) && $_->inputs->[1]->operation eq 'Constant' }
@@ -1669,8 +1620,7 @@ sub literal_bound {
 # ro_literal_ref($bind, $Constant) -> a reference to a read-only cell holding
 # the literal a glob bind gives a name, one per bind (the pool scalar_ref's
 # literals use: t2_is_ro, so a store through it dies).
-sub ro_literal_ref {
-    my ($b, $s, $c) = @_;
+sub ro_literal_ref ($b, $s, $c) {
     my $k = $b->{ro_cells}{ refaddr($s) . ':' . refaddr($c) } //= $b->{ro_n}++;
     out('more than 253 references to literals') if $k >= 253;   # (the last three: perl's immortals, t2_ro_imm)
     my $d = $c->value;
@@ -1682,8 +1632,7 @@ sub ro_literal_ref {
     return $b->emit(op => 'SRef', type => '%Slot', inputs => [$cell]);
 }
 # scalar_addr($EntryDef) -> the %Slot* of the scalar its name is bound to now.
-sub scalar_addr {
-    my ($b, $n) = @_;
+sub scalar_addr ($b, $n) {
     my $static = $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_of($n) });
     return $static unless $b->bound_scalar($n);
     my $bind = $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_named( 'bind::' . $n->qualified_name ) });

@@ -9,8 +9,7 @@ package Chalk::Target::LLVM::Builder;
 # walk($ctl): the statements after $ctl, in order, to a Return or the end of
 # a body. A statement of a kind T2 does not have makes the program fall back:
 # skipped, its effect would be lost.
-sub walk {
-    my ($b, $ctl) = @_;
+sub walk ($b, $ctl) {
     $b->open_eval($ctl);
     while (1) {
         # A STATEMENT AN EVAL'S BODY FOLLOWS opens it; the body's end closes it
@@ -571,8 +570,7 @@ sub walk {
 # or the value's message with its site (t2_die_value); stored there in an
 # eval open here, else up the calls or perl's exit, as a die of a message is.
 # Its __DIE__ handler would be handed a string: refused where %SIG is used.
-sub dies_of_a_value {
-    my ($b, $s) = @_;
+sub dies_of_a_value ($b, $s) {
     my @m = grep { blessed($_) } $s->inputs->@*;
     return 0 unless @m == 1 && !_is_list( $m[0] ) && $m[0]->operation ne 'Constant'
         && ( $m[0]->stamp // '' ) !~ /\A(?:Str|Int|Num|Boolean)\z/;   # static type
@@ -606,8 +604,7 @@ sub dies_of_a_value {
 # way out (exc_block); a call in it that comes back dying (the flag a die in
 # a sub sets) does too. @t2_eval_depth counts the evals open at run time: a
 # die where none is exits.
-sub open_eval {
-    my ($b, $ctl) = @_;
+sub open_eval ($b, $ctl) {
     my $r = $b->{eval_at}{ refaddr($ctl) } or return;
     return if $b->{eval_opened}{ refaddr($r) }++;
     out('an eval whose body makes a value that may die') if $r->can('eval_may_die') && $r->eval_may_die;
@@ -621,14 +618,12 @@ sub open_eval {
                             excs => [], passed => [ ( $b->{passed} // [] )->@* ] };
 }
 
-sub eval_catch {
-    my ($b, $f) = @_;
+sub eval_catch ($b, $f) {
     return $b->exc_block($f);
 }
 
 # eval_region_after($ctl) -> the open eval's Region when $ctl is its body's end.
-sub eval_region_after {
-    my ($b, $ctl) = @_;
+sub eval_region_after ($b, $ctl) {
     my $f = ( $b->{evals} // [] )->[-1] or return;
     my $r = $f->{region};
     return ( grep { blessed($_) && refaddr($_) == refaddr($ctl) } $r->inputs->@* ) ? $r : undef;
@@ -637,8 +632,7 @@ sub eval_region_after {
 # exc_block($f) -> the block a die of the statement being lowered goes to, in
 # an eval on wire v2's `eval` profile: its Exc's, made once, the values made
 # so far its values (close_eval walks the restores on it, to the catch).
-sub exc_block {
-    my ($b, $f) = @_;
+sub exc_block ($b, $f) {
     my $s = $b->{stmt};
     my ($x) = blessed($s) ? grep { blessed($_) && $_->operation eq 'Exc' && refaddr( $_->inputs->[0] ) == refaddr($s) } ( $s->consumers // [] )->@* : ();
     out( 'a die in an eval where the wire gives it no way out (' . ( blessed($s) ? $s->operation : 'no statement' ) . ')' ) unless $x;
@@ -654,16 +648,14 @@ sub exc_block {
 
 # _common(@preds) -> the memo every pred has, value for value: what was made
 # before they parted (a value one made alone does not reach the merge).
-sub _common_memo {
-    my (@preds) = @_;
+sub _common_memo (@preds) {
     my $m = $preds[0]{memo};
     my $same = sub ( $x, $y ) { ref $x ? ref $y && refaddr($x) == refaddr($y) : !ref $y && ( $x // '' ) eq ( $y // '' ) && defined $x == defined $y };
     return { map { ( $_ => $m->{$_} ) } grep { my $k = $_; !grep { !exists $_->{memo}{$k} || !$same->( $_->{memo}{$k}, $m->{$k} ) } @preds } keys $m->%* };
 }
 
 # _common_passed(@preds) -> the memory versions every pred passed, in order.
-sub _common_passed {
-    my (@preds) = @_;
+sub _common_passed (@preds) {
     my @p = $preds[0]{passed}->@*;
     my $n = @p;
     for my $q (@preds) {
@@ -680,8 +672,7 @@ sub _common_passed {
 # put back and the edges' values merge (the exception each read); the $@ store
 # after it is the producer's. A value the body made past what all ways in
 # share is not seen after the join (a die may skip it; see value).
-sub close_eval {
-    my ($b, $r, $end) = @_;
+sub close_eval ($b, $r, $end) {
     my $f = $b->{evals}[-1];
     out('an eval closed at another depth') if ( $b->{depth} // 0 ) != $f->{depth};
     pop $b->{evals}->@*;
@@ -794,8 +785,7 @@ sub close_eval {
 # if_stmt($If) -> the Region the program continues from: the condition, each
 # arm walked in its own block from its Proj (0 true, 1 false), and at the join
 # a phi of each value the Region merges, from the end of each arm.
-sub if_stmt {
-    my ($b, $if) = @_;
+sub if_stmt ($b, $if) {
     my %proj = map { ( $_->index => $_ ) } grep { $_->operation eq 'Proj' } $if->successors_by_input;
     out('an if without two arms') unless $proj{0} && $proj{1};
     # EVERY READ MADE SO FAR IS MADE HERE, before the arms: one built in an arm
@@ -979,8 +969,7 @@ sub if_stmt {
 # runs out at $ctl and $ctl feeds a merge an earlier arm jumped to, that merge
 # is made -- each jump and this way in a predecessor, each phi's input made in
 # its own predecessor's block.
-sub join_jumps {
-    my ($b, $ctl) = @_;
+sub join_jumps ($b, $ctl) {
     my ($r) = grep { $_->operation eq 'Region' && $b->{jumps}{ refaddr($_) } } ( $ctl->consumers // [] )->@*;
     return undef unless $r;
     my @preds = ( +(delete $b->{jumps}{ refaddr($r) })->@*, { block => $b->{cur}, ctl => $ctl, end => $ctl, memo => $b->{memo} } );
@@ -1020,8 +1009,7 @@ sub join_jumps {
 # out (both arms of an if left), a merge every way into which an arm jumped to
 # (a loop's continue block, both its `next` and the body's end reaching it) is
 # made, each phi's input in its way's block.
-sub full_jump {
-    my ($b) = @_;
+sub full_jump ($b) {
     for my $k (sort keys $b->{jumps}->%*) {
         my @preds = $b->{jumps}{$k}->@*;
         my ($r) = grep { $_->operation eq 'Region' && refaddr($_) == $k } ( $preds[0]{end}->consumers // [] )->@*;
@@ -1050,8 +1038,7 @@ sub full_jump {
 # _head_aggregates($cond) -> the `my @a` / `my %h` lists (ArrayLiteral,
 # HashLiteral, not pinned, not yet made) a loop's condition reads, through
 # anything but a phi -- none of them the loop's own (made in its body).
-sub _head_aggregates {
-    my ($b, $cond) = @_;
+sub _head_aggregates ($b, $cond) {
     my (%seen, @out);
     my @q = ($cond);
     while (defined( my $n = shift @q )) {
@@ -1074,8 +1061,7 @@ sub _head_aggregates {
 # `while (my $n = shift @w)`), whose Proj 1 is a way into the Loop's exit
 # Region. Empty where the loop has none (`while (1)`, a label a goto goes
 # back to): its body follows the Loop.
-sub _loop_if {
-    my ($L) = @_;
+sub _loop_if ($L) {
     my ( $c, @effect ) = ($L);
     while (1) {
         my @s = grep { $_->operation ne 'Phi' } $c->successors;
@@ -1102,8 +1088,7 @@ sub _loop_if {
 }
 
 # _tested_loop($If) -> the Loop whose test the If is (_loop_if), or undef.
-sub _tested_loop {
-    my ($if) = @_;
+sub _tested_loop ($if) {
     my ( $c, %seen ) = ( $if->inputs->[0] );
     $c = $c->control_in while blessed($c) && !$seen{ refaddr($c) }++ && $c->operation !~ /\A(?:Loop|Region|If|Proj|Start|Exc)\z/;
     return undef unless blessed($c) && $c->operation eq 'Loop';
@@ -1113,15 +1098,13 @@ sub _tested_loop {
 
 # loop_body_proj($Loop) -> its body's Proj 0 (of its test), or undef: a
 # loop with no test.
-sub loop_body_proj {
-    my ($L) = @_;
+sub loop_body_proj ($L) {
     my ($if) = _loop_if($L) or return undef;
     my ($p) = grep { $_->operation eq 'Proj' && $_->index == 0 } $if->successors_by_input;
     return $p;
 }
 
-sub loop {
-    my ($b, $L) = @_;
+sub loop ($b, $L) {
     my ( $if, @effect ) = _loop_if($L);
     # (A TEST PINNED ON THE LOOP, its Projs the Loop's: a wire without the
     # `loop` profile, which T2 no longer reads)
@@ -1236,8 +1219,7 @@ sub loop {
 # its test `Count(list) > i` -- binds item i where its pass begins: an alias
 # of a value freed before its turn stops there by name, as perl dies
 # (t2_alias_bind; its alias is the value's cell, t2_elv_h -- audit 8, trt001).
-sub alias_bind {
-    my ( $b, $c ) = @_;
+sub alias_bind ($b, $c) {
     return unless blessed($c) && $c->operation eq 'NumGt';
     my ( $cnt, $i ) = $c->inputs->@*;
     return unless blessed($cnt) && $cnt->operation eq 'Count' && blessed($i) && $i->operation eq 'Phi';
@@ -1254,8 +1236,7 @@ sub alias_bind {
 
 # _only_counted($n) -> true where every value use of $n is a Count's (its
 # memory and control uses aside: a later read's version, a loop's way in).
-sub _only_counted {
-    my ($n) = @_;
+sub _only_counted ($n) {
     for my $u (grep { blessed($_) } ( $n->consumers // [] )->@*) {
         next if $u->operation =~ /\A(?:Loop|Region|If|Proj)\z/ || $u->operation eq 'Phi' && $u->memory;
         my @pos = grep { blessed( $u->inputs->[$_] ) && refaddr( $u->inputs->[$_] ) == refaddr($n) } 0 .. $u->inputs->$#*;
@@ -1273,8 +1254,7 @@ sub _only_counted {
 # every use is of the array itself (a count, an element, a slice, a sub's
 # argument, a push, a reference, a foreach's list); 'none' where nothing
 # takes its value; else 'unknown' (a use of each kind, or one not told).
-sub _element_uses {
-    my ( $n, $depth ) = @_;
+sub _element_uses ($n, $depth = undef) {
     return 'unknown' if ( $depth //= 0 ) > 8;
     my %kind;
     for my $u (grep { blessed($_) && $_->operation ne 'Exc' } ( $n->consumers // [] )->@*) {
@@ -1310,8 +1290,7 @@ sub _element_uses {
 
 # _only_stored($n) -> $n's value is used, and only as the value a store on
 # the chain stores (an Assign's, an EntryWrite's, a CellWrite's).
-sub _only_stored {
-    my ($n) = @_;
+sub _only_stored ($n) {
     my $used = 0;
     for my $u (grep { blessed($_) && $_->operation ne 'Exc' } ( $n->consumers // [] )->@*) {
         my @at = grep { blessed( $u->inputs->[$_] ) && refaddr( $u->inputs->[$_] ) == refaddr($n) } 0 .. $u->inputs->$#*;
@@ -1325,8 +1304,7 @@ sub _only_stored {
 # _whole_deref_beside_a_later_call($call) -> an argument of $call is an array
 # or hash through a reference, and one after it is a sub call (through a
 # coercion).
-sub _whole_deref_beside_a_later_call {
-    my ($c) = @_;
+sub _whole_deref_beside_a_later_call ($c) {
     my @in = map { my $x = $_; $x = $x->inputs->[0] while blessed($x) && $x->operation eq 'Coerce'; $x } grep { blessed($_) } $c->inputs->@*;
     for my $i ( grep { $in[$_]->operation eq 'PostfixDeref' && ( $in[$_]->sigil // '' ) =~ /\A[\@%]\z/ } 0 .. $#in ) {
         return 1 if grep { $_->operation eq 'Call' && $_->is_sub_call } @in[ $i + 1 .. $#in ];
@@ -1338,8 +1316,7 @@ sub _whole_deref_beside_a_later_call {
 # in a foreach's body). Where anything writes it too, $_ is aliased
 # (topic_alias): perl's $_ is the element itself, and a write through it
 # changes the list.
-sub reads_topic {
-    my ($b) = @_;
+sub reads_topic ($b) {
     return $b->{reads_topic} //= do {
         my @all = _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
         my @top = grep { $_->is_package_scalar && ( $_->symbol // '' ) eq '_' } @all;
@@ -1355,8 +1332,7 @@ sub reads_topic {
 # reference to a cell (to $main::_ itself outside any alias), an element
 # alias, or a value as it is (read-only: a literal). Every read of $_ is
 # through it, every store to it (AliasVal, AliasStore).
-sub topic_alias {
-    my ($b) = @_;
+sub topic_alias ($b) {
     return $b->{topic_alias} //= do {
         my @all = _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
         my $aliased = grep { $_->operation eq 'LocalAlias' && ( $_->name // '' ) eq '_' } @all;
@@ -1392,21 +1368,19 @@ sub topic_alias {
 }
 
 # topic_written -> the program stores into $_ by its name (topic_alias).
-sub topic_written { my ($b) = @_; $b->topic_alias; return $b->{topic_written} }
+sub topic_written ($b) { $b->topic_alias; return $b->{topic_written} }
 
 # is_topic($n) -> $n is the package scalar $_ (main::_).
-sub is_topic {
-    my ($b, $n) = @_;
+sub is_topic ($b, $n) {
     return blessed($n) && $n->is_package_scalar && $b->global_of($n) eq $b->global_named('main::_');
 }
 
 # topic_raw -> what $_'s alias holds now (topic_alias).
-sub topic_raw { my ($b) = @_; return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_named('my::0topic') }) }
+sub topic_raw ($b) { return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_named('my::0topic') }) }
 
 # alias_saves($Loop) -> what $_ held before the loop (a GLoad), where the
 # loop's body aliases $_ and the program reads it; else undef.
-sub alias_saves {
-    my ($b, $L) = @_;
+sub alias_saves ($b, $L) {
     my $mine = sub ($a) {
         my @todo = ( $a->inputs->@* );
         for (1 .. 8) {
@@ -1431,8 +1405,7 @@ sub alias_saves {
 # the exit, merged after), one reaching its latch -- a control with no way on,
 # or a Region of such -- goes round (the latch merged, its values the head
 # phis' back edges).
-sub loop_breaks {
-    my ($b, $L) = @_;
+sub loop_breaks ($b, $L) {
     my $R = $b->loop_exit($L);
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($L)
                       && !$_->memory } ( $L->consumers // [] )->@*;
@@ -1501,8 +1474,7 @@ sub loop_breaks {
 # go_round($lx, $head, $head_memo, \@phis, \@t2): THE LATCH of the loop $lx
 # walked -- the ways round merged (one: that arm itself); its values are the
 # head phis' back edges, and it goes back to the head.
-sub go_round {
-    my ($b, $lx, $head, $head_memo, $phis, $t2) = @_;
+sub go_round ($b, $lx, $head, $head_memo, $phis, $t2) {
     # (what is made here is the body's: in it, each pass -- a `\$x` or a cell
     # made for a back edge is refused there as in the body)
     local $b->{depth} = ( $b->{depth} // 0 ) + 1;
@@ -1546,8 +1518,7 @@ sub go_round {
 # loop_exit($Loop) -> the Region the program goes on from after it: of the
 # Regions B::SoN heads with it (its exit, and the merge of its ways round,
 # which has no way on), the one with a way on.
-sub loop_exit {
-    my ($b, $L) = @_;
+sub loop_exit ($b, $L) {
     my @r = grep { $_->operation eq 'Region' && blessed( $_->head ) && refaddr( $_->head ) == refaddr($L) && $_->goes_on }
         +($b->{own_nodes} // [])->@*;
     out('a loop with more than one exit') if @r > 1;
@@ -1557,8 +1528,7 @@ sub loop_exit {
 # loop_jump($end, $arm) -> true (and recorded as a jump, see if_stmt) when an
 # arm in a loop body ends at a merge out past the loop (`return 0 unless ...`
 # reaching the sub's last merge): the walk after the loop joins it there.
-sub loop_jump {
-    my ($b, $e, $arm) = @_;
+sub loop_jump ($b, $e, $arm) {
     return 0 unless blessed($e) && !$e->successors;
     my @r = grep { $_->operation eq 'Region' } ( $e->consumers // [] )->@*;
     return 0 unless @r == 1 && $r[0]->goes_on;
@@ -1571,8 +1541,7 @@ sub loop_jump {
 # way on, or feeds only a Region that has none: the latch). A LOOP IT IS IN
 # (`next OUTER`, `last OUTER` from an inner loop's body) is the one whose
 # exit it feeds, or whose latch: the innermost the latch is not after.
-sub loop_edge {
-    my ($b, $lx, $e, $arm) = @_;
+sub loop_edge ($b, $lx, $e, $arm) {
     return 0 unless blessed($e);
     my @r = grep { $_->operation eq 'Region' } ( $e->consumers // [] )->@*;
     for ( my $x = $lx; $x; $x = $x->{outer} ) {
@@ -1593,8 +1562,7 @@ sub loop_edge {
 # leaves_restore($lx, $x): an edge from the loop $lx to the loop $x it is in
 # (`next OUTER`, `last OUTER`) skips the exit of every loop between: one that
 # puts $_ back there (a foreach aliasing it) is refused.
-sub leaves_restore {
-    my ($b, $lx, $x) = @_;
+sub leaves_restore ($b, $lx, $x) {
     for ( my $y = $lx; $y && refaddr($y) != refaddr($x); $y = $y->{outer} ) {
         out('a jump out of a foreach aliasing $_ past its restore') if $y->{restores};
     }
@@ -1603,8 +1571,7 @@ sub leaves_restore {
 # merge_at($Region, $name, $base, @arms) -> (block, memo): a block the arms (each
 # {block, memo, end}, end a way into the Region) go on to, the Region's phis
 # made there from each arm's value -- and the memo after it.
-sub merge_at {
-    my ($b, $r, $name, $base, @preds) = @_;   # $base: the memo where every arm began
+sub merge_at ($b, $r, $name, $base, @preds) {   # $base: the memo where every arm began
     my @ways = grep { blessed($_) } $r->inputs->@*;
     # (one entry per way: a list slice of no match would be no entry, and the
     # ways after it shifted onto the wrong arms)
@@ -1642,8 +1609,7 @@ sub merge_at {
 # _is_restore_of($b, $EntryWrite) -> true for a local's restore of a package
 # scalar: a bind of the name to a reference to a read of that same name (its
 # save). Any other bind of the name is a glob bind (`*x = \EXPR`).
-sub _is_restore_of {
-    my ( $b, $s ) = @_;
+sub _is_restore_of ($b, $s) {
     my ( $t, $r ) = $s->inputs->@*;
     return 0 unless blessed($r) && $r->operation eq 'Ref';
     my $in = $r->inputs->[0];

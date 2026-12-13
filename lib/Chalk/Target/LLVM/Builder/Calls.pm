@@ -7,8 +7,7 @@ package Chalk::Target::LLVM::Builder;
 
 
 our $FRAMES;   # the program reads caller: every call of a sub says where it is
-sub emit_call {
-    my ($b, %a) = @_;
+sub emit_call ($b, %a) {
     # THE CALL'S SITE, for caller in the callee: pushed before, popped after
     # (before a dying call unwinds, so the stack stays the calls still open).
     my $site = delete $a{site};
@@ -26,8 +25,7 @@ sub emit_call {
 
 # after_call(): a call that may come back dying (a die in it, an eval open up
 # the calls): to the open eval's catch, else on up (this function returns).
-sub after_call {
-    my ($b) = @_;
+sub after_call ($b) {
     return unless $b->{has_eval};
     my $f = ( $b->{evals} // [] )->[-1];
     return unless $f || $b->{in_func};
@@ -70,8 +68,7 @@ sub rethrow_way ($b) {
 
 # isa_write($EntryWrite) -> true when it is `our @ISA = (LIST)` (any
 # package's), its parents now the list's values, in order.
-sub isa_write {
-    my ($b, $s) = @_;
+sub isa_write ($b, $s) {
     my ($to, $from) = $s->inputs->@*;
     return 0 unless $to isa Chalk::IR::Node && $to->is_isa_array;
     my $pkg = $to->package;
@@ -85,8 +82,7 @@ sub isa_write {
 }
 
 # args_elem($Assign, $read) -> @_'s element a `my (...) = @_` target is.
-sub args_elem {
-    my ($b, $s, $r) = @_;
+sub args_elem ($b, $s, $r) {
     my @t = $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ];
     # (the last may be slurpy: the arguments from its position on)
     out('a `my (...) = @_` of what is not a scalar') if grep { !blessed($_) || $_->operation ne 'PadAccess' || ( $_->sigil // '' ) ne '$' } @t[ 0 .. $#t - 1 ];
@@ -101,8 +97,7 @@ sub args_elem {
 
 # args_rest($argsarr, $k, $sigil) -> the arguments from position k on: a fresh
 # array, or (sigil %) a fresh hash of those pairs -- a slurpy target's copy.
-sub args_rest {
-    my ($b, $arr, $k, $sg) = @_;
+sub args_rest ($b, $arr, $k, $sg) {
     my $rest = $b->emit(op => 'ArgsFrom', type => '%Array*', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => $k }) ]);
     return $rest if $sg eq '@';
     out("a slurpy $sg") unless $sg eq '%';
@@ -114,8 +109,7 @@ sub args_rest {
 # list_args_assign($Assign): `my (...) = @_` on the chain in the list
 # convention: each target, and each read of one after it, is @_'s element
 # now -- made here, before a shift after it.
-sub list_args_assign {
-    my ($b, $s) = @_;
+sub list_args_assign ($b, $s) {
     for my $r ( $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ], grep { blessed($_) && $_->operation eq 'PadAccess' } ( $s->consumers // [] )->@* ) {
         $b->{memo}{ refaddr($r) } //= $b->args_elem($s, $r);
     }
@@ -127,8 +121,7 @@ sub list_args_assign {
 # args_assign($Assign): `my ($x, $y) = @_` on the chain. Each target is an
 # argument; a read of one made after it (its input this Assign) is too. A
 # target or read not an argument is not T2's (it would read undef).
-sub args_assign {
-    my ($b, $s) = @_;
+sub args_assign ($b, $s) {
     my @t = $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ];
     out('a `my (...) = @_` of what is not a scalar') if grep { !blessed($_) || $_->operation ne 'PadAccess' || ( $_->sigil // '' ) ne '$' } @t;
     my %arg_of;
@@ -154,8 +147,7 @@ sub args_assign {
 # `my $f = sub { $_[0] * 3 }; $f->(14)`): a sub as a named one is, called
 # directly. (A variable it captures: a CellParam, or an outer `my` aggregate
 # it reads -- shared, or of no version of its own.)
-sub plain_anon {
-    my ($b, $c) = @_;
+sub plain_anon ($b, $c) {
     return 0 unless ( $c->name // '' ) =~ /__(?:ANON|EVAL)__/;
     my $t = $c->can('target') ? $c->target : undef;
     return 0 unless blessed($t) && $t->can('graph') && $t->graph;
@@ -170,8 +162,7 @@ sub plain_anon {
 
 # call($Call) -> the %Slot a direct call of a sub returns: its function, made
 # once, called with each argument boxed (one not passed is undef).
-sub call {
-    my ($b, $c) = @_;
+sub call ($b, $c) {
     # A DIRECT CALL OF A CLOSURE (`$f->()` B::SoN resolved): through the code
     # value its AnonSub makes in this function -- its cells are there.
     my $plain = $b->plain_anon($c);
@@ -285,8 +276,7 @@ sub call {
 # variable, a sub the package also defines by name (calls of that name are
 # bound to it), and a local, are refused by name.
 # glob_code_writes -> { "Pkg::name" => [ its EntryWrites ] }.
-sub glob_code_writes {
-    my ($b) = @_;
+sub glob_code_writes ($b) {
     return $b->{glob_code_writes} //= do {
         my %w;
         for my $n ( grep { $_->operation eq 'EntryWrite' } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ) ) {
@@ -300,15 +290,13 @@ sub glob_code_writes {
 
 # glob_stashes: at the start, each package whose glob a sub is stored into
 # has its run-time stash (make_mop made those of the MOP's classes already).
-sub glob_stashes {
-    my ($b) = @_;
+sub glob_stashes ($b) {
     my %pkg = map { /\A(.*)::[^:]+\z/ ? ( $1 => 1 ) : () } keys $b->glob_code_writes->%*;
     $b->emit(op => 'MopClass', type => 'void', inputs => [ $b->const_str($_) ]) for grep { !$b->{mop_classes}{$_} } sort keys %pkg;
 }
 
 # glob_code_write($EntryWrite): the sub put in its package's stash, here.
-sub glob_code_write {
-    my ($b, $s) = @_;
+sub glob_code_write ($b, $s) {
     my ($t, $v) = $s->inputs->@*;
     out('a local of a glob') if $s->can('local') && $s->local;
     my ( $pkg, $name ) = ( $t->package // 'main', $t->symbol );
@@ -337,8 +325,7 @@ sub glob_code_write {
 
 # is_glob_call($Call) -> true for a direct call of a name no sub here is
 # bound to, whose glob a sub is stored into at run time.
-sub is_glob_call {
-    my ($b, $c) = @_;
+sub is_glob_call ($b, $c) {
     return 0 unless blessed($c) && $c->operation eq 'Call' && ( $c->dispatch_kind // '' ) eq 'direct';
     my $t = $c->target;
     return 0 if blessed($t) && $t->can('graph') && $t->graph;
@@ -348,8 +335,7 @@ sub is_glob_call {
 # glob_call($Call) -> a call by name of a sub a glob is given at run time:
 # @_ built (aliased), the sub found in its package's run-time stash (or
 # perl's die, "Undefined subroutine"), its wrapper called in the call's context.
-sub glob_call {
-    my ($b, $c) = @_;
+sub glob_call ($b, $c) {
     out('an & call of a sub a glob is given at run time') if $c->can('shares_args') && $c->shares_args;
     my ( $pkg, $name ) = ( $c->name // '' ) =~ /\A(.*)::([^:]+)\z/ or out('a call of a glob\'s sub of no package');
     my @args = $c->inputs->@*;
@@ -366,8 +352,7 @@ sub glob_call {
 # each a code slot (tag 7) holding its wrapper `%Slot (%Array* @_)`; "@ISA" an
 # array slot (tag 6) of its parents' names. A method call looks the method up
 # from the invocant's class, depth first through @ISA, as perl does.
-sub make_mop {
-    my ($b) = @_;
+sub make_mop ($b) {
     my $mop = $b->{mop} // out('a method call with no MOP');
     my %cls = map { ( $_->name => $_ ) } $mop->classes;
     my @classes = @cls{ sort keys %cls };   # by name (a sort block's $b is the builder here)
@@ -442,8 +427,7 @@ sub make_mop {
     }
 }
 
-sub _is_feature_class {
-    my ($cls) = @_;
+sub _is_feature_class ($cls) {
     return scalar( $cls->fields ) || scalar( $cls->methods ) || ( $cls->can('is_class') && $cls->is_class );
 }
 
@@ -451,8 +435,7 @@ sub _is_feature_class {
 # blessed, each field (in order) given its named argument, else its default,
 # else undef -- an array field an empty array. A name it has no field for, or
 # a required one missing, is perl's death: refused (T2 has no die yet).
-sub construct {
-    my ($b, $c, $leaf) = @_;
+sub construct ($b, $c, $leaf) {
     my @in = $c->inputs->@*;
     my @names = +($c->can('param_names') ? $c->param_names // [] : [])->@*;
     out('a new whose arguments are not name => value') if @names != @in || grep { _is_list($_) } @in;
@@ -463,8 +446,7 @@ sub construct {
 # construct_with($leaf, \@names, $arg) -> a new object of $leaf made with the
 # named arguments @names, each one's %Slot $arg->($name) gives where its field
 # is set (a call's `new`, or chalk's start-up making a container's metaobject).
-sub construct_with {
-    my ($b, $leaf, $names, $argval) = @_;
+sub construct_with ($b, $leaf, $names, $argval) {
     my @names = @$names;
     # ITS CLASSES, the root first (:isa): each class's fields, then its
     # ADJUST blocks, in that order, as perl initializes them.
@@ -529,8 +511,7 @@ sub construct_with {
 # name -- is T2's: one reading a variable or an earlier field is not.
 # field_default_into($array, $node): an aggregate field's default, its list
 # pushed onto $array (a new one per object).
-sub _self_made {
-    my ($n, $seen) = @_;
+sub _self_made ($n, $seen) {
     return 0 unless blessed($n);
     return 1 if $seen->{ refaddr($n) }++;
     my $op = $n->operation;
@@ -539,8 +520,7 @@ sub _self_made {
         || $op eq 'Call' && ( $n->dispatch_kind // '' ) eq 'method' && blessed( $n->inputs->[0] ) && $n->inputs->[0]->operation eq 'Constant';
     return !grep { !_self_made($_, $seen) } grep { blessed($_) } $n->inputs->@*;
 }
-sub field_default {
-    my ($b, $d) = @_;
+sub field_default ($b, $d) {
     out('a field default that is not made of itself') unless _self_made($d, {});
     local $b->{memo} = {};
     local $b->{depth} = 0;   # (made here, for this object: an arm's or a body's is its own)
@@ -549,8 +529,7 @@ sub field_default {
     local $b->{in_field_default} = 1;   # (a {...} in it is made here, each object its own)
     return $b->as($b->value($d), '%Slot');
 }
-sub field_default_into {
-    my ($b, $arr, $d) = @_;
+sub field_default_into ($b, $arr, $d) {
     out('a field default that is not made of itself') unless _self_made($d, {});
     local $b->{memo} = {};
     local $b->{depth} = 0;
@@ -565,8 +544,7 @@ sub field_default_into {
 
 # method_call($Call) -> a method call: @_ built (the invocant first), the
 # method looked up from the invocant's class at run time, its wrapper called.
-sub method_call {
-    my ($b, $c) = @_;
+sub method_call ($b, $c) {
     if (( $c->name // '' ) eq 'new' && $b->{mop}) {
         # B::SoN's new of a class of the class feature names its class
         # (class_name), its inputs the named arguments' values.
@@ -612,8 +590,7 @@ sub method_call {
 # cell for a temporary, a literal as it is (read-only: perl dies on a store).
 # A list's elements are each aliased. Reads of @_ go through the alias;
 # stores reach the caller.
-sub args_array {
-    my ($b, @args) = @_;
+sub args_array ($b, @args) {
     # (WHERE THE CALL MAY WRITE @_ -- alias_writes, its caller's -- an
     # argument perl aliases and T2 cannot reach is refused)
     my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
@@ -626,12 +603,11 @@ sub args_array {
 }
 
 # _of_args($n) -> @_, or an element of it.
-sub _of_args {
-    my ($n) = @_;
+sub _of_args ($n) {
     return blessed($n) && ( $n->operation eq 'ArgsSource'
         || $n->operation eq 'Subscript' && blessed( $n->inputs->[0] ) && $n->inputs->[0]->operation eq 'ArgsSource' );
 }
-sub _writes_args_in {
+sub _writes_args_in (@n) {
     return scalar grep {
         my $n = $_;
         my $op = $n->operation;
@@ -640,13 +616,12 @@ sub _writes_args_in {
             # (a 4-argument substr replaces part of its string in place)
             || $op eq 'Call' && $n->writes_first_argument
                && do { my $t = $n->inputs->[0]; $t = $t->inputs->[0] while blessed($t) && $t->operation eq 'Coerce'; _of_args($t) }
-    } @_;   # (a shift, a push: @_ itself changes, no caller's variable)
+    } @n;   # (a shift, a push: @_ itself changes, no caller's variable)
 }
 # writes_args -> some sub of the program stores into @_ (`$_[N] = ...`, an
 # op-assign, a substitution on it) or takes a reference into it: an
 # argument perl aliases and T2 would copy is then refused.
-sub writes_args {
-    my ($b) = @_;
+sub writes_args ($b) {
     return $b->{writes_args} //= _writes_args_in( _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ),
         map { $_->graph ? $_->graph->component : () } map { $_->methods } $b->{mop} ? $b->{mop}->classes : () );
 }
@@ -654,14 +629,13 @@ sub writes_args {
 # refs_into_args -> some sub of the program takes a reference to an element of
 # its @_ (`\$_[0]`): the caller's own container. (A foreach alias's never made -- its
 # deref read as the element -- is none.)
-sub _refs_args_in {
+sub _refs_args_in (@n) {
     return scalar grep {
         $_->operation eq 'Ref' && $_->element_subscript && !$_->is_alias_ref && blessed( $_->element_subscript->inputs->[0] )
             && $_->element_subscript->inputs->[0]->operation eq 'ArgsSource'
-    } @_;
+    } @n;
 }
-sub refs_into_args {
-    my ($b) = @_;
+sub refs_into_args ($b) {
     return $b->{refs_into_args} //= _refs_args_in( _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ),
         map { $_->graph ? $_->graph->component : () } map { $_->methods } $b->{mop} ? $b->{mop}->classes : () );
 }
@@ -670,8 +644,7 @@ sub refs_into_args {
 # method call's, every sub or method of the program of its name (whichever
 # class the invocant is) -- or () where T2 cannot tell: a method named at run
 # time, an AUTOLOAD, one of its name with no body here, a code value.
-sub call_targets {
-    my ($b, $c) = @_;
+sub call_targets ($b, $c) {
     my $k = $c->dispatch_kind // '';
     if ( $k eq 'direct' ) {
         my $t = $c->can('target') ? $c->target : undef;
@@ -687,19 +660,18 @@ sub call_targets {
 }
 
 # _hands_args_on(@nodes) -> a call among them hands its @_ on (`&g`, `g(@_)`, `g($_[0])`).
-sub _hands_args_on {
+sub _hands_args_on (@n) {
     return scalar grep {
         $_->operation eq 'Call' && $_->is_sub_call
             && ( $_->can('shares_args') && $_->shares_args || grep { _of_args($_) } $_->inputs->@* )
-    } @_;
+    } @n;
 }
 
 # call_refs_args($Call) -> what it calls may take a reference into its @_:
 # a sub it may run does (call_targets), or hands its @_ on where any sub
 # does; a call whose subs T2 cannot tell, where any sub does (as
 # call_writes_args).
-sub call_refs_args {
-    my ($b, $c) = @_;
+sub call_refs_args ($b, $c) {
     my @t = $b->call_targets($c) or return $b->refs_into_args;
     for my $t (@t) {
         my @gn = $t->graph->component;
@@ -711,16 +683,14 @@ sub call_refs_args {
 
 # may_write_args -> the call whose @_ is being built may write it (or the
 # list's aliases are stored through: alias_strict).
-sub may_write_args {
-    my ($b) = @_;
+sub may_write_args ($b) {
     return $b->{alias_strict} || ( $b->{alias_writes} // $b->writes_args );
 }
 
 # call_writes_args($Call) -> what it calls may write its @_: a sub it may
 # run writes it (call_targets), or hands it on (`&g`, `g(@_)`, `g($_[0])`)
 # where any sub writes; a call whose subs T2 cannot tell, where any sub writes.
-sub call_writes_args {
-    my ($b, $c) = @_;
+sub call_writes_args ($b, $c) {
     my @t = $b->call_targets($c) or return $b->writes_args;
     for my $t (@t) {
         my @gn = $t->graph->component;
@@ -735,8 +705,7 @@ sub call_writes_args {
 # a literal as it is (read-only), else a fresh cell of the value (a
 # temporary). One perl aliases and T2 cannot reach is refused where a sub
 # may write @_.
-sub arg_alias {
-    my ($b, $n) = @_;
+sub arg_alias ($b, $n) {
     my $op = $n->operation;
     if ($op eq 'Constant' && ( $n->const_type // '' ) =~ /\A(?:integer|number|string|boolean|undef)\z/) {
         # (WHERE A SUB TAKES A REFERENCE INTO @_ -- `\$_[0]` -- perl's is to the
@@ -846,8 +815,7 @@ sub arg_alias {
 # _lvalue_alias($Lvalue) -> the alias of perl's magic lvalue (arg_alias): a
 # substr's -- the variable's cell, the offset and the length, as an LVALUE
 # reference's (t2_lv_alias) -- or $#a's, the array (t2_arylen_alias).
-sub _lvalue_alias {
-    my ($b, $n) = @_;
+sub _lvalue_alias ($b, $n) {
     if ( $n->kind eq 'substr' ) {
         my ( $var, $off, $len ) = $n->inputs->@*;
         $var = $var->inputs->[0] while blessed($var) && $var->operation eq 'Coerce';
@@ -863,8 +831,7 @@ sub _lvalue_alias {
 # _element_ref_read($n) -> the element reference $n reads through (a Ref, or
 # the foreach alias's guard of one), or undef: $n is `${ R }` of it, or
 # `c ? ${ R } : undef` where R is guarded by that same c.
-sub _element_ref_read {
-    my ($n) = @_;
+sub _element_ref_read ($n) {
     return undef unless blessed($n);
     if ( $n->operation eq 'TernaryExpr' ) {
         my ( $c, $d, $u ) = $n->inputs->@*;
@@ -887,8 +854,7 @@ sub _element_ref_read {
 
 # _of_no_args($r) -> the element reference $r (from _element_ref_read) is to
 # an element of what is not @_.
-sub _of_no_args {
-    my ($r) = @_;
+sub _of_no_args ($r) {
     return 0 unless blessed($r);
     my $ref = $r->operation eq 'TernaryExpr' ? $r->inputs->[1] : $r;
     my $s = $ref->element_subscript // $ref->hash_element_subscript // return 0;
@@ -899,8 +865,7 @@ sub _of_no_args {
 # version anywhere: one it takes for never written, every read of it folded
 # to what it was made with -- a store through an alias of its elements (a
 # slice handed to a call, a foreach over a list of it) never seen after.
-sub _folded {
-    my ($n) = @_;
+sub _folded ($n) {
     return 0 unless blessed($n) && $n->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $n->symbol;
     return !grep { my $u = $_; blessed($u) && ( blessed( $u->mem_in ) || grep { blessed($_) && $_->is_memory_version } $u->inputs->@* ) } ( $n->consumers // [] )->@*;
 }
@@ -910,8 +875,7 @@ sub _folded {
 # a list written out, a choice of lists, a slice. A list made here (a map's,
 # a sort's, a call's) is copied: perl's own may be aliases (grep, sort), so
 # it is refused where a sub writes @_.
-sub alias_list {
-    my ($b, $n) = @_;
+sub alias_list ($b, $n) {
     my $op = $n->operation;
     out('an array B::SoN reads at no version, aliased where it may be written')
         if $b->may_write_args && _folded($n);
@@ -993,8 +957,7 @@ sub alias_list {
 # may return a list (a method, a list return) must give one element -- a
 # stop at run time if it gives another number (perl passes them all). A
 # list (an array) is refused: positional subs take scalars.
-sub scalar_arg {
-    my ($b, $n) = @_;
+sub scalar_arg ($b, $n) {
     return $b->as($b->value($n), '%Slot') unless _is_list($n);
     out('a call passing a list') unless $n->operation eq 'Call';
     if (( $n->dispatch_kind // '' ) eq 'direct' && !$b->is_glob_call($n) && ( ( $n->name // '' ) !~ /__(?:ANON|EVAL)__/ || $b->plain_anon($n) )) {
@@ -1011,8 +974,7 @@ sub scalar_arg {
 
 # _returns_a_list($n) -> a direct call, in list context, of a sub T2 made
 # that returns a list (scalar_arg refuses it: its count is not one).
-sub _returns_a_list {
-    my ($b, $n) = @_;
+sub _returns_a_list ($b, $n) {
     return 0 unless blessed($n) && $n->operation eq 'Call' && _is_list($n) && ( $n->dispatch_kind // '' ) eq 'direct'
         && !$b->is_glob_call($n) && ( ( $n->name // '' ) !~ /__(?:ANON|EVAL)__/ || $b->plain_anon($n) );
     my $t = $n->target;
@@ -1021,8 +983,7 @@ sub _returns_a_list {
 }
 
 # _constructs($Call) -> true for a class's `new` made where it is called.
-sub _constructs {
-    my ($b, $c) = @_;
+sub _constructs ($b, $c) {
     return 0 unless ( $c->name // '' ) eq 'new' && $b->{mop};
     my $cn = $c->can('class_name') ? $c->class_name : undef;
     my $cls = defined $cn ? $b->{mop}->for_class($cn) : undef;
@@ -1031,8 +992,7 @@ sub _constructs {
 
 # as_list($n) -> an %Array* of $n in list context: a list's own, or one of
 # the one value.
-sub as_list {
-    my ($b, $n) = @_;
+sub as_list ($b, $n) {
     return $b->array_of($n) if blessed($n) && ( _is_list($n) || $b->type_of($n) eq '%Array*' );
     my $a = $b->emit(op => 'NewArray', type => '%Array*');
     $b->emit(op => 'APush', type => 'void', inputs => [ $a, $b->as($b->value($n), '%Slot') ]);
@@ -1040,8 +1000,7 @@ sub as_list {
 }
 
 # set_want($Call): the caller's context, for a sub returning a list.
-sub set_want {
-    my ($b, $c) = @_;
+sub set_want ($b, $c) {
     if ($b->{tail} && ( ( $b->{tail}{call} // 0 ) == refaddr($c) || $b->{tail}{calls}{ refaddr($c) } )) {   # handed on from this sub's caller
         return $b->emit(op => 'SetWant', type => 'void', inputs => [ $b->{tail}{want}, ( $b->{tail}{void} // () ) ]);
     }
@@ -1072,8 +1031,7 @@ sub set_want {
 
 # code_value($AnonSub) -> a code value (%Slot tag 8): its function's wrapper
 # and the cells it captured, in its CellParam order.
-sub code_value {
-    my ($b, $a) = @_;
+sub code_value ($b, $a) {
     # (an AnonSub of the program may hold no sub; a direct call of it names one)
     my ($called) = grep { $_->operation eq 'Call' && ( $_->name // '' ) eq ( $a->name // '' ) && blessed( $_->can('target') ? $_->target : undef ) }
         +($b->{own_nodes} // [])->@*;
@@ -1100,8 +1058,7 @@ sub code_value {
 # code_ref($Constant) -> `\&name`: the named sub's one code value (tag 8),
 # its wrapper through the stash's trampoline, as can() makes it. A sub the program
 # does not define here (XS, perl's own, one never loaded) is refused.
-sub code_ref {
-    my ($b, $c) = @_;
+sub code_ref ($b, $c) {
     my $q = $c->value // out('a code reference of no name');
     my ($pkg, $short) = $q =~ /\A(.*)::(\w+)\z/ ? ( $1, $2 ) : ( 'main', $q );
     my $cls = $b->{mop} ? $b->{mop}->for_class($pkg) : undef;
@@ -1117,8 +1074,7 @@ sub code_ref {
 # code_call($Call, $code, @args) -> calling a code value: @_ built (lists
 # flattened), its function found (a stop if it is no code), called with its
 # cells, in the call's context.
-sub code_call {
-    my ($b, $c, $code, @args) = @_;
+sub code_call ($b, $c, $code, @args) {
     # `&$code;` IS CALLED WITH THE CALLER'S OWN @_ (the same array): the
     # caller must take @_ as an array.
     if ($c->can('shares_args') && $c->shares_args) {
@@ -1135,8 +1091,7 @@ sub code_call {
 
 # func($sub, $name) -> the T2 function a sub is: `%Slot (%Slot args...)`, its
 # body built in its own blocks, made before them so a call of itself finds it.
-sub func {
-    my ($b, $sub, $name, %o) = @_;
+sub func ($b, $sub, $name, %o) {
     my $closure = $o{closure};
     # ONE FUNCTION PER SUB: a method's name is not its package's (two
     # classes' `hi` are two subs).
@@ -1717,7 +1672,7 @@ sub func {
 
 # _scalar_call($Call) -> perl called it in scalar context (B::SoN's want):
 # one value, whatever its sub returns.
-sub _scalar_call { my ($c) = @_; return ( ( $c->can('want') ? $c->want : undef ) // '' ) eq 'scalar' ? 1 : 0 }
+sub _scalar_call ($c) { return ( ( $c->can('want') ? $c->want : undef ) // '' ) eq 'scalar' ? 1 : 0 }
 
 # ret_way($want, $way) -> one way into a merge a sub returns (ret_phi), in
 # the caller's context $want: a call handed it on gives its list's
@@ -1727,8 +1682,7 @@ sub _scalar_call { my ($c) = @_; return ( ( $c->can('want') ? $c->want : undef )
 # the caller's context (producer docs/research/2026-12-05-list-assign-
 # targets-and-the-caller-s-context.md, part 2): `()`, a match, a builtin of
 # `want: caller`, a call of another kind handing that context on. undef else.
-sub _caller_way {
-    my ($w, $seen) = @_;
+sub _caller_way ($w, $seen = undef) {
     return undef unless blessed($w);
     my $op = $w->operation;
     # (an eval's value in a sub's list-context copy: its list, or the empty one where it died)
@@ -1753,8 +1707,7 @@ sub _caller_way {
 # context $want: its list's reference, or its scalar. (Both readings are
 # made where they cost nothing more -- one read of the hash, of the stack,
 # of the clock; a builtin with a reading T2 does not know is refused.)
-sub ctx_way {
-    my ($b, $want, $w) = @_;
+sub ctx_way ($b, $want, $w) {
     my $kind = _caller_way($w) // return undef;
     my $sel = sub ($l, $s) {
         $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $b->emit(op => 'ARef', type => '%Slot', inputs => [$l]), $b->as($s, '%Slot') ]);
@@ -1813,8 +1766,7 @@ sub ctx_way {
     out( 'a ' . ( $w->name // 'builtin' ) . ' in its caller\'s context' );
 }
 
-sub ret_way {
-    my ($b, $want, $w) = @_;
+sub ret_way ($b, $want, $w) {
     if ( defined _caller_way($w) ) { return $b->ctx_way($want, $w) }
     my $one = sub ($v) {
         my $l = $b->emit(op => 'NewArray', type => '%Array*');
@@ -1840,8 +1792,7 @@ sub ret_way {
 # function holding the handle (undef until an open); it is read only as a
 # handle -- any other use of it is refused where it is made. A file on disk
 # is not T2's.
-sub fh_cell {
-    my ($b, $fh) = @_;
+sub fh_cell ($b, $fh) {
     out('a filehandle that is not a `my $fh` (or DATA)')
         unless blessed($fh) && $fh->operation eq 'PadAccess' && ( $fh->stamp // '' ) eq 'GlobRef' && ( $fh->sigil // '' ) eq '$';   # static type
     out('a `my $fh` shared with a sub') if $fh->can('shared') && $fh->shared;
@@ -1850,15 +1801,13 @@ sub fh_cell {
 }
 
 # _opens_it($pad) -> the variable is read only as the target of an open.
-sub _opens_it {
-    my ($pad) = @_;
+sub _opens_it ($pad) {
     my @u = grep { blessed($_) } ( $pad->consumers // [] )->@*;
     return @u && !grep { !( $_->operation eq 'Ref' && !grep { !( $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'opens' ) } grep { blessed($_) } ( $_->consumers // [] )->@* ) } @u;
 }
 
 # fh_handle($fh) -> the handle a filehandle operand names, where it is used.
-sub fh_handle {
-    my ($b, $fh) = @_;
+sub fh_handle ($b, $fh) {
     if ( blessed($fh) && $fh->operation eq 'Constant' && ( $fh->const_type // '' ) eq 'glob' && ( $fh->value // '' ) =~ /\A(?:main::)?DATA\z/ ) {
         my $text = $Chalk::IR::Serialize::JSON::DATA_SECTION // out('DATA in a program with no __DATA__ or __END__ text');
         return $b->emit(op => 'FhData', type => '%Slot', inputs => [ $b->const_str($text) ]);
@@ -1868,8 +1817,7 @@ sub fh_handle {
 
 # selects() -> the program selects a handle (select of one argument): a
 # print to no handle goes to the one selected.
-sub selects {
-    my ($b) = @_;
+sub selects ($b) {
     return $b->{selects} //= scalar grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'selects_output' }
         _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
 }
@@ -1877,8 +1825,7 @@ sub selects {
 # _after_close($version, $fh, \@nodes) -> the memory version $version stands
 # on the control chain after the close of the handle $fh (a `my $fh` opened
 # once among @nodes): back along the chain from it, straight, the close is met.
-sub _after_close {
-    my ($ver, $fh, $nodes) = @_;
+sub _after_close ($ver, $fh, $nodes) {
     my $sym = $fh->can('symbol') ? $fh->symbol // '' : '';
     my $is_fh = sub ($x) { blessed($x) && $x->operation eq 'PadAccess' && ( $x->symbol // '' ) eq $sym };
     my $opens = grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'opens' && $is_fh->( $_->inputs->[0] ) } @$nodes;
@@ -1893,8 +1840,7 @@ sub _after_close {
 # io_value($Call) -> an operation on a handle, by what it does
 # (builtin_kind): open, close, eof, readline, select of a handle, and
 # four-argument select.
-sub io_value {
-    my ($b, $v) = @_;
+sub io_value ($b, $v) {
     my $name = $v->name;
     my $kind = $v->builtin_kind // '';
     my @in = grep { blessed($_) } $v->inputs->@*;

@@ -11,8 +11,7 @@ package Chalk::Target::LLVM::Builder;
 # to make -- made after, it would see the new value. Refused if one is. Every
 # other read waiting is made now (reads_before).
 # deref_at($deref) -> { msg, id }: " at FILE line N.\n", for its die.
-sub deref_at {
-    my ($b, $v) = @_;
+sub deref_at ($b, $v) {
     my $msg = " at " . ( $v->can('file') && $v->file // '-' ) . " line " . ( $v->can('line') && $v->line // 0 ) . ".\n";
     $b->{strs}{$msg} //= scalar keys $b->{strs}->%*;
     my $pk = ( $v->can('package') ? $v->package : undef ) // 'main';
@@ -23,8 +22,7 @@ sub deref_at {
 # ($only: of the reads waiting, only those it says yes to -- a bless
 # replaces what a reference is blessed into and nothing else, so only the
 # class reads waiting are made before it.)
-sub hash_reads_settled {
-    my ($b, $what, $only) = @_;
+sub hash_reads_settled ($b, $what, $only = undef) {
     # (ONCE AT A TIME: a read made here may itself settle -- a sort with a
     # comparator, made as a read at a version -- and in again it was the same
     # unmade read, without end: "Deep recursion", then out of memory)
@@ -54,15 +52,13 @@ sub hash_reads_settled {
 # class_reads_settled(): a bless replaces what a reference is blessed into,
 # so every ref() and blessed() of an earlier memory version still to make is
 # made now, before it -- `my $r = ref($h); bless $h, "K"; print $r` is HASH.
-sub class_reads_settled {
-    my ($b) = @_;
+sub class_reads_settled ($b) {
     $b->hash_reads_settled('a bless', sub ($r) { $r->reads_class });
 }
 
 # _through_ref($read) -> true for a read through a reference: a hash element,
 # or an array's element, count or copy where the array is a scalar's.
-sub _through_ref {
-    my ($b, $n, $seen) = @_;
+sub _through_ref ($b, $n, $seen = undef) {
     # (A READ MADE ALREADY -- B::SoN pins one that may die where it stands,
     # and the walk makes it there -- stopped, if it was to, there: what reads
     # what it read cannot)
@@ -107,8 +103,7 @@ sub _through_ref {
 
 # _deref_kind($read) -> what a read through a reference needs there: '%' a
 # hash, '@' an array, '$' a scalar; undef for what is no such read.
-sub _deref_kind {
-    my ($n) = @_;
+sub _deref_kind ($n) {
     my $op = $n->operation;
     return $n->sigil // '' if $op eq 'PostfixDeref';
     return ( $n->kind // '' ) eq 'hash' ? '%' : '@' if $op =~ /\A(?:Subscript|Exists)\z/;
@@ -120,8 +115,7 @@ sub _deref_kind {
 # same reference, nothing stored between, this cannot; passed unmade (nothing
 # took its value), this one is that read -- `my %p = %$h` is B::SoN's copy of
 # the deref it pinned -- and stops, if it is to, as T2's read of it does.
-sub _stood_already {
-    my ($b, $n) = @_;
+sub _stood_already ($b, $n) {
     my $kind = _deref_kind($n) // return 0;
     my ($c, $m) = ( $n->inputs->[0], $n->memory_operand );
     return 0 unless blessed($c) && blessed($m);
@@ -137,8 +131,7 @@ sub _stood_already {
 # _own_array($n) -> true for an array the function has, never a stop: a \@a,
 # a [...], @_, a `my @a`, @ARGV -- or a merge (Phi) of only such, a `my @a`
 # as a loop or an arm leaves it.
-sub _own_array {
-    my ($c, $seen) = @_;
+sub _own_array ($c, $seen) {
     return 0 unless blessed($c);
     return 1 if $c->operation =~ /\A(?:Ref|ArrayLiteral|ArgsSource)\z/ || $c->is_my_array || $c->is_argv;
     # (the list a map or grep builds, a pass at a time: the array it appends to)
@@ -155,14 +148,12 @@ sub _own_array {
 # _own_shared($pad) -> true for a variable B::SoN shares that is this function's
 # own: not the file's, in a function that is no closure and makes none -- one
 # its sort comparator reads (the sort hands it over: @t2_cmp_env).
-sub _own_shared {
-    my ($b, $pad) = @_;
+sub _own_shared ($b, $pad) {
     return !( $pad->can('file') && $pad->file ) && !$b->{env}
         && !grep { $_->operation eq 'AnonSub' } +($b->{own_nodes} // [])->@*;
 }
 
-sub location {
-    my ($b, $pad) = @_;
+sub location ($b, $pad) {
     # (in a sort comparator, a variable of the sub sorting: its cell, from the env)
     if (blessed($pad) && defined( my $i = ( $b->{cmp_env} // {} )->{ refaddr($pad) } )) {
         my $s = $b->emit(op => 'CmpEnv', type => '%Slot', attr => { index => $i });
@@ -210,8 +201,7 @@ sub location {
 # of its own (fresh_cell). Or one a call is handed as a place B::SoN says is
 # made anew each pass (PadAccess fresh_each_pass: the callee may keep
 # `\$_[0]`, `3,3,3` for perl's `1,2,3`).
-sub fresh_var {
-    my ($b, $pad) = @_;
+sub fresh_var ($b, $pad) {
     return 0 unless blessed($pad) && $pad->operation eq 'PadAccess' && ( $pad->sigil // '' ) eq '$' && !$pad->shared;
     return $b->{fresh_vars}{ $pad->name } //= scalar grep {
         $_->operation eq 'Ref' && $_->fresh_each_pass && do { my $t = $_->lvalue_variable // $_->inputs->[0]; blessed($t) && $t->operation eq 'PadAccess'
@@ -222,8 +212,7 @@ sub fresh_var {
 
 # fresh_made($pad) -> the cell of a fresh_var has been made this pass (or an
 # enclosing loop's): its `my` was reached.
-sub fresh_made {
-    my ($b, $pad) = @_;
+sub fresh_made ($b, $pad) {
     my $key = $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
     for ( my $p = $b->{fresh_pass}; $p; $p = $p->{outer} ) { return 1 if $p->{made}{$key} }
     return 0;
@@ -234,8 +223,7 @@ sub fresh_made {
 # outlives the pass -- and held in a slot of the function (a %Slot holding a
 # reference to it, made at its entry) for the rest of the pass. First reached
 # other than in the body of a loop T2 walks (an arm in it), refused.
-sub fresh_cell {
-    my ($b, $pad, $key) = @_;
+sub fresh_cell ($b, $pad, $key) {
     my $holder = $b->{locs}{"fresh:$key"} //= do {
         my $p = Chalk::Target::LLVM::Node::_n(op => 'Alloca', type => '%Slot*', attr => { name => $pad->name . ' (each pass)' });
         unshift $b->{blocks}[0]{nodes}->@*, $p;
@@ -259,8 +247,7 @@ sub fresh_cell {
 # reads_before($version): a store replaces a memory version, so every read
 # made AT that version is made now, before it -- built at its first use, a
 # read after the store saw the store (`my $x = $i; $i = 5; print $x`).
-sub reads_before {
-    my ($b, $version, $only) = @_;
+sub reads_before ($b, $version, $only = undef) {
     return unless blessed($version);
     # EVERY READ AT IT -- a variable's, an element's, a count -- from the
     # function's own index (readers): a node's consumers need not list every
@@ -298,16 +285,14 @@ sub reads_before {
 # _rests_on_settled($n) -> $n, or a value it is made of (not a memory
 # version), is a read through a reference settled where it was made
 # (hash_reads_settled) and not made in this scope.
-sub _rests_on_settled {
-    my ($b, $n, $seen) = @_;
+sub _rests_on_settled ($b, $n, $seen) {
     return 0 unless blessed($n) && $n->can('operation') && !$seen->{ refaddr($n) }++;
     return 0 if $b->{memo}{ refaddr($n) } || $n->is_memory_version;
     return 1 if $b->{arm_settled} && $b->{arm_settled}{ refaddr($n) };
     return scalar grep { $b->_rests_on_settled($_, $seen) } $n->inputs->@*;
 }
 
-sub _needs_unmade_phi {
-    my ($b, $n, $seen) = @_;
+sub _needs_unmade_phi ($b, $n, $seen) {
     return 0 unless blessed($n) && $n->can('operation') && !$seen->{ refaddr($n) }++;
     return 0 if $b->{memo}{ refaddr($n) } || $n->is_memory_version;
     return 1 if $n->operation eq 'Phi';
@@ -319,8 +304,7 @@ sub _needs_unmade_phi {
 
 # index_readers(@nodes): each memory version's reads -- the nodes, not on the
 # control chain, that take it as an input -- found from the inputs.
-sub index_readers {
-    my ($b, @nodes) = @_;
+sub index_readers ($b, @nodes) {
     my %r;
     for my $n (@nodes) {
         next if $n->can('control_in') && blessed($n->control_in);
@@ -349,8 +333,7 @@ sub index_readers {
 }
 
 # assign($Assign): a store of one value into a variable kept in memory.
-sub assign {
-    my ($b, $s) = @_;
+sub assign ($b, $s) {
     return $b->list_assign($s) if $s->can('targets') && defined $s->targets;
     my ($target, $v) = $s->inputs->@[0, 1];
     $b->local_elem($target) if $s->can('local') && $s->local;
@@ -415,8 +398,7 @@ sub assign {
 # the sub called, and v stored there: a variable of the file (its global) or
 # a package scalar, the same whoever reaches it. Another container -- one of
 # the sub's own, an element, a choice -- is refused.
-sub lvalue_sub_store {
-    my ($b, $c, $v) = @_;
+sub lvalue_sub_store ($b, $c, $v) {
     my $t = $c->target;
     my $ret = blessed($t) && $t->can('graph') && $t->graph ? $t->graph->returns->[0] : undef;
     my $lv = blessed($ret) && $ret->operation eq 'Return' && $ret->inputs->@* == 1 ? $ret->inputs->[0] : undef;
@@ -441,8 +423,7 @@ sub lvalue_sub_store {
 # whether it existed, saved before the store (the reads B::SoN gives its
 # ElemRestore, made now); the ElemRestore at the scope's end puts them back.
 # A die unwinding past it would skip the restore: refused where one may.
-sub local_elem {
-    my ($b, $t) = @_;
+sub local_elem ($b, $t) {
     out('a local') unless blessed($t) && $t->operation eq 'Subscript' && ( $t->can('kind') ? $t->kind // '' : '' ) eq 'hash';
     out('a local of an element where a die may unwind past it') if $b->{has_eval};
     # (PERL'S local PUTS A NEW ELEMENT THERE, and the restore the old one back:
@@ -461,8 +442,7 @@ sub local_elem {
 
 # elem_restore($ElemRestore): the element put back where the scope ends --
 # its saved value stored, or (it did not exist) its key deleted.
-sub elem_restore {
-    my ($b, $s) = @_;
+sub elem_restore ($b, $s) {
     my ($c, $k, $old, $ex) = $s->inputs->@*;
     out('a restore of an element not saved before its local')
         unless $b->{memo}{ refaddr($old) } && $b->{memo}{ refaddr($ex) };
@@ -488,8 +468,7 @@ sub elem_restore {
 # each target is its element by place (undef past the end, as perl's). A
 # target is the node later reads are, so its value is that element; one kept in
 # memory is stored too. A `my` array or hash target takes the rest.
-sub list_assign {
-    my ($b, $s) = @_;
+sub list_assign ($b, $s) {
     out('a local') if $s->can('local') && $s->local;
     my @in = $s->inputs->@*;
     my @t = splice @in, 0, $s->targets;
@@ -672,8 +651,7 @@ sub list_assign {
 
 # _cell_variable($cell) -> the location a MakeCell holds: the variable of its
 # name stored at the memory version it was made at (Values.pm, MakeCell).
-sub _cell_variable {
-    my ($cell) = @_;
+sub _cell_variable ($cell) {
     my $want = $cell->can('cell_name') ? ( $cell->cell_name // '' ) : '';
     my $mem = $cell->mem_in;
     for (1 .. 64) {

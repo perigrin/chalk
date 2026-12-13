@@ -50,23 +50,20 @@ sub eval_regions_at (@nodes) {
     return \%at;
 }
 
-sub new_block {
-    my ($b, $label) = @_;
+sub new_block ($b, $label) {
     my $blk = { label => $label . scalar($b->{blocks}->@*), nodes => [], term => undef };
     push $b->{blocks}->@*, $blk;
     return $b->{cur} = $blk;
 }
 
-sub emit {
-    my ($b, %a) = @_;
+sub emit ($b, %a) {
     my $n = Chalk::Target::LLVM::Node::_n(%a);
     push $b->{cur}{nodes}->@*, $n;
     return $n;
 }
 
 # The program: its control chain walked forward from Start to its Return.
-sub build {
-    my ($b, $ret) = @_;
+sub build ($b, $ret) {
     out('no Return') unless blessed($ret) && $ret->operation eq 'Return';
     # Back to Start: through a merge's Region and a loop's exit Proj.
     my $start = $ret;
@@ -137,8 +134,7 @@ sub build {
 
 # emit_entry(%n): a node made at the function's entry (first block's start),
 # where each `my` aggregate of the function is made.
-sub emit_entry {
-    my ($b, %a) = @_;
+sub emit_entry ($b, %a) {
     my $n = Chalk::Target::LLVM::Node::_n(%a);
     unshift $b->{blocks}[0]{nodes}->@*, $n;
     return $n;
@@ -146,8 +142,7 @@ sub emit_entry {
 
 # emit_entry_end(%n): a node made at the function's entry, after what is there
 # (here, when the walk is still in it).
-sub emit_entry_end {
-    my ($b, %a) = @_;
+sub emit_entry_end ($b, %a) {
     return $b->emit(%a) if refaddr( $b->{cur} // 0 ) == refaddr( $b->{blocks}[0] );
     my $n = Chalk::Target::LLVM::Node::_n(%a);
     push $b->{blocks}[0]{nodes}->@*, $n;
@@ -156,8 +151,7 @@ sub emit_entry_end {
 
 # _is_list($n): a value that is a list in perl's list context -- its stamp
 # says so, or it is an array or hash variable (stamped Unknown).
-sub _is_list {
-    my ($n) = @_;
+sub _is_list ($n) {
     # A CALL IN LIST CONTEXT: its result is a list (of one value, maybe). Its
     # use decides, not its stamp (a call stamped List is a scalar's in `my $n =`).
     return _list_use($n) if $n->operation eq 'Call' && $n->is_sub_call;
@@ -180,8 +174,7 @@ sub _is_list {
 # ArrayRef) -- a choice, an arm a list of items or one, each a scalar T2
 # makes a reference to (scalar_ref). (`\(c ? @a : @b)` is a reference to the
 # array taken: not this.)
-sub _refs_each_item {
-    my ($n) = @_;
+sub _refs_each_item ($n) {
     return 0 unless blessed($n) && $n->operation eq 'Ref' && !$n->each;
     my $t = $n->inputs->[0];
     return 0 unless blessed($t) && $t->operation eq 'TernaryExpr';
@@ -199,8 +192,7 @@ sub _refs_each_item {
 # Coerce B::SoN put there is no scalar context), a list's element, a sub
 # call's argument, a builtin's list (Call::takes_a_list), a list assignment.
 # Returned, its context is the caller's: refused.
-sub _match_in_list {
-    my ($n) = @_;
+sub _match_in_list ($n) {
     my $list = 0;
     for my $c ( grep { blessed($_) } ( $n->consumers // [] )->@* ) {
         my $op = $c->operation;
@@ -227,22 +219,19 @@ sub _match_in_list {
     return $list;
 }
 
-sub global_of {
-    my ($b, $n) = @_;
+sub global_of ($b, $n) {
     return '@t2_err' if $n->symbol eq '@';
     return $b->global_named( $n->qualified_name );
 }
 
-sub global_named {
-    my ($b, $name) = @_;
+sub global_named ($b, $name) {
     ( my $id = $name ) =~ s/\W+/_/g;
     return $b->{globals}{$name} //= "\@g_$id";
 }
 
 # A FIELD of the class feature: its key in the object's hash ("Stash::$x",
 # a parent's field and a child's of one name kept apart) and its sigil.
-sub field_of {
-    my ($b, $n) = @_;
+sub field_of ($b, $n) {
     my $stash = $n->can('field_stash') ? $n->field_stash : undef;
     my $cls = defined $stash && $b->{mop} ? $b->{mop}->for_class($stash) : undef;
     out('a field of no known class') unless $cls;
@@ -264,8 +253,7 @@ sub field_of {
 # value used both ways is refused (one call, one context).
 our %PRINTED;
 our %LIST_FIELD;
-sub _list_use {
-    my ($c) = @_;
+sub _list_use ($c) {
     # (CALLED IN SCALAR CONTEXT by perl's own op -- B::SoN's want=scalar,
     # `my $l = $n->name; ... push @f, $l` folded to the call -- is a scalar
     # wherever its value goes: perl called it once, for one value)
@@ -277,8 +265,7 @@ sub _list_use {
 
 # _use_counts($n, $seen) -> (list uses, scalar uses) of $n's value; a merge
 # it is a way into is used as the merge is.
-sub _use_counts {
-    my ($c, $seen_phi) = @_;
+sub _use_counts ($c, $seen_phi) {
     my ($list, $scalar) = (0, 0);
     $list++ if $PRINTED{ refaddr($c) };
     my %seen;
@@ -339,8 +326,7 @@ sub _use_counts {
 # what takes it takes a list -- print's, a list's element, a builtin's list,
 # a list assign, map's and grep's walk (its count and elements). Taken as a
 # scalar (a slice's last element, a range's flip-flop) it is refused.
-sub list_only {
-    my ($b, $n, $what, %o) = @_;
+sub list_only ($b, $n, $what, %o) {
     for my $u (grep { blessed($_) } ( $n->consumers // [] )->@*) {
         # (A READ PINNED where it stands is a memory version and a control: a
         # later read's memory -- its mem_in --, a loop's or a merge's way in,
@@ -373,8 +359,7 @@ sub list_only {
 
 # _value_read($n) -> some node takes $n's value as an input -- not only as its
 # memory version (a later read of the array: its mem_in) or its control.
-sub _value_read {
-    my ($b, $n) = @_;
+sub _value_read ($b, $n) {
     # (an Exc is its way out if it dies, not a read of its value)
     for my $c (grep { blessed($_) && $_->operation ne 'Exc' } ( $n->consumers // [] )->@*) {
         return 1 if grep { blessed($_) && refaddr($_) == refaddr($n) } $c->inputs->@*;
@@ -382,15 +367,13 @@ sub _value_read {
     return 0;
 }
 
-sub const_str {
-    my ($b, $c) = @_;
+sub const_str ($b, $c) {
     $b->{strs}{$c} //= scalar keys $b->{strs}->%*;
     return $b->emit(op => 'ConstStr', type => '%Str', attr => { value => $c, id => $b->{strs}{$c} });
 }
 
 # _all_nodes($mop, $ret) -> the program's nodes and every package sub's.
-sub _all_nodes {
-    my ($mop, $ret) = @_;
+sub _all_nodes ($mop, $ret) {
     my @n = Chalk::IR::Graph::program_nodes($ret);
     for my $sub ( $mop ? map { $_->subs } $mop->classes : () ) {
         push @n, $sub->graph->component if $sub->graph;

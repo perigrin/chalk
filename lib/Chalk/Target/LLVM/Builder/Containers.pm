@@ -14,8 +14,7 @@ require Chalk::Impl;
 # lvalue_cell($var, $what) -> the cell of the variable a substr LVALUE names
 # (an LVALUE reference's, a magic lvalue alias's): a `my` T2 keeps in memory,
 # a captured one's cell, a package scalar's; refused for any other.
-sub lvalue_cell {
-    my ( $b, $var, $what ) = @_;
+sub lvalue_cell ($b, $var, $what) {
     return $var->operation eq 'PadAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location ? $b->location($var)
          : $var->operation eq 'CellRead' ? $b->value( $var->inputs->[0] )
          : $var->operation eq 'MakeCell' ? $b->value($var)
@@ -23,8 +22,7 @@ sub lvalue_cell {
          : out("$what to a variable T2 keeps no cell of");
 }
 
-sub make_constant_arrays {
-    my ($b, @nodes) = @_;
+sub make_constant_arrays ($b, @nodes) {
     for my $lit (grep { $_->operation eq 'ArrayLiteral' } @nodes) {
         next if $lit->is_pinned;   # a `my @a` pinned where it runs: made there
         next if $lit->stored_whole_into;   # a package array, read where it is read
@@ -65,14 +63,13 @@ sub make_constant_arrays {
 
 # scope_key($ctl) -> the key of a loop's body (its Proj, or the Loop of a body
 # walked from it), 'top' for the function's own.
-sub scope_key { my ($n) = @_; return !blessed($n) || $n->operation eq 'Start' ? 'top' : refaddr($n) }
+sub scope_key ($n) { return !blessed($n) || $n->operation eq 'Start' ? 'top' : refaddr($n) }
 
 # _loop_scope($ctl) -> the entry of the loop body the control $ctl stands in
 # (a Loop's body Proj, or the Loop whose body hangs off it), or Start: back
 # along the control chain, an if's arm and a finished if or loop passed
 # through. undef where the chain is not one of these.
-sub _loop_scope {
-    my ($ctl) = @_;
+sub _loop_scope ($ctl) {
     my $from;
     for (1 .. 100_000) {
         return undef unless blessed($ctl);
@@ -110,8 +107,7 @@ sub _loop_scope {
 # agg_home($lit) -> the key of the loop body (or 'top') whose pass makes a
 # whole aggregate, where a merge it is a way into says (see above); undef
 # where none does, '?' where they disagree or say what is not known.
-sub agg_home {
-    my ($b, $L) = @_;
+sub agg_home ($b, $L) {
     my $k = refaddr($L);
     return $b->{agg_home}{$k} if exists $b->{agg_home}{$k};
     my %at;
@@ -136,8 +132,7 @@ sub agg_home {
 
 # agg_home_here($lit, $loop) -> a merge places the aggregate in the loop body
 # $loop (a scope_key), or none does.
-sub agg_home_here {
-    my ($b, $L, $loop) = @_;
+sub agg_home_here ($b, $L, $loop) {
     my $h = $b->agg_home($L);
     return !defined $h || $h eq $loop;
 }
@@ -146,8 +141,7 @@ sub agg_home_here {
 # walk is in, not before it: not in $base (the memo as the scope was entered),
 # and not made of what is (a pinned node, a phi, a read at a memory version,
 # or what holds one of them, made after the scope began).
-sub _made_in_scope {
-    my ($b, $n, $base, $seen) = @_;
+sub _made_in_scope ($b, $n, $base, $seen) {
     return 0 unless blessed($n) && $n->can('operation');
     return 0 if $base->{ refaddr($n) } || $n->operation eq 'Constant';
     return $seen->{ refaddr($n) } if exists $seen->{ refaddr($n) };
@@ -159,8 +153,7 @@ sub _made_in_scope {
 
 # agg_made_here($lit) -> true where a whole aggregate not pinned may be made
 # where the walk is (see above).
-sub agg_made_here {
-    my ($b, $L) = @_;
+sub agg_made_here ($b, $L) {
     return 1 if $b->{agg_settling} || $b->{at_way};
     return 1 unless defined $L->symbol;   # (a list of no variable's: a value)
     my $h = $b->agg_home($L);
@@ -174,8 +167,7 @@ sub agg_made_here {
 
 # _refs_made_of_made($n) -> `\(c ? ($x, $y) : ())` whose choice and items are
 # made (or constants): references, which cannot die -- made early, the same.
-sub _refs_made_of_made {
-    my ($b, $n) = @_;
+sub _refs_made_of_made ($b, $n) {
     return 0 unless _refs_each_item($n);
     my ( $c, @arms ) = $n->inputs->[0]->inputs->@*;
     my @parts = ( $c, map { $_->operation eq 'ArrayLiteral' && !defined $_->symbol ? $_->inputs->@* : $_ } @arms );
@@ -185,8 +177,7 @@ sub _refs_made_of_made {
 # _of_constants($n) -> a Constant, or a list, coercion or repetition of
 # constants (`(0) x 3`): on no chain, and none of them can die -- made early,
 # the same.
-sub _of_constants {
-    my ($n) = @_;
+sub _of_constants ($n) {
     return 0 unless blessed($n);
     return 1 if $n->operation eq 'Constant';
     return 0 unless $n->operation =~ /\A(?:ArrayLiteral|Coerce|Repeat)\z/ && !$n->is_pinned && !blessed( $n->mem_in );
@@ -199,8 +190,7 @@ sub _of_constants {
 # a merge places it there, or none does -- and all of whose parts are made
 # (nothing computed early: one of them could be guarded) is made here, before
 # what needs it.
-sub agg_settle {
-    my ($b) = @_;
+sub agg_settle ($b) {
     my $loop = $b->{lscope} // 'top';
     for my $L (grep { $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( $_->stamp // '' ) =~ /\A(?:Array|Hash)\z/   # static type
                       && !$_->is_pinned && defined $_->symbol } +($b->{own_nodes} // [])->@*) {
@@ -213,8 +203,7 @@ sub agg_settle {
 
 # hash_value($v, $op) -> the T2 node of a hash reference, or of an element
 # read through one; undef for what is not.
-sub hash_value {
-    my ($b, $v, $op) = @_;
+sub hash_value ($b, $v, $op) {
     my @in = $v->inputs->@*;
     if ($op eq 'HashLiteral') {
         my $st = $v->stamp // ''; # static type
@@ -386,8 +375,7 @@ sub hash_value {
 # name -- a `my %h` ('my:h'; two of one name are one here), a package hash
 # ('pkg:main::h') -- whose iterator none other shares; else undef (a hash
 # through a reference may be any).
-sub _hash_name {
-    my ($n) = @_;
+sub _hash_name ($n) {
     return undef unless $n isa Chalk::IR::Node;
     my $op = $n->operation;
     if ( $op eq 'HashLiteral' && ( $n->stamp // '' ) eq 'Hash' && defined $n->symbol ) {   # static type
@@ -404,15 +392,13 @@ sub _hash_name {
 # _place_of($read) -> the variable's own node (no mem_in) a versioned read of a
 # `my` aggregate is of: what it lowers to is the variable -- its storage, or
 # the arguments `my ($c, @x) = @_` bound it to (args_rest) -- undef if none.
-sub _place_of {
-    my ($b, $v) = @_;
+sub _place_of ($b, $v) {
     my ($p) = grep { $_->operation eq 'PadAccess' && !blessed( $_->mem_in ) && !$_->inputs->@*
                      && $_->name eq $v->name && ( $_->targ // '' ) eq ( $v->targ // '' ) } ( $b->{own_nodes} // [] )->@*;
     return $p;
 }
 
-sub pkg_agg {
-    my ($b, $n) = @_;
+sub pkg_agg ($b, $n) {
     my $h = $n->sigil eq '%';
     my $name = _pkg_agg_name($n);
     my %op = (op => $h ? 'GHash' : 'GArray', type => $h ? '%Slot' : '%Array*', attr => { global => $b->global_named($name) });
@@ -423,13 +409,12 @@ sub pkg_agg {
 }
 
 # special_key($EntryDef) -> the special container's own name: %SIG, %INC, %main::.
-sub special_key { my ($n) = @_; return $n->sigil . $n->symbol }
+sub special_key ($n) { return $n->sigil . $n->symbol }
 
 # special_hash($EntryDef) -> the %Slot of one of perl's special hashes (%SIG,
 # a stash): held in a global, its metaobject a MOP object installed at
 # start-up (special_startup).
-sub special_hash {
-    my ($b, $n) = @_;
+sub special_hash ($b, $n) {
     my $class = $n->metaobject_class;
     out("a container whose metaobject, $class, is not linked in") unless $b->{mop} && $b->{mop}->for_class($class);
     my $key = special_key($n);
@@ -439,29 +424,25 @@ sub special_hash {
 
 # special_containers -> { %SIG / %INC / %main:: => an EntryDef of it } for each
 # of perl's special containers the program uses (a MOP object its metaobject).
-sub special_containers {
-    my ($b) = @_;
+sub special_containers ($b) {
     return $b->{special} //= { map { ( special_key($_) => $_ ) }
         grep { $_->operation eq 'EntryDef' && $_->metaobject_class } _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret}) };
 }
 
 # impl_global($EntryDef) -> the global its metaobject is held in (a stash's by
 # its package; %SIG's and %INC's by their class, one each).
-sub impl_global {
-    my ($b, $n) = @_;
+sub impl_global ($b, $n) {
     return $b->global_named( 'impl::' . ( defined $n->metaobject_package ? special_key($n) : $n->metaobject_class ) );
 }
 
 # special_classes -> { class => 1 } of the metaobjects' classes.
-sub special_classes {
-    my ($b) = @_;
+sub special_classes ($b) {
     return { map { ( $_->metaobject_class => 1 ) } values $b->special_containers->%* };
 }
 
 # const_data($perl) -> a %Slot of a constant structure the builder holds (a
 # hash's or an array's reference, a string, an integer), made where it stands.
-sub const_data {
-    my ($b, $d) = @_;
+sub const_data ($b, $d) {
     if (ref $d eq 'HASH') {
         my $h = $b->emit(op => 'HNew', type => '%Slot');
         for my $k (sort keys %$d) {
@@ -486,8 +467,7 @@ sub const_data {
 # symbols the compiler's Class for that package holds (the instance carried
 # from the compile into the run); another's an instance of its Impl class
 # (new, looked up as a method call is). %SIG's hash is the handler table.
-sub special_startup {
-    my ($b) = @_;
+sub special_startup ($b) {
     my $sp = $b->special_containers;
     # (perl's own warnings reach a __WARN__ handler; chalk raises none)
     if ( $sp->{'%SIG'} and my $why = Chalk::Impl::perl_may_warn( $b->{root_ret} // $b->{ret}, _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret}) ) ) {
@@ -534,8 +514,7 @@ sub special_startup {
 
 # method_by_name($obj, $method, @args) -> a call of $obj's method by name (the
 # run-time MOP's lookup), its arguments %Slots.
-sub method_by_name {
-    my ($b, $o, $m, @args) = @_;
+sub method_by_name ($b, $o, $m, @args) {
     my $arr = $b->emit(op => 'NewArray', type => '%Array*');
     for ( $o, @args ) { $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $_ ]) }
     my $fp = $b->emit(op => 'MResolve', type => 'i8*', attr => { mode => 0 },
@@ -546,8 +525,7 @@ sub method_by_name {
 # read_as_a_truth($n) -> true where every node that takes $n's value takes
 # only its truth: a ?:'s choice, an if's, a not, a defined, an &&'s left
 # (what it gives back where $n is true is its right).
-sub read_as_a_truth {
-    my ($b, $n) = @_;
+sub read_as_a_truth ($b, $n) {
     for my $u (grep { blessed($_) } ( $n->consumers // [] )->@*) {
         my @in = $u->inputs->@*;
         my @pos = grep { blessed( $in[$_] ) && refaddr( $in[$_] ) == refaddr($n) } 0 .. $#in;
@@ -565,8 +543,7 @@ sub read_as_a_truth {
 # reference where B::SoN says perl may die (its site), without strict refs --
 # perl's is undef there of an undef reference -- read other than as a number
 # or a truth (_read_as_a_number), where that undef shows.
-sub _count_may_be_undef {
-    my ($b, $v) = @_;
+sub _count_may_be_undef ($b, $v) {
     my $d = $v->inputs->[0];
     # (a copy is an array of its own, made where it stands: counted, never undef)
     return 0 unless blessed($d) && $d->operation eq 'PostfixDeref' && $d->is_array_deref && defined $d->line && !$d->strict && !$d->copy;
@@ -579,8 +556,7 @@ sub _count_may_be_undef {
 # or a truth only (a numeric comparison, + - *, an if's or ?:'s condition, a
 # not, an && or || or a merge itself so read), where an undef and a 0 read
 # the same.
-sub _read_as_a_number {
-    my ($b, $n, $seen) = @_;
+sub _read_as_a_number ($b, $n, $seen = undef) {
     return 1 if ( $seen //= {} )->{ refaddr($n) }++;
     for my $u ( $b->value_readers($n) ) {
         my $op = $u->operation;
@@ -595,8 +571,7 @@ sub _read_as_a_number {
 
 # impl_call($key, $method, @args) -> a call of a method of a special
 # container's metaobject (the instance start-up made: %INC's), by name.
-sub impl_call {
-    my ($b, $key, $m, @args) = @_;
+sub impl_call ($b, $key, $m, @args) {
     my $n = $b->special_containers->{$key} // out("a call of the metaobject of $key, which the program does not use");
     my $class = $n->metaobject_class;
     my $o = $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->impl_global($n) });
@@ -611,8 +586,7 @@ sub impl_call {
 # each module a `use` loaded, and, where no require may load another at run
 # time, each B::SoN followed (and what those loaded in turn). Whole where the
 # program loads only modules that load no other (perl's %INC starts empty).
-sub inc_registry {
-    my ($b) = @_;
+sub inc_registry ($b) {
     my %used = map { ( Chalk::Impl::inc_key($_) => 1 ) } keys %Chalk::IR::Serialize::JSON::USED_MODULES;
     my @req = map {
         my ($f) = grep { blessed($_) && $_->operation eq 'Constant' } $_->inputs->@*;
@@ -627,29 +601,25 @@ sub inc_registry {
 
 # _pkg_agg_name($n): the name of the global a package aggregate is held in
 # (T2's: a hash's apart from an array's of one name).
-sub _pkg_agg_name {
-    my ($n) = @_;
+sub _pkg_agg_name ($n) {
     return ( $n->sigil eq '%' ? 'pkghash::' : 'pkgarr::' ) . $n->qualified_name;
 }
 
 # swapped_place($n) -> true where $n reads the name of a package aggregate a
 # `local` swaps as the place (no memory version): what it is depends on where
 # it is read.
-sub swapped_place {
-    my ($b, $n) = @_;
+sub swapped_place ($b, $n) {
     return blessed($n) && $n isa Chalk::IR::Node && $n->operation eq 'EntryDef' && $n->is_package_aggregate
         && !blessed( $n->mem_in ) && $b->swapped->{ _pkg_agg_name($n) } ? 1 : 0;
 }
 
 # swapped -> { name => 1 } of the package aggregates a `local` swaps anywhere.
-sub swapped {
-    my ($b) = @_;
+sub swapped ($b) {
     return $b->{swapped} //= { map { ( _pkg_agg_name( $_->inputs->[0] ) => 1 ) }
         grep { $_->operation eq 'EntryWrite' && $_->binds && ( $_->inputs->[0] isa Chalk::IR::Node && $_->inputs->[0]->is_package_aggregate ) } _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret}) };
 }
 
-sub hash_var {
-    my ($b, $pad) = @_;
+sub hash_var ($b, $pad) {
     if (blessed($pad) && defined( my $i = ( $b->{cmp_env} // {} )->{ refaddr($pad) } )) { return $b->emit(op => 'CmpEnv', type => '%Slot', attr => { index => $i }) }
     # A FILE'S HASH (shared with a sub, a sort block): one, in a global, made
     # at its first use from any function.
@@ -669,8 +639,7 @@ sub hash_var {
 # hash_of($n) -> the %Slot of the hash a hash element, exists, delete or keys
 # is of: a `my %h`, or the reference a scalar holds (`$h->{k}`). A package
 # hash (%ENV, %main::h) and one through an element (perl makes it) are not.
-sub hash_of {
-    my ($b, $n) = @_;
+sub hash_of ($b, $n) {
     $b->not_died_here($n);
     # A SLURPY HASH PARAMETER: its hash, made at the sub's entry (args_rest).
     return $b->{memo}{ refaddr($n) } if blessed($n) && $n->operation eq 'Parameter' && $b->{memo}{ refaddr($n) };
@@ -699,8 +668,7 @@ sub hash_of {
 # string is a number after). Known for a constant read only so -- B::SoN folds
 # a `my $x = "az"` into its constant, so any reader is the variable's -- and
 # an element of a `my` array of such, read only by constant index, so.
-sub _never_numified {
-    my ($b, $n, $reader) = @_;
+sub _never_numified ($b, $n, $reader) {
     return 0 unless blessed($n);
     # (read by $reader, or so that no number is made: a print, a `.`, a
     # defined -- a numeric Coerce only on the way to $reader)
@@ -738,8 +706,7 @@ sub _never_numified {
 
 # array_value($v, $op) -> the T2 node of an array, or of a read of one; undef
 # for what is not.
-sub array_value {
-    my ($b, $v, $op) = @_;
+sub array_value ($b, $v, $op) {
     my @in = $v->inputs->@*;
     if ($op eq 'ArrayLiteral') {
         # ONE NOT PINNED is made where agg_made_here says its statement is: in
@@ -1052,8 +1019,7 @@ sub array_value {
 
 # captured($pad) -> IN A CLOSURE, the reference its maker's `my` array or hash
 # put in the cell it captured (the code value's environment, by its place).
-sub captured {
-    my ($b, $pad) = @_;
+sub captured ($b, $pad) {
     my $ix = $b->emit_entry_end(op => 'Const', type => 'i64', attr => { value => $b->{cells}{ $pad->name } });
     my $cell = $b->emit_entry_end(op => 'EnvGet', type => '%Slot*', inputs => [ $b->{env}, $ix ]);
     return $b->emit_entry_end(op => 'Load', type => '%Slot', inputs => [$cell]);
@@ -1061,8 +1027,7 @@ sub captured {
 
 # _scalar_ref_of($t) -> what `\T` is a reference to a scalar of, T2's to make
 # (scalar_ref): a `my` scalar kept in memory, a literal, or a choice of such.
-sub _scalar_ref_of {
-    my ($t) = @_;
+sub _scalar_ref_of ($t) {
     return 0 unless blessed($t);
     return 1 if $t->operation eq 'PadAccess' && ( $t->sigil // '' ) eq '$' && $t->is_location;
     return 1 if $t->operation eq 'Constant' && ( $t->const_type // '' ) =~ /\A(?:integer|number|string|undef)\z/;
@@ -1073,8 +1038,7 @@ sub _scalar_ref_of {
 # cell, on the heap (tag 9); a literal's read-only cell, one per site (perl's
 # reference is to the constant itself: a store through it dies); a choice of
 # such, the reference the arm taken makes.
-sub scalar_ref {
-    my ($b, $v, $t) = @_;
+sub scalar_ref ($b, $v, $t) {
     my $op = $t->operation;
     if ( $op eq 'PadAccess' ) {
         # (A `my` MADE ANEW EACH PASS -- B::SoN's fresh_each_pass on the Ref,
@@ -1110,8 +1074,7 @@ sub scalar_ref {
 
 # item_refs($Ref) -> the list `\(c ? ($x, $y) : ())` is (_refs_each_item): the
 # arm taken's items, a reference to each (scalar_ref), made in its own block.
-sub item_refs {
-    my ($b, $v) = @_;
+sub item_refs ($b, $v) {
     return $b->{memo}{ 'refs:' . refaddr($v) } if $b->{memo}{ 'refs:' . refaddr($v) };
     my ( $cond, $then, $else ) = $v->inputs->[0]->inputs->@*;
     my $c = $b->truth( $b->value($cond) );
@@ -1139,8 +1102,7 @@ sub item_refs {
 # array_var($pad): a `my @a` named, not made here (is_my_array): one %Array
 # per variable, made at its function's entry -- fresh each call. A closure's
 # (shared) is not T2's.
-sub array_var {
-    my ($b, $pad) = @_;
+sub array_var ($b, $pad) {
     if (blessed($pad) && defined( my $i = ( $b->{cmp_env} // {} )->{ refaddr($pad) } )) { return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->emit(op => 'CmpEnv', type => '%Slot', attr => { index => $i }) ]) }
     # A FILE'S ARRAY: likewise, the global holding its reference.
     return $b->{locs}{ '@file#' . $pad->symbol } //= $b->emit_entry(op => 'GArray', type => '%Array*', attr => { global => $b->global_named( 'my::@' . $pad->symbol ) })
@@ -1161,8 +1123,7 @@ sub array_var {
 # (alias_list) -- a foreach's item read where its alias is read is its
 # item's own, as it then is (B::SoN's R5: `for ((@a, @$r)) { $a[0] = 6;
 # print $_ }`); else the array (array_of, through undef an undef element).
-sub list_read_array {
-    my ($b, $c, $for_arg) = @_;
+sub list_read_array ($b, $c, $for_arg = undef) {
     # (read, not stored through: no @_ is written. Not a list with a
     # call's in it, which alias_list copies)
     my @in;
@@ -1203,8 +1164,7 @@ sub list_read_array {
 }
 
 # array_of($n) -> the %Array* a T1 node names (an ArrayLiteral, a deref of one).
-sub array_of {
-    my ($b, $n) = @_;
+sub array_of ($b, $n) {
     $b->not_died_here($n);
     # THE WHOLE ARRAY READ WHERE B::SoN SAYS PERL MAY DIE (its deref names its
     # site and strict refs): for this array only, not one read to make it.
@@ -1324,8 +1284,7 @@ sub array_of {
 # whole_hash($PostfixDeref, $slot) -> the hash reference $slot, read whole
 # through $PostfixDeref: where B::SoN says perl may die there (its site and
 # strict refs), checked as perl's (t2_hderef_whole); elsewhere as it is.
-sub whole_hash {
-    my ($b, $d, $r) = @_;
+sub whole_hash ($b, $d, $r) {
     return $r unless defined $d->line;
     return $b->{memo}{ 'whole:' . refaddr($d) } //= do {
         my $at = $b->deref_at($d);
@@ -1339,8 +1298,7 @@ sub whole_hash {
 # whole_deref($PostfixDeref, $value) -> the array $value refers to, read whole
 # where B::SoN says perl may die (t2_aderef_whole): its die names the deref's
 # site, and an eval around it catches it.
-sub whole_deref {
-    my ($b, $d, $r) = @_;
+sub whole_deref ($b, $d, $r) {
     my $at = $b->deref_at($d);
     my $a = $b->emit(op => 'ADerefWhole', type => '%Array*', inputs => [ $b->as($r, '%Slot') ],
         attr => { strict => ( $d->strict ? 1 : 0 ), msg => $at->{msg}, id => $at->{id} });
@@ -1354,8 +1312,7 @@ sub whole_deref {
 # refused (list_only). Made once.
 # L && R, L || R read as a list: L in scalar context (an array its count)
 # decides; where it does, the list is that one value, else R's list.
-sub list_choice {
-    my ($b, $v) = @_;
+sub list_choice ($b, $v) {
     my $key = 'list:' . refaddr($v);
     return $b->{memo}{$key} if $b->{memo}{$key};
     $b->list_only($v, 'a choice of lists');
@@ -1367,8 +1324,7 @@ sub list_choice {
         ( $then, $else ) = $v->operation eq 'And' ? ( $then, $l ) : ( $l, $then );
     }
     else { $c = $b->truth($b->value($cond)) }
-    my $arm = sub {
-        my ($x) = @_;
+    my $arm = sub ($x) {
         if ( $x isa Chalk::Target::LLVM::Node ) {   # (the left side's value, made)
             my $a = $b->emit(op => 'NewArray', type => '%Array*');
             $b->emit(op => 'APush', type => 'void', inputs => [ $a, $x ]);
@@ -1400,8 +1356,7 @@ sub list_choice {
 
 # array_stmt($Call): push or unshift, or a shift or pop whose value is not used, in its
 # place -- after every read the array's version had.
-sub array_stmt {
-    my ($b, $s) = @_;
+sub array_stmt ($b, $s) {
     local $b->{writing} = 1;
     # ITS OWN ARRAY is read before it runs: one through a reference (`push
     # @{$r->{l}}, 4`) is made first, not refused as a read waiting across it.
@@ -1454,8 +1409,7 @@ sub array_stmt {
 
 # element_store($Subscript, $value, $Assign): `$a[i] = v`, `$h{k} = v` --
 # what it stores made first, then where (element_place), then the store.
-sub element_store {
-    my ($b, $target, $v, $s) = @_;
+sub element_store ($b, $target, $v, $s) {
     # perl evaluates what it stores, then where, then stores.
     my $val = $b->as($b->value($v), '%Slot');
     $b->element_place( $target->inputs->@[0, 1], ( $target->can('kind') ? $target->kind // 'array' : 'array' ), $s, $target )->($val);
@@ -1467,8 +1421,7 @@ sub element_store {
 # target's place first and stores after (perl's order -- `($a[0], $a[$a[0]])
 # = ...` reads the second index before the first store). @site: the nodes
 # that may carry the store's file and line, the first that does.
-sub element_place {
-    my ($b, $c, $i, $kind, @site) = @_;
+sub element_place ($b, $c, $i, $kind, @site) {
     # (STORED THROUGH AN ELEMENT B::SoN did not make a hash or array first -- a
     # reference from elsewhere: refused, not stopped at run time where it is undef)
     out('a store through an element not made a hash or array first')

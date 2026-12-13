@@ -8,8 +8,7 @@ package Chalk::Target::LLVM::Builder;
 
 # REGEXES ARE GRAPHS. regex_result($match) -> the %Slot its matcher returns
 # ([start, end, g1s, g1e, ...] or undef), made once where the match is.
-sub regex_result {
-    my ($b, $m) = @_;
+sub regex_result ($b, $m) {
     my $k = 'rx' . refaddr($m);
     return $b->{memo}{$k} if $b->{memo}{$k};
     my @code = $b->code_bodies($m);
@@ -70,8 +69,7 @@ sub regex_result {
 
 # code_bodies($match) -> a code value of each `(?{ ... })` body B::SoN lifted
 # (in pattern order): arguments of the match's graph, which calls them.
-sub code_bodies {
-    my ($b, $m) = @_;
+sub code_bodies ($b, $m) {
     my @names = $m->can('code_bodies') && $m->code_bodies ? $m->code_bodies->@* : ();
     return map {
         my $g = $Chalk::IR::Serialize::JSON::CODE_GRAPHS{$_} // out('a regex code block whose body B::SoN did not give');
@@ -83,8 +81,7 @@ sub code_bodies {
 # pos_cells($pad) -> the two cells of a variable's pos(): where its next m//g
 # starts (undef: none) and where its last /g match was empty (perl's /g does
 # not match empty there again). Made at the function's entry, undef.
-sub pos_cells {
-    my ($b, $pad) = @_;
+sub pos_cells ($b, $pad) {
     out('a pos() of what is not a `my` scalar kept here')
         unless blessed($pad) && $pad->operation eq 'PadAccess' && ( $pad->sigil // '$' ) eq '$' && $pad->is_location;
     my $key = 'pos#' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
@@ -96,8 +93,7 @@ sub pos_cells {
 }
 
 # pos_reset($pad): a variable written has no pos() (perl's), if it keeps one.
-sub pos_reset {
-    my ($b, $pad) = @_;
+sub pos_reset ($b, $pad) {
     return unless blessed($pad) && $pad->operation eq 'PadAccess';
     my $name = $pad->name;
     return unless grep {
@@ -109,8 +105,7 @@ sub pos_reset {
 }
 
 # regex_list($match) -> an array ref of what the match gives in list context.
-sub regex_list {
-    my ($b, $m) = @_;
+sub regex_list ($b, $m) {
     my $k = 'rxl' . refaddr($m);
     return $b->{memo}{$k} if $b->{memo}{$k};
     out('a regex match with code blocks') if $m->can('code_bodies') && $m->code_bodies && $m->code_bodies->@*;
@@ -143,8 +138,7 @@ sub regex_list {
 # regex_split($Call) -> an array ref of split's fields: its pattern's graph
 # (the split flavor) given the subject and the limit. A pattern built at run
 # time has no graph: refused.
-sub regex_split {
-    my ($b, $c) = @_;
+sub regex_split ($b, $c) {
     my $k = 'rxp' . refaddr($c);
     return $b->{memo}{$k} if $b->{memo}{$k};
     my ( $pat, $subj, $limit ) = grep { blessed($_) } $c->inputs->@*;
@@ -168,8 +162,7 @@ sub regex_split {
 
 # regex_subst($RegexSubst) -> the %Slot its graph (the subst flavor) gives:
 # [the new string, how many it replaced], made once where it stands.
-sub regex_subst {
-    my ($b, $s) = @_;
+sub regex_subst ($b, $s) {
     my $k = 'rxs' . refaddr($s);
     return $b->{memo}{$k} if $b->{memo}{$k};
     out('an s/// with code blocks') if $s->can('code_bodies') && $s->code_bodies && $s->code_bodies->@*;
@@ -205,8 +198,7 @@ sub regex_subst {
 # ITS CAPTURES ($1 in `s/(y)/$1/`) are of a match B::SoN gives of the subst's
 # own subject and pattern: perl reads them only where the subst matched. Made
 # in the arm where that match succeeded (undef in the other, never used).
-sub subst_replacement {
-    my ($b, $s, $repl) = @_;
+sub subst_replacement ($b, $s, $repl) {
     my (%own, @todo, %seen);
     @todo = ($repl);
     while ( my $x = shift @todo ) {
@@ -247,8 +239,7 @@ sub subst_replacement {
 # AN INTERPOLATED PATTERN (input 1) that is one of a few constant strings (a
 # choice of them, concatenated: File::Temp's `X(?=X*$end)`) has a matcher for
 # each, the one it is picked at run time; any other is not T2's.
-sub subst_call {
-    my ($b, $s, $flags, $ro, @args) = @_;
+sub subst_call ($b, $s, $flags, $ro, @args) {
     unless ( $s->pattern_is_input ) {
         my $fn = $b->regex_fn( $s->pattern, $flags, 'subst', %$ro );
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => \@args, attr => { fn => $fn->{name} });
@@ -271,8 +262,7 @@ sub subst_call {
 
 # translit($Transliterate) -> the %Slot tr's graph gives: [the new string,
 # how many characters it matched], made once where it stands.
-sub translit {
-    my ($b, $t) = @_;
+sub translit ($b, $t) {
     my $k = 'rxt' . refaddr($t);
     return $b->{memo}{$k} if $b->{memo}{$k};
     my $key = join "\0", 'tr', $t->from // '', $t->to // '', $t->flags // '';
@@ -286,16 +276,14 @@ sub translit {
 }
 
 # regex_subst_part($RegexSubst, $i) -> element i of what it gives (0 the new string)
-sub regex_subst_part {
-    my ($b, $s, $i) = @_;
+sub regex_subst_part ($b, $s, $i) {
     my $arr = $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $s->operation eq 'Transliterate' ? $b->translit($s) : $b->regex_subst($s) ]);
     return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => $i }) ]);
 }
 
 # regex_subst_count($RegexSubst) -> what s/// gives in place: how many it
 # replaced, or "" (perl's false) for none.
-sub regex_subst_count {
-    my ($b, $s) = @_;
+sub regex_subst_count ($b, $s) {
     my $n = $b->regex_subst_part( $s, 1 );
     return $n if $s->operation eq 'Transliterate';   # (tr's count is a number: 0 too)
     my $none = $b->emit(op => 'Cmp', type => 'i1', inputs => [ $b->as( $n, 'i64' ), $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ], attr => { op => 'eq' });
@@ -304,8 +292,7 @@ sub regex_subst_count {
 
 # substr_write($Call): substr($s, o, l, R) where it stands -- $s a `my` scalar
 # kept here: its new string stored; the call's value the part it replaced.
-sub substr_write {
-    my ($b, $s) = @_;
+sub substr_write ($b, $s) {
     my @a = grep { blessed($_) } $s->inputs->@*;
     out('a substr statement of other than four arguments') unless @a == 4;
     my $pad = $a[0];
@@ -327,8 +314,7 @@ sub substr_write {
 
 # regex_subst_stmt($RegexSubst): an s/// where it stands -- in place (not /r):
 # its new string stored into its subject, a `my` scalar kept here.
-sub regex_subst_stmt {
-    my ($b, $s) = @_;
+sub regex_subst_stmt ($b, $s) {
     my $subj = $s->inputs->[0];
     my $new = $b->regex_subst_part( $s, 0 );
     return unless $s->is_in_place;   # (its value is the new string: what reads it reads)
@@ -343,8 +329,7 @@ sub regex_subst_stmt {
 # qr_value($Constant) -> a qr// value: an object of class Regexp holding perl's
 # string of it (`pattern`) and its matcher, the pattern's graph, as a code
 # value (`matcher`) -- a match against the value calls it (QrMatch).
-sub qr_value {
-    my ($b, $c) = @_;
+sub qr_value ($b, $c) {
     my $flags = $c->can('flags') ? $c->flags // '' : '';
     my $fn = $b->regex_fn( $c->value // '', $flags );
     my %f = map { ( $_ => 1 ) } split //, $flags;
@@ -357,8 +342,7 @@ sub qr_value {
 
 # regex_fn($pattern, $flags) -> the function its graph (Chalk::Regex::Graph) is,
 # one per pattern and flags (its graph is wire v2, as B::SoN's are).
-sub regex_fn {
-    my ($b, $pat, $flags, $flavor, %o) = @_;
+sub regex_fn ($b, $pat, $flags, $flavor = undef, %o) {
     $flavor //= 'scalar';
     my $key = join "\0", $flavor, $flags, $pat, map { ( $_, $o{$_} ) } sort keys %o;
     return $b->func( $b->{rxsub}{$key}, 'regex' ) if $b->{rxsub}{$key};
@@ -373,8 +357,7 @@ sub regex_fn {
 # regex_capture($RegexCapture) -> $N of the match it names: undef where its
 # group took no part. Read only where that match is known to have succeeded
 # (an if's or ?:'s arm on it): elsewhere perl reads the last match that did.
-sub regex_capture {
-    my ($b, $c) = @_;
+sub regex_capture ($b, $c) {
     my $m = $c->inputs->[0];
     out('a capture of no regex match') unless blessed($m) && $m->operation =~ /\A(?:RegexMatch|Match)\z/;
     # IN AN s///e BODY (its match has no subject: the one that called it): the
@@ -418,8 +401,7 @@ sub regex_capture {
 # constants (B::SoN folded them) and \Q$x\E pieces -- each a literal known at
 # run time, a placeholder in the pattern (Chalk::Regex::Parse::$RLIT + k) and
 # an argument of its graph. () when it is anything else.
-sub _pattern_parts {
-    my ($n) = @_;
+sub _pattern_parts ($n) {
     my @lits;
     my $walk;
     $walk = sub ($x) {
@@ -448,8 +430,7 @@ sub _pattern_parts {
 
 # _rx_arm(\%ok, $cond, $arm) -> the matches known to have succeeded in arm
 # $arm (0 the true one) of a branch on $cond: a match, or not a match.
-sub _rx_arm {
-    my ($ok, $cond, $arm) = @_;
+sub _rx_arm ($ok, $cond, $arm) {
     my %ok = +($ok // {})->%*;
     if ( blessed($cond) && $cond->operation =~ /\A(?:RegexMatch|Match)\z/ ) { $ok{ refaddr($cond) } = 1 if $arm == 0 }
     # `A && B` TRUE: both held; `A || B` FALSE: neither did.
