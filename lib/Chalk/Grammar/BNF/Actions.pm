@@ -16,9 +16,7 @@ class Chalk::Grammar::BNF::Actions {
     }
 
     # Shared implementation for Rule_plus and Rule_star
-    my sub _collect_rule_list {
-        my ($ctx) = @_;
-
+    my sub _collect_rule_list ($ctx) {
         my @leaves = $ctx->leaves();
         my @rules;
         for my $leaf (@leaves) {

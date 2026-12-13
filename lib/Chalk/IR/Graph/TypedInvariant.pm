@@ -59,8 +59,7 @@ my %OP_REQUIRED_REPR = (
 my %OP_REQUIRES_OWN_REPR = map { $_ => 1 } qw(Add Subtract Multiply);
 
 # _conforms($actual_repr, $op, \@allowed, $node_repr) -> bool
-sub _conforms {
-    my ($actual, $op, $allowed, $node_repr) = @_;
+sub _conforms ($actual, $op, $allowed, $node_repr) {
     return $actual eq ($node_repr // $allowed->[0]) ? true : false
         if $OP_REQUIRES_OWN_REPR{$op};
     return ( grep { $actual eq $_ } $allowed->@* ) ? true : false;
@@ -78,8 +77,7 @@ sub _conforms {
 # a hang -- the failure mode that made an earlier producer-side descent
 # recurse forever. Mirrors SoN::FromOptree::StackSim::arm_proj, which is the
 # producer's copy of the same walk.
-sub _arm_proj_of {
-    my ($node) = @_;
+sub _arm_proj_of ($node) {
     my %seen;
     while (defined $node && blessed($node)) {
         my $id = $node->can('id') ? $node->id : undef;
@@ -154,8 +152,7 @@ my %CONTROL_CHAIN_OP = map { $_ => 1 } @CONTROL_CHAIN_OPS;
 # string comparison. `each` advances an iterator and a sort with a comparator
 # body runs code -- both pinned, both checked.
 my %FLOATING_BUILTIN = map { $_ => 1 } qw(join keys values sort reverse);
-sub _floating_builtin {
-    my ($n) = @_;
+sub _floating_builtin ($n) {
     return 0 unless $n->operation eq 'Call' && ( $n->can('dispatch_kind') ? $n->dispatch_kind // '' : '' ) eq 'builtin';
     my $name = $n->can('name') ? $n->name // '' : '';
     return 0 unless $FLOATING_BUILTIN{$name};
@@ -167,8 +164,7 @@ sub _floating_builtin {
 #
 # $allowed_ref is an arrayref of allowed repr strings for position $i.
 # Pushes to $violations_ref if the input's repr does not match.
-sub _check_repr_for_position {
-    my ($op, $i, $allowed_ref, $input, $violations_ref) = @_;
+sub _check_repr_for_position ($op, $i, $allowed_ref, $input, $violations_ref) {
     my @allowed = $allowed_ref->@*;
 
     my $input_repr = $input->stamp();
@@ -229,9 +225,7 @@ sub _check_repr_for_position {
 #
 # Slice 5 of docs/plans/2026-08-24-loader-analysis-pipeline.md runs this at the
 # end of the analysis pipeline as the loader's exit gate.
-sub check {
-    my ($class, $graph) = @_;
-
+sub check ($class, $graph) {
     # An unmigrated caller passing an arrayref must fail loudly. Accepting it
     # would check a fragment while reading as a graph check -- and a caller
     # whose list happened to be empty would get a vacuous ok=1.
@@ -262,8 +256,7 @@ sub check {
 #     caller's list, not about a graph;
 #   - reachability -- an orphaned node and a live one are indistinguishable;
 #   - a node reachable only through the control chain is simply absent.
-sub check_nodes {
-    my ($class, $nodes) = @_;
+sub check_nodes ($class, $nodes) {
     my @violations;
 
     for my $node ($nodes->@*) {

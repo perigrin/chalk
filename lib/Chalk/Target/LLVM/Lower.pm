@@ -17,8 +17,7 @@ use Chalk::IR::ReferenceFlow;   # may a reference's value reach a deref: T1's qu
 # { path => 'refused', why => T2's reason } -- read by whoever lowered (the
 # pipeline puts it on its unit; Chalk::Target::LLVM::lower dies with the reason).
 our $PATH;
-sub lower_program {
-    my ($class, $ret, %opt) = @_;
+sub lower_program ($class, $ret, %opt) {
     my $b = bless { blocks => [], cur => undef, memo => {}, strs => {}, mop => $opt{mop} }, 'Chalk::Target::LLVM::Builder';
     # AN EVAL OR A TRY anywhere in the program (the whole program: a sub's own
     # nodes do not show its caller's try)

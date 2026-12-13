@@ -35,8 +35,7 @@ my %REGEX_ESCAPE_BYTE = (
 # control bytes; \xHH parses two hex digits. Assertion and unknown
 # ALPHANUMERIC escapes (\b \B \A \z \Z \G \p \N \c ...) DIE LOUDLY — perl
 # reserves them, so matching the literal letter would be a silent miscompile.
-sub escape_byte {
-    my ($chars, $idx, $pattern) = @_;
+sub escape_byte ($chars, $idx, $pattern) {
     my $e = $chars->[$idx];
     if ($e !~ /[A-Za-z0-9]/) {
         return (ord($e), 1);                # \. \[ \$ \\ \/ ...
@@ -59,8 +58,7 @@ sub escape_byte {
 # as `use v5.12`+ sets) that changes nothing here: it decides only how \w
 # \s \d (and their negations), POSIX classes and /i treat a byte past
 # ASCII, and a pattern with none of them matches the same bytes either way.
-sub without_inert_u {
-    my ($pattern, $flags) = @_;
+sub without_inert_u ($pattern, $flags) {
     $flags //= '';
     return $flags unless $flags =~ /u/;
     return $flags if $flags =~ /i/
@@ -68,8 +66,7 @@ sub without_inert_u {
     return $flags =~ s/u//gr;
 }
 
-sub compile {
-    my ($pattern, $flags) = @_;
+sub compile ($pattern, $flags) {
     $flags = without_inert_u($pattern, $flags);
 
     # No flag is implemented yet; silently ignoring one (e.g. /i compiling a
@@ -303,8 +300,7 @@ sub compile {
 # code_block_end(\@chars, $k) -> the index just past the `})` closing a
 # `(?{` block whose code starts at $k. Braces nest; a quoted string's are
 # text (`length("}}}")`), as perl's parser reads them.
-sub code_block_end {
-    my ($chars, $k) = @_;
+sub code_block_end ($chars, $k) {
     # A QUOTE-LIKE OP (q(...), qq{}, m//, s///, tr), A COMMENT OR A HEREDOC can
     # hold a `})` this scan would take for the end: refused, not misread.
     my $rest = join '', @$chars[ $k .. $#$chars ];

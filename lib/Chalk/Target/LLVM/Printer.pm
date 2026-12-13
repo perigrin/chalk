@@ -21,8 +21,7 @@ our %CONVERT = (
 
 # The printer names each node, then writes one line (or a runtime call) per
 # node. It chooses nothing: every type is already on the node.
-sub print_module {
-    my ($bld) = @_;   # not $b: sort below uses $a and $b
+sub print_module ($bld) {   # not $b: sort below uses $a and $b
     my $i = 0;
     $_->set_name('%v' . $i++) for map { $_->{nodes}->@* } $bld->{blocks}->@*;
     my @L;   # the runtime goes at its head once the rest names what it reaches
@@ -107,8 +106,7 @@ sub print_module {
     return join("\n", '; chalk T2: a graph typed in LLVM types, printed', $runtime->reached($program), $program);
 }
 
-sub _blocks {
-    my ($blocks) = @_;
+sub _blocks ($blocks) {
     my @L;
     for my $blk (@$blocks) {
         push @L, "$blk->{label}:";
@@ -127,18 +125,16 @@ sub _blocks {
 # below 0x100 (the wire hands bytes past ASCII over upgraded, as characters
 # -- `use bytes` counted their internal encoding, two each: an lli type
 # error). A wider character has no one byte: refused by name.
-sub byte_length {
-    my ($s) = @_;
+sub byte_length ($s) {
     die "T2: out of its slices (a string constant with a character past 0xFF)\n" if $s =~ /[^\x00-\xff]/;
     return length $s;
 }
 
-sub _c { my $s = shift; $s =~ s/([^\x20-\x21\x23-\x5b\x5d-\x7e])/sprintf('\\%02X', ord $1)/ge; $s }
+sub _c ($s) { $s =~ s/([^\x20-\x21\x23-\x5b\x5d-\x7e])/sprintf('\\%02X', ord $1)/ge; $s }
 
 # A double's bits: a hex pattern as given (0x7FF0000000000000 is +Inf), else
 # the value's -- which numifies "Inf" and "NaN" as perl does.
-sub _double {
-    my $v = shift;
+sub _double ($v) {
     return uc($v) =~ s/^0X/0x/r if $v =~ /\A0x[0-9a-f]{16}\z/i;
     return '0x' . uc unpack('H16', pack('d>', 0 + $v));
 }

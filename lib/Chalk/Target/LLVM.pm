@@ -23,8 +23,7 @@ use Chalk::Target::LLVM::Lower;
 # %opts: mop => the sealed Chalk::MOP the program's classes and subs come
 # from (Call nodes name their class; without it a class call is refused).
 # Any other option is the caller's and is not read here.
-sub lower {
-    my ($class, $return_node, %opts) = @_;
+sub lower ($class, $return_node, %opts) {
     my $ir = Chalk::Target::LLVM::Lower->lower_program($return_node, mop => $opts{mop});
     return $ir if defined $ir;
     my $why = ( $Chalk::Target::LLVM::Lower::PATH // {} )->{why};

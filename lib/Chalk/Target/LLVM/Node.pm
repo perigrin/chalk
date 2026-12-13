@@ -31,12 +31,11 @@ class Chalk::Target::LLVM::Node {
 
     # A node of its op's class: Node::<op>. An op with no class is refused
     # here, by name, rather than printed as nothing.
-    sub _n {
-        my %a = @_;
+    sub _n (%a) {
         my $class = 'Chalk::Target::LLVM::Node::' . ( $a{op} // '' );
         die 'T2: no class for the op ' . ( $a{op} // '(none)' ) . "\n"
             unless $a{op} && $a{op} =~ /\A\w+\z/ && $class->isa('Chalk::Target::LLVM::Node');
-        return $class->new(@_);
+        return $class->new(%a);
     }
 }
 
