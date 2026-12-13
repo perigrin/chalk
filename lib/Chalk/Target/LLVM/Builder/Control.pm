@@ -1153,7 +1153,8 @@ sub loop {
     # A LIST THE LOOP WALKS (map's and grep's over a slice or a range: its
     # count each pass, its elements by index) is made once, before it, as
     # perl makes the list before it walks it.
-    $b->value($_) for grep { blessed($_) && $_->operation =~ /\A(?:Slice|Range)\z/ }
+    # (and B::SoN's AliasList: an array's element scalars, taken before it)
+    $b->value($_) for grep { blessed($_) && $_->operation =~ /\A(?:Slice|Range|AliasList)\z/ }
         map { $_->inputs->[0] } grep { blessed($_) && $_->operation eq 'Count' } $cond[0]->inputs->@*;
     # A `my` ARRAY OR HASH ITS CONDITION READS (`my @s = ($x); while (@s) {
     # ... pop @s ... }`) was made before the loop, once: made first in the

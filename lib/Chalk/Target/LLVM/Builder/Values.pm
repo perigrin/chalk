@@ -303,6 +303,7 @@ sub type_of {
     my ($b, $v) = @_;
     my $op = $v->operation;
     return $b->type_of( $v->inputs->[0] ) if $op eq 'Copy' || $op eq 'ReadOnly';   # (B::SoN's new scalar of its input's value)
+    return '%Array*' if $op eq 'AliasList';   # (B::SoN's element scalars of an array: an array of its cells)
     return '%Slot' if $op eq 'EnvRead' || $op eq 'DefinedOr' || $op eq 'RegexCapture' || $op eq 'Wantarray';   # may be undef (a capture: its group took no part)
     return '%Slot' if ( $v->stamp // '' ) eq 'Regex';   # a qr value: an object of class Regexp
     return '%Array*' if $op =~ /\A(?:RegexMatch|Match)\z/ && _is_list($v);   # a match in list context: its list
@@ -526,6 +527,15 @@ sub _value {
     # (PERL'S IMMORTAL yes, no or undef, B::SoN's ReadOnly: its input's
     # value; aliased, it is read-only -- arg_alias)
     return $b->value( $v->inputs->[0] ) if $v->operation eq 'Copy' || $v->operation eq 'ReadOnly';
+    # AN ALIAS LIST (B::SoN): the array's element scalars, taken here -- a
+    # an array of aliases of its cells (an @_'s, t2_new_args), as perl pushes
+    # them for a map or grep: a shift in the block moves none, a store
+    # through one is seen.
+    if ( $v->operation eq 'AliasList' ) {
+        my $a = $b->emit(op => 'NewArgs', type => '%Array*');
+        $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $a, do { local $b->{writing} = 1; $b->array_of( $v->inputs->[0] ) } ]);
+        return $a;
+    }
     # $& $` $' $+ @- @+ %+: of the last match that succeeded -- B::SoN gives
     # them as package variables, of no match: never read as one.
     out( 'the match variable ' . ( $v->sigil // '$' ) . $v->symbol . ' (B::SoN ties it to no match)' )

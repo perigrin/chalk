@@ -53,6 +53,7 @@ my @cases = (
     [ 'Chomp, ChompValue'=> q{my $s = "x\n"; my $n = chomp($s); print "$s$n\n";} ],
     [ RegexSubstCount    => q{my $s = "aaa"; my $n = ($s =~ s/a/b/g); print "$n $s\n";} ],
     [ ReadOnly           => q{my $x = 1; sub set { $_[0] = 9 } eval { set(defined $x) }; print $@ =~ /read-only/ ? "ro\n" : "rw\n";} ],
+    [ AliasList          => q{package O; sub v { $_[0]{v} } package main; our $r = [ bless({v=>1}, "O"), bless({v=>2}, "O") ]; my $m = "v"; print join(",", map { $_->$m() } @$r), "\n";} ],
     [ Copy               => q{my $x = 1; sub c { $x = 9; "c" } sub g { join(",", @_) } print g($x--, c()), "\n";} ],
 );
 for my $case (@cases) {

@@ -1226,7 +1226,7 @@ sub array_of {
     }
     return $b->item_refs($n) if _refs_each_item($n);
     return $b->array_of($n->inputs->[0]) if blessed($n) && $n->operation eq 'Ref';
-    if (blessed($n) && ( $n->operation =~ /\A(?:ArrayLiteral|ArgsSource|Slice|Range)\z/ || $n->is_array_deref || $n->is_my_array || $n->is_argv
+    if (blessed($n) && ( $n->operation =~ /\A(?:ArrayLiteral|ArgsSource|Slice|Range|AliasList)\z/ || $n->is_array_deref || $n->is_my_array || $n->is_argv
                          || $n->is_package_aggregate && $n->sigil eq '@'
                          || $n->operation eq 'FieldAccess' && $b->type_of($n) eq '%Array*'
                          || $n->operation eq 'Repeat' && $b->type_of($n) eq '%Array*'
