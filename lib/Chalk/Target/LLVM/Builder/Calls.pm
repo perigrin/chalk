@@ -440,7 +440,17 @@ sub construct ($b, $c, $leaf) {
     my @names = +($c->can('param_names') ? $c->param_names // [] : [])->@*;
     out('a new whose arguments are not name => value') if @names != @in || grep { _is_list($_) } @in;
     my %arg = map { ( $names[$_] => $in[$_] ) } 0 .. $#in;
-    return $b->construct_with( $leaf, \@names, sub ($p) { exists $arg{$p} ? $b->as( $b->value( $arg{$p} ), '%Slot' ) : undef } );
+    # (A PLACE is read as it is at the call, through its alias, as a method's
+    # place invocant is: its value, made where nothing had run, was the
+    # variable before the program's store -- `[]` for perl's `[1]`, audit 11, F1)
+    my $at_call = sub ($a) {
+        return $b->as( $b->value($a), '%Slot' ) unless $a->can('place') && $a->place;
+        local $b->{arg_call} = $c;
+        my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
+        $b->emit(op => 'APushAlias', type => 'void', inputs => [ $arr, $b->arg_alias($a) ]);
+        return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ]);
+    };
+    return $b->construct_with( $leaf, \@names, sub ($p) { exists $arg{$p} ? $at_call->( $arg{$p} ) : undef } );
 }
 
 # construct_with($leaf, \@names, $arg) -> a new object of $leaf made with the
