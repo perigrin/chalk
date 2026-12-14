@@ -41,6 +41,14 @@ for my $src (
     q{my @a=(1,2,3); sub w { $_[0]*=2; 1 } my @g = grep { w($_) } @a; print "@a|@g\n";},
     q{package O; sub new{bless{},shift} sub w { $_[1]*=2; 1 } package main; my $o=O->new; my @a=(1,2,3); my @g = grep { $o->w($_) } @a; print "@a|@g\n";},
     q{package O; sub z { $_[0] = 0; 1 } package main; my @a=(bless({},"O")); my @g = grep { $_->z } @a; print scalar(@g), " $a[0]\n";},
+    # (the gates' probes: a call's list, its own cells stored and kept --
+    # ke186; an array assigned grep's list holds copies, not the aliases --
+    # xxb11, zpa71)
+    q{sub f { return (' ab', ' cd') } my @o = grep { s/^\s+//; 1 } f(); print "[@o]\n";},
+    q{sub f { return ('p', 'q') } my @o = grep { $_ .= "x"; 1 } f(); print "[@o]\n";},
+    q{my @a=(1,2,3); my @b = grep { $_++ > 1 } @a; $b[0] = 99; print "@a|@b\n";},
+    q{my @a=(1,2); my @b=grep { $_ *= 2; 1 } @a; $b[0]=0; print "@a|@b\n";},
+    q{my @a=(1,2); my @b = grep { $_ *= 3; 1 } @a; $a[0]=7; print "@a|@b\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;

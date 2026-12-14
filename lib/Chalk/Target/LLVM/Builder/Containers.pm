@@ -869,7 +869,12 @@ sub array_value ($b, $v, $op) {
         # appended to a list of aliases -- the loop's NewArgs, Control.pm --
         # read when the list is, a store after the pass seen)
         if ($c eq 'grep' && $b->grep_of_places($v)) {
-            my $alias = do { local $b->{alias_strict} = 1; $b->arg_alias($x) };
+            # (of a list written out, the cell a store through $_ reaches --
+            # element_place's alias_list -- not a copy's: ke186)
+            my ($c, $k) = $x->inputs->@[0, 1];
+            my $alias = _stored_through_aliases($c)
+                ? $b->emit(op => 'ElvA', type => '%Slot', inputs => [ do { local $b->{alias_strict} = 1; $b->alias_list($c) }, $b->as($b->value($k), 'i64') ])
+                : do { local $b->{alias_strict} = 1; $b->arg_alias($x) };
             $b->emit(op => 'APushAliasIf', type => 'void', inputs => [ $arr, $alias, $b->truth($b->value($cond)) ]);
         }
         elsif ($c eq 'grep') {
@@ -1430,6 +1435,19 @@ sub element_store ($b, $target, $v, $s) {
     $b->element_place( $target->inputs->@[0, 1], ( $target->can('kind') ? $target->kind // 'array' : 'array' ), $s, $target )->($val);
 }
 
+# _stored_through_aliases($arr) -> $arr is a list written out, whose
+# elements are stored through their items' aliases (alias_list), not an array
+# of its own.
+# (a ?: of lists -- `map { $_ *= 2 } $c ? @a : ()` -- is its arm's: the
+# aliases of the arm chosen, B::SoN's store through a map's $_)
+# (not a ?: of references, `($c ? \@a : \@b)->[0]`: that is the array
+# the one chosen names -- xxk12)
+sub _stored_through_aliases ($arr) {
+    return 0 unless blessed($arr);
+    return 1 if $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && ( $arr->stamp // '' ) eq 'Array';   # static type
+    return $arr->operation eq 'TernaryExpr' && ( $arr->stamp // '' ) =~ /\A(?:Array|List)\z/ ? 1 : 0;   # static type
+}
+
 # element_place($container, $index, $kind, @site) -> a sub that stores the
 # %Slot it is given into that element. The index (or key) and the container
 # are made HERE, the store when the sub is called: a list assign makes every
@@ -1466,12 +1484,7 @@ sub element_place ($b, $c, $i, $kind, @site) {
     # own): perl's elements are its items' own -- stored through their
     # aliases (an array of them, as @_ is). A named array's (`my @n = sort
     # ...`) are its own.
-    my $anon = blessed($arr) && $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && ( $arr->stamp // '' ) eq 'Array';   # static type
-    # (a ?: of lists -- `map { $_ *= 2 } $c ? @a : ()` -- is its arm's: the
-    # aliases of the arm chosen, B::SoN's store through a map's $_)
-    # (not a ?: of references, `($c ? \@a : \@b)->[0]`: that is the array
-    # the one chosen names -- xxk12)
-    $anon ||= blessed($arr) && $arr->operation eq 'TernaryExpr' && ( $arr->stamp // '' ) =~ /\A(?:Array|List)\z/;   # static type
+    my $anon = _stored_through_aliases($arr);
     my $ix  = $b->as($b->value($idx), 'i64');
     # (A HASH FLATTENED -- `map { $_ *= 2 } %h`, B::SoN's store through a
     # map's $_ -- is its keys, copies, each beside an alias of its value)

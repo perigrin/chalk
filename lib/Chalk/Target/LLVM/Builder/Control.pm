@@ -1211,9 +1211,35 @@ sub loop ($b, $L) {
     }
     # (what $_ held put back where every way out has met)
     $b->emit(op => 'GStore', type => 'void', inputs => [$save], attr => { global => $b->global_named( $b->topic_alias ? 'my::0topic' : 'main::_' ) }) if $save;
+    $b->grep_places_read_out( @phis, $region ? ( $region->consumers // [] )->@* : () );
     # THE EXIT'S MEMORY is a version too: a read at it, before a store after.
     push $b->{passed}->@*, $region->memory_phis if $region;
     return $region // $exitp;
+}
+
+# grep_places_read_out(@nodes) -> AT A LOOP'S EXIT, a grep's list of its
+# elements' places (a list of aliases, Containers grep_of_places) is read:
+# its values, copied, are what the program goes on with. Perl's grep returns
+# the scalars, and what takes them copies them (`my @b = grep ...`: a store
+# into $b[0] is not $a's -- xxb11, zpa71). A sub that may write @_ handed
+# them is refused (list_read_array), a foreach storing through them by
+# B::SoN.
+sub grep_places_read_out ($b, @nodes) {
+    for my $n (grep { blessed($_) && $_->operation eq 'Phi' && !$_->memory } @nodes) {
+        my %seen;
+        my @q = ($n);
+        my $places;
+        while ( my $x = shift @q ) {
+            next if $seen{ refaddr($x) }++;
+            if ( $b->grep_of_places($x) ) { $places = 1; last }
+            push @q, grep { blessed($_) && $_->operation =~ /\A(?:Phi|ListAppend)\z/ } $x->inputs->@* if $x->operation eq 'Phi';
+        }
+        next unless $places;
+        my $have = $b->{memo}{ refaddr($n) } // next;
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $have ]);
+        $b->{memo}{ refaddr($n) } = $copy;
+    }
 }
 
 # alias_bind($cond): A FOREACH OVER A HASH'S VALUES (or an element of one) --
@@ -1469,6 +1495,7 @@ sub loop_breaks ($b, $L) {
     my @out = grep { !$_->{block}{dead} } $lx->{exits}->@*;
     out('a loop that never leaves') unless @out;
     ( $b->{cur}, $b->{memo} ) = do { local $b->{depth} = ( $b->{depth} // 0 ) + 1; $b->merge_at( $R, 'exit', $outer_memo, @out ) };
+    $b->grep_places_read_out( @phis, ( $R->consumers // [] )->@* );
     push $b->{passed}->@*, $R->memory_phis;
     return $R;
 }
