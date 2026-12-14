@@ -387,6 +387,17 @@ sub _all_nodes ($mop, $ret) {
     # (A PHASE BLOCK'S too: its method calls, its derefs, are the program's.)
     push @n, Chalk::IR::Graph::program_nodes( $_->[1]->returns->[0] )
         for grep { blessed( $_->[1] ) } @Chalk::IR::Serialize::JSON::PHASE_GRAPHS;
+    # (AN ANON SUB'S BODY too, which no direct call may reach: called through a
+    # code value its `print $_` went uncounted, and a foreach's alias of $_ was
+    # lowered as a no-op -- `[][]` for perl's `[1][2]`, audit 16, class B.)
+    my %seen;
+    for ( my $i = 0; $i < @n; $i++ ) {
+        my $x = $n[$i];
+        next unless $x->operation eq 'AnonSub';
+        my $g = blessed( $x->sub ) && $x->sub->can('graph') ? $x->sub->graph : $x->graph;
+        next unless blessed($g) && !$seen{ refaddr($g) }++;
+        push @n, map { Chalk::IR::Graph::program_nodes($_) } $g->returns->@*;
+    }
     return @n;
 }
 
