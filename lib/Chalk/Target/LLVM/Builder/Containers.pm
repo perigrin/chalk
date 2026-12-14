@@ -872,7 +872,18 @@ sub array_value ($b, $v, $op) {
             # (of a list written out, the cell a store through $_ reaches --
             # element_place's alias_list -- not a copy's: ke186)
             my ($c, $k) = $x->inputs->@[0, 1];
-            my $alias = _stored_through_aliases($c)
+            # (A CALL'S VALUES in the list: an argument `g($_)` and a read
+            # reach the copy's cells (list_read_array), the cell kept here --
+            # kf306; a store into the list itself reaches the call's own
+            # (element_place), no one cell grep can keep: refused -- ke186)
+            my $call_list = _stored_through_aliases($c) && grep { blessed($_) && $_->operation eq 'Call' } $c->inputs->@*;
+            out('a grep keeping the places of a list holding what a call returns, its block storing into the list (the store and the list reach different cells)')
+                if $call_list && grep {
+                    my $e = $_;
+                    blessed($e) && $e->operation eq 'Subscript'
+                        && grep { blessed($_) && $_->operation eq 'Assign' && refaddr( $_->inputs->[0] ) == refaddr($e) } ( $e->consumers // [] )->@*
+                } ( $c->consumers // [] )->@*;
+            my $alias = _stored_through_aliases($c) && !$call_list
                 ? $b->emit(op => 'ElvA', type => '%Slot', inputs => [ do { local $b->{alias_strict} = 1; $b->alias_list($c) }, $b->as($b->value($k), 'i64') ])
                 : do { local $b->{alias_strict} = 1; $b->arg_alias($x) };
             $b->emit(op => 'APushAliasIf', type => 'void', inputs => [ $arr, $alias, $b->truth($b->value($cond)) ]);
