@@ -371,6 +371,11 @@ sub walk ($b, $ctl) {
             $b->value($s);
             $ctl = $s;
         }
+        # A `local $!` OR `local $?` (its write, and its restore) where the
+        # program reads neither but to put it back: no value of it is ever
+        # seen, so it is nothing (Test::Chalk's lives). T2 has no errno or
+        # child status; a real read of one is refused where it is made.
+        elsif ($op eq 'EntryWrite' && $b->_errno_or_status_unread( $s->inputs->[0] )) { $ctl = $s }
         # ONE OF PERL'S SPECIAL SCALARS OF THE RUN WRITTEN ($^W, $^O, $^T, $^):
         # each changes what perl does (its warnings, a handle's format) --
         # refused by name.
@@ -583,6 +588,29 @@ sub walk ($b, $ctl) {
 # or the value's message with its site (t2_die_value); stored there in an
 # eval open here, else up the calls or perl's exit, as a die of a message is.
 # Its __DIE__ handler would be handed a string: refused where %SIG is used.
+# _errno_or_status_unread($target) -> true when $target is main's $! or $?
+# and every read of it in the program only puts it back: each EntryDef of it
+# is used as a value nowhere but as a write's target, or as what a write to
+# it stores (a `local`'s restore).
+sub _errno_or_status_unread ($b, $t) {
+    return 0 unless blessed($t) && $t->operation eq 'EntryDef' && ( $t->sigil // '' ) eq '$'
+        && ( $t->symbol // '' ) =~ /\A[!?]\z/ && ( $t->package // 'main' ) eq 'main';
+    my $sym = $t->symbol;
+    return $b->{errno_unread}{$sym} //= do {
+        my $same = sub ($x) { blessed($x) && $x->operation eq 'EntryDef' && ( $x->symbol // '' ) eq $sym && ( $x->sigil // '' ) eq '$' };
+        my $ok = 1;
+        for my $d ( grep { $same->($_) } Chalk::Target::LLVM::Builder::_all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ) ) {
+            for my $u ( $d->consumers->@* ) {
+                my @in = $u->inputs->@*;
+                next unless grep { blessed($_) && refaddr($_) == refaddr($d) } map { ref $_ eq 'ARRAY' ? @$_ : $_ } @in;   # (its value, not its memory)
+                next if $u->operation eq 'EntryWrite' && $same->( $in[0] );   # (its target, or what is put back into it)
+                $ok = 0;
+            }
+        }
+        $ok;
+    };
+}
+
 sub dies_of_a_value ($b, $s) {
     my @m = grep { blessed($_) } $s->inputs->@*;
     return 0 unless @m == 1 && !_is_list( $m[0] ) && $m[0]->operation ne 'Constant'

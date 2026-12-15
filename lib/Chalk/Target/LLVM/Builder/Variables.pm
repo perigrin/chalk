@@ -278,7 +278,9 @@ sub reads_before ($b, $version, $only = undef) {
                              # (a variable made anew each pass, read before its `my`: none -- B::SoN's store target;
                              # read after it, this pass, it is made here as any read: a call
                              # storing it through @_ follows -- fifth final audit, Q17, vt87)
-                             && !( $_->operation eq 'PadAccess' && $b->fresh_var($_) && !$b->fresh_made($_) ) }
+                             && !( $_->operation eq 'PadAccess' && $b->fresh_var($_) && !$b->fresh_made($_) )
+                             # (a `local $!` or `$?`'s save, never read but to put back: nothing -- walk)
+                             && !$b->_errno_or_status_unread($_) }
         +($b->{readers}{ refaddr($version) } // [])->@*;
 }
 
