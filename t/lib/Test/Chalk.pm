@@ -11,8 +11,8 @@ no warnings;
 # (t/bootstrap/ir/test-chalk-gives-test-more-s-tap.t). Plain syntax: chalk's own
 # grammar must parse this file later.
 #
-# PERL FIRST, for what chalk's own tests call that T2 does not compile yet
-# (explain: a module loaded at run time): proved against Test::More's bytes under perl, by
+# PERL FIRST, for what chalk's own tests call that T2 does not compile yet:
+# proved against Test::More's bytes under perl, by
 # t/bootstrap/test-chalk-under-perl.t, so every test in t/ can use this file.
 #
 # WHAT RUNS WHEN. Only this file's SUBS are compiled with a program: its
@@ -556,12 +556,48 @@ sub subtest ( $name, $code ) {
     return $r;
 }
 
-# explain(@things) -- each reference as Data::Dumper shows it (Indent 1,
-# Terse, keys sorted), anything else as itself.
+# explain(@things) -- each reference as Data::Dumper's pure-perl code shows it
+# (Indent 1, Terse, keys sorted), anything else as itself. Not Data::Dumper:
+# a module T2 does not compile in, loaded at run time.
 sub explain ( @things ) {
-    local ( $@, $! );
-    require Data::Dumper;
-    return map { ref $_ ? Data::Dumper->new( [$_] )->Indent(1)->Terse(1)->Sortkeys(1)->Dump : $_ } @things;
+    return map { ref $_ ? _dumped( $_, '$VAR1', 0, {} ) . "\n" : $_ } @things;
+}
+
+# _dumped($v, $path, $depth, \%seen) -- $v as Data::Dumper's pure-perl code
+# renders it (Indent 1, Terse, Sortkeys): a number of up to nine digits bare,
+# any other value quoted, a reference met before by the path it was met at.
+# shortcut: no GLOB, Regexp or tied rendering; add one when a test explains it.
+sub _dumped ( $v, $path, $depth, $seen ) {
+    return 'undef' unless defined $v;
+    unless ( ref $v ) {
+        return $v if $v =~ /\A(?:0|-?[1-9][0-9]{0,8})\z/;
+        return _quoted($v);
+    }
+    my $at = 0 + $v;
+    return $seen->{$at} if exists $seen->{$at};
+    $seen->{$at} = $path;
+    my $t    = _type($v);
+    my $pad  = '  ' x ( $depth + 1 );
+    my $end  = '  ' x $depth;
+    my $base = ( $path eq '$VAR1' || substr( $path, 0, 2 ) eq '${' ) ? $path . '->' : $path;
+    my $out;
+    if ( $t eq 'ARRAY' ) {
+        my @e = map { $pad . _dumped( $v->[$_], $base . '[' . $_ . ']', $depth + 1, $seen ) } 0 .. $v->$#*;
+        $out = @e ? "[\n" . join( ",\n", @e ) . "\n" . $end . ']' : '[]';
+    }
+    elsif ( $t eq 'HASH' ) {
+        my @e = map { $pad . _quoted($_) . ' => ' . _dumped( $v->{$_}, $base . '{' . _quoted($_) . '}', $depth + 1, $seen ) } sort keys $v->%*;
+        $out = @e ? "{\n" . join( ",\n", @e ) . "\n" . $end . '}' : '{}';
+    }
+    elsif ( $t eq 'SCALAR' || $t eq 'REF' ) { my $in = $v->$*; $out = "\\" . _dumped( $in, '${' . $path . '}', $depth, $seen ) }
+    elsif ( $t eq 'CODE' )                    { $out = 'sub { "DUMMY" }' }
+    else                                       { $out = _render_ref($v) }
+    return _blessed($v) ? 'bless( ' . $out . ', ' . _quoted( ref $v ) . ' )' : $out;
+}
+
+# _quoted($s) -- $s in single quotes, its backslashes and quotes escaped.
+sub _quoted ( $s ) {
+    return "'" . _replace( _replace( $s, "\\", "\\\\" ), "'", "\\'" ) . "'";
 }
 
 # BAIL_OUT($why) -- stop the whole run.
