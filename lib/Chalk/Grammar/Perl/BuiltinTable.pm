@@ -109,7 +109,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         return_type => {
             ( map { ( $_ => 'Num' ) } qw(int abs rand hex oct) ),
             require => 'Int', index => 'Int',
-            ( map { ( $_ => 'Boolean' ) } qw(chdir ftdir ftis) ),
+            ( map { ( $_ => 'Boolean' ) } qw(chdir ftdir ftis ftfile fteexec) ),
             blessed => 'Str', reftype_of_ref => 'Str', reftype => 'Str',
             sub_defined => 'Boolean', overload_binop => 'Scalar',
         },
@@ -117,7 +117,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # ITS VALUE MAY BE UNDEF: substr outside its string, blessed of what
         # is not an object, reftype of what is no reference, -d and -e of
         # nothing there.
-        may_be_undef => { map { ( $_ => 1 ) } qw(substr blessed reftype ftdir ftis) },
+        may_be_undef => { map { ( $_ => 1 ) } qw(substr blessed reftype ftdir ftis ftfile fteexec) },
 
         # THE KIND OF BUILTIN IT IS (after perlfunc's "Perl Functions by
         # Category", one each):
@@ -136,7 +136,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         #              formline
         family => {
             ( map { ( $_ => 'number' ) }    qw(int abs rand hex oct) ),
-            ( map { ( $_ => 'path' ) }      qw(ftdir ftis chdir require) ),
+            ( map { ( $_ => 'path' ) }      qw(ftdir ftis ftfile fteexec chdir require) ),
             ( map { ( $_ => 'substring' ) } qw(substr index) ),
             ( map { ( $_ => 'object' ) }    qw(bless blessed reftype reftype_of_ref) ),
             ( map { ( $_ => 'array' ) }     qw(shift pop) ),
@@ -220,7 +220,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         #              class overloads it by method name) the handler's value,
         #              else the op's
         kind => {
-            ftdir => 'is_directory', ftis => 'is_present', chdir => 'changes_directory', require => 'loads_file',
+            ftdir => 'is_directory', ftis => 'is_present', ftfile => 'is_plain_file', fteexec => 'is_executable', chdir => 'changes_directory', require => 'loads_file',
             substr => 'piece', index => 'position',
             bless => 'blesses', blessed => 'class_name', reftype => 'referent_type', reftype_of_ref => 'referent_kind', refaddr => 'referent_address',
             join => 'joined', unpack => 'unpacked', glob => 'file_names', each => 'next_pair',

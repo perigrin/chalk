@@ -46,7 +46,7 @@ my %NUMBER_NODE = (integer_part => 'IntOf', random => 'Rand', absolute => 'AbsOf
 
 # THE NODE that makes a path family's value, by what it asks of the path (a
 # require, which loads the file, is made apart: path_value).
-my %PATH_NODE = (is_directory => 'FtDir', is_present => 'FtIs', changes_directory => 'Chdir');
+my %PATH_NODE = (is_directory => 'FtDir', is_present => 'FtIs', is_plain_file => 'FtFile', is_executable => 'FtExec', changes_directory => 'Chdir');
 
 # builtin_type($node) -> a builtin's T2 type where its family makes it one in
 # every context (from what T1 says it returns), else undef. The scalar

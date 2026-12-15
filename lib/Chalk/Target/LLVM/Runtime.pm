@@ -8010,6 +8010,59 @@ body:
 done:
   ret %Array* %r
 }
+; -f PATH: 1 a plain file (a link followed), \'\' something else, undef
+; nothing. By statx, whose struct is the same on every architecture:
+; stx_mode, a u16, at byte 28.
+declare i32 @statx(i32, i8*, i32, i32, i8*)
+define internal %Slot @t2_ftfile(%Str %s) {
+entry:
+  %c = call i8* @t2_cstr(%Str %s)
+  %buf = alloca [256 x i8]
+  %bp = getelementptr [256 x i8], [256 x i8]* %buf, i64 0, i64 0
+  %r = call i32 @statx(i32 -100, i8* %c, i32 0, i32 1, i8* %bp)
+  %ok = icmp eq i32 %r, 0
+  br i1 %ok, label %there, label %none
+there:
+  %mp8 = getelementptr i8, i8* %bp, i64 28
+  %mp = bitcast i8* %mp8 to i16*
+  %m = load i16, i16* %mp
+  %fmt = and i16 %m, 61440
+  %reg = icmp eq i16 %fmt, 32768
+  br i1 %reg, label %yes, label %no
+yes:
+  %one = call %Slot @t2_box_i64(i64 1)
+  ret %Slot %one
+no:
+  %e = call %Str @t2_str(i8* getelementptr ([1 x i8], [1 x i8]* @t2_empty, i64 0, i64 0), i64 0)
+  %es = call %Slot @t2_box_str(%Str %e)
+  ret %Slot %es
+none:
+  %u = call %Slot @t2_slot(i8 0, i64 0)
+  ret %Slot %u
+}
+; -x PATH: 1 executable by the effective user, \'\' not, undef nothing there.
+declare i32 @euidaccess(i8*, i32)
+define internal %Slot @t2_fteexec(%Str %s) {
+entry:
+  %c = call i8* @t2_cstr(%Str %s)
+  %a = call i32 @access(i8* %c, i32 0)
+  %there = icmp eq i32 %a, 0
+  br i1 %there, label %chk, label %none
+chk:
+  %x = call i32 @euidaccess(i8* %c, i32 1)
+  %can = icmp eq i32 %x, 0
+  br i1 %can, label %yes, label %no
+yes:
+  %one = call %Slot @t2_box_i64(i64 1)
+  ret %Slot %one
+no:
+  %e = call %Str @t2_str(i8* getelementptr ([1 x i8], [1 x i8]* @t2_empty, i64 0, i64 0), i64 0)
+  %es = call %Slot @t2_box_str(%Str %e)
+  ret %Slot %es
+none:
+  %u = call %Slot @t2_slot(i8 0, i64 0)
+  ret %Slot %u
+}
 ; -e PATH: 1 where something is there, else undef.
 define internal %Slot @t2_ftis(%Str %s) {
 entry:
