@@ -22,6 +22,8 @@ sub verdict ($src) {
 for my $case (
     [ q{sub f { print scalar(@_), "|$_[0]" } f(scalar qx(printf 'a\nb\n'));}, 'SAME', 'scalar qx, a sub\'s argument' ],
     [ q{sub g { return scalar qx(printf 'a\nb\n') } my $x = g(); print $x;}, 'SAME', 'scalar qx, a sub\'s return' ],
+    [ q{sub quiet { local $?; return 1 } quiet(); print scalar qx(echo a);}, 'SAME', 'a $? put back, never read' ],
+    [ q{my $o = qx(false); print $?, "\n";}, 'REFUSED', '$? read: refused' ],
     [ q{sub f { print scalar(@_), "\n" } f(qx(printf 'a\nb\n'));}, 'REFUSED', 'qx in a list: refused' ],
 ) {
     my ( $src, $want, $what ) = @$case;

@@ -706,7 +706,7 @@ sub _value ($b, $v) {
     # exit status is not kept). Printed, the lines are the whole text.
     if ($op eq 'BacktickExpr') {
         out('a qx in list context') if _is_list($v);
-        out('a qx where the program reads $?') if grep { $_->operation eq 'EntryDef' && ( $_->symbol // '' ) eq '?' } _all_nodes($b->{mop}, $b->{ret});
+        out('a qx where the program reads $?') if grep { $_->operation eq 'EntryDef' && ( $_->symbol // '' ) eq '?' && !$b->_errno_or_status_unread($_) } _all_nodes($b->{mop}, $b->{ret});
         my ($cmd) = grep { blessed($_) } $v->inputs->@*;
         out('a qx of no command') unless $cmd;
         return $b->as($b->emit(op => 'Qx', type => '%Str', inputs => [ $b->as($b->value($cmd), '%Str') ]), $ty);
