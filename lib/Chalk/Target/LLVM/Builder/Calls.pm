@@ -228,10 +228,10 @@ sub call ($b, $c) {
     # count into a slurpy hash (perl's "Too few arguments", "Odd name/value"):
     # refused by name where the call's count is known, as it was before.
     if (defined $fn->{maxargs}) {
-        out('a call of a sub with optional parameters passing a list (its count unknown)') if grep { _is_list($_) } @args;
+        out('a call of a sub with optional parameters passing a list (its count unknown)') if grep { _is_list($_) && !$b->_one_value_call($_) } @args;
         out('a call of a signature with too many arguments (perl dies)') if @args > $fn->{maxargs};
     }
-    if (defined $fn->{minargs} && !grep { _is_list($_) } @args) {
+    if (defined $fn->{minargs} && !grep { _is_list($_) && !$b->_one_value_call($_) } @args) {
         out('a call of a signature with too few arguments (perl dies)') if @args < $fn->{minargs};
         out('an odd count into a signature\'s slurpy hash (perl dies)') if ( $fn->{slurpy_sigil} // '' ) eq '%' && ( @args - $fn->{minargs} ) % 2;
     }
@@ -1005,6 +1005,16 @@ sub scalar_arg ($b, $n) {
 
 # _returns_a_list($n) -> a direct call, in list context, of a sub T2 made
 # that returns a list (scalar_arg refuses it: its count is not one).
+# _one_value_call($n) -> a call of a sub T2 made that returns no list: in a
+# list, one value.
+sub _one_value_call ($b, $n) {
+    return 0 unless blessed($n) && $n->operation eq 'Call' && $n->is_sub_call && ( $n->dispatch_kind // '' ) eq 'direct'
+        && !$b->is_glob_call($n) && ( ( $n->name // '' ) !~ /__(?:ANON|EVAL)__/ || $b->plain_anon($n) );
+    my $t = $n->target;
+    my $fn = blessed($t) && $t->can('graph') && $t->graph ? $b->{funcs}{ refaddr($t) } : undef;
+    return $fn && !$fn->{listret} ? 1 : 0;
+}
+
 sub _returns_a_list ($b, $n) {
     return 0 unless blessed($n) && $n->operation eq 'Call' && _is_list($n) && ( $n->dispatch_kind // '' ) eq 'direct'
         && !$b->is_glob_call($n) && ( ( $n->name // '' ) !~ /__(?:ANON|EVAL)__/ || $b->plain_anon($n) );
