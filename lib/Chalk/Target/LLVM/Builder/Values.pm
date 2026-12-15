@@ -316,6 +316,7 @@ sub type_of ($b, $v) {
     return '%Slot' if $op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '$';
     return $v->copy ? '%Slot' : '%Array*' if $op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '%';   # (a copy: its own hash; else its pairs)
     return '%Array*' if $op eq 'ArrayLiteral' || $v->is_array_deref || $v->is_my_array || $op eq 'ArgsSource' || $op eq 'ListAppend';
+    return '%Slot' if $op eq 'Slice' && defined $v->index_count && _list_slice_scalar($v);   # (`(LIST)[i]` in scalar context: one element)
     return '%Array*' if $op eq 'Slice' || $op eq 'Range';   # a list of its own, made where it is
     return $b->_count_may_be_undef($v) ? '%Slot' : 'i64' if $op eq 'Count';   # (undef, or the count: see array_value)
     # <=> MAY BE UNDEF (a NaN operand): a %Slot where an operand is no integer
@@ -1573,6 +1574,13 @@ sub printf_stmt ($b, $s) {
     $b->emit(op => 'Print', type => 'void', inputs => [$str], attr => { fd => $fd });
     $b->{memo}{ refaddr($s) } = $b->emit(op => 'Const', type => 'i64', attr => { value => 1 });
     return;
+}
+
+# _list_slice_scalar($n) -> a list slice B::SoN takes only in scalar
+# context: every use of its value a Coerce of a List to a Scalar.
+sub _list_slice_scalar ($n) {
+    my @u = grep { my $u = $_; blessed($u) && grep { blessed($_) && refaddr($_) == refaddr($n) } $u->inputs->@* } ( $n->consumers // [] )->@*;
+    return @u && !grep { $_->operation ne 'Coerce' || ( $_->from_repr // '' ) ne 'List' || ( $_->to_repr // '' ) ne 'Scalar' } @u;
 }
 
 # truth($node) -> an i1: perl's truth of a value of any slice type.

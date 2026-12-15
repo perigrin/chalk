@@ -822,6 +822,22 @@ sub array_value ($b, $v, $op) {
     # the elements its indices name, in their order -- undef where there is
     # none, as perl's. One perl would alias (passed to a sub, referenced) is
     # not this copy.
+    # A LIST SLICE IN SCALAR CONTEXT, `(LIST)[i, j]`: the element at its
+    # last index -- from the end where it is negative, undef past either end.
+    # In a list (where an empty LIST gives none) it is not T2's.
+    if ( $op eq 'Slice' && defined $v->index_count ) {
+        out('a list slice in a list') unless $b->type_of($v) eq '%Slot';
+        my $nix = $v->index_count;
+        my @all = grep { blessed($_) } @in;
+        out('a list slice of no index') unless $nix >= 1 && @all >= $nix;
+        out('a list slice indexed by a list') if grep { _is_list($_) } @all[ 0 .. $nix - 1 ];
+        my $list = $b->emit(op => 'NewArray', type => '%Array*');
+        for my $e (@all[ $nix .. $#all ]) {
+            if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $list, $b->array_of($e) ]) }
+            else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
+        }
+        return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $list, $b->as($b->value( $all[ $nix - 1 ] ), 'i64') ]);
+    }
     if ($op eq 'Slice') {
         $b->list_only($v, 'a slice');
         out('a slice a sub or a reference would alias') if grep {

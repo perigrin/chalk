@@ -18,4 +18,13 @@ class Chalk::IR::Node::Slice :isa(Chalk::IR::Node::Aggregate) {
         $kind = $k;
         return;
     }
+
+    # A LIST SLICE, `(LIST)[i]` (B::SoN's index_count): its first that many
+    # inputs are the indices, the rest the list.
+    field $index_count :reader = undef;
+
+    method set_index_count($n) {
+        $index_count = $n;
+        return;
+    }
 }

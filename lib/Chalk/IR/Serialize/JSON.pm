@@ -969,6 +969,8 @@ sub _deserialize_graph ($method_data) {
         $node->set_catch(1) if $op eq 'Region' && defined $nd->{fields} && $nd->{fields}{catch};
         $node->set_kind($nd->{fields}{kind})
             if ($op eq 'Subscript' || $op eq 'Slice') && defined $nd->{fields} && defined $nd->{fields}{kind};
+        $node->set_index_count($nd->{fields}{index_count})
+            if $op eq 'Slice' && defined $nd->{fields} && defined $nd->{fields}{index_count};
         # A key read of %main::: whether the key was there at compile time.
         $node->set_stash_has($nd->{fields}{stash_has})
             if ($op eq 'Subscript' || $op eq 'Exists') && defined $nd->{fields} && defined $nd->{fields}{stash_has};

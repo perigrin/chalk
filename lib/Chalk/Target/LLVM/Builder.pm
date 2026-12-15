@@ -302,6 +302,7 @@ sub _use_counts ($c, $seen_phi) {
             || $op eq 'Call' && $u->takes_a_list && !$at0   # (push's list, join's: not its array, its separator)
             || $op eq 'Call' && $u->reorders_list   # (sort's list, reverse's: every operand)
             || $op eq 'ListAppend' && $at1
+            || $op eq 'Slice' && defined $u->index_count   # (a list slice's list and indices, `(f())[0]`)
             || $op eq 'Return' && $u->inputs->@* == 2 && $at0
             || $op eq 'Assign' && $u->can('targets') && defined $u->targets) { $list++ }   # `my ($x, $y) = f()`
         elsif ($op eq 'Coerce' && $PRINTED{ refaddr($c) }) { }   # print's (counted above)
