@@ -358,7 +358,11 @@ $SPEC{MakeCell} = sub ($f) {
 };
 $SPEC{PackageMark} = sub ($f) {
     return ($f->make('PackageMark', package => 'Foo'), { package => 'Foo' });
-};$SPEC{Transliterate} = sub ($f) {
+};
+$SPEC{Leave} = sub ($f) {
+    return ($f->make('Leave', kind => 'last', label => 'SKIP'), { kind => 'last', label => 'SKIP' });
+};
+$SPEC{Transliterate} = sub ($f) {
     return ($f->make('Transliterate', from => 'a-z', to => 'A-Z', flags => 'r', inputs => [_const($f, 'x', 'string')]),
             { from => 'a-z', to => 'A-Z', flags => 'r' });
 };

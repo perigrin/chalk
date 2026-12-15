@@ -256,6 +256,7 @@ sub _extract_fields ($node, $id_remap) {
     if ($op eq 'LocalAlias')    { return { ( defined $node->name ? ( name => $node->name ) : () ) } }
     if ($op eq 'Lvalue')        { return { kind => $node->kind } }
     if ($op eq 'PackageMark')   { return { package => $node->package } }
+    if ($op eq 'Leave')         { return { kind => $node->kind, label => $node->label } }
     if ($op eq 'SubDefined') {
         return { name => $node->name, answer => $node->answer, unless => [ ( $node->unless // [] )->@* ] };
     }
@@ -889,6 +890,9 @@ sub _deserialize_graph ($method_data) {
         elsif ($op eq 'PackageMark') {
             $args{package} = $fields->{package};
         }
+        elsif ($op eq 'Leave') {
+            @args{qw(kind label)} = @$fields{qw(kind label)};
+        }
         elsif ($op eq 'Match') {
             $args{flags} = $fields->{flags} if defined $fields->{flags};
             $args{code_bodies} = $fields->{code_bodies} if ref $fields->{code_bodies} eq 'ARRAY';
@@ -978,6 +982,9 @@ sub _deserialize_graph ($method_data) {
         $node->set_xs(1) if $op eq 'Call' && $nd->{fields} && $nd->{fields}{xs};
         # A rethrow: the end of a way out with no eval (design B1).
         $node->set_rethrow(1) if $op eq 'Unwind' && $nd->{fields} && $nd->{fields}{rethrow};
+        # A leave (`last LABEL` ending the sub): no die, a return to its caller.
+        $node->set_leave( $nd->{fields}{leave}, $nd->{fields}{label} )
+            if $op eq 'Unwind' && $nd->{fields} && defined $nd->{fields}{leave};
         # A block eval's id, on its join and on each die it lexically holds.
         $node->set_eval_id($nd->{fields}{eval_id})
             if ($op eq 'Region' || $op eq 'Unwind' || $op eq 'Call') && defined $nd->{fields}

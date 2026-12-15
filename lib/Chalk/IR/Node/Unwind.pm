@@ -37,6 +37,17 @@ class Chalk::IR::Node::Unwind :isa(Chalk::IR::Node) {
         return;
     }
 
+    # A LEAVE (B::SoN): no die but the sub's last statement `last LABEL`,
+    # leaving its caller's block of that label; each call to the sub is
+    # followed there by a Leave. Lowered as the sub's return.
+    field $leave :reader = undef;
+    field $label :reader = undef;
+
+    method set_leave( $k, $l ) {
+        ( $leave, $label ) = ( $k, $l );
+        return;
+    }
+
     # The file and line of its statement (B::SoN), which perl's message
     # names when it does not end in a newline; undef when the wire has none.
     field $file :reader = undef;

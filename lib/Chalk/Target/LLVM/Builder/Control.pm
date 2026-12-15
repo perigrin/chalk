@@ -211,6 +211,19 @@ sub walk ($b, $ctl) {
         # The block ends there: nothing after it in its arm runs.
         # A RETHROW (B::SoN, design B1): the end of a way out with no eval,
         # the restores walked before it -- on up, the dying flag still set.
+        # A LEAVE (`last LABEL` ending the sub): the sub returns, and its
+        # caller's Leave after the call goes to the block's end.
+        elsif ($op eq 'Unwind' && defined $s->leave) {
+            out('a leave outside a sub') unless $b->{in_func};
+            $b->{cur}{term} = [ 'retval', $b->emit(op => 'Undef', type => '%Slot') ];
+            $b->{cur}{dead} = 1;
+            my $dead = $b->new_block('dead');
+            $dead->{term} = ['unreachable'];
+            $dead->{dead} = 1;
+            $ctl = $s;
+        }
+        # A CALL'S LEAVE: its edge is the way on (the walk follows the chain).
+        elsif ($op eq 'Leave') { $ctl = $s }
         elsif ($op eq 'Unwind' && $s->rethrow) {
             out('a rethrow outside a sub') unless $b->{in_func};
             $b->{cur}{term} = [ 'retval', $b->emit(op => 'Undef', type => '%Slot') ];
