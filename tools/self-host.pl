@@ -8,12 +8,12 @@
 # With no --all it runs the baseline's passing files and the FILEs named: a
 # gain is a named FILE that now passes. --all runs every ratchet file (t/bootstrap/ir for now);
 # --update then rewrites t/data/self-host-baseline.tsv. --next lists the
-# failing files that load the fewest modules (chalk's and everyone's), the
+# failing files that took the least time to run (the work list), the
 # next to work on. Exit 1 when a file the baseline passes no longer does.
 use v5.42.0;
 use Getopt::Long;
 use Chalk::Test::Temp;
-use Chalk::CodeGen::Harness::SelfHost qw(ratchet_files run_one cache_dir compare read_baseline write_baseline);
+use Chalk::CodeGen::Harness::SelfHost qw(ratchet_files run_one cache_dir work_list compare read_baseline write_baseline);
 
 die "self-host: the reference perl is 5.44; this is $^V ($^X)\n" unless $^V ge v5.44.0;
 my ( $jobs, $all, $update, $next ) = ( 2, 0, 0, undef );
@@ -22,9 +22,8 @@ GetOptions( 'jobs=i' => \$jobs, 'all' => \$all, 'update' => \$update, 'next:i' =
 my $base = read_baseline();
 
 if ( defined $next ) {
-    my @fail = sort { $base->{$a}[2] <=> $base->{$b}[2] || $a cmp $b }
-        grep { $base->{$_}[0] !~ /^(?:TAP_SAME|SKIP)$/ && $base->{$_}[2] >= 0 } keys %$base;
-    say join "\t", $base->{$_}[2], $_, $base->{$_}[0], $base->{$_}[1] for @fail[ 0 .. ( $next || 10 ) - 1 ];
+    my @fail = work_list($base);
+    say join "\t", $base->{$_}[3], $_, $base->{$_}[0], $base->{$_}[1] for grep {defined} @fail[ 0 .. ( $next || 10 ) - 1 ];
     exit 0;
 }
 die "--update needs --all: the baseline is every ratchet file\n" if $update && !$all;
@@ -45,7 +44,7 @@ while ( @todo || %kid ) {
         if ( !$pid ) {
             my $r = run_one( $f, $dir );
             open my $o, '>', $out or die $!;
-            print $o join( "\t", $r->[0], $r->[1] // '', $r->[2] ), "\n";
+            print $o join( "\t", $r->@[ 0 .. 3 ] ), "\n";
             close $o;
             exit 0;
         }
@@ -53,9 +52,9 @@ while ( @todo || %kid ) {
     }
     my $pid = wait;
     my ( $f, $out ) = ( delete $kid{$pid} // next )->@*;
-    open my $h, '<', $out or do { $res{$f} = [ 'DIED', "exit $?", -1 ]; next };
+    open my $h, '<', $out or do { $res{$f} = [ 'DIED', "exit $?", -1, -1 ]; next };
     chomp( my $l = <$h> // '' );
-    $res{$f} = [ split /\t/, $l, 3 ];
+    $res{$f} = [ split /\t/, $l, 4 ];
     say join "\t", $f, $res{$f}->@[ 0, 1 ];
 }
 

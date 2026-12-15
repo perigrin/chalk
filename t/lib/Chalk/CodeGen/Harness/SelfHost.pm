@@ -3,7 +3,7 @@
 package Chalk::CodeGen::Harness::SelfHost;
 use v5.42.0;
 use Exporter 'import';
-our @EXPORT_OK = qw(test_files ratchet_files modules_loaded run_one cache_dir compare read_baseline write_baseline $BASELINE);
+our @EXPORT_OK = qw(test_files ratchet_files modules_loaded run_one cache_dir work_list compare read_baseline write_baseline $BASELINE);
 
 our $BASELINE = 't/data/self-host-baseline.tsv';
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -77,29 +77,38 @@ sub _wire_key ( $file, $loaded ) {
     return $d->hexdigest;
 }
 
-# run_one($file, $dir) -> [stage, why, modules]. Work files go in $dir.
+# run_one($file, $dir) -> [stage, why, modules, seconds]. Work files go in $dir.
+# seconds is the whole run of the file; a wire from the cache counts the
+# seconds B::SoN took to make it, so the time does not depend on the cache.
 sub run_one ( $file, $dir ) {
+    require Time::HiRes;
+    my $t0 = Time::HiRes::time();
     ( my $k = $file ) =~ s{\W}{_}g;
     my $b = "$dir/$k";
     my ( $want, $mods, $loaded ) = _perl_run( $file, "$b.perr" );
-    my ( $stage, $why ) = _stages( $file, $b, $want, $loaded )->@*;
-    return [ $stage, $why // '', $mods ];
+    my $cached_son = 0;
+    my ( $stage, $why ) = _stages( $file, $b, $want, $loaded, \$cached_son )->@*;
+    return [ $stage, $why // '', $mods, sprintf( '%.1f', Time::HiRes::time() - $t0 + $cached_son ) ];
 }
 
-sub _stages ( $file, $b, $want, $loaded ) {
+sub _stages ( $file, $b, $want, $loaded, $cached_son ) {
     return [ 'SKIP', 'string eval' ] if _slurp($file) =~ /\beval\s+(?:\$|"|qq)/;
     my $c = $loaded && cache_dir() . '/' . _wire_key( $file, $loaded );
     my $rc = 0;
     if ( $c && -e "$c.json" ) {
         require File::Copy;
         File::Copy::copy( "$c.$_", "$b.$_" ) for qw(json err);
+        $$cached_son = _slurp("$c.secs") || 0;
     }
     else {
+        my $t = Time::HiRes::time();
         system("timeout 600 $^X -I$SON $INC -MO=-q,SoN,json,not_package=SoN $file > $b.json 2> $b.err");
         $rc = $? >> 8;
+        $t = Time::HiRes::time() - $t;
         if ( $c && $rc != 124 ) {
             require File::Copy;
             File::Copy::copy( "$b.$_", "$c.$$.$_" ) for qw(err json);
+            if ( open my $s, '>', "$c.$$.secs" ) { print $s $t; close $s; rename "$c.$$.secs", "$c.secs" }
             rename "$c.$$.$_", "$c.$_" for qw(err json);
         }
     }
@@ -161,22 +170,29 @@ sub compare ( $base, $res ) {
     };
 }
 
+# work_list($baseline) -> the failing files, the fastest to run first (owner: the
+# work list for compiling chalk's t/); a file with no time goes last.
+sub work_list ($base) {
+    my $s = sub ($f) { my $t = $base->{$f}[3] // -1; $t < 0 ? 9e9 : $t };
+    return sort { $s->($a) <=> $s->($b) || $a cmp $b } grep { $base->{$_}[0] !~ /^(?:TAP_SAME|SKIP)$/ } keys %$base;
+}
+
 sub read_baseline ( $f = $BASELINE ) {
     my %b;
     open my $h, '<', $f or return {};
     while (<$h>) {
         next if /^#/;
         chomp;
-        my ( $file, $stage, $why, $mods ) = split /\t/;
-        $b{$file} = [ $stage, $why // '', $mods // -1 ];
+        my ( $file, $stage, $why, $mods, $secs ) = split /\t/;
+        $b{$file} = [ $stage, $why // '', $mods // -1, $secs // -1 ];
     }
     return \%b;
 }
 
 sub write_baseline ( $b, $f = $BASELINE ) {
     open my $o, '>', $f or die "$f: $!";
-    print $o "# file\tstage\twhy\tmodules loaded\n";
-    print $o join( "\t", $_, $b->{$_}[0], $b->{$_}[1] // '', $b->{$_}[2] // -1 ), "\n" for sort keys %$b;
+    print $o "# file\tstage\twhy\tmodules loaded\tseconds\n";
+    print $o join( "\t", $_, $b->{$_}[0], $b->{$_}[1] // '', $b->{$_}[2] // -1, $b->{$_}[3] // -1 ), "\n" for sort keys %$b;
     close $o;
 }
 

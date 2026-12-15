@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::CodeGen::Harness::SelfHost qw(modules_loaded compare read_baseline write_baseline run_one test_files ratchet_files);
+use Chalk::CodeGen::Harness::SelfHost qw(modules_loaded compare read_baseline write_baseline run_one test_files ratchet_files work_list);
 
 my @ir = ratchet_files();
 ok( @ir && !grep( { !m{^t/bootstrap/ir/} } @ir ), 'the ratchet covers t/bootstrap/ir only (for now; all of t/ later)' );
@@ -21,8 +21,11 @@ my $late = write_file( 'late.t', qq{require List::Util; require Data::Dumper; pr
 cmp_ok( modules_loaded($late), '>', modules_loaded($bare), '...and those it loads at run time' );
 
 my $f = "$dir/baseline.tsv";
-write_baseline( { 't/a.t' => [ 'TAP_SAME', '', 3 ], 't/b.t' => [ 'LOAD', 'GAP: x', 7 ] }, $f );
-is_deeply( read_baseline($f), { 't/a.t' => [ 'TAP_SAME', '', 3 ], 't/b.t' => [ 'LOAD', 'GAP: x', 7 ] }, 'the baseline round-trips' );
+write_baseline( { 't/a.t' => [ 'TAP_SAME', '', 3, 4.5 ], 't/b.t' => [ 'LOAD', 'GAP: x', 7, 80 ] }, $f );
+is_deeply( read_baseline($f), { 't/a.t' => [ 'TAP_SAME', '', 3, 4.5 ], 't/b.t' => [ 'LOAD', 'GAP: x', 7, 80 ] }, 'the baseline round-trips, seconds too' );
+
+my $wl = { map { ( "t/$_->[0].t" => [ $_->[1], '', 1, $_->[2] ] ) } [ 'slow', 'LOAD', 90 ], [ 'fast', 'T2', 3 ], [ 'mid', 'SON', 20 ], [ 'pass', 'TAP_SAME', 1 ], [ 'skip', 'SKIP', 0 ] };
+is_deeply( [ work_list($wl) ], [ 't/fast.t', 't/mid.t', 't/slow.t' ], 'the work list is the failing files, fastest first' );
 
 my $c = compare( read_baseline($f), { 't/a.t' => ['LOAD'], 't/b.t' => ['TAP_SAME'] } );
 is_deeply( $c->{lost},   ['t/a.t'], 'a file that passed and no longer does is lost' );
@@ -31,11 +34,12 @@ is( $c->{passes}, 1, 'passes counts the files passing now, the baseline\'s where
 is( compare( read_baseline($f), {} )->{passes}, 1, '...so a run of no files keeps the baseline\'s count' );
 
 SKIP: {
-    skip 'no B::SoN (PERL5_SON_LIB)', 6 unless $ENV{PERL5_SON_LIB} && -d $ENV{PERL5_SON_LIB};
+    skip 'no B::SoN (PERL5_SON_LIB)', 7 unless $ENV{PERL5_SON_LIB} && -d $ENV{PERL5_SON_LIB};
     local $ENV{CHALK_SELFHOST_CACHE} = "$dir/cache";
     my $r = run_one( $bare, $dir );
     is( $r->[0], 'TAP_SAME', 'a test file chalk compiles prints perl\'s TAP' );
     is( $r->[2], modules_loaded($bare), '...and run_one counts the modules from the same perl run' );
+    cmp_ok( $r->[3], '>', 0, '...and how many seconds the file took' );
 
     # The wire is cached by the producer and what the file loads: spoil the
     # cached wire, and a second run must read the spoiled one.
