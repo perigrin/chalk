@@ -352,6 +352,26 @@ sub glob_call ($b, $c) {
 # each a code slot (tag 7) holding its wrapper `%Slot (%Array* @_)`; "@ISA" an
 # array slot (tag 6) of its parents' names. A method call looks the method up
 # from the invocant's class, depth first through @ISA, as perl does.
+# _can_value_escapes($mop, $ret) -> true when some can() call's value may go
+# on to be called: it reaches anything but a truth test (an If, a Not),
+# through the Phis it flows into. can_ok's `... unless $o->can($m)` does not.
+sub _can_value_escapes ($mop, $ret) {
+    for my $c ( grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'method' && ( $_->name // '' ) =~ /(?:\A|::)can\z/ } _all_nodes( $mop, $ret ) ) {
+        my ( @todo, %seen ) = ($c);
+        while ( my $n = shift @todo ) {
+            next if $seen{ refaddr($n) }++;
+            for my $u ( $n->consumers->@* ) {
+                next unless grep { blessed($_) && refaddr($_) == refaddr($n) } map { ref $_ eq 'ARRAY' ? @$_ : $_ } $u->inputs->@*;   # (its value, not its memory)
+                my $op = $u->operation;
+                next if $op eq 'If' || $op eq 'Not';
+                return 1 unless $op eq 'Phi';
+                push @todo, $u;
+            }
+        }
+    }
+    return 0;
+}
+
 sub make_mop ($b) {
     my $mop = $b->{mop} // out('a method call with no MOP');
     my %cls = map { ( $_->name => $_ ) } $mop->classes;
@@ -406,7 +426,8 @@ sub make_mop ($b) {
             grep { my $s = $cls->symbol($_); ref $s eq 'HASH' && $s->{code} } $cls->symbol_names;
         my @unloaded = $called{can} ? grep { !$sub{$_} } sort keys %code : ();
         out('a code value called where can() may hand back a sub not loaded')
-            if @unloaded && grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'indirect' } _all_nodes($mop, $b->{ret});
+            if @unloaded && _can_value_escapes( $mop, $b->{ret} )
+            && grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'indirect' } _all_nodes($mop, $b->{ret});
         $b->emit(op => 'MopDef', type => 'void', inputs => [ $cs, $b->const_str($_) ], attr => { fn => '@t2_unloaded' }) for @unloaded;
     }
     # EACH CLASS'S OVERLOADING BY METHOD NAME, in its stash under `(key`, as
