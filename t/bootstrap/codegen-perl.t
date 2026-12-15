@@ -11,7 +11,7 @@ use Chalk::Grammar::Rule;
 # === Step 2: Scaffold ===
 
 # Test 1: Module loads
-use_ok('Chalk::Bootstrap::BNF::Target::Perl');
+use Chalk::Bootstrap::BNF::Target::Perl; pass('use Chalk::Bootstrap::BNF::Target::Perl;');
 
 # Test 2: isa Target
 my $target = Chalk::Bootstrap::BNF::Target::Perl->new();

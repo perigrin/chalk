@@ -9,7 +9,7 @@ use Chalk::Grammar::Symbol;
 use Chalk::Bootstrap::CoreItemIndex;
 
 # Load the DFA module
-use_ok('Chalk::Bootstrap::LR0DFA');
+use Chalk::Bootstrap::LR0DFA; pass('use Chalk::Bootstrap::LR0DFA;');
 
 # Helper to build a grammar and its core item index
 my sub build_grammar_and_index(@rules) {

@@ -11,7 +11,7 @@ use lib 't/bootstrap/lib';
 # Module loads
 # ========================================================================
 
-use_ok('Chalk::Grammar::Perl::TypeLibrary');
+use Chalk::Grammar::Perl::TypeLibrary; pass('use Chalk::Grammar::Perl::TypeLibrary;');
 
 # ========================================================================
 # Type hierarchy - is_subtype

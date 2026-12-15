@@ -1,6 +1,10 @@
 # ABOUTME: Test::Chalk: the subset of Test::More chalk's tests use, in perl that compiles
 # ABOUTME: through B::SoN, T2 and lli, giving the same TAP, diagnostics and exit as Test::More.
 package Test::Chalk;
+use v5.42.0;
+# (no warnings: as before -- a counter starts undef and `+ 1` reads it as 0, and
+# a warning would be bytes on STDERR Test::More never prints)
+no warnings;
 
 # HOW IT GROWS (docs/memory/plan-test-chalk.md): one function at a time, each
 # only once a probe using it gives Test::More's bytes through T2
@@ -8,8 +12,7 @@ package Test::Chalk;
 # grammar must parse this file later.
 #
 # PERL FIRST, for what chalk's own tests call that T2 does not compile yet
-# (use_ok, require_ok, explain: each a string eval or a module loaded at run
-# time): proved against Test::More's bytes under perl, by
+# (explain: a module loaded at run time): proved against Test::More's bytes under perl, by
 # t/bootstrap/test-chalk-under-perl.t, so every test in t/ can use this file.
 #
 # WHAT RUNS WHEN. Only this file's SUBS are compiled with a program: its
@@ -28,7 +31,7 @@ our $VERSION = '1.302210';
 
 use Exporter 'import';
 our @EXPORT = qw(ok is isnt pass fail diag note plan done_testing BAIL_OUT isa_ok can_ok cmp_ok skip is_deeply subtest like unlike
-  use_ok require_ok explain $TODO ref_ok dies lives);
+  explain $TODO ref_ok dies lives);
 
 our $COUNT;     # tests run
 our $FAILED;    # of them, failed
@@ -55,24 +58,21 @@ our $HELD;      # the pending one the last test failed with, still to show
 $Test::Builder::Level = 1 unless defined $Test::Builder::Level;
 
 # ok($test, $name) -- "ok N - name", or "not ok" and where it failed.
-sub ok ($;$) {
-    my ( $test, $name ) = @_;
+sub ok :prototype($;$) ( $test, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $r = _ok( $test, $name, $file, $line );
     _held();
     return $r;
 }
 
-sub pass (;$) {
-    my ($name) = @_;
+sub pass :prototype(;$) ( $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $r = _ok( 1, $name, $file, $line );
     _held();
     return $r;
 }
 
-sub fail (;$) {
-    my ($name) = @_;
+sub fail :prototype(;$) ( $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $r = _ok( 0, $name, $file, $line );
     _held();
@@ -80,8 +80,7 @@ sub fail (;$) {
 }
 
 # is($got, $expected, $name) -- eq, with undef equal only to undef.
-sub is ($$;$) {
-    my ( $got, $expected, $name ) = @_;
+sub is :prototype($$;$) ( $got, $expected, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $same = defined $got ? ( defined $expected && $got eq $expected ) : !defined $expected;
     return 1 if _ok( $same, $name, $file, $line );
@@ -90,8 +89,7 @@ sub is ($$;$) {
 }
 
 # isnt($got, $expected, $name) -- the negation of is.
-sub isnt ($$;$) {
-    my ( $got, $expected, $name ) = @_;
+sub isnt :prototype($$;$) ( $got, $expected, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $same = defined $got ? ( defined $expected && $got eq $expected ) : !defined $expected;
     return 1 if _ok( !$same, $name, $file, $line );
@@ -102,8 +100,7 @@ sub isnt ($$;$) {
 # like($got, qr/.../, $name) and unlike -- a match of the regex (undef read
 # as ''), and Test::More's diagnostic. (T2 has no regex engine yet: a program
 # calling these is refused there, by name.)
-sub like ($$;$) {
-    my ( $got, $re, $name ) = @_;
+sub like :prototype($$;$) ( $got, $re, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $s = defined $got ? $got : '';
     my $ok = $s =~ $re ? 1 : 0;
@@ -112,8 +109,7 @@ sub like ($$;$) {
     return 0;
 }
 
-sub unlike ($$;$) {
-    my ( $got, $re, $name ) = @_;
+sub unlike :prototype($$;$) ( $got, $re, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $s = defined $got ? $got : '';
     my $ok = $s !~ $re ? 1 : 0;
@@ -129,8 +125,7 @@ sub unlike ($$;$) {
 # class name, each class by ->isa, every one it is not listed. (Test2's
 # isa_ok($thing, @classes) is Test::More's when there are two or three
 # arguments: the third is a name there.)
-sub isa_ok ($$;$) {
-    my ( $thing, $class, $name ) = @_;
+sub isa_ok :prototype($$;$) ( $thing, $class, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     return _isa_ok2( $thing, $class, $name, $file, $line ) if ref($class) eq 'ARRAY';
     my $what = !defined $thing ? 'undef' : ref $thing ? ( _blessed($thing) ? 'object' : 'reference' ) : 'class';
@@ -164,8 +159,7 @@ sub isa_ok ($$;$) {
     return 0;
 }
 
-sub _isa_ok2 {
-    my ( $thing, $classes, $name, $file, $line ) = @_;
+sub _isa_ok2 ( $thing, $classes, $name, $file, $line ) {
     my $shown = !defined $thing ? '<undef>' : ref $thing ? _render_ref($thing) : "" . $thing;
     $shown = _replace( $shown, "\n", "\\n" );
     $shown = _replace( $shown, '#', '' );
@@ -189,8 +183,7 @@ sub _isa_ok2 {
 
 # ref_ok($thing, $type, $name) -- Test2's: a reference, of $type if one is
 # given (what it is underneath, for an object).
-sub ref_ok ($;$$) {
-    my ( $thing, $want, $name ) = @_;
+sub ref_ok :prototype($;$$) ( $thing, $want = undef, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $type = _rtype($thing);
     my $why;
@@ -204,8 +197,7 @@ sub ref_ok ($;$$) {
 # dies { ... } -- Test2's: the block's exception, or undef if it did not
 # die; $@, $! and $? left as they were.
 # shortcut: no warning in void context, nor for an exception that is false.
-sub dies (&) {
-    my ($code) = @_;
+sub dies :prototype(&) ( $code ) {
     local ( $@, $!, $? );
     my $ok  = eval { $code->(); 1 };
     my $err = $@;
@@ -217,8 +209,7 @@ sub dies (&) {
 # exception left in $@ and shown after the next test's diagnostics if that
 # test fails.
 # shortcut: no warning in void context.
-sub lives (&) {
-    my ($code) = @_;
+sub lives :prototype(&) ( $code ) {
     my $err;
     {
         local ( $@, $!, $? );
@@ -233,8 +224,7 @@ sub lives (&) {
 
 # _rtype($thing) -- Test2's rtype: what a reference is underneath ('' for
 # no reference; a pattern's REGEXP).
-sub _rtype {
-    my ($r) = @_;
+sub _rtype ( $r ) {
     return '' unless ref $r;
     my $t = _type($r);
     return 'REGEXP' if $t eq 'Regexp';
@@ -244,8 +234,7 @@ sub _rtype {
 # _render_ref($thing) -- Test2's render_ref: undef as undef, a plain value as
 # itself, a reference as TYPE(0x...) after its class.
 # shortcut: an object with overloaded "" or 0+ shows as those make it.
-sub _render_ref {
-    my ($r) = @_;
+sub _render_ref ( $r ) {
     return 'undef' unless defined $r;
     return "" . $r unless ref $r;
     return 'Regexp=REGEXP(0x' . sprintf( '%x', 0 + $r ) . ')' if _rtype($r) eq 'REGEXP';
@@ -253,8 +242,7 @@ sub _render_ref {
 }
 
 # _no_address($s) -- every (0x...) taken out of it.
-sub _no_address {
-    my ($s) = @_;
+sub _no_address ( $s ) {
     my $at = index( $s, '(0x' );
     while ( $at >= 0 ) {
         my $end = index( $s, ')', $at );
@@ -266,8 +254,7 @@ sub _no_address {
 }
 
 # can_ok($class_or_object, @methods) -- each method found by ->can.
-sub can_ok ($@) {
-    my ( $proto, @methods ) = @_;
+sub can_ok :prototype($@) ( $proto, @methods ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $class = ref($proto) ? ref($proto) : $proto;
     my $failed = '';
@@ -282,8 +269,7 @@ sub can_ok ($@) {
 
 # cmp_ok($got, $op, $expected, $name) -- the comparison named by $op, and
 # Test::More's diagnostic for it.
-sub cmp_ok ($$$;$) {
-    my ( $got, $op, $expected, $name ) = @_;
+sub cmp_ok :prototype($$$;$) ( $got, $op, $expected, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     my $ok;
     if    ( $op eq '==' ) { $ok = $got == $expected }
@@ -314,8 +300,7 @@ sub cmp_ok ($$$;$) {
 
 # skip($why, $count) -- in a SKIP: block, $count tests passed as skipped, and
 # the block left (as Test::More: `last SKIP`, from inside this sub).
-sub skip {
-    my ( $why, $count ) = @_;
+sub skip ( $why, $count = undef ) {
     $count = 1 unless defined $count;
     my $i = 0;
     while ( $i < $count ) {
@@ -332,8 +317,7 @@ sub skip {
 # differ named ($got->{b}[1]).
 # shortcut: a hash's keys are walked sorted (perl's own order is its own),
 # so with two keys differing Test::More may name the other one first.
-sub is_deeply {
-    my ( $got, $expected, $name ) = @_;
+sub is_deeply ( $got, $expected, $name = undef ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     if ( !ref($got) && !ref($expected) ) {
         my $same = defined $got ? ( defined $expected && $got eq $expected ) : !defined $expected;
@@ -359,8 +343,7 @@ sub is_deeply {
 
 # _deep($e1, $e2, $missing1, $missing2, $at, $arrow) -- 1 when the two are
 # the same; else 0, with the first difference in $DIFF_*.
-sub _deep {
-    my ( $e1, $e2, $m1, $m2, $at, $arrow ) = @_;
+sub _deep ( $e1, $e2, $m1, $m2, $at, $arrow ) {
     my $d1 = $m1 || defined $e1;
     my $d2 = $m2 || defined $e2;
     return _differ( $at, $e1, $e2, $m1, $m2 ) if ( $d1 ? 1 : 0 ) != ( $d2 ? 1 : 0 );
@@ -426,8 +409,7 @@ sub _deep {
 
 # _type($ref) -- a plain reference's type; an object's, the first of
 # Test::More's types it ->isa (its underlying one, or Regexp), else ''.
-sub _type {
-    my ($r) = @_;
+sub _type ( $r ) {
     return ref $r unless _blessed($r);
     for my $t (qw(Regexp ARRAY HASH REF SCALAR GLOB CODE VSTRING)) {
         return $t if $r->isa($t);
@@ -435,32 +417,29 @@ sub _type {
     return '';
 }
 
-sub _alen  { my ($r) = @_; return scalar(@$r) }
-sub _aget  { my ( $r, $i ) = @_; return $r->[$i] }
-sub _hkeys { my ($r) = @_; return [ sort( keys %$r ) ] }
-sub _hhas  { my ( $r, $k ) = @_; return exists $r->{$k} }
-sub _hget  { my ( $r, $k ) = @_; return $r->{$k} }
-sub _sget  { my ($r) = @_; return $$r }
+sub _alen  ( $r ) { return scalar(@$r) }
+sub _aget  ( $r, $i ) { return $r->[$i] }
+sub _hkeys ( $r ) { return [ sort( keys %$r ) ] }
+sub _hhas  ( $r, $k ) { return exists $r->{$k} }
+sub _hget  ( $r, $k ) { return $r->{$k} }
+sub _sget  ( $r ) { return $$r }
 
 # _equal_plain($a, $b) -- two plain values equal (Test::More's _equal_nonrefs).
-sub _equal_plain {
-    my ( $x, $y ) = @_;
+sub _equal_plain ( $x, $y ) {
     return 0 if ref($x) || ref($y);
     return defined $y && $x eq $y if defined $x;
     return !defined $y;
 }
 
 # _differ($at, $e1, $e2, $missing1, $missing2) -- note the first difference.
-sub _differ {
-    my ( $at, $e1, $e2, $m1, $m2 ) = @_;
+sub _differ ( $at, $e1, $e2, $m1, $m2 ) {
     $DIFF_AT  = $at;
     $DIFF_GOT = _deep_shown( $e1, $m1 );
     $DIFF_EXP = _deep_shown( $e2, $m2 );
     return 0;
 }
 
-sub _deep_shown {
-    my ( $v, $missing ) = @_;
+sub _deep_shown ( $v, $missing ) {
     return 'Does not exist' if $missing;
     return 'undef' unless defined $v;
     return "" . $v if ref $v;
@@ -468,26 +447,25 @@ sub _deep_shown {
 }
 
 # diag(@msg) to STDERR and note(@msg) to STDOUT, each line "# "-prefixed.
-sub diag {
+sub diag (@msg) {
     $PENDING = undef;
     my ($pack) = caller( _level() - 1 );
-    my $t = _comment( join( '', @_ ) );
+    my $t = _comment( join( '', @msg ) );
     if ( _todo_of($pack) ) { _out($t) }   # (in a TODO block, to STDOUT)
     else                   { _err($t) }
     return 0;
 }
 
-sub note {
+sub note (@msg) {
     $PENDING = undef;
-    _out( _comment( join( '', @_ ) ) );
+    _out( _comment( join( '', @msg ) ) );
     return 0;
 }
 
 # plan(tests => N) prints the plan first; plan(skip_all => $why) skips them
 # all -- the program's, or IN A SUBTEST that subtest's (as Test::More: a die
 # the subtest catches, its reason left in $SKIP_ALL).
-sub plan {
-    my ( $kind, $arg ) = @_;
+sub plan ( $kind, $arg = undef ) {
     if ( $kind eq 'skip_all' ) {
         _out( "1..0 # SKIP " . $arg . "\n" );
         exit 0 unless defined $INDENT && length $INDENT;
@@ -503,7 +481,7 @@ sub plan {
 # done_testing() -- the plan, after the tests (unless one came first); on a
 # failure, Test::More's END summary, and its exit status (the count failed,
 # 254 at most).
-sub done_testing {
+sub done_testing () {
     my $n = $COUNT + 0;
     _out( "1.." . $n . "\n" ) unless defined $PLANNED;
     # IN A SUBTEST the plan is all: the subtest reports the rest.
@@ -524,8 +502,7 @@ sub done_testing {
 # hidden), and a die in it finishes the subtest and goes on dying.
 # shortcut: a subtest that runs no test fails without Test::More's
 # "No tests run" diagnostic.
-sub subtest {
-    my ( $name, $code ) = @_;
+sub subtest ( $name, $code ) {
     my ( undef, $file, $line ) = caller( _level() - 1 );
     _out( "# Subtest: " . $name . "\n" );
     my $count   = $COUNT;
@@ -579,64 +556,22 @@ sub subtest {
     return $r;
 }
 
-# use_ok($module, @imports) -- `use $module @imports` at run time, in the
-# caller's package, as a test named "use $module;"; on failure, the error.
-# (A string eval: under perl only, as Test::More's.)
-sub use_ok ($;@) {
-    my ( $module, @imports ) = @_;
-    my ( $pack, $file, $line ) = caller;
-    $file =~ y/\n\r/_/;
-    my $import = ( scalar(@imports) == 1 && $imports[0] =~ /^\d+(?:\.\d+)?$/ ) ? $imports[0] : '@{$args[0]}';
-    my $code = "package " . $pack . ";\n#line " . $line . " " . $file . "\nuse " . $module . " " . $import . ";\n1;\n";
-    my ( $result, $error ) = _eval( $code, \@imports );
-    return 1 if _ok( $result, "use " . $module . ";", $file, $line );
-    chomp $error;
-    _fdiag( _comment( "    Tried to use '" . $module . "'.\n    Error:  " . $error . "\n" ) );
-    return 0;
-}
-
-# require_ok($module) -- `require $module` at run time (a file, if it is not
-# a module name), as a test named "require $module;".
-sub require_ok ($) {
-    my ($module) = @_;
-    my ( $pack, $file, $line ) = caller;
-    my $name = $module;
-    ( my $bare = $module ) =~ s/\b::\b//g;
-    $name = "'" . $module . "'" unless $bare =~ /^[a-zA-Z]\w*$/;
-    my ( $result, $error ) = _eval( "package " . $pack . ";\nrequire " . $name . ";\n1;\n" );
-    return 1 if _ok( $result, "require " . $name . ";", $file, $line );
-    chomp $error;
-    _fdiag( _comment( "    Tried to require '" . $name . "'.\n    Error:  " . $error . "\n" ) );
-    return 0;
-}
-
-# _eval($code, @args) -- the code's value and error, $@ and $! left alone.
-sub _eval {
-    my ( $code, @args ) = @_;
-    local ( $@, $!, $SIG{__DIE__} );
-    my $result = eval $code;
-    return ( $result, $@ );
-}
-
 # explain(@things) -- each reference as Data::Dumper shows it (Indent 1,
 # Terse, keys sorted), anything else as itself.
-sub explain {
-    my @things = @_;
+sub explain ( @things ) {
     local ( $@, $! );
     require Data::Dumper;
     return map { ref $_ ? Data::Dumper->new( [$_] )->Indent(1)->Terse(1)->Sortkeys(1)->Dump : $_ } @things;
 }
 
 # BAIL_OUT($why) -- stop the whole run.
-sub BAIL_OUT {
-    my ($why) = @_;
+sub BAIL_OUT ( $why ) {
     print "Bail out!  " . $why . "\n";
     exit 255;
 }
 
 # (a fifth argument: Test2's tool, whose failure says so as Test2 does)
-sub _ok {
-    my ( $test, $name, $file, $line, $test2 ) = @_;
+sub _ok ( $test, $name, $file, $line, $test2 = undef ) {
     my $pending = $PENDING;
     $PENDING = undef;
     $COUNT = $COUNT + 1;
@@ -668,25 +603,23 @@ sub _ok {
 
 # _out($text), _err($text) -- to STDOUT or STDERR, each line a subtest's
 # indent in.
-sub _out { my ($t) = @_; print _indented($t); return 1 }
-sub _err { my ($t) = @_; print STDERR _indented($t); return 1 }
+sub _out ( $t ) { print _indented($t); return 1 }
+sub _err ( $t ) { print STDERR _indented($t); return 1 }
 
 # _fdiag($text) -- the last test's failure diagnostics: to STDERR, or in a
 # TODO block to STDOUT; then a failed lives' exception it was held for.
-sub _fdiag {
-    my ($t) = @_;
+sub _fdiag ( $t ) {
     _fdiag_raw($t);
     return _held();
 }
 
-sub _fdiag_raw {
-    my ($t) = @_;
+sub _fdiag_raw ( $t ) {
     return _out($t) if $TODO_NOW;
     return _err($t);
 }
 
 # _held() -- a failed lives' exception the last test failed with, shown.
-sub _held {
+sub _held () {
     return 1 unless defined $HELD;
     my $h = $HELD;
     $HELD = undef;
@@ -696,27 +629,25 @@ sub _held {
 # _level() -- how far up the stack a test function's caller is: 1, or more
 # under a helper that raised $Test::Builder::Level, as Test::More reads it
 # (for the line a failure is reported at, and whose $TODO it is in).
-sub _level {
+sub _level () {
     my $level = $Test::Builder::Level;
     return defined $level ? $level : 1;
 }
 
 # _todo_of($package) -- that package's $TODO.
-sub _todo_of {
-    my ($pack) = @_;
+sub _todo_of ( $pack ) {
+    no strict 'refs';
     return ${ $pack . '::TODO' };
 }
 
-sub _indented {
-    my ($t) = @_;
+sub _indented ( $t ) {
     return $t unless defined $INDENT && length $INDENT;
     return $INDENT . _replace( substr( $t, 0, length($t) - 1 ), "\n", "\n" . $INDENT ) . "\n";
 }
 
 # _cmp_shown($v, $op) -- as cmp_ok shows a value: a string op's quoted, a
 # number op's bare, undef as undef.
-sub _cmp_shown {
-    my ( $v, $op ) = @_;
+sub _cmp_shown ( $v, $op ) {
     return 'undef' unless defined $v;
     return "'" . $v . "'" if $op eq 'eq' || $op eq 'ne';
     return $v;
@@ -726,24 +657,21 @@ sub _cmp_shown {
 # perl's own types.
 # shortcut: an object blessed into a class named like a type (`bless [], 'HASH'`)
 # reads as a plain reference; use Scalar::Util's blessed once T2 provides it.
-sub _blessed {
-    my ($r) = @_;
+sub _blessed ( $r ) {
     my $t = ref $r;
     return 0 if $t eq 'SCALAR' || $t eq 'ARRAY' || $t eq 'HASH' || $t eq 'CODE' || $t eq 'REF' || $t eq 'GLOB' || $t eq 'LVALUE' || $t eq 'FORMAT' || $t eq 'IO' || $t eq 'VSTRING';
     return 1;
 }
 
 # _shown($v) -- a value as is() shows it: quoted, or undef.
-sub _shown {
-    my ($v) = @_;
+sub _shown ( $v ) {
     return 'undef' unless defined $v;
     return "'" . $v . "'";
 }
 
 # _comment($msg) -- each line of it "# "-prefixed; a last newline adds no
 # line, and an empty message is one "# " line (as Test::More).
-sub _comment {
-    my ($msg) = @_;
+sub _comment ( $msg ) {
     my $out   = '';
     my $start = 0;
     my $nl    = index( $msg, "\n", $start );
@@ -757,8 +685,7 @@ sub _comment {
 }
 
 # _replace($s, $from, $to) -- every $from in $s made $to.
-sub _replace {
-    my ( $s, $from, $to ) = @_;
+sub _replace ( $s, $from, $to ) {
     my $out   = '';
     my $start = 0;
     my $at    = index( $s, $from, $start );

@@ -6,7 +6,7 @@ use Test::Chalk;
 
 # ===== Pass base class tests =====
 
-use_ok('Chalk::Bootstrap::Optimizer::Pass');
+use Chalk::Bootstrap::Optimizer::Pass; pass('use Chalk::Bootstrap::Optimizer::Pass;');
 
 # Construction
 {
@@ -30,7 +30,7 @@ use_ok('Chalk::Bootstrap::Optimizer::Pass');
 
 # ===== Optimizer orchestrator tests =====
 
-use_ok('Chalk::Bootstrap::Optimizer');
+use Chalk::Bootstrap::Optimizer; pass('use Chalk::Bootstrap::Optimizer;');
 
 # Construction with no passes
 {

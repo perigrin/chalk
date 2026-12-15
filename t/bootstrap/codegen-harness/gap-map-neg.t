@@ -6,7 +6,7 @@ use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use_ok('Chalk::CodeGen::Harness::GapMap');
+use Chalk::CodeGen::Harness::GapMap; pass('use Chalk::CodeGen::Harness::GapMap;');
 
 my $FULL_DENOMINATOR = 80;
 my %FULL_GROUP_COUNTS = (

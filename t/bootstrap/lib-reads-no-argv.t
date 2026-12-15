@@ -1,4 +1,4 @@
-# ABOUTME: No code in lib/ reads @_ (signatures only: no `@_`, `$_[N]`, bare shift/pop,
+# ABOUTME: No code in lib/ or Test::Chalk reads @_ (signatures only: no `@_`, `$_[N]`, bare shift/pop,
 # ABOUTME: `&f;` or `goto &f`), and none runs a string eval; comments, pod and string literals aside.
 use 5.42.0;
 use utf8;
@@ -101,7 +101,8 @@ find( { no_chdir => 1, wanted => sub {
             push @hits, "$File::Find::name:$n: $what: $l" if $l =~ $forbidden{$what};
         }
     }
-} }, 'lib' );
-is( scalar(@hits), 0, 'no code in lib reads @_ or runs a string eval' ) or diag join "\n", @hits;
+} }, 'lib', 't/lib/Test/Chalk.pm' );
+# (Test::Chalk too: every chalk test calls it, so chalk compiles it with each one)
+is( scalar(@hits), 0, 'no code in lib or Test::Chalk reads @_ or runs a string eval' ) or diag join "\n", @hits;
 
 done_testing;

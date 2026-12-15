@@ -12,7 +12,7 @@ my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
 plan skip_all => "perl 5.44 not found at $PERL" unless -x $PERL;
 
-require_ok('Chalk::CodeGen::Pipeline') or BAIL_OUT('no Pipeline module');
+require Chalk::CodeGen::Pipeline; pass('require Chalk::CodeGen::Pipeline;');
 
 # A two-sub program: both subs are lowerable units, so a per-unit result list
 # has two entries. `bad` returns a bare block value the backend GAPs on, which

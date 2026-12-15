@@ -28,7 +28,7 @@ my $TOTAL = 0;
 $TOTAL += $_ for values %EXPECTED_GROUP_COUNTS;
 
 # --- T1: GapMap module loads ---
-use_ok('Chalk::CodeGen::Harness::GapMap');
+use Chalk::CodeGen::Harness::GapMap; pass('use Chalk::CodeGen::Harness::GapMap;');
 
 # --- T2: generate() method exists ---
 ok(Chalk::CodeGen::Harness::GapMap->can('generate'),

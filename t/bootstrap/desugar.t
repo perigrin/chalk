@@ -9,7 +9,7 @@ use Chalk::Grammar::Rule;
 use Chalk::Grammar::Symbol;
 
 # Test 1: Module loads
-use_ok('Chalk::Bootstrap::Desugar');
+use Chalk::Bootstrap::Desugar; pass('use Chalk::Bootstrap::Desugar;');
 
 # Helper to create terminal symbol
 sub terminal($value) {

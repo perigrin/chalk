@@ -1,5 +1,5 @@
 # ABOUTME: Under perl, Test::Chalk gives the TAP, diagnostics and exit status Test::More
-# ABOUTME: gives for what chalk's tests call that T2 does not compile yet (use_ok, $TODO, ...).
+# ABOUTME: gives for what chalk's tests call that T2 does not compile yet (explain, $TODO, ...).
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -70,11 +70,6 @@ same_as_test2( $classes . qq{isa_ok(Bar->new, ['Foo']);\nisa_ok(Bar->new, ['Foo'
 # Test::More's prototypes: an argument is in scalar context (a grep is its
 # count, an array its length).
 same_as_test_more( qq{my \@a = (5, 6);\nok((grep { \$_ == 0 } (0, 1)), 'a grep counts');\nis(\@a, 2, 'an array is its length');\nisnt(\@a, 3, 'isnt');\nlike(\@a, qr/^2\$/, 'like');\nunlike(\@a, qr/^5/, 'unlike');\ncmp_ok(\@a, '==', 2, 'cmp_ok');\ndone_testing;\n}, 'prototypes' );
-
-# use_ok and require_ok: the module loaded at run time, into the caller's
-# package; a test named "use Foo;", and on failure the error.
-same_as_test_more( qq{use_ok('Text::Wrap');\nok(defined &wrap, 'imported');\nuse_ok('List::Util', 'max');\nis(max(1, 3), 3, 'with an import list');\nuse_ok('No::Such::Module::Here');\ndone_testing;\n}, 'use_ok' );
-same_as_test_more( qq{require_ok('Text::Abbrev');\nrequire_ok('No::Such::Module::There');\nok(1) or BAIL_OUT('x');\ndone_testing;\n}, 'require_ok' );
 
 # explain: a reference as Data::Dumper shows it (Indent 1, Terse, sorted keys),
 # anything else as itself.

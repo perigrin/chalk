@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 # Test 1: Module loads
-use_ok('Chalk::Bootstrap::Target');
+use Chalk::Bootstrap::Target; pass('use Chalk::Bootstrap::Target;');
 
 # Test 2: Can construct
 my $target = Chalk::Bootstrap::Target->new();

@@ -8,7 +8,7 @@ use Chalk::Grammar::Rule;
 use Chalk::Grammar::Symbol;
 
 # Load the module under test
-use_ok('Chalk::Bootstrap::CoreItemIndex');
+use Chalk::Bootstrap::CoreItemIndex; pass('use Chalk::Bootstrap::CoreItemIndex;');
 
 # === Test 1: Basic registration and lookup ===
 subtest 'register and id_for round-trip' => sub {

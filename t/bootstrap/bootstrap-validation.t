@@ -7,9 +7,9 @@ use Test::Chalk;
 # Phase 0: Data model and infrastructure
 {
     # Test that core classes load
-    use_ok('Chalk::Grammar::Rule');
-    use_ok('Chalk::Grammar::Symbol');
-    use_ok('Chalk::Grammar::BNF');
+    use Chalk::Grammar::Rule; pass('use Chalk::Grammar::Rule;');
+    use Chalk::Grammar::Symbol; pass('use Chalk::Grammar::Symbol;');
+    use Chalk::Grammar::BNF; pass('use Chalk::Grammar::BNF;');
 
     # Test that BNF grammar loads
     my $grammar = Chalk::Grammar::BNF::grammar();
@@ -20,8 +20,8 @@ use Test::Chalk;
 
 # Phase 1a: Earley parser with Boolean semiring
 {
-    use_ok('Chalk::Bootstrap::Earley');
-    use_ok('Chalk::Bootstrap::Semiring::Boolean');
+    use Chalk::Bootstrap::Earley; pass('use Chalk::Bootstrap::Earley;');
+    use Chalk::Bootstrap::Semiring::Boolean; pass('use Chalk::Bootstrap::Semiring::Boolean;');
 
     # Build simple grammar: Start ::= /[A-Z]+/
     my $grammar = [
@@ -45,8 +45,8 @@ use Test::Chalk;
 
 # Phase 2a: IR nodes can be constructed manually
 {
-    use_ok('Chalk::IR::NodeFactory');
-    use_ok(q{Chalk::IR::Node::Constant});
+    use Chalk::IR::NodeFactory; pass('use Chalk::IR::NodeFactory;');
+    use Chalk::IR::Node::Constant; pass('use Chalk::IR::Node::Constant;');
 
     my $factory = Chalk::IR::NodeFactory->new();
 
@@ -57,10 +57,10 @@ use Test::Chalk;
 
 # Phase 2b: Semantic actions produce correct IR
 {
-    use_ok('Chalk::Bootstrap::Semiring::FilterComposite');
-    use_ok('Chalk::Bootstrap::Semiring::SemanticAction');
-    use_ok('Chalk::Grammar::BNF::Actions');
-    use_ok('Chalk::Bootstrap::Context');
+    use Chalk::Bootstrap::Semiring::FilterComposite; pass('use Chalk::Bootstrap::Semiring::FilterComposite;');
+    use Chalk::Bootstrap::Semiring::SemanticAction; pass('use Chalk::Bootstrap::Semiring::SemanticAction;');
+    use Chalk::Grammar::BNF::Actions; pass('use Chalk::Grammar::BNF::Actions;');
+    use Chalk::Bootstrap::Context; pass('use Chalk::Bootstrap::Context;');
 
     # Test calling semantic action directly with constructed Context
     my $actions = Chalk::Grammar::BNF::Actions->new();

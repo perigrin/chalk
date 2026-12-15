@@ -11,8 +11,8 @@ use lib 't/bootstrap/lib';
 # KeywordTable tests
 # ========================================================================
 
-use_ok('Chalk::Grammar::Perl::KeywordTable');
-use_ok('Chalk::Grammar::Perl::TypeLibrary');
+use Chalk::Grammar::Perl::KeywordTable; pass('use Chalk::Grammar::Perl::KeywordTable;');
+use Chalk::Grammar::Perl::TypeLibrary; pass('use Chalk::Grammar::Perl::TypeLibrary;');
 
 # All keywords: declarators, conjunctions, phase blocks, operators, literals,
 # builtins, quoting prefixes, and special tokens
@@ -56,8 +56,8 @@ for my $word (@non_keywords) {
 # TypeInference semiring basic operations
 # ========================================================================
 
-use_ok('Chalk::Bootstrap::Semiring::TypeInference');
-use_ok('Chalk::Bootstrap::Context');
+use Chalk::Bootstrap::Semiring::TypeInference; pass('use Chalk::Bootstrap::Semiring::TypeInference;');
+use Chalk::Bootstrap::Context; pass('use Chalk::Bootstrap::Context;');
 
 # Helper: build an annotated scan Context (as Earley would create it)
 sub make_scan_ctx($rule_name, $matched_text, $is_predicted_hash = {}) {
