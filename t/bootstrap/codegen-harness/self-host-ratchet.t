@@ -4,7 +4,11 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::CodeGen::Harness::SelfHost qw(modules_loaded compare read_baseline write_baseline run_one);
+use Chalk::CodeGen::Harness::SelfHost qw(modules_loaded compare read_baseline write_baseline run_one test_files ratchet_files);
+
+my @ir = ratchet_files();
+ok( @ir && !grep( { !m{^t/bootstrap/ir/} } @ir ), 'the ratchet covers t/bootstrap/ir only (for now; all of t/ later)' );
+cmp_ok( scalar( my @all = test_files() ), '>', scalar @ir, '...while test_files is still every t/ file' );
 
 my $dir = Chalk::Test::Temp->dir;
 sub write_file ( $name, $src ) { open my $o, '>', "$dir/$name" or die $!; print $o $src; close $o; "$dir/$name" }

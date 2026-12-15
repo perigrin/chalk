@@ -3,7 +3,7 @@
 package Chalk::CodeGen::Harness::SelfHost;
 use v5.42.0;
 use Exporter 'import';
-our @EXPORT_OK = qw(test_files modules_loaded run_one compare read_baseline write_baseline $BASELINE);
+our @EXPORT_OK = qw(test_files ratchet_files modules_loaded run_one compare read_baseline write_baseline $BASELINE);
 
 our $BASELINE = 't/data/self-host-baseline.tsv';
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -18,6 +18,9 @@ my $INC = '-Ilib -It/lib' . ( -d 't/bootstrap/lib' ? ' -It/bootstrap/lib' : '' )
 #   TAP_DIFFERS it ran and printed something else than perl
 #   TAP_SAME    it printed perl's TAP
 sub test_files () { return sort grep { !m{/data/} } split /\n/, qx(find t -name '*.t' -type f) }
+
+# The ratchet's files: t/bootstrap/ir for now (owner); all of t/ later.
+sub ratchet_files () { return grep { m{^t/bootstrap/ir/} } test_files() }
 
 sub _slurp ($f) { open my $h, '<', $f or return ''; local $/; return <$h> // '' }
 sub _one_line ($s) { $s //= ''; $s =~ s/\s+at \S+ line \d+.*//s; $s =~ s/\s+/ /g; $s =~ s/^\s+|\s+$//g; $s =~ s/^(?:GAP:\s*)+//; return substr( $s, 0, 300 ) }
