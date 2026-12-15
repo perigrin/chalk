@@ -2687,6 +2687,22 @@ plain:
   %pb = call %Slot @t2_box_str(%Str %b)
   ret %Slot %pb
 }
+; t2_referent_address(s) -> Scalar::Util\'s refaddr: the referent\'s address
+; (a reference\'s payload), its overloading aside; undef for no reference.
+define internal %Slot @t2_referent_address(%Slot %s) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  switch i8 %t, label %undef [ i8 5, label %ref
+                               i8 6, label %ref
+                               i8 8, label %ref
+                               i8 9, label %ref ]
+undef:
+  ret %Slot zeroinitializer
+ref:
+  %a = extractvalue %Slot %s, 1
+  %r = call %Slot @t2_box_i64(i64 %a)
+  ret %Slot %r
+}
 @t2_stashes = internal global %Slot zeroinitializer
 @lit_isa = private unnamed_addr constant [5 x i8] c"@ISA\00"
 @lit_cm = private unnamed_addr constant [20 x i8] c"Can\'t call method \22\00"

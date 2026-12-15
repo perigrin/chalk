@@ -222,7 +222,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         kind => {
             ftdir => 'is_directory', ftis => 'is_present', chdir => 'changes_directory', require => 'loads_file',
             substr => 'piece', index => 'position',
-            bless => 'blesses', blessed => 'class_name', reftype => 'referent_type', reftype_of_ref => 'referent_kind',
+            bless => 'blesses', blessed => 'class_name', reftype => 'referent_type', reftype_of_ref => 'referent_kind', refaddr => 'referent_address',
             join => 'joined', unpack => 'unpacked', glob => 'file_names', each => 'next_pair',
             chr => 'character', ord => 'code_point', time => 'epoch_seconds', reverse => 'reversed',
             sprintf => 'formatted', printf => 'prints_formatted', prtf => 'prints_formatted', lock => 'operand', prototype => 'prototype_of', pack => 'packed',

@@ -669,6 +669,13 @@ sub _value ($b, $v) {
         out('a reftype of other than one argument') unless @in == 1;
         return $b->emit(op => 'ReferentType', type => '%Slot', inputs => [ $b->as($b->value($in[0]), '%Slot') ]);
     }
+    # refaddr($x): the address of what a reference refers to, overloading
+    # aside; undef for what is no reference.
+    if ($op eq 'Call' && ( $v->builtin_kind // '' ) eq 'referent_address') {
+        my @in = grep { blessed($_) } $v->inputs->@*;
+        out('a refaddr of other than one argument') unless @in == 1;
+        return $b->emit(op => 'ReferentAddress', type => '%Slot', inputs => [ $b->as($b->value($in[0]), '%Slot') ]);
+    }
     # $$r: what the variable r refers to holds; perl's die where r is no SCALAR
     # reference (a string under strict refs; undef too), its eval's to catch.
     # A FOREACH ALIAS READ (B::SoN's ${ \ $_[i] }, a guard of its existence
