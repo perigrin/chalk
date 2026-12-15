@@ -3,7 +3,7 @@
 package Chalk::CodeGen::Harness::SelfHost;
 use v5.42.0;
 use Exporter 'import';
-our @EXPORT_OK = qw(test_files ratchet_files modules_loaded run_one cache_dir work_list compare read_baseline write_baseline $BASELINE);
+our @EXPORT_OK = qw(test_files ratchet_files modules_loaded run_one cache_dir work_list run_order compare read_baseline write_baseline $BASELINE);
 
 our $BASELINE = 't/data/self-host-baseline.tsv';
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -170,11 +170,24 @@ sub compare ( $base, $res ) {
     };
 }
 
-# work_list($baseline) -> the failing files, the fastest to run first (owner: the
-# work list for compiling chalk's t/); a file with no time goes last.
+# work_list($baseline) -> the failing files in the order to work on them
+# (owner): grouped by blocker (stage and why), the blocker most files share
+# first; in a group the fastest file first, a file with no time last.
 sub work_list ($base) {
-    my $s = sub ($f) { my $t = $base->{$f}[3] // -1; $t < 0 ? 9e9 : $t };
-    return sort { $s->($a) <=> $s->($b) || $a cmp $b } grep { $base->{$_}[0] !~ /^(?:TAP_SAME|SKIP)$/ } keys %$base;
+    my @fail = grep { $base->{$_}[0] !~ /^(?:TAP_SAME|SKIP)$/ } keys %$base;
+    my $blk  = sub ($f) { "$base->{$f}[0]\t$base->{$f}[1]" };
+    my $secs = sub ($f) { my $t = $base->{$f}[3] // -1; $t < 0 ? 9e9 : $t };
+    my %n;
+    $n{ $blk->($_) }++ for @fail;
+    return sort { $n{ $blk->($b) } <=> $n{ $blk->($a) } || $blk->($a) cmp $blk->($b) || $secs->($a) <=> $secs->($b) || $a cmp $b } @fail;
+}
+
+# run_order(\@files, $baseline) -> the files, the ones the last baseline took
+# longest on first, so no long file starts last and holds the run up alone; a
+# file it never timed is taken as the longest.
+sub run_order ( $files, $base ) {
+    my $secs = sub ($f) { my $t = $base->{$f} ? $base->{$f}[3] // -1 : -1; $t < 0 ? 9e9 : $t };
+    return sort { $secs->($b) <=> $secs->($a) || $a cmp $b } @$files;
 }
 
 sub read_baseline ( $f = $BASELINE ) {

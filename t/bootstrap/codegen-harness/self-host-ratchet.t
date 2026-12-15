@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::CodeGen::Harness::SelfHost qw(modules_loaded compare read_baseline write_baseline run_one test_files ratchet_files work_list);
+use Chalk::CodeGen::Harness::SelfHost qw(modules_loaded compare read_baseline write_baseline run_one test_files ratchet_files work_list run_order);
 
 my @ir = ratchet_files();
 ok( @ir && !grep( { !m{^t/bootstrap/ir/} } @ir ), 'the ratchet covers t/bootstrap/ir only (for now; all of t/ later)' );
@@ -24,8 +24,16 @@ my $f = "$dir/baseline.tsv";
 write_baseline( { 't/a.t' => [ 'TAP_SAME', '', 3, 4.5 ], 't/b.t' => [ 'LOAD', 'GAP: x', 7, 80 ] }, $f );
 is_deeply( read_baseline($f), { 't/a.t' => [ 'TAP_SAME', '', 3, 4.5 ], 't/b.t' => [ 'LOAD', 'GAP: x', 7, 80 ] }, 'the baseline round-trips, seconds too' );
 
-my $wl = { map { ( "t/$_->[0].t" => [ $_->[1], '', 1, $_->[2] ] ) } [ 'slow', 'LOAD', 90 ], [ 'fast', 'T2', 3 ], [ 'mid', 'SON', 20 ], [ 'pass', 'TAP_SAME', 1 ], [ 'skip', 'SKIP', 0 ] };
-is_deeply( [ work_list($wl) ], [ 't/fast.t', 't/mid.t', 't/slow.t' ], 'the work list is the failing files, fastest first' );
+my $wl = { map { ( "t/$_->[0].t" => [ $_->[1], $_->[2], 1, $_->[3] ] ) }
+        [ 'one', 'T2', 'rare', 3 ], [ 'big-slow', 'LOAD', 'common', 90 ], [ 'big-fast', 'LOAD', 'common', 20 ],
+        [ 'big-mid', 'LOAD', 'common', 50 ], [ 'two-a', 'SON', 'twice', 9 ], [ 'two-b', 'SON', 'twice', 8 ],
+        [ 'pass', 'TAP_SAME', '', 1 ], [ 'skip', 'SKIP', 'string eval', 0 ] };
+is_deeply( [ work_list($wl) ], [ 't/big-fast.t', 't/big-mid.t', 't/big-slow.t', 't/two-b.t', 't/two-a.t', 't/one.t' ],
+    'the work list is the failing files, the blocker most of them share first, each blocker\'s fastest file first' );
+
+my $prev = { 't/a.t' => [ 'LOAD', '', 1, 5 ], 't/b.t' => [ 'LOAD', '', 1, 120 ], 't/c.t' => [ 'TAP_SAME', '', 1, 30 ] };
+is_deeply( [ run_order( [ 't/a.t', 't/b.t', 't/c.t', 't/new.t' ], $prev ) ], [ 't/new.t', 't/b.t', 't/c.t', 't/a.t' ],
+    'a run starts the files the last baseline took longest on (a file it never timed first)' );
 
 my $c = compare( read_baseline($f), { 't/a.t' => ['LOAD'], 't/b.t' => ['TAP_SAME'] } );
 is_deeply( $c->{lost},   ['t/a.t'], 'a file that passed and no longer does is lost' );
