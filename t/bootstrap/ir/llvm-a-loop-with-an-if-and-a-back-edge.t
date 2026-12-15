@@ -26,7 +26,7 @@ sub runs ($file, $want, $what) {
         skip 'not lowered', 1 unless defined $ll;
         my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
         print $lf $ll; close $lf;
-        is(qx(timeout 20 $LLI $llp 2>&1), $want, "$what: perl's output");
+        is(scalar qx(timeout 20 $LLI $llp 2>&1), $want, "$what: perl's output");
     }
 }
 

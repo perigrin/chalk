@@ -55,7 +55,7 @@ for my $c (
 {
     my $src = q{my @dead; for my $k (qw(a b c)) { push @dead, $k unless $k eq "b" } my @got; for my $d (@dead) { push @got, uc $d } print "@got\n";};
     my $got = eval { through_llvm($src) };
-    if (defined $got) { is($got, qx($^X -e '$src'), "perl's answer: $src") }
+    if (defined $got) { is($got, scalar qx($^X -e '$src'), "perl's answer: $src") }
     else { like($@, qr/\S/, "refused: $src") }
 }
 

@@ -705,12 +705,7 @@ sub _value ($b, $v) {
     # In a list (its lines) it is not T2's; nor a program reading $? (its
     # exit status is not kept). Printed, the lines are the whole text.
     if ($op eq 'BacktickExpr') {
-        out('a qx in list context') if _is_list($v) || grep {
-            my $u = $_;
-            $u->operation =~ /\A(?:ArrayLiteral|ListAppend|Return)\z/
-                || $u->operation eq 'Call' && ( $u->is_sub_call || $u->takes_a_list )
-                || $u->operation eq 'Assign' && $u->can('targets') && defined $u->targets
-        } grep { blessed($_) } ( $v->consumers // [] )->@*;
+        out('a qx in list context') if _is_list($v);
         out('a qx where the program reads $?') if grep { $_->operation eq 'EntryDef' && ( $_->symbol // '' ) eq '?' } _all_nodes($b->{mop}, $b->{ret});
         my ($cmd) = grep { blessed($_) } $v->inputs->@*;
         out('a qx of no command') unless $cmd;
