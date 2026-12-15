@@ -3,7 +3,7 @@
 package Chalk::CodeGen::Harness::SelfHost;
 use v5.42.0;
 use Exporter 'import';
-our @EXPORT_OK = qw(test_files ratchet_files modules_loaded run_one compare read_baseline write_baseline $BASELINE);
+our @EXPORT_OK = qw(test_files ratchet_files modules_loaded run_one cache_dir compare read_baseline write_baseline $BASELINE);
 
 our $BASELINE = 't/data/self-host-baseline.tsv';
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -25,22 +25,84 @@ sub ratchet_files () { return grep { m{^t/bootstrap/ir/} } test_files() }
 sub _slurp ($f) { open my $h, '<', $f or return ''; local $/; return <$h> // '' }
 sub _one_line ($s) { $s //= ''; $s =~ s/\s+at \S+ line \d+.*//s; $s =~ s/\s+/ /g; $s =~ s/^\s+|\s+$//g; $s =~ s/^(?:GAP:\s*)+//; return substr( $s, 0, 300 ) }
 
-# modules_loaded($file) -> how many modules perl has loaded by the end of a
-# run of the file (chalk's and everyone else's: each is code chalk has to
-# compile), from %INC in an END block: a `do` or `require` at run time counts,
-# as grammar-conformance's harness does. (It runs the test: as long as the test.)
-sub modules_loaded ($file) {
-    my $n = qx(timeout 900 $^X $INC '-M-warnings;END{print STDERR "INC=", scalar(keys %INC), "\\n"}' $file 2>&1 >/dev/null </dev/null);
-    return $n =~ /^INC=(\d+)$/m ? $1 : -1;
+# _perl_run($file, $errfile) -> (stdout, modules, [their files]): the file run
+# by perl, the reference TAP. modules is how many modules perl has loaded by the
+# end (chalk's and everyone else's: each is code chalk has to compile), from
+# %INC in an END block, so a `do` or `require` at run time counts, as
+# grammar-conformance's harness does; -1 (and no files) when the run never
+# reached its END.
+sub _perl_run ( $file, $err ) {
+    my $out = qx(timeout 900 $^X $INC -MChalk::CodeGen::Harness::SelfHost::IncCount $file 2>$err </dev/null);
+    my ($l) = reverse grep {/^SELFHOST-INC\t/} split /\n/, _slurp($err);
+    return ( $out, -1, undef ) unless $l;
+    my ( undef, $n, @files ) = split /\t/, $l;
+    return ( $out, $n, \@files );
 }
 
-# run_one($file, $dir) -> [stage, why]. Work files go in $dir.
+sub modules_loaded ($file) {
+    require Chalk::Test::Temp;
+    return ( _perl_run( $file, Chalk::Test::Temp->dir . '/modules_loaded.err' ) )[1];
+}
+
+# The wire cache: a file's wire is B::SoN's answer to the producer and the
+# sources the file loads, so it is kept by a hash of those and made again only
+# when one changes. One producer's wires are kept, the others removed: the cache
+# cannot grow past one producer's worth.
+my ( $PRODUCER, $CACHE );
+sub _producer_hash () {
+    return $PRODUCER //= do {
+        require Digest::SHA;
+        my $d = Digest::SHA->new(256);
+        $d->add( $_ =~ s/\A\Q$SON\E//r, _slurp($_) ) for sort split /\n/, qx(find $SON -type f);
+        $d->hexdigest;
+    };
+}
+
+sub cache_dir () {
+    return $CACHE //= do {
+        my $root = $ENV{CHALK_SELFHOST_CACHE} // ( $ENV{TMPDIR} // '/tmp' ) . "/chalk-selfhost-$<";
+        my $d    = "$root/" . _producer_hash();
+        require File::Path;
+        File::Path::make_path($d);
+        File::Path::remove_tree($_) for grep { $_ ne $d && -d } glob "$root/*";
+        $d;
+    };
+}
+
+sub _wire_key ( $file, $loaded ) {
+    require Digest::SHA;
+    my $d = Digest::SHA->new(256);
+    $d->add( "$^V\0$INC\0$file\0", _slurp($file) );
+    $d->add( "\0$_\0", _slurp($_) ) for @$loaded;
+    return $d->hexdigest;
+}
+
+# run_one($file, $dir) -> [stage, why, modules]. Work files go in $dir.
 sub run_one ( $file, $dir ) {
-    return [ 'SKIP', 'string eval' ] if _slurp($file) =~ /\beval\s+(?:\$|"|qq)/;
     ( my $k = $file ) =~ s{\W}{_}g;
     my $b = "$dir/$k";
-    system("timeout 600 $^X -I$SON $INC -MO=-q,SoN,json,not_package=SoN $file > $b.json 2> $b.err");
-    my $rc  = $? >> 8;
+    my ( $want, $mods, $loaded ) = _perl_run( $file, "$b.perr" );
+    my ( $stage, $why ) = _stages( $file, $b, $want, $loaded )->@*;
+    return [ $stage, $why // '', $mods ];
+}
+
+sub _stages ( $file, $b, $want, $loaded ) {
+    return [ 'SKIP', 'string eval' ] if _slurp($file) =~ /\beval\s+(?:\$|"|qq)/;
+    my $c = $loaded && cache_dir() . '/' . _wire_key( $file, $loaded );
+    my $rc = 0;
+    if ( $c && -e "$c.json" ) {
+        require File::Copy;
+        File::Copy::copy( "$c.$_", "$b.$_" ) for qw(json err);
+    }
+    else {
+        system("timeout 600 $^X -I$SON $INC -MO=-q,SoN,json,not_package=SoN $file > $b.json 2> $b.err");
+        $rc = $? >> 8;
+        if ( $c && $rc != 124 ) {
+            require File::Copy;
+            File::Copy::copy( "$b.$_", "$c.$$.$_" ) for qw(err json);
+            rename "$c.$$.$_", "$c.$_" for qw(err json);
+        }
+    }
     my $err = _slurp("$b.err");
     return [ 'SON', _one_line($1) ] if $err =~ /skipped main::__PROGRAM__: (.*)/;
     return [ 'SON', $rc == 124 ? 'B::SoN timed out (600s)' : 'no wire: ' . _one_line( ( grep {/\S/} split /\n/, $err )[0] // "exit $rc" ) ]
@@ -55,7 +117,6 @@ sub run_one ( $file, $dir ) {
     my $lli  = Chalk::CodeGen::Harness::LLI->path;
     my $got  = qx(timeout 300 $lli $b.ll 2>$b.lerr </dev/null);
     my $lrc  = $? >> 8;
-    my $want = qx(timeout 900 $^X $INC $file 2>/dev/null </dev/null);
     return ['TAP_SAME'] if $got eq $want;
     return [ 'LLI', "exit $lrc: " . _one_line( ( split /\n/, _slurp("$b.lerr") )[-1] ) ] if $lrc;
     return [ 'TAP_DIFFERS', 'first got: ' . _one_line( ( split /\n/, $got )[0] ) ];

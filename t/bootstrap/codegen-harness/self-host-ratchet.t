@@ -31,7 +31,22 @@ is( $c->{passes}, 1, 'passes counts the files passing now, the baseline\'s where
 is( compare( read_baseline($f), {} )->{passes}, 1, '...so a run of no files keeps the baseline\'s count' );
 
 SKIP: {
-    skip 'no B::SoN (PERL5_SON_LIB)', 1 unless $ENV{PERL5_SON_LIB} && -d $ENV{PERL5_SON_LIB};
-    is( run_one( $bare, $dir )->[0], 'TAP_SAME', 'a test file chalk compiles prints perl\'s TAP' );
+    skip 'no B::SoN (PERL5_SON_LIB)', 6 unless $ENV{PERL5_SON_LIB} && -d $ENV{PERL5_SON_LIB};
+    local $ENV{CHALK_SELFHOST_CACHE} = "$dir/cache";
+    my $r = run_one( $bare, $dir );
+    is( $r->[0], 'TAP_SAME', 'a test file chalk compiles prints perl\'s TAP' );
+    is( $r->[2], modules_loaded($bare), '...and run_one counts the modules from the same perl run' );
+
+    # The wire is cached by the producer and what the file loads: spoil the
+    # cached wire, and a second run must read the spoiled one.
+    my $mod = write_file( 'SHMod.pm', "package SHMod; sub v { 1 } 1;\n" );
+    my $uses = write_file( 'uses.t', qq{use lib '$dir'; use SHMod; print "1..1\\nok 1\\n";\n} );
+    is( run_one( $uses, $dir )->[0], 'TAP_SAME', 'a file that loads a module of its own passes' );
+    my @wires = glob "$dir/cache/*/*.json";
+    ok( @wires >= 2, 'each run left its wire in the cache' );
+    for (@wires) { open my $o, '>', $_ or die $!; print $o 'spoiled'; close $o }
+    is( run_one( $uses, $dir )->[0], 'LOAD', '...and the same inputs read the cached wire again' );
+    write_file( 'SHMod.pm', "package SHMod; sub v { 2 } 1;\n" );
+    is( run_one( $uses, $dir )->[0], 'TAP_SAME', '...while a change to a module it loads makes a new one' );
 }
 done_testing;

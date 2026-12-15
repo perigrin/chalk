@@ -13,7 +13,7 @@
 use v5.42.0;
 use Getopt::Long;
 use Chalk::Test::Temp;
-use Chalk::CodeGen::Harness::SelfHost qw(ratchet_files modules_loaded run_one compare read_baseline write_baseline);
+use Chalk::CodeGen::Harness::SelfHost qw(ratchet_files run_one cache_dir compare read_baseline write_baseline);
 
 die "self-host: the reference perl is 5.44; this is $^V ($^X)\n" unless $^V ge v5.44.0;
 my ( $jobs, $all, $update, $next ) = ( 2, 0, 0, undef );
@@ -35,6 +35,7 @@ my @files = $all ? ratchet_files() : do {
 };
 my $dir = Chalk::Test::Temp->dir;
 my ( %res, %kid );
+cache_dir();    # made (and the old producers' wires removed) once, before the children
 my @todo = @files;
 while ( @todo || %kid ) {
     while ( @todo && keys %kid < $jobs ) {
@@ -44,7 +45,7 @@ while ( @todo || %kid ) {
         if ( !$pid ) {
             my $r = run_one( $f, $dir );
             open my $o, '>', $out or die $!;
-            print $o join( "\t", $r->[0], $r->[1] // '', modules_loaded($f) ), "\n";
+            print $o join( "\t", $r->[0], $r->[1] // '', $r->[2] ), "\n";
             close $o;
             exit 0;
         }
