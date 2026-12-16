@@ -1935,10 +1935,10 @@ class Chalk::Bootstrap::Earley {
     # Every other value is returned as is.
     method _force($v) {
         return $v unless $v isa Chalk::Bootstrap::Earley::LeoThunk;
-        return $v->{memo} if exists $v->{memo};
+        return $v->memo if $v->is_forced;
         my $result;
-        if (my $reify = $v->{reify}) {
-            my $inner = $self->_force($v->{inner});
+        if (my $reify = $v->reify) {
+            my $inner = $self->_force($v->inner);
             if (!defined $inner || $semiring->is_zero($inner)) {
                 $result = $inner;
             } else {
@@ -1947,9 +1947,9 @@ class Chalk::Bootstrap::Earley {
                     $self->_make_complete_context($inner, $rn, $alt, $rpos, $rorigin));
             }
         } else {
-            my $leo = $v->{leo};
-            my $lpos = $v->{pos};
-            my $val = $v->{completed};
+            my $leo = $v->leo;
+            my $lpos = $v->pos;
+            my $val = $v->completed;
             while (true) {
                 $val = $semiring->multiply($leo->{value}, $val);
                 last if !defined $val || $semiring->is_zero($val);
@@ -1964,8 +1964,7 @@ class Chalk::Bootstrap::Earley {
             }
             $result = $val;
         }
-        $v->{memo} = $result;
-        delete $v->@{qw(inner completed leo)};
+        $v->settle($result);
         return $result;
     }
 
@@ -2059,7 +2058,19 @@ class Chalk::Bootstrap::Earley {
 # { leo, completed, pos }: the chain from Leo item `leo` up to its top,
 # applied to the completion `completed` at `pos`; or { inner, reify }: the
 # reification of another thunk. Only Earley::_force reads it.
-{
-    package Chalk::Bootstrap::Earley::LeoThunk;
-    sub new($class, %args) { return bless {%args}, $class }
+class Chalk::Bootstrap::Earley::LeoThunk {
+    field $leo       :param :reader = undef;
+    field $completed :param :reader = undef;
+    field $pos       :param :reader = undef;
+    field $inner     :param :reader = undef;
+    field $reify     :param :reader = undef;
+    field $memo      :reader;
+    field $forced    :reader(is_forced) = false;
+
+    # settle($value): the thunk read; what built it is let go.
+    method settle($value) {
+        ( $memo, $forced ) = ( $value, true );
+        ( $leo, $completed, $inner ) = ();
+        return $value;
+    }
 }

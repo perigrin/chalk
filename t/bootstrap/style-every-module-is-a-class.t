@@ -8,7 +8,6 @@ use File::Find;
 # STILL TO CONVERT, each with what is left in it. A module here that no longer
 # breaks the rule fails this test until it is taken off the list.
 my %KNOWN = (
-    'lib/Chalk/Bootstrap/Earley.pm'              => 'LeoThunk: an inner package, blessed',
     'lib/Chalk/IR/Analysis.pm'                   => 'a package of subs',
     'lib/Chalk/IR/Graph/TypedInvariant.pm'       => 'a package of subs',
     'lib/Chalk/IR/Node.pm'                       => 'package block for warnings::register',
