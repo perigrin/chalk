@@ -41,7 +41,7 @@ sub run_case ( $c, $declared = Chalk::CodeGen::Harness::Deviation::declared() ) 
     require Chalk::CodeGen::Pipeline;
     my $dir = Chalk::Test::Temp->dir;
     open my $o, '>', "$dir/p.pl" or die $!; print $o $c->{src}; close $o;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>/dev/null);
     return { verdict => 'REFUSED', why => 'B::SoN produced no graph' } unless $json =~ /\S/;
     my $select = sub ($graphs, $mop) {
         my $g = $graphs->{'main::__PROGRAM__'} // $graphs->{'main::__main__'} or return ();

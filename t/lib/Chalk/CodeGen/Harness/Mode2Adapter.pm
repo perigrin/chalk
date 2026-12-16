@@ -7,6 +7,7 @@ no warnings 'experimental::class';
 
 use Chalk::Test::Temp;
 use JSON::PP;
+use Chalk::Sereal::Decoder ();
 
 use Chalk::IR::Serialize::JSON ();
 use Chalk::IR::Graph::TypedInvariant;
@@ -153,10 +154,10 @@ class Chalk::CodeGen::Harness::Mode2Adapter {
         # unmodified, so it cannot enumerate what it is filtering for; there,
         # inclusion silently drops whatever it was not told about. See the
         # $PKG_EXCLUDE comment in ProgramRunner.pm.
-        my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
+        my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
         return (undef, "B::SoN produced no JSON", undef) unless $json =~ /\S/;
 
-        my $data = eval { JSON::PP->new->decode($json) };
+        my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
         return (undef, "JSON decode failed", undef) unless $data;
         return (undef, "no main::corpus_case method", undef)
             unless $data->{methods}{'main::corpus_case'};

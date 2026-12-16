@@ -11,6 +11,7 @@ use File::Spec;
 use File::Path qw(make_path);
 use JSON::PP ();
 use Chalk::IR::Node::EntryDef;
+use Chalk::Sereal::Decoder ();
 
 # docs/plans/2026-11-15-perls-special-hashes-have-mop-metaobjects.md, step 1:
 # an Impl class is compiled by the same path as a program -- B::SoN's wire,
@@ -155,19 +156,19 @@ sub wire ($class) {
     # which depend on nothing above them -- t/bootstrap/mop-depends-on-nothing.t)
     my @deps = sort( glob( File::Spec->catfile( $LIB, 'Chalk', 'MOP', '*.pm' ) ), glob( File::Spec->catfile( $LIB, 'Chalk', 'MOP', '*', '*.pm' ) ),
         glob( File::Spec->catfile( $LIB, 'Chalk', 'MOP.pm' ) ), glob( File::Spec->catfile( $DIR, '*.pm' ) ) );
-    my $key = sha256_hex( "wire v2", $src, ( stat $son )[9] // 0, map { ( $_, ( stat $_ )[9] // 0, -s $_ ) } @deps );
+    my $key = sha256_hex( "wire v2 sereal", $src, ( stat $son )[9] // 0, map { ( $_, ( stat $_ )[9] // 0, -s $_ ) } @deps );
     my $cache = File::Spec->catdir( File::Spec->tmpdir, "chalk-impl-$<" );
-    my $path  = File::Spec->catfile( $cache, "$class-$key.json" =~ s/::/-/gr );
-    my $json;
-    if ( open my $in, '<:raw', $path ) { local $/; $json = readline($in); close $in }
-    unless ( defined $json && length $json ) {
-        $json = qx($^X -I$SON -I$LIB -MO=-q,SoN,json,package=$class $file 2>/dev/null);
-        die "GAP: $class cannot be compiled in: B::SoN gave no wire for $file\n" unless $? == 0 && $json =~ /\S/;
+    my $path  = File::Spec->catfile( $cache, "$class-$key.srl" =~ s/::/-/gr );
+    my $bytes;
+    if ( open my $in, '<:raw', $path ) { local $/; $bytes = readline($in); close $in }
+    unless ( defined $bytes && length $bytes ) {
+        $bytes = qx($^X -I$SON -I$LIB -MO=-q,SoN,sereal,package=$class $file 2>/dev/null);
+        die "GAP: $class cannot be compiled in: B::SoN gave no wire for $file\n" unless $? == 0 && length $bytes;
         make_path($cache);
         my $tmp = "$path.$$";
-        if ( open my $out, '>:raw', $tmp ) { print $out $json; close $out; rename $tmp, $path }
+        if ( open my $out, '>:raw', $tmp ) { print $out $bytes; close $out; rename $tmp, $path }
     }
-    return $WIRE{$class} = JSON::PP->new->utf8->decode($json);   # (the wire is UTF-8)
+    return $WIRE{$class} = Chalk::Sereal::Decoder->new->decode($bytes);
 }
 
 # needed($data) -> the Impl classes a program's wire needs: those whose

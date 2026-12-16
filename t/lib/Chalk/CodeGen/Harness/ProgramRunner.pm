@@ -8,6 +8,7 @@ no warnings 'experimental::class';
 
 use Chalk::Test::Temp;
 use JSON::PP;
+use Chalk::Sereal::Decoder ();
 
 use Chalk::IR::Serialize::JSON ();
 use Chalk::IR::Graph::TypedInvariant;
@@ -181,11 +182,11 @@ sub _perl_oracle ($path) {
 sub _compile_and_run ($path) {
     my ($efh, $etmp) = Chalk::Test::Temp->file('.err');
     close $efh;
-    my $json = qx($PERL -I$SON -MO=SoN,json,$PKG_EXCLUDE $path 2>$etmp);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,$PKG_EXCLUDE $path 2>$etmp);
     my $producer_err = do { local (@ARGV, $/) = ($etmp); <> } // '';
 
     return (undef, undef, 'producer emitted no JSON', undef) unless $json =~ /\S/;
-    my $data = eval { JSON::PP->new->decode($json) }
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($json) }
         or return (undef, undef, 'JSON decode failed', undef);
 
     # The entry point. A bare file's top level is main_root; whether the

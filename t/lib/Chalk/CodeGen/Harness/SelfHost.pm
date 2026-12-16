@@ -95,28 +95,28 @@ sub _stages ( $file, $b, $want, $loaded, $cached_son ) {
     return [ 'SKIP', 'string eval' ] if _slurp($file) =~ /\beval\s+(?:\$|"|qq)/;
     my $c = $loaded && cache_dir() . '/' . _wire_key( $file, $loaded );
     my $rc = 0;
-    if ( $c && -e "$c.json" ) {
+    if ( $c && -e "$c.srl" ) {
         require File::Copy;
-        File::Copy::copy( "$c.$_", "$b.$_" ) for qw(json err);
+        File::Copy::copy( "$c.$_", "$b.$_" ) for qw(srl err);
         $$cached_son = _slurp("$c.secs") || 0;
     }
     else {
         my $t = Time::HiRes::time();
-        system("timeout 600 $^X -I$SON $INC -MO=-q,SoN,json,not_package=SoN $file > $b.json 2> $b.err");
+        system("timeout 600 $^X -I$SON $INC -MO=-q,SoN,sereal,not_package=SoN $file > $b.srl 2> $b.err");
         $rc = $? >> 8;
         $t = Time::HiRes::time() - $t;
         if ( $c && $rc != 124 ) {
             require File::Copy;
-            File::Copy::copy( "$b.$_", "$c.$$.$_" ) for qw(err json);
+            File::Copy::copy( "$b.$_", "$c.$$.$_" ) for qw(err srl);
             if ( open my $s, '>', "$c.$$.secs" ) { print $s $t; close $s; rename "$c.$$.secs", "$c.secs" }
-            rename "$c.$$.$_", "$c.$_" for qw(err json);
+            rename "$c.$$.$_", "$c.$_" for qw(err srl);
         }
     }
     my $err = _slurp("$b.err");
     return [ 'SON', _one_line($1) ] if $err =~ /skipped main::__PROGRAM__: (.*)/;
     return [ 'SON', $rc == 124 ? 'B::SoN timed out (600s)' : 'no wire: ' . _one_line( ( grep {/\S/} split /\n/, $err )[0] // "exit $rc" ) ]
-        unless -s "$b.json";
-    my $why = qx($^X -I$SON $INC -MChalk::CodeGen::Harness::SelfHost -e 'Chalk::CodeGen::Harness::SelfHost::_lower(\@ARGV)' $b.json $b.ll 2>/dev/null);
+        unless -s "$b.srl";
+    my $why = qx($^X -I$SON $INC -MChalk::CodeGen::Harness::SelfHost -e 'Chalk::CodeGen::Harness::SelfHost::_lower(\@ARGV)' $b.srl $b.ll 2>/dev/null);
     chomp $why;
     return [ $1, _one_line($2) ] if $why =~ /^(VERIFY|LOAD|T2): (.*)/;
     return [ 'T2', "lowering died (exit " . ( $? >> 8 ) . ")" ] if $? || !-s "$b.ll";
@@ -134,10 +134,10 @@ sub _stages ( $file, $b, $want, $loaded, $cached_son ) {
 # (in a child: the wire verified, then lowered to $ll; prints `STAGE: why` and
 # nothing when it wrote $ll)
 sub _lower ( $json_file, $ll ) {
-    require JSON::PP;
     require SoN::Verify;
+    require Chalk::Sereal::Decoder;
     my $json = _slurp($json_file);
-    my $wire = eval { JSON::PP->new->utf8->decode($json) } or do { say 'LOAD: undecodable JSON'; return };
+    my $wire = eval { Chalk::Sereal::Decoder->new->decode($json) } or do { say "LOAD: undecodable wire: $@"; return };
     my ($v) = grep { $_->{graph} eq 'main::__PROGRAM__' } ( eval { SoN::Verify::verify($wire)->{violations} } // [] )->@*;
     do { say "VERIFY: $v->{rule}: $v->{detail}"; return } if $v;
     require Chalk::CodeGen::Pipeline;

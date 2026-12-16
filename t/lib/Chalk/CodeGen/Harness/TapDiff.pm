@@ -26,7 +26,7 @@ sub compare ( $class, $path, %opt ) {
     my %perl = _run("$PERL $inc $path");
 
     my ( undef, $err ) = Chalk::Test::Temp->file;
-    my $json = qx($PERL $inc -I$SON -MO=-q,SoN,json $path 2>$err);
+    my $json = qx($PERL $inc -I$SON -MO=-q,SoN,sereal $path 2>$err);
     return _refused( \%perl, 'B::SoN produced no JSON: ' . _first_line( _slurp($err) ) )
         unless $json =~ /\S/;
 

@@ -54,7 +54,7 @@ SKIP: {
     my $mod = write_file( 'SHMod.pm', "package SHMod; sub v { 1 } 1;\n" );
     my $uses = write_file( 'uses.t', qq{use lib '$dir'; use SHMod; print "1..1\\nok 1\\n";\n} );
     is( run_one( $uses, $dir )->[0], 'TAP_SAME', 'a file that loads a module of its own passes' );
-    my @wires = glob "$dir/cache/*/*.json";
+    my @wires = glob "$dir/cache/*/*.srl";
     ok( @wires >= 2, 'each run left its wire in the cache' );
     for (@wires) { open my $o, '>', $_ or die $!; print $o 'spoiled'; close $o }
     is( run_one( $uses, $dir )->[0], 'LOAD', '...and the same inputs read the cached wire again' );

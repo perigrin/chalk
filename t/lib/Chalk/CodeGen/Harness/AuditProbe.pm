@@ -41,7 +41,7 @@ sub run_probe ( $file, $pre = undef ) {
     }
     else {
         $son_err = "$dir/son.err";
-        $json    = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN$wire $file 2>$son_err);
+        $json    = qx($^X -I$SON -MO=-q,SoN,sereal,not_package=SoN$wire $file 2>$son_err);
     }
     unless ( $json =~ /\S/ ) {
         my $why = _slurp($son_err);
