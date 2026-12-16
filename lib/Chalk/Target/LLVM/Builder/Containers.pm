@@ -529,6 +529,7 @@ sub special_startup ($b) {
             $o = $b->new_with( $leaf, %arg );
         }
         $b->emit(op => 'MopHash', type => 'void', inputs => [ $h, $o ]) if $h;
+        $b->emit(op => 'ObjScalarBind', type => 'void', inputs => [ $b->special_cell($n), $o ]) if $n->sigil eq '$';
         $b->emit(op => 'GStore', type => 'void', inputs => [$o], attr => { global => $b->impl_global($n) });
         $b->emit(op => 'SigTable', type => 'void', inputs => [$h]) if $n->symbol eq 'SIG';
     }

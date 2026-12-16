@@ -63,4 +63,27 @@ for my $case (
     like( $ll, qr/^\@g_\Q$g\E\.s = internal global %Scalar zeroinitializer$/m, "$name: its global is a %Scalar" );
 }
 
+# A SPECIAL SCALAR'S METAOBJECT IS ITS IMPL OBJECT: read and written through
+# the MOP load and store (its meta's vtable calls FETCH and STORE), never a
+# method call of its own in the program's code.
+for my $case (
+    [ q{print $$ > 0 ? "pid\n" : "none\n";}, '$$ read' ],
+    [ q{$/ = "x"; print "[$/]\n";}, '$/ written and read' ],
+    # ($@ is the runtime's own error cell: a %Scalar all the same)
+    [ q{eval { die "x\n" }; print "[$@]\n"; $@ = "y"; print "[$@]\n";}, '$@ written and read' ],
+) {
+    my ($src, $name) = @$case;
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
+    print $fh $src;
+    close $fh;
+    my $want = qx($^X $pl 2>/dev/null);
+    my $ll = eval { compile($pl) };
+    ok( defined $ll, "$name compiles" ) or diag $@;
+    next unless defined $ll;
+    is( eval { run_ll($ll) }, $want, "$name: perl's answer" ) or diag $@;
+    my $code = program_code($ll);
+    unlike( $code, qr/\@t2_mresolve\(/, "$name: no method call of its own" );
+    like( $code, qr/\@t2_mop_load\(/, "$name: read through its metaobject" );
+}
+
 done_testing;

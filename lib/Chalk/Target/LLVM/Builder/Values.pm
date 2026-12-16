@@ -555,7 +555,7 @@ sub _value ($b, $v) {
             && grep { $_->operation ne 'Coerce' || ( $_->to_repr // '' ) ne 'Str' }
                grep { $_->is_pinned || $_->consumers->@* }    # (a dead floating node is no use: the wire leaves merges nothing reads)
                grep { grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@* } $v->consumers->@*;
-        return $b->impl_call( Chalk::Target::LLVM::Builder::special_key($v), 'FETCH' );
+        return $b->special_load($v);
     }
     return $b->special_hash($v) if $v->operation eq 'EntryDef' && $v->metaobject_class;
     return $b->special_scalar($v) if $v->operation eq 'EntryDef' && $v->special_scalar;
@@ -1669,6 +1669,14 @@ sub ro_literal_ref ($b, $s, $c) {
 # written through its metaobject (docs/plans/2026-12-16-variables-through-the-mop.md).
 sub mop_load ($b, $cell) { return $b->emit(op => 'MopLoad', type => '%Slot', inputs => [$cell]) }
 sub mop_store ($b, $cell, $v) { return $b->emit(op => 'MopStore', type => 'void', inputs => [ $cell, $v ]) }
+# special_cell($EntryDef) -> the %Slot* of a special scalar ($$, $/), whose
+# metaobject start-up makes its Impl object (special_startup); its reads and
+# writes are that object's FETCH and STORE, calls that may die.
+sub special_cell ($b, $n) {
+    return $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named( 'special::' . special_key($n) ) });
+}
+sub special_load ($b, $n) { return $b->emit_call(op => 'MopLoad', type => '%Slot', inputs => [ $b->special_cell($n) ]) }
+sub special_store ($b, $n, $v) { return $b->emit_call(op => 'MopStore', type => 'void', inputs => [ $b->special_cell($n), $v ]) }
 
 # scalar_addr($EntryDef) -> the %Slot* of the scalar its name is bound to now.
 sub scalar_addr ($b, $n) {

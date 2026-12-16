@@ -82,6 +82,10 @@ class Chalk::Target::LLVM::Node::MopLoad :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::MopStore :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { my @in = $self->inputs->@*; 'call void @t2_mop_store(%Slot* ' . $in[0]->name . ', %Slot ' . $in[1]->name . ')' }
 }
+# A SCALAR'S METAOBJECT MADE AN OBJECT's ($$, $/): its reads FETCH, its writes STORE.
+class Chalk::Target::LLVM::Node::ObjScalarBind :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { my @in = $self->inputs->@*; 'call void @t2_objscalar_bind(%Slot* ' . $in[0]->name . ', %Slot ' . $in[1]->name . ')' }
+}
 class Chalk::Target::LLVM::Node::KindOfRef :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_kind_of_ref') } }
 
 1;

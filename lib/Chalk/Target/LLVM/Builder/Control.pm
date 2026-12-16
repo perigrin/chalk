@@ -401,7 +401,6 @@ sub walk ($b, $ctl) {
         # STORE of the save.
         elsif ($op =~ /\A(?:EntryWrite|LocalAlias)\z/ && grep { $_ isa Chalk::IR::Node && $_->operation eq 'EntryDef' && $_->metaobject_class && ( $_->sigil // '' ) eq '$' } $s->inputs->[0]) {
             my $t = $s->inputs->[0];
-            my $key = Chalk::Target::LLVM::Builder::special_key($t);
             my $local = $s->can('local') && $s->local;
             my $binds = $s->can('binds') && $s->binds;
             my $restore = $binds && _restores_metaobject( $t, $s->inputs->[1] );
@@ -420,12 +419,12 @@ sub walk ($b, $ctl) {
                     my $saved;
                     for my $r ( grep { blessed($_) && _restores_metaobject( $t, $_ ) } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ) ) {
                         next unless blessed( $r->inputs->[0]->mem_in ) && blessed($mem) && refaddr( $r->inputs->[0]->mem_in ) == refaddr($mem);
-                        $saved //= $b->impl_call( $key, 'FETCH' );
+                        $saved //= $b->special_load($t);
                         $b->{agg_save}{ refaddr($r) } //= $saved;
                     }
                 }
             }
-            $b->impl_call( $key, 'STORE', $val );
+            $b->special_store( $t, $val );
             push $b->{passed}->@*, $s;
             $ctl = $s;
         }

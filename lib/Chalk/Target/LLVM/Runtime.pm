@@ -60,6 +60,7 @@ sub prelude { return '%Str = type { i8*, i64 }
 %Slot = type { i8, i64 }
 ; A SCALAR CONTAINER: its slot and its metaobject (null: a plain scalar);
 ; defined before any constant sizes it
+%Meta = type { i8**, %Slot }
 %Scalar = type { %Slot, %Meta* }
 declare i32 @snprintf(i8*, i64, i8*, ...)
 declare i8* @malloc(i64)
@@ -3027,13 +3028,84 @@ define internal i1 @t2_is_ro(%Slot* %c) {
 }
 ; THE MOP LOAD AND STORE of a scalar container (docs/plans/
 ; 2026-12-16-variables-through-the-mop.md, phase 2): every package scalar is
-; read and written through them. (Plain for now: the cell itself.)
+; read and written through them. A null meta is a plain scalar, its slot
+; itself; else its vtable\'s entry 0 fetches, 1 stores
+; (%Slot (%Slot*, %Meta*), void (%Slot*, %Meta*, %Slot)).
+define internal %Meta* @t2_scalar_meta(%Slot* %c) {
+  %sc = bitcast %Slot* %c to %Scalar*
+  %mp = getelementptr %Scalar, %Scalar* %sc, i32 0, i32 1
+  %m = load %Meta*, %Meta** %mp
+  ret %Meta* %m
+}
 define internal %Slot @t2_mop_load(%Slot* %c) {
+entry:
+  %m = call %Meta* @t2_scalar_meta(%Slot* %c)
+  %plain = icmp eq %Meta* %m, null
+  br i1 %plain, label %slot, label %meta
+slot:
   %v = load %Slot, %Slot* %c
   ret %Slot %v
+meta:
+  %vtp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
+  %vt = load i8**, i8*** %vtp
+  %fp = load i8*, i8** %vt
+  %f = bitcast i8* %fp to %Slot (%Slot*, %Meta*)*
+  %r = call %Slot %f(%Slot* %c, %Meta* %m)
+  ret %Slot %r
 }
 define internal void @t2_mop_store(%Slot* %c, %Slot %v) {
+entry:
+  %m = call %Meta* @t2_scalar_meta(%Slot* %c)
+  %plain = icmp eq %Meta* %m, null
+  br i1 %plain, label %slot, label %meta
+slot:
   store %Slot %v, %Slot* %c
+  ret void
+meta:
+  %vtp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
+  %vt = load i8**, i8*** %vtp
+  %ep = getelementptr i8*, i8** %vt, i64 1
+  %fp = load i8*, i8** %ep
+  %f = bitcast i8* %fp to void (%Slot*, %Meta*, %Slot)*
+  call void %f(%Slot* %c, %Meta* %m, %Slot %v)
+  ret void
+}
+; A SCALAR WHOSE METAOBJECT IS AN OBJECT ($$, $/: chalk\'s Impl classes):
+; its meta\'s datum the object, a read its FETCH, a write its STORE.
+@t2_vt_objscalar = internal global [2 x i8*] [
+  i8* bitcast (%Slot (%Slot*, %Meta*)* @t2_objscalar_fetch to i8*),
+  i8* bitcast (void (%Slot*, %Meta*, %Slot)* @t2_objscalar_store to i8*)
+]
+define internal %Slot @t2_objscalar_fetch(%Slot* %c, %Meta* %m) {
+  %dp = getelementptr %Meta, %Meta* %m, i32 0, i32 1
+  %o = load %Slot, %Slot* %dp
+  %a = call %Array* @t2_new_array()
+  call void @t2_apush(%Array* %a, %Slot %o)
+  %n = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_fetch, i64 0, i64 0), i64 5)
+  %r = call %Slot @t2_tie_call(%Array* %a, %Str %n)
+  ret %Slot %r
+}
+define internal void @t2_objscalar_store(%Slot* %c, %Meta* %m, %Slot %v) {
+  %dp = getelementptr %Meta, %Meta* %m, i32 0, i32 1
+  %o = load %Slot, %Slot* %dp
+  %a = call %Array* @t2_new_array()
+  call void @t2_apush(%Array* %a, %Slot %o)
+  call void @t2_apush(%Array* %a, %Slot %v)
+  %n = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_store, i64 0, i64 0), i64 5)
+  call %Slot @t2_tie_call(%Array* %a, %Str %n)
+  ret void
+}
+; t2_objscalar_bind(c, o): the scalar c\'s metaobject becomes the object o
+define internal void @t2_objscalar_bind(%Slot* %c, %Slot %o) {
+  %mem = call i8* @malloc(i64 24)
+  %m = bitcast i8* %mem to %Meta*
+  %vtp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
+  store i8** getelementptr ([2 x i8*], [2 x i8*]* @t2_vt_objscalar, i64 0, i64 0), i8*** %vtp
+  %dp = getelementptr %Meta, %Meta* %m, i32 0, i32 1
+  store %Slot %o, %Slot* %dp
+  %sc = bitcast %Slot* %c to %Scalar*
+  %mp = getelementptr %Scalar, %Scalar* %sc, i32 0, i32 1
+  store %Meta* %m, %Meta** %mp
   ret void
 }
 define internal %Slot* @t2_cell_new() {
@@ -3139,7 +3211,8 @@ define internal void @t2_die_raw(%Str %m) {
 }
 ; EVAL: $@ (@t2_err), the evals open at run time, and the dying flag a die
 ; in a sub sets for its callers to unwind by.
-@t2_err = internal global %Slot zeroinitializer
+@t2_err.s = internal global %Scalar zeroinitializer
+@t2_err = internal alias %Slot, %Slot* getelementptr (%Scalar, %Scalar* @t2_err.s, i32 0, i32 0)
 @t2_eval_depth = internal global i64 0
 @t2_dying = internal global i1 0
 define internal void @t2_set_err(%Str %m) {
@@ -4396,7 +4469,7 @@ die:
 ; entries are the runtime\'s own functions (t2_aget_d, ...); t2_aget and the
 ; rest look the operation up there. A tie\'s entries call the object\'s
 ; methods; the other kind\'s entries stay the default\'s.
-%Meta = type { i8**, %Slot }
+; (%Meta: defined with %Scalar, at the top)
 @t2_vt_default = internal global [20 x i8*] [
   i8* bitcast (%Slot (%Array*, i64)* @t2_aget_d to i8*),
   i8* bitcast (void (%Array*, i64, %Slot, i8*, i64)* @t2_aset_d to i8*),
