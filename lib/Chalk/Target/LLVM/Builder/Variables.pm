@@ -166,7 +166,7 @@ sub location ($b, $pad) {
     # shortcut: a file lexical made anew in a loop is one variable here; refuse if a program needs it.
     if (blessed($pad) && $pad->operation eq 'LexicalAccess' && $pad->can('file') && $pad->file && $pad->is_location
             && ( $pad->sigil // '$' ) eq '$') {
-        return $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named( 'my::' . $pad->symbol ) });
+        return $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named( $pad->global_key ) });
     }
     out('a variable that is not a `my` scalar kept here (' . ( blessed($pad) ? $pad->operation . ' ' . ( $pad->can('sigil') ? $pad->sigil // '' : '' )
         . ( $pad->can('symbol') ? $pad->symbol // '' : '' ) . ( $pad->can('shared') && $pad->shared ? ' shared' : '' )
@@ -416,7 +416,7 @@ sub lvalue_sub_store ($b, $c, $v) {
     # a glob bind may give a literal dies there, which is refused)
     out('an assignment through an lvalue sub to a name a glob bind may give a literal')
         if !$file && $b->bound_scalar($lv) && $b->literal_bound($lv);
-    my $ptr = $file ? $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named( 'my::' . $lv->symbol ) })
+    my $ptr = $file ? $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named( $lv->global_key ) })
                     : $b->scalar_addr($lv);
     $b->emit(op => 'Store', type => 'void', inputs => [ $val, $ptr ]);
 }

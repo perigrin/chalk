@@ -631,7 +631,7 @@ sub hash_var ($b, $pad) {
     if (blessed($pad) && defined( my $i = ( $b->{cmp_env} // {} )->{ refaddr($pad) } )) { return $b->emit(op => 'CmpEnv', type => '%Slot', attr => { index => $i }) }
     # A FILE'S HASH (shared with a sub, a sort block): one, in a global, made
     # at its first use from any function.
-    return $b->{locs}{ '%file#' . $pad->symbol } //= $b->emit_entry(op => 'GHash', type => '%Slot', attr => { global => $b->global_named( 'my::%' . $pad->symbol ) })
+    return $b->{locs}{ '%file#' . $pad->global_key('%') } //= $b->emit_entry(op => 'GHash', type => '%Slot', attr => { global => $b->global_named( $pad->global_key('%') ) })
         if $pad->can('file') && $pad->file;
     return $b->{locs}{ '%cell#' . $pad->name } //= $b->captured($pad)
         if $b->{env} && defined( ( $b->{cells} // {} )->{ $pad->name } );
@@ -1152,7 +1152,7 @@ sub item_refs ($b, $v) {
 sub array_var ($b, $pad) {
     if (blessed($pad) && defined( my $i = ( $b->{cmp_env} // {} )->{ refaddr($pad) } )) { return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->emit(op => 'CmpEnv', type => '%Slot', attr => { index => $i }) ]) }
     # A FILE'S ARRAY: likewise, the global holding its reference.
-    return $b->{locs}{ '@file#' . $pad->symbol } //= $b->emit_entry(op => 'GArray', type => '%Array*', attr => { global => $b->global_named( 'my::@' . $pad->symbol ) })
+    return $b->{locs}{ '@file#' . $pad->global_key('@') } //= $b->emit_entry(op => 'GArray', type => '%Array*', attr => { global => $b->global_named( $pad->global_key('@') ) })
         if $pad->can('file') && $pad->file;
     return $b->{locs}{ '@cell#' . $pad->name } //= $b->emit_entry_end(op => 'ADeref', type => '%Array*', inputs => [ $b->captured($pad) ])
         if $b->{env} && defined( ( $b->{cells} // {} )->{ $pad->name } );

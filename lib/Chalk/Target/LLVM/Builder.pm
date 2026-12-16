@@ -113,7 +113,9 @@ sub build ($b, $ret) {
         # main line's `my`, which then leaves it (`my $x; BEGIN { $x = 5 }` is 5):
         # run first here, the `my` reset it. Refused.
         out('a BEGIN block reading or writing a lexical of the main program')
-            if $kind eq 'BEGIN' && grep { $_->operation eq 'LexicalAccess' && ( $_->shared || !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) }
+            # (a followed module's file lexical is not the main line's: its
+            # start value is a BEGIN's to store -- B::SoN's start-up block)
+            if $kind eq 'BEGIN' && grep { $_->operation eq 'LexicalAccess' && ( $_->file || '1' ) eq '1' && ( $_->shared || !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) }
                 Chalk::IR::Graph::program_nodes( $g->returns->[0] );
         my $sub = Chalk::MOP::Sub->new( name => "main::$kind", class => undef, graph => $g, params => ['@_'], uses_args => 1 );
         my $fn = $b->func( $sub, lc($kind) . '_' . ++$b->{nphase} );
@@ -224,9 +226,16 @@ sub global_of ($b, $n) {
     return $b->global_named( $n->qualified_name );
 }
 
+# global_named($name) -> the LLVM global for $name, one per name: letters
+# and digits as they are, `_` as `__`, every other byte as `_XX` -- no two
+# names one global (`\W+` as `_` made `$a::b_c` and `$a_b::c` one).
 sub global_named ($b, $name) {
-    ( my $id = $name ) =~ s/\W+/_/g;
-    return $b->{globals}{$name} //= "\@g_$id";
+    return $b->{globals}{$name} //= do {
+        my $id = $name;
+        utf8::encode($id);
+        $id =~ s/([^A-Za-z0-9])/ $1 eq '_' ? '__' : sprintf( '_%02X', ord $1 ) /ge;
+        "\@g_$id";
+    };
 }
 
 # A FIELD of the class feature: its key in the object's hash ("Stash::$x",
