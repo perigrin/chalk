@@ -13,7 +13,6 @@ my %KNOWN = (
     'lib/Chalk/IR/Node.pm'                       => 'package block for warnings::register',
     'lib/Chalk/IR/Serialize/JSON.pm'             => 'a package of subs',
     'lib/Chalk/Impl.pm'                          => 'a package of subs',
-    'lib/Chalk/Regex/Graph.pm'                   => 'package, blessed hash',
     'lib/Chalk/Regex/Parse.pm'                   => 'a package of subs',
     'lib/Chalk/Regex/Pattern.pm'                 => 'a package of subs',
     'lib/Chalk/Target/LLVM.pm'                   => 'package, use parent',
