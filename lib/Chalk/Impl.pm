@@ -196,7 +196,7 @@ sub needed ($data) {
 sub link_json ($json) {
     # (a cheap look first: a wire naming no special container is not decoded twice)
     # (perl's special containers by name, and any stash: a name ending in ::)
-    return $json unless $json =~ /"symbol"\s*:\s*"(?:SIG|INC|\$|<|\w+(?:::\w+)*::)"/;
+    return $json unless $json =~ /"symbol"\s*:\s*"(?:SIG|INC|\$|<|!|\w+(?:::\w+)*::)"/;
     my $data = JSON::PP->new->utf8->decode($json);   # (the wire is UTF-8: kept so)
     my @need = needed($data) or return $json;
     for my $class (@need) {

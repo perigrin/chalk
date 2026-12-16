@@ -540,8 +540,17 @@ sub _value ($b, $v) {
         return $h;
     }
     # A SCALAR WHOSE METAOBJECT IS CHALK'S ($$): what its FETCH answers.
-    return $b->impl_call( Chalk::Target::LLVM::Builder::special_key($v), 'FETCH' )
-        if $v->operation eq 'EntryDef' && $v->metaobject_class && ( $v->sigil // '' ) eq '$';
+    # ($! IS A DUALVAR -- errno's number, its message as a string -- and its
+    # FETCH answers the message: read only where every use is as a string
+    # (`die "...: $!"`); else refused, until the dualvar type is chalk's.)
+    if ( $v->operation eq 'EntryDef' && $v->metaobject_class && ( $v->sigil // '' ) eq '$' ) {
+        out('$! read other than as a string (its number and its message are one dualvar)')
+            if $v->symbol eq '!'
+            && grep { $_->operation ne 'Coerce' || ( $_->to_repr // '' ) ne 'Str' }
+               grep { $_->is_pinned || $_->consumers->@* }    # (a dead floating node is no use: the wire leaves merges nothing reads)
+               grep { grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@* } $v->consumers->@*;
+        return $b->impl_call( Chalk::Target::LLVM::Builder::special_key($v), 'FETCH' );
+    }
     return $b->special_hash($v) if $v->operation eq 'EntryDef' && $v->metaobject_class;
     return $b->special_scalar($v) if $v->operation eq 'EntryDef' && $v->special_scalar;
     # $AUTOLOAD: a package scalar perl writes (a call an AUTOLOAD answers sets
@@ -1145,16 +1154,6 @@ sub special_scalar ($b, $v) {
     }
     return $b->as( $b->const_str($^O), '%Slot' ) if $k eq 'os_name';
     return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_named("perl's start time") }) if $k eq 'start_time';
-    # $! IS A DUALVAR -- errno's number, its message as a string -- and a
-    # Slot is one or the other: read only where every use is as a string
-    # (`die "...: $!"`), as its message; else refused.
-    if ($k eq 'os_error') {
-        out('$! read other than as a string (its number and its message are one dualvar)')
-            if grep { $_->operation ne 'Coerce' || ( $_->to_repr // '' ) ne 'Str' }
-               grep { $_->is_pinned || $_->consumers->@* }    # (a dead floating node is no use: the wire leaves merges nothing reads)
-               grep { grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@* } $v->consumers->@*;
-        return $b->emit(op => 'ErrnoStr', type => '%Slot');
-    }
     if ($k eq 'format_top_name') {
         out('$^ where the program selects another handle (its top-of-page format name is that handle\'s)') if $b->selects;
         return $b->as( $b->const_str('STDOUT_TOP'), '%Slot' );
