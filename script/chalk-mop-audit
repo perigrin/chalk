@@ -41,7 +41,6 @@ File::Find::find(sub { return unless /\.pm$/; push @files, $File::Find::name; },
 
 my $budget = $ENV{BUDGET} // 120;
 my %skip_by_default = map { $_ => 1 } (
-    'lib/Chalk/Bootstrap/Perl/Target/Perl.pm',
     'lib/Chalk/Bootstrap/Earley.pm',
     'lib/Chalk/Bootstrap/Perl/Actions.pm',
 );

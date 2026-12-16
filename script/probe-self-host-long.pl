@@ -18,7 +18,6 @@ my @files = (
     'lib/Chalk/Bootstrap/Semiring/TypeInference.pm',
     'lib/Chalk/Bootstrap/Semiring/FilterComposite.pm',
     'lib/Chalk/Bootstrap/Semiring/Precedence.pm',
-    'lib/Chalk/Bootstrap/Perl/Target/Perl.pm',
     'lib/Chalk/Bootstrap/Earley.pm',
     'lib/Chalk/Bootstrap/Perl/Actions.pm',
 );
