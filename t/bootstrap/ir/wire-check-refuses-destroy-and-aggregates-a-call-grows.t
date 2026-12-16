@@ -56,6 +56,17 @@ for my $src (
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer, a key/value slice: $src" ) or diag $why;
 }
+# (an element of it whose key is a call's value: perl runs the call, then
+# looks the key up -- as T2 does -- and nothing is flattened; Harness::LLI's
+# `$version_of{ $class->path } //= ...` was refused)
+for my $src (
+    q{my %v; sub p { "x" } sub ver { return $v{ p() } //= do { 7 } } print ver(), ver(), "\n";},
+    q{my %h; sub k { $h{x} = 1; "x" } sub r { $h{ k() } //= 5 } print r(), " ", $h{x}, "\n";},
+    q{my @a = (1, 2); sub i { push @a, 3; 2 } sub r { $a[ i() ] } print r(), "\n";},
+) {
+    my ( $v, $why ) = verdict($src)->@*;
+    is( $v, 'SAME', "perl's answer, an element keyed by a call: $src" ) or diag $why;
+}
 # (a call that reaches it through another is still refused where it grows it)
 {
     my ( $v, $why ) = verdict(q{my @a = (1); sub g { push @a, 2; 0 } sub w { g() } my @c = (@a, w()); print "@c\n";})->@*;

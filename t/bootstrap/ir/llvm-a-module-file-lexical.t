@@ -50,10 +50,12 @@ sub module ( $name, $src ) {
 module( 'FPriv', 'my $priv = 5; my %h = (a => 1); my @l = (2, 3); sub priv { $priv } sub bump { $priv = $priv + 1; return "$h{a}@l" }' );
 module( 'FOne',  'my $x = 1; sub get { $x }' );
 module( 'FTwo',  'my $x = 2; sub get { $x }' );
+module( 'FSref', 'my %r = (a => \\"x", b => undef); sub get { ref( $r{a} ) . ( exists $r{b} ? 1 : 0 ) . ( defined $r{b} ? 1 : 0 ) }' );
 for my $case (
     [ q{use FPriv; print FPriv::bump(), " ", FPriv::priv(), "\n";}, "12 3 6\n", "a module's scalar, hash and array: their values at CHECK, stored by its sub" ],
     [ q{my $priv = 1; sub p { $priv = $priv + 10; return $priv } use FPriv; print p(), " ", FPriv::priv(), "\n";}, "11 5\n", "the program's and a module's of one name: two" ],
     [ q{use FOne; use FTwo; print FOne::get(), " ", FTwo::get(), "\n";}, "1 2\n", "two modules' of one name: two" ],
+    [ q{use FSref; print FSref::get(), "\n";}, "SCALAR10\n", 'a reference to a plain value, and an undef one, in a module hash' ],
     [ q{$a::b_c = 1; $a_b::c = 2; print "$a::b_c $a_b::c\n";}, "1 2\n", 'two package scalars whose names differ only in : and _' ],
 ) {
     my ($src, $want, $name) = @$case;
