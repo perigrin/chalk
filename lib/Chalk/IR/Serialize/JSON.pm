@@ -10,6 +10,7 @@ use Exporter 'import';
 our @EXPORT_OK = qw(to_json from_json);
 
 use JSON::PP ();
+use Chalk::Sereal::Decoder ();
 use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Analysis;   # from_json still runs it; see the note at its call
@@ -1374,7 +1375,10 @@ sub from_json ($json_string) {
     # THE WIRE IS UTF-8 (B::SoN prints its JSON encoded): decoded as such, a
     # string constant is perl's characters -- not their UTF-8 bytes, which a
     # program printing "caf\xe9" printed as two bytes for its last.
-    my $data    = JSON::PP->new->utf8->decode($json_string);
+    # A SEREAL WIRE (-MO=SoN,sereal) is the same wire, encoded as a Sereal
+    # document: its magic says so, and Chalk's own decoder reads it.
+    my $data    = substr( $json_string, 0, 4 ) eq "=\xF3rl" ? Chalk::Sereal::Decoder->new->decode($json_string)
+                : JSON::PP->new->utf8->decode($json_string);
     # ONE READER, OF WIRE V2 (docs/plans/2026-11-20-wire-v2.md). Wire v1 is
     # gone (stage 6): B::SoN writes v2 only, and a v1 wire, or one that does
     # not say, is refused by name -- its memory was a positional input no
