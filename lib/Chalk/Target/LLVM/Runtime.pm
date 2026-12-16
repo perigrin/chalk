@@ -8578,6 +8578,8 @@ entry:
 declare i8* @memchr(i8*, i32, i64)
 declare i32 @open(i8*, i32, ...)
 declare i32 @close(i32)
+declare i64 @read(i32, i8*, i64)
+declare i64 @lseek(i32, i64, i32)
 @t2_selected = internal global %Slot zeroinitializer
 @t2_data_fh = internal global %Slot zeroinitializer
 @lit_stdout = private unnamed_addr constant [13 x i8] c"main::STDOUT\00"
@@ -8621,12 +8623,21 @@ define internal %Slot @t2_fh_fopen(%Str %s) {
   store i64 %fd64, i64* %f4
   ret %Slot %h
 }
+; (open: a file descriptor, data to read, or a scalar to write to)
 define internal %Slot @t2_fh_opened(%Slot %h) {
 entry:
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
   %fd = load i64, i64* %f4
-  %ok = icmp sge i64 %fd, 0
+  %isfd = icmp sge i64 %fd, 0
+  %f0 = getelementptr %Fh, %Fh* %f, i32 0, i32 0
+  %d = load i8*, i8** %f0
+  %isd = icmp ne i8* %d, null
+  %f3 = getelementptr %Fh, %Fh* %f, i32 0, i32 3
+  %t = load %Slot*, %Slot** %f3
+  %ist = icmp ne %Slot* %t, null
+  %o1 = or i1 %isfd, %isd
+  %ok = or i1 %o1, %ist
   br i1 %ok, label %yes, label %no
 yes:
   %one = call %Slot @t2_box_i64(i64 1)
@@ -8639,6 +8650,48 @@ define internal %Slot @t2_fh_ropen(%Str %s) {
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %h = call %Slot @t2_fh_new(i8* %p, i64 %n, %Slot* null)
+  ret %Slot %h
+}
+; open "<" of a path: the file read whole into a buffer and closed, a read
+; handle on that buffer (as on a string). Where the open fails, a handle
+; with nothing (t2_fh_opened undef, errno set for $!).
+; shortcut: the file is read whole at the open, so a file that grows after
+; it is not seen and a pipe or a device that does not end hangs; read
+; through the descriptor when a program needs that.
+define internal %Slot @t2_fh_fropen(%Str %s) {
+entry:
+  %c = call i8* @t2_cstr(%Str %s)
+  %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 0)
+  %bad = icmp slt i32 %fd, 0
+  br i1 %bad, label %fail, label %size
+fail:
+  %none = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
+  ret %Slot %none
+size:
+  %end = call i64 @lseek(i32 %fd, i64 0, i32 2)
+  call i64 @lseek(i32 %fd, i64 0, i32 0)
+  %neg = icmp slt i64 %end, 0
+  %sz = select i1 %neg, i64 0, i64 %end
+  %cap = add i64 %sz, 1
+  %buf = call i8* @malloc(i64 %cap)
+  br label %loop
+loop:
+  %got = phi i64 [ 0, %size ], [ %got1, %more ]
+  %left = sub i64 %sz, %got
+  %full = icmp sle i64 %left, 0
+  br i1 %full, label %done, label %rd
+rd:
+  %at = getelementptr i8, i8* %buf, i64 %got
+  %r = call i64 @read(i32 %fd, i8* %at, i64 %left)
+  %stop = icmp sle i64 %r, 0
+  br i1 %stop, label %done, label %more
+more:
+  %got1 = add i64 %got, %r
+  br label %loop
+done:
+  %n = phi i64 [ %got, %loop ], [ %got, %rd ]
+  call i32 @close(i32 %fd)
+  %h = call %Slot @t2_fh_new(i8* %buf, i64 %n, %Slot* null)
   ret %Slot %h
 }
 ; ">" empties the scalar; ">>" appends to what it holds.

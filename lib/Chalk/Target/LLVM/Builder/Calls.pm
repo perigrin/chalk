@@ -1915,10 +1915,15 @@ sub io_value ($b, $v) {
         my $m = $mode->operation eq 'Constant' ? $mode->value // '' : '';
         my $h;
         my $ok;
-        if ($m eq '<') {
-            out('an open of a file (or of what is not a reference to a constant string)')
-                unless $to->operation eq 'Constant' && ( $to->const_type // '' ) eq 'ref' && defined $to->value;
+        if ( $m eq '<' && $to->operation eq 'Constant' && ( $to->const_type // '' ) eq 'ref' ) {
+            out('an open of a reference to an undefined constant') unless defined $to->value;
             $h = $b->emit(op => 'FhROpen', type => '%Slot', inputs => [ $b->const_str( $to->value ) ]);
+        }
+        # A FILE, read ("<" of a path: TapDiff's _slurp): the handle whatever
+        # came of it, the open's value 1 or undef.
+        elsif ( $m eq '<' && $to->operation ne 'Ref' ) {
+            $h = $b->emit(op => 'FhFROpen', type => '%Slot', inputs => [ $b->as( $b->value($to), '%Str' ) ]);
+            $ok = $b->emit(op => 'FhOpened', type => '%Slot', inputs => [$h]);
         }
         elsif ($m eq '>' || $m eq '>>') {
             my $var = $to->operation eq 'Ref' ? $to->inputs->[0] : undef;
@@ -1944,7 +1949,7 @@ sub io_value ($b, $v) {
             $h = $b->emit(op => 'FhFOpen', type => '%Slot', inputs => [ $b->as( $b->value($to), '%Str' ) ]);
             $ok = $b->emit(op => 'FhOpened', type => '%Slot', inputs => [$h]);
         }
-        else { out('an open in a mode other than <, > or >>, or +> of a path') }
+        else { out('an open in a mode other than <, > or >>, or +> of a path (or < of a reference to other than a constant string)') }
         # A HANDLE REOPENED WHILE SELECTED: perl's select holds the glob (the
         # new handle), T2's the handle it was given (the old one).
         out('a handle opened again in a program that selects one')

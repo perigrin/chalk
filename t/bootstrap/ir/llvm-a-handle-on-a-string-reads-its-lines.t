@@ -57,10 +57,11 @@ for my $c (
     is($got, "o1\nin\no2\n", 'a callee\'s handle leaves its caller\'s alone') or diag $@;
 }
 
-# A REAL FILE is refused by name: only a string in memory is a file here.
+# A REFERENCE TO A VARIABLE is refused by name: only a constant string is
+# read in memory here (a file on disk: t2-open-a-file-for-reading.t).
 {
-    eval { through_llvm(q{open(my $fh, "<", "/etc/passwd"); my $l = <$fh>; print $l;}) };
-    like($@, qr/GAP: T2: out of its slices \(\Qan open of a file (or of what is not a reference to a constant string)\E\)/, 'a file on disk is refused');
+    eval { through_llvm(q{my $s = "a\n"; open(my $fh, "<", \$s); my $l = <$fh>; print $l;}) };
+    like($@, qr/GAP: T2: out of its slices \(\Qan open in a mode other than <, > or >>, or +> of a path (or < of a reference to other than a constant string)\E\)/, 'a reference to a variable is refused');
 }
 
 done_testing;
