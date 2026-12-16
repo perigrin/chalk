@@ -5,6 +5,7 @@ use experimental 'class';
 
 use Chalk::IR::Serialize::JSON ();
 use Chalk::Target::LLVM ();
+use Chalk::Sereal::Decoder ();
 use Chalk::Impl ();
 
 class Chalk::CodeGen::Pipeline;
@@ -56,7 +57,9 @@ method run_detail ($json, $select, %opts) {
 # T2's reason: there is no other backend to hand the unlinked wire to.
 method _run ($json, $select, %opts) {
     my $linked;
-    try { $linked = Chalk::Impl::link_json($json) }
+    # (a Sereal wire is linked decoded; a JSON one, until none is sent, as text)
+    try { $linked = substr( $json, 0, 4 ) eq "=\xF3rl" ? Chalk::Impl::link_wire( Chalk::Sereal::Decoder->new->decode($json) )
+                  : Chalk::Impl::link_json($json) }
     catch ($e) { return ([], undef, undef, "from_json failed: $e") }
     return $self->_run_once($linked, $select, %opts);
 }

@@ -1377,7 +1377,9 @@ sub from_json ($json_string) {
     # program printing "caf\xe9" printed as two bytes for its last.
     # A SEREAL WIRE (-MO=SoN,sereal) is the same wire, encoded as a Sereal
     # document: its magic says so, and Chalk's own decoder reads it.
-    my $data    = substr( $json_string, 0, 4 ) eq "=\xF3rl" ? Chalk::Sereal::Decoder->new->decode($json_string)
+    # A WIRE ALREADY DECODED (Chalk::Impl::link_wire's) is taken as it is.
+    my $data    = ref $json_string eq 'HASH' ? $json_string
+                : substr( $json_string, 0, 4 ) eq "=\xF3rl" ? Chalk::Sereal::Decoder->new->decode($json_string)
                 : JSON::PP->new->utf8->decode($json_string);
     # ONE READER, OF WIRE V2 (docs/plans/2026-11-20-wire-v2.md). Wire v1 is
     # gone (stage 6): B::SoN writes v2 only, and a v1 wire, or one that does

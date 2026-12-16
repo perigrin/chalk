@@ -195,15 +195,21 @@ sub needed ($data) {
     return sort keys %need;
 }
 
-# link_json($json) -> the program's wire with the Impl classes it needs linked
-# in (their subs and their class records), or $json itself where it needs none.
+# link_json($json) -> the program's JSON wire with the Impl classes it needs
+# linked in (see link), or $json itself where it needs none.
 sub link_json ($json) {
     # (a cheap look first: a wire naming no special container is not decoded twice)
     # (perl's special containers by name, and any stash: a name ending in ::)
     return $json unless $json =~ /"symbol"\s*:\s*"(?:SIG|INC|ENV|\$|<|!|\/|\w+(?:::\w+)*::)"|"op"\s*:\s*"EnvRead"/;
     my $data = JSON::PP->new->utf8->decode($json);   # (the wire is UTF-8: kept so)
-    my @need = needed($data) or return $json;
-    for my $class (@need) {
+    my @need = needed($data) or return $json;   # (list context: needed is a sort)
+    return JSON::PP->new->utf8->canonical->encode( link_wire($data) );
+}
+
+# link_wire($data) -> the program's decoded wire, with the Impl classes it needs
+# linked in: their subs and their class records. Changed in place.
+sub link_wire ($data) {
+    for my $class ( needed($data) ) {
         my $w = wire($class);
         # ITS OWN BEGIN BLOCKS may only be `use`s (a pragma, a version): an
         # Impl class runs nothing at compile time.
@@ -219,7 +225,7 @@ sub link_json ($json) {
             if ( $data->{classes} // {} )->{$class} || grep { /\A\Q$class\E::/ } keys +( $data->{methods} // {} )->%*;
         link_class( $data, $class, $w );
     }
-    return JSON::PP->new->utf8->canonical->encode($data);
+    return $data;
 }
 
 # link_class($data, $class, $wire): the subs of $class's wire the runtime's
