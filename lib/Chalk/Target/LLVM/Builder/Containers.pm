@@ -484,7 +484,7 @@ sub special_startup ($b) {
     for my $key (sort keys %$sp) {
         my $n = $sp->{$key};
         my $class = $n->metaobject_class;
-        my $h = $b->special_hash($n);
+        my $h = $n->sigil eq '$' ? undef : $b->special_hash($n);   # (a scalar's is its metaobject alone)
         my $o;
         if ( defined( my $pkg = $n->metaobject_package ) ) {
             # (the symbols are the compile's: a program that may change its stash
@@ -514,7 +514,7 @@ sub special_startup ($b) {
                 inputs => [ $cls, $b->const_str('new'), $b->const_str(" at chalk's start-up.\n"), $b->const_str('') ]);
             $o = $b->emit(op => 'MCall', type => '%Slot', inputs => [ $fp, $arr ]);
         }
-        $b->emit(op => 'MopHash', type => 'void', inputs => [ $h, $o ]);
+        $b->emit(op => 'MopHash', type => 'void', inputs => [ $h, $o ]) if $h;
         $b->emit(op => 'GStore', type => 'void', inputs => [$o], attr => { global => $b->impl_global($n) });
         $b->emit(op => 'SigTable', type => 'void', inputs => [$h]) if $n->symbol eq 'SIG';
     }

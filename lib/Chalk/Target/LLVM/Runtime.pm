@@ -825,22 +825,12 @@ no:
   %es = call %Slot @t2_box_str(%Str %e)
   ret %Slot %es
 }
-; t2_pid(): perl\'s $$. t2_errno_str(): $! as a string -- errno\'s message, \'\' for none.
+; getpid: $$\'s, called by Chalk::Impl::PROCESS_ID through Chalk::Native (the C functor).
+; t2_errno_str(): $! as a string -- errno\'s message, \'\' for none.
 declare i32 @getpid()
-define internal %Slot @t2_pid() {
-  %p = call i32 @getpid()
-  %q = sext i32 %p to i64
-  %b = call %Slot @t2_box_i64(i64 %q)
-  ret %Slot %b
-}
-; t2_uid(): perl\'s $<, the real user id.
+; getuid, setreuid: $<\'s, called by Chalk::Impl::REAL_USER_ID through Chalk::Native.
 declare i32 @getuid()
-define internal %Slot @t2_uid() {
-  %u = call i32 @getuid()
-  %q = zext i32 %u to i64
-  %b = call %Slot @t2_box_i64(i64 %q)
-  ret %Slot %b
-}
+declare i32 @setreuid(i32, i32)
 declare i8* @strerror(i32)
 define internal %Slot @t2_errno_str() {
 entry:

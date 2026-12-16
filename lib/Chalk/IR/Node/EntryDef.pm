@@ -70,10 +70,9 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
     #   $^T  the time the program started, in seconds since the epoch
     #   $^   the top-of-page format name of the selected output handle
     #        ("STDOUT_TOP" for STDOUT)
-    #   $$   the process's id
     #   $!   the last system call's error (errno), read as its message
     my %SPECIAL_SCALAR = ( "\x17" => 'warnings_switch', "\x0f" => 'os_name', "\x14" => 'start_time', '^' => 'format_top_name',
-        '$' => 'process_id', '!' => 'os_error', '<' => 'real_user_id' );
+        '!' => 'os_error' );
 
     # special_scalar -> which of perl's special scalars of the run this is
     # (a key of %SPECIAL_SCALAR's values), or undef.
@@ -88,7 +87,11 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
     # the class chalk compiles in for it (lib/Chalk/Impl/*.pm). Not a tie:
     # there is no tie object, and `tied` is false, as in perl. perl puts these
     # names in main whatever package names them.
-    my %METAOBJECT_CLASS = ( '%' => { SIG => 'Chalk::Impl::SIG', INC => 'Chalk::Impl::INC' } );
+    # A SCALAR's (docs/plans/2026-12-16-variables-through-the-mop.md): $$ and
+    # $< are package scalars in main whose metaobjects ask the system. A
+    # punctuation variable's class takes its English.pm name.
+    my %METAOBJECT_CLASS = ( '%' => { SIG => 'Chalk::Impl::SIG', INC => 'Chalk::Impl::INC' },
+        '$' => { '$' => 'Chalk::Impl::PROCESS_ID', '<' => 'Chalk::Impl::REAL_USER_ID' } );
 
     # metaobject_class_of($sigil, $symbol) -> the class whose instance is the
     # metaobject of perl's container of that name, or undef (a sub, for the

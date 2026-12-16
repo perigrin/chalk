@@ -376,6 +376,17 @@ sub walk ($b, $ctl) {
         # seen, so it is nothing (Test::Chalk's lives). T2 has no errno or
         # child status; a real read of one is refused where it is made.
         elsif ($op eq 'EntryWrite' && $b->_errno_or_status_unread( $s->inputs->[0] )) { $ctl = $s }
+        # A SCALAR WHOSE METAOBJECT IS CHALK'S ($$) WRITTEN: its STORE. A
+        # `local` of one is refused (its restore would be a STORE too, unbuilt).
+        elsif ($op =~ /\A(?:EntryWrite|LocalAlias)\z/ && grep { $_ isa Chalk::IR::Node && $_->operation eq 'EntryDef' && $_->metaobject_class && ( $_->sigil // '' ) eq '$' } $s->inputs->[0]) {
+            my $t = $s->inputs->[0];
+            out( 'a local of $' . $t->symbol ) if $op eq 'LocalAlias' || $s->can('local') && $s->local || $s->can('binds') && $s->binds;
+            my $val = $b->as( $b->value( $s->inputs->[1] ), '%Slot' );
+            $b->reads_before($_) for $b->{passed}->@*;
+            $b->impl_call( Chalk::Target::LLVM::Builder::special_key($t), 'STORE', $val );
+            push $b->{passed}->@*, $s;
+            $ctl = $s;
+        }
         # ONE OF PERL'S SPECIAL SCALARS OF THE RUN WRITTEN ($^W, $^O, $^T, $^):
         # each changes what perl does (its warnings, a handle's format) --
         # refused by name.

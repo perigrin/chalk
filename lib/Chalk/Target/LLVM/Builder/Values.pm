@@ -356,6 +356,7 @@ sub type_of ($b, $v) {
         return $sg eq '@' ? '%Array*' : '%Slot';   # a scalar's value, or a hash's (its %Slot)
     }
     return '%Slot' if $op eq 'EntryDef' && $v->special_scalar;   # (special_scalar)
+    return '%Slot' if $op eq 'EntryDef' && $v->metaobject_class && ( $v->sigil // '' ) eq '$';   # (its metaobject's FETCH)
     return '%Slot' if $op eq 'EntryDef' && ( $v->sigil // '' ) eq '$' && ( $v->symbol // '' ) eq 'AUTOLOAD';
     return '%Str' if $op eq 'EntryDef';
     return '%Slot' if $op eq 'LexicalAccess' && $v->is_location;
@@ -538,6 +539,9 @@ sub _value ($b, $v) {
         $b->emit(op => 'HFromArray', type => 'void', inputs => [ $h, $b->emit(op => 'HPairs', type => '%Array*', inputs => [ $b->pkg_agg($v) ]) ]);
         return $h;
     }
+    # A SCALAR WHOSE METAOBJECT IS CHALK'S ($$): what its FETCH answers.
+    return $b->impl_call( Chalk::Target::LLVM::Builder::special_key($v), 'FETCH' )
+        if $v->operation eq 'EntryDef' && $v->metaobject_class && ( $v->sigil // '' ) eq '$';
     return $b->special_hash($v) if $v->operation eq 'EntryDef' && $v->metaobject_class;
     return $b->special_scalar($v) if $v->operation eq 'EntryDef' && $v->special_scalar;
     # $AUTOLOAD: a package scalar perl writes (a call an AUTOLOAD answers sets
@@ -1141,8 +1145,6 @@ sub special_scalar ($b, $v) {
     }
     return $b->as( $b->const_str($^O), '%Slot' ) if $k eq 'os_name';
     return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_named("perl's start time") }) if $k eq 'start_time';
-    return $b->emit(op => 'Pid', type => '%Slot') if $k eq 'process_id';
-    return $b->emit(op => q{Uid}, type => q{%Slot}) if $k eq q{real_user_id};
     # $! IS A DUALVAR -- errno's number, its message as a string -- and a
     # Slot is one or the other: read only where every use is as a string
     # (`die "...: $!"`), as its message; else refused.

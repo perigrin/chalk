@@ -184,6 +184,12 @@ sub call ($b, $c) {
         }
         return $b->code_call($c, $code, @args);
     }
+    # A CALL OF A C FUNCTION (Chalk::Native, chalk's FFI: its own Perl's only).
+    if ( my $sig = Chalk::Native::signature( $c->name ) ) {
+        my @args = grep { blessed($_) } $c->inputs->@*;
+        out( 'a call of ' . $c->name . ' with ' . @args . ' arguments (its C signature takes ' . $sig->{args}->@* . ')' ) unless @args == $sig->{args}->@*;
+        return $b->emit_call(op => 'NativeCall', type => '%Slot', attr => { %$sig }, inputs => [ map { $b->as( $b->value($_), 'i64' ) } @args ]);
+    }
     my $sub = $c->target;
     out( $c->name . ' is XS: there is no Perl source to compile' ) if $c->can('xs') && $c->xs;
     # A SUB A GLOB IS GIVEN AT RUN TIME (and no other, here): found in its
@@ -1509,6 +1515,7 @@ sub func ($b, $sub, $name, %o) {
     # `scalar(e0())` as the last statement: its one value. Audit 8, R14.)
     my $tail = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation eq 'Call'
         && !_scalar_call( $ret->inputs->[0] )
+        && !Chalk::Native::signature( $ret->inputs->[0]->name )   # (a C function's one value: none to hand on)
         && ( ( $ret->inputs->[0]->dispatch_kind // '' ) eq 'direct'
              # (a method's or a code value's in the caller's context: B::SoN
              # gives it no want. One folded from `my $c = $o->m; return $c`

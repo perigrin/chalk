@@ -18,8 +18,17 @@ class Chalk::Target::LLVM::Node::FtExec :isa(Chalk::Target::LLVM::Node) { method
 class Chalk::Target::LLVM::Node::FtIs :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_ftis') } }
 class Chalk::Target::LLVM::Node::FtSize :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call(q{%Slot @t2_ftsize}) } }
 class Chalk::Target::LLVM::Node::Time :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call i64 @t2_time()' } }
-class Chalk::Target::LLVM::Node::Pid :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Slot @t2_pid()' } }
-class Chalk::Target::LLVM::Node::Uid :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . q{ = call %Slot @t2_uid()} } }
+# A CALL OF A C FUNCTION (Chalk::Native): its integer read into a %Slot's Int.
+class Chalk::Target::LLVM::Node::NativeCall :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my ( $nm, %a ) = ( $self->name, $self->attr->%* );
+        # (each argument an i64, truncated to its C type)
+        my @in = $self->inputs->@*;
+        my $pre = join '', map { "$nm.a$_ = trunc i64 " . $in[$_]->name . " to $a{args}[$_]\n  " } 0 .. $#in;
+        my $args = join ', ', map { "$a{args}[$_] $nm.a$_" } 0 .. $#in;
+        return "$pre$nm.r = call $a{ll} \@$a{c}($args)\n  $nm.x = $a{ext} $a{ll} $nm.r to i64\n  $nm = call %Slot \@t2_box_i64(i64 $nm.x)";
+    }
+}
 class Chalk::Target::LLVM::Node::ErrnoStr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Slot @t2_errno_str()' } }
 class Chalk::Target::LLVM::Node::Chdir :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_chdir') } }
 class Chalk::Target::LLVM::Node::Mkdir :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_mkdir') } }

@@ -30,6 +30,7 @@ require Chalk::IR::Analysis;   # integer_intervals, int_is_iv: T1's integer inte
 
 
 require Chalk::Target::LLVM::Node;
+require Chalk::Native;   # the C functor: a call of Chalk::Native::NAME is a call of C's NAME
 require Chalk::Target::LLVM::Printer;   # its %CONVERT: which conversions there are
 
 sub out { die "T2: out of its slices ($_[0])\n" }

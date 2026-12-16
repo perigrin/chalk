@@ -14,6 +14,9 @@ hashes to scalars and to lexical scopes. Things perigrin said:
   Or string."
 - "Scope object would allow guard to work as well as DESTROY."
 - "Inlining stays an optimization done by a future optimizing pass."
+- "Shouldn't the class names be the English.pm names?" Yes.
+- On reaching getpid: "Chalk::Native but like an FFI"; the C functor kept as data.
+- On `$< = ...`: "Give the functor arguments and do the full STORE."
 
 ## The model
 
@@ -29,6 +32,14 @@ hashes to scalars and to lexical scopes. Things perigrin said:
    store. Specials such as `$!`, `$$` and `%ENV` are package variables in
    `main::` with a built-in custom metaclass. They are not hand-written
    cases.
+   A punctuation variable's metaclass takes its English.pm name:
+   `Chalk::Impl::PROCESS_ID` (`$$`), `Chalk::Impl::REAL_USER_ID` (`$<`),
+   `Chalk::Impl::OS_ERROR` (`$!`).
+7. **A metaclass reaches the system through the C functor.** It is
+   `Chalk::Native`, perigrin's Functor::FFI proposal held as data until
+   chalk parses `functor`: `functor C :attach(libc) { sub getpid() Int32; ... }`.
+   T2 lowers a call of `Chalk::Native::NAME` to a direct call of the C
+   function. Each function must be one the runtime declares.
 2. **Scalars are containers like Array and Hash.** A scalar gets a `%Meta`
    (fetch and store, plus a datum), the way `%Array` has one. A tie swaps
    the metaobject. Magic is the same swap, to a built-in metaclass. A
