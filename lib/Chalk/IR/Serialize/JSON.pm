@@ -1212,10 +1212,14 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
             # module's): perl would run it, so say why it cannot be compiled.
             if ( $sure{$g} && !defined $runs && ( $f->{dispatch_kind} // '' ) eq 'method' ) {
                 my $short = $name =~ s/\A.*:://r;
+                my ($own) = $g =~ /\A(.*)::/;
                 for my $r ( sort grep { /::\Q$short\E\z/ } keys $refused->%* ) {
                     my ($pkg) = $r =~ /\A(.*)::/;
+                    # (or the calling sub's own package: `$class->_free` in a
+                    # module's class method runs that module's _free)
                     die "GAP: a method call that may run $r, which is refused in its module: $refused->{$r}\n"
-                        if grep { /\A\Q$pkg\E::\w+\z/ && !defined $methods->{$_}{module} } keys $methods->%*;
+                        if $pkg eq ( $own // '' )
+                        || grep { /\A\Q$pkg\E::\w+\z/ && !defined $methods->{$_}{module} } keys $methods->%*;
                 }
             }
             $CALLED{ $runs // $name } = 1;
