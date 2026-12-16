@@ -19,6 +19,10 @@ our %CONVERT = (
     '%Slot>i1' => 't2_truth_slot', 'i1>%Slot' => 't2_box_bool',
 );
 
+# THE NAME OF A STRING CONSTANT, its number after it: a program's @s<id>; a
+# runtime class's (print_library) its own, as both are one module.
+our $STR = '@s';
+
 # The printer names each node, then writes one line (or a runtime call) per
 # node. It chooses nothing: every type is already on the node.
 sub print_module ($bld) {   # not $b: sort below uses $a and $b
@@ -28,7 +32,7 @@ sub print_module ($bld) {   # not $b: sort below uses $a and $b
     my $strs = $bld->{strs};
     for my $s (sort { $strs->{$a} <=> $strs->{$b} } keys %$strs) {
         my $len = byte_length($s);
-        push @L, sprintf('@s%d = private unnamed_addr constant [%d x i8] c"%s\00"', $strs->{$s}, $len + 1, _c($s));
+        push @L, sprintf('%s%d = private unnamed_addr constant [%d x i8] c"%s\00"', $STR, $strs->{$s}, $len + 1, _c($s));
     }
     # each a %Scalar, its name an alias of the slot (the meta beside it)
     push @L, "$_.s = internal global %Scalar zeroinitializer", "$_ = internal alias %Slot, %Slot* getelementptr (%Scalar, %Scalar* $_.s, i32 0, i32 0)"
@@ -51,6 +55,33 @@ sub print_module ($bld) {   # not $b: sort below uses $a and $b
     if ( my @x = +($bld->{atexit} // [])->@* ) {
         push @L, "define internal void \@x_$_() {", "  %r = call %Slot $x[$_ - 1]()", '  ret void', '}', '' for 1 .. @x;
     }
+    push @L, _functions($bld);
+    state $runtime = Chalk::Target::LLVM::Runtime->new;
+    my $program = join("\n", @L);
+    return join("\n", '; chalk T2: a graph typed in LLVM types, printed', $runtime->reached($program), $program);
+}
+
+# print_library($builder) -> a runtime class's functions (Lower's
+# lower_library), its strings named by its class: no program, no runtime --
+# the runtime's text is what it joins.
+sub print_library ($bld) {
+    die "T2: out of its slices (a package variable in a runtime class, which would be its own copy)\n"
+        if +( $bld->{globals} // {} )->%*;
+    ( my $id = $bld->{library} ) =~ s/\W+/_/g;
+    local $STR = "\@si_${id}_";
+    my $strs = $bld->{strs};
+    my @L = ( "; chalk runtime: $bld->{library}" );
+    for my $s (sort { $strs->{$a} <=> $strs->{$b} } keys %$strs) {
+        my $len = byte_length($s);
+        push @L, sprintf('%s%d = private unnamed_addr constant [%d x i8] c"%s\00"', $STR, $strs->{$s}, $len + 1, _c($s));
+    }
+    return join( "\n", @L, _functions($bld) );
+}
+
+# _functions($builder) -> the lines of each sub's function and its wrappers.
+sub _functions ($bld) {
+    my @L;
+    my $strs = $bld->{strs};
     # EACH SUB A FUNCTION: `%Slot (%Slot %a0, ...)`, its blocks printed alike.
     for my $fn (sort { $a->{name} cmp $b->{name} } values +($bld->{funcs} // {})->%*) {
         my $i = 0;
@@ -81,8 +112,8 @@ sub print_module ($bld) {   # not $b: sort below uses $a and $b
             my ($mn, $mx, $off) = $fn->{arity}->@*;
             my $nm = $fn->{pname};
             my $len = byte_length($nm);
-            push @arity, sprintf('  %%aok = call i1 @t2_arity(%%Array* %%args, i64 %d, i64 %d, i64 %d, i8* getelementptr ([%d x i8], [%d x i8]* @s%d, i64 0, i64 0), i64 %d)',
-                    $off // 0, $mn, $mx, $len + 1, $len + 1, $strs->{$nm}, $len),
+            push @arity, sprintf('  %%aok = call i1 @t2_arity(%%Array* %%args, i64 %d, i64 %d, i64 %d, i8* getelementptr ([%d x i8], [%d x i8]* %s%d, i64 0, i64 0), i64 %d)',
+                    $off // 0, $mn, $mx, $len + 1, $len + 1, $STR, $strs->{$nm}, $len),
                 '  br i1 %aok, label %call, label %bad', 'bad:', '  ret %Slot zeroinitializer', 'call:';
         }
         if ($fn->{list}) {   # @_ already an %Array
@@ -103,9 +134,7 @@ sub print_module ($bld) {   # not $b: sort below uses $a and $b
         push @L, "  %r = call %Slot $fn->{name}(" . join(', ', map { "%Slot %a$_" } 0 .. $fn->{nargs} - 1) . ')',
             @norm, '}', '';
     }
-    state $runtime = Chalk::Target::LLVM::Runtime->new;
-    my $program = join("\n", @L);
-    return join("\n", '; chalk T2: a graph typed in LLVM types, printed', $runtime->reached($program), $program);
+    return @L;
 }
 
 sub _blocks ($blocks) {

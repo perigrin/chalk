@@ -109,6 +109,45 @@ sub lower_program ($class, $ret, %opt) {
     return $ir;
 }
 
+# lower_library(mop => $mop, class => $name) -> the functions of one class's
+# subs (its constructor too), with no program: chalk's runtime part for a
+# container's metaclass (Chalk::Impl::*), compiled once when chalk is built.
+# Undef when T2 refuses it ($PATH says why).
+sub lower_library ($class, %opt) {
+    my $b = bless { blocks => [], cur => undef, memo => {}, strs => {}, mop => $opt{mop}, library => $opt{class} }, 'Chalk::Target::LLVM::Builder';
+    # (ANY PROGRAM MAY CALL IT, one with an eval among them: a die in it unwinds)
+    $b->{has_eval} = 1;
+    local %Chalk::Target::LLVM::Builder::LIST_FIELD = map { ( refaddr($_) => 1 ) }
+        grep { $_->operation eq 'FieldAccess' && ( ( eval { $b->field_of($_) } )[1] // '$' ) =~ /\A[@%]\z/ }
+        Chalk::Target::LLVM::Builder::_all_nodes( $opt{mop}, undef );
+    local %Chalk::Target::LLVM::Builder::PRINTED;
+    local $Chalk::Target::LLVM::Builder::FRAMES = 0;
+    my @fns;
+    my $ok = eval {
+        Chalk::Target::LLVM::Builder::out('an unsealed MOP') if $opt{mop} && !$opt{mop}->is_sealed;
+        my $cls = $opt{mop} && $opt{mop}->for_class( $opt{class} )
+            or Chalk::Target::LLVM::Builder::out("a library of $opt{class}, a class the MOP does not hold");
+        my %sub = map { ( $_->name => $_ ) } grep { $_->graph } ( $cls->subs, $cls->methods );
+        # ITS ROOTS (roots => [names]: what the runtime calls) and the subs of
+        # the class those call by name; every sub where none are given.
+        my %want = map { ( $_ => 1 ) } $opt{roots} ? $opt{roots}->@* : ( keys %sub, 'new' );
+        my @work = grep { $sub{$_} } keys %want;
+        while ( defined( my $n = shift @work ) ) {
+            for my $c ( grep { $_->operation eq 'Call' && defined $_->name } $sub{$n}->graph->component ) {
+                next if $want{ $c->name }++ || !$sub{ $c->name };
+                push @work, $c->name;
+            }
+        }
+        push @fns, [ $_, $b->func( $sub{$_}, $cls->name . '::' . $_ )->{name} ] for grep { $sub{$_} } sort keys %want;
+        push @fns, [ 'new', $b->func( $cls->constructor, $cls->name . '::new' )->{name} ] if $want{new} && $cls->constructor;
+        1 };
+    unless ($ok) { $PATH = { path => 'refused', why => ( $@ =~ s/\n.*//sr ) }; return undef }
+    my $ir = eval { Chalk::Target::LLVM::Printer::print_library($b) };
+    # (functions: [sub name, function] for each sub the runtime registers)
+    $PATH = defined $ir ? { path => 't2', functions => \@fns } : { path => 'refused', why => 'T2 printing: ' . ( $@ =~ s/\n.*//sr ) };
+    return $ir;
+}
+
 # =====================================================================
 # NARROWING: a Chalk type to the LLVM type that represents it.
 #
