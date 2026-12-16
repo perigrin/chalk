@@ -1020,8 +1020,10 @@ sub _value ($b, $v) {
     }
     return $b->bitwise($v) if $op =~ /\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
     # chomp's (or chop's) string of a value, and how many it took off. chomp
-    # takes $/ off: "\n", unless the program writes $/ (not T2's). Of a
-    # string past ASCII, chop's last character is not its last byte.
+    # takes $/ off (the runtime's, Chalk::Impl::INPUT_RECORD_SEPARATOR's) --
+    # but B::SoN's chomp is a value with no memory: made where it is used, it
+    # may be made past a store to $/, so a program that writes $/ has none.
+    # Of a string past ASCII, chop's last character is not its last byte.
     if ($op eq 'Chomp' || $op eq 'ChompValue') {
         my $kind = $v->can('kind') ? $v->kind // 'chomp' : 'chomp';
         out("a $kind of a list") if _is_list( $v->inputs->[0] );

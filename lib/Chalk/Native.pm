@@ -19,6 +19,8 @@ no warnings 'experimental::class';
 #       sub setreuid(Int32, Int32) Int32;
 #       sub errno_message() Slot is t2_errno_str;
 #       sub set_errno(Int32) Void is t2_set_errno;
+#       sub input_record_separator() Slot is t2_rs_get;
+#       sub set_input_record_separator(Slot) Void is t2_rs_set;
 #   }
 #
 # (chalk-runtime: errno is a C macro, no function; the runtime's own t2_*
@@ -27,7 +29,7 @@ no warnings 'experimental::class';
 # shortcut: data, not syntax -- perl does not parse `functor`; becomes the
 # declaration above when chalk's grammar has it. A C function here must be
 # one the runtime declares or defines (Runtime.pm), with that type: lli
-# resolves a declared one from the process (libc). An argument is an Int32: a %Slot's integer, truncated.
+# resolves a declared one from the process (libc). An Int32 argument is a %Slot's integer, truncated; a Slot one is the %Slot.
 class Chalk::Native {
     my %FUNCTOR = (
         name   => 'C',
@@ -39,6 +41,8 @@ class Chalk::Native {
             setreuid => { args => [ 'Int32', 'Int32' ], returns => 'Int32' },
             errno_message => { args => [], returns => 'Slot', c => 't2_errno_str' },
             set_errno     => { args => ['Int32'], returns => 'Void', c => 't2_set_errno' },
+            input_record_separator     => { args => [], returns => 'Slot', c => 't2_rs_get' },
+            set_input_record_separator => { args => ['Slot'], returns => 'Void', c => 't2_rs_set' },
         },
     );
 

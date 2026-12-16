@@ -376,14 +376,39 @@ sub walk ($b, $ctl) {
         # seen, so it is nothing (Test::Chalk's lives). T2 has no errno or
         # child status; a real read of one is refused where it is made.
         elsif ($op eq 'EntryWrite' && $b->_errno_or_status_unread( $s->inputs->[0] )) { $ctl = $s }
-        # A SCALAR WHOSE METAOBJECT IS CHALK'S ($$) WRITTEN: its STORE. A
-        # `local` of one is refused (its restore would be a STORE too, unbuilt).
+        # A SCALAR WHOSE METAOBJECT IS CHALK'S ($$, $!, $/) WRITTEN: its STORE.
+        # A `local` of one (docs/plans/2026-12-16, "saves and restores the
+        # slot's value"): what its FETCH answers first is the save -- each
+        # `\$x` at this store's memory holds it, as for a package scalar --
+        # then the STORE; ITS RESTORE (a bind of the name to that save) is a
+        # STORE of the save.
         elsif ($op =~ /\A(?:EntryWrite|LocalAlias)\z/ && grep { $_ isa Chalk::IR::Node && $_->operation eq 'EntryDef' && $_->metaobject_class && ( $_->sigil // '' ) eq '$' } $s->inputs->[0]) {
             my $t = $s->inputs->[0];
-            out( 'a local of $' . $t->symbol ) if $op eq 'LocalAlias' || $s->can('local') && $s->local || $s->can('binds') && $s->binds;
-            my $val = $b->as( $b->value( $s->inputs->[1] ), '%Slot' );
-            $b->reads_before($_) for $b->{passed}->@*;
-            $b->impl_call( Chalk::Target::LLVM::Builder::special_key($t), 'STORE', $val );
+            my $key = Chalk::Target::LLVM::Builder::special_key($t);
+            my $local = $s->can('local') && $s->local;
+            my $binds = $s->can('binds') && $s->binds;
+            my $restore = $binds && _restores_metaobject( $t, $s->inputs->[1] );
+            out( 'a local of $' . $t->symbol ) if $op eq 'LocalAlias' || $binds && !$restore;
+            my $val;
+            if ($restore) {
+                $b->reads_before($_) for $b->{passed}->@*;
+                $val = $b->{agg_save}{ refaddr( $s->inputs->[1] ) } // out( 'a local of $' . $t->symbol . ' restored with no save made' );
+            }
+            else {
+                _metaobject_store_known( $t, $s->inputs->[1] );
+                $val = $b->as( $b->value( $s->inputs->[1] ), '%Slot' );
+                $b->reads_before($_) for $b->{passed}->@*;
+                if ($local) {
+                    my $mem = $s->mem_in;
+                    my $saved;
+                    for my $r ( grep { blessed($_) && _restores_metaobject( $t, $_ ) } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ) ) {
+                        next unless blessed( $r->inputs->[0]->mem_in ) && blessed($mem) && refaddr( $r->inputs->[0]->mem_in ) == refaddr($mem);
+                        $saved //= $b->impl_call( $key, 'FETCH' );
+                        $b->{agg_save}{ refaddr($r) } //= $saved;
+                    }
+                }
+            }
+            $b->impl_call( $key, 'STORE', $val );
             push $b->{passed}->@*, $s;
             $ctl = $s;
         }
@@ -1686,6 +1711,30 @@ sub merge_at ($b, $r, $name, $base, @preds) {   # $base: the memo where every ar
     return ( $join, \%memo );
 }
 
+
+# _restores_metaobject($EntryDef, $node) -> whether $node is a `\$x` of the
+# same metaobject scalar (a local's save, its restore's value).
+sub _restores_metaobject ( $t, $r ) {
+    return 0 unless blessed($r) && $r->operation eq 'Ref';
+    my $in = $r->inputs->[0];
+    return blessed($in) && $in->operation eq 'EntryDef' && ( $in->sigil // '' ) eq '$'
+        && ( $in->metaobject_class // '' ) eq $t->metaobject_class ? 1 : 0;
+}
+
+# _metaobject_store_known($EntryDef, $value): a store T2's runtime answers
+# as perl -- $/ (readline's and chomp's separator) a constant: undef, or a
+# string not empty -- or what a read of $/ itself answered (B::SoN's `local
+# $/` where a return leaves before it: a store of undef, and one of the read
+# made before it). Paragraph mode (""), a record read (\N) and what is not
+# known here are refused by name.
+sub _metaobject_store_known ( $t, $v ) {
+    return unless $t->symbol eq '/';
+    my $ok = blessed($v) && $v->operation eq 'Constant' && ( $v->const_type // '' ) ne 'ref'
+        && ( !defined $v->value || length $v->value );
+    $ok ||= blessed($v) && $v->operation eq 'EntryDef' && ( $v->sigil // '' ) eq '$'
+        && ( $v->metaobject_class // '' ) eq $t->metaobject_class;
+    out('a store to $/ of other than undef or a constant string not empty (paragraph mode, a record read, or a value not known here)') unless $ok;
+}
 
 # _is_restore_of($b, $EntryWrite) -> true for a local's restore of a package
 # scalar: a bind of the name to a reference to a read of that same name (its

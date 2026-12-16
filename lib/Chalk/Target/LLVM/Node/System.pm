@@ -23,10 +23,10 @@ class Chalk::Target::LLVM::Node::Time :isa(Chalk::Target::LLVM::Node) { method t
 class Chalk::Target::LLVM::Node::NativeCall :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my ( $nm, %a ) = ( $self->name, $self->attr->%* );
-        # (each argument an i64, truncated to its C type)
+        # (an integer argument an i64, truncated to its C type; a %Slot as it is)
         my @in = $self->inputs->@*;
-        my $pre = join '', map { "$nm.a$_ = trunc i64 " . $in[$_]->name . " to $a{args}[$_]\n  " } 0 .. $#in;
-        my $args = join ', ', map { "$a{args}[$_] $nm.a$_" } 0 .. $#in;
+        my $pre = join '', map { "$nm.a$_ = trunc i64 " . $in[$_]->name . " to $a{args}[$_]\n  " } grep { $a{args}[$_] ne '%Slot' } 0 .. $#in;
+        my $args = join ', ', map { $a{args}[$_] eq '%Slot' ? "%Slot " . $in[$_]->name : "$a{args}[$_] $nm.a$_" } 0 .. $#in;
         return "$pre$nm = call %Slot \@$a{c}($args)" if $a{ll} eq '%Slot';
         return "${pre}call void \@$a{c}($args)\n  $nm = call %Slot \@t2_slot(i8 0, i64 0)" if $a{ll} eq 'void';   # (undef)
         return "$pre$nm.r = call $a{ll} \@$a{c}($args)\n  $nm.x = $a{ext} $a{ll} $nm.r to i64\n  $nm = call %Slot \@t2_box_i64(i64 $nm.x)";

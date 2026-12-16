@@ -8720,7 +8720,93 @@ mk:
 ok:
   ret %Slot %h
 }
-; readline: the next line (its newline kept), undef at the end or unopened.
+; $/ ($INPUT_RECORD_SEPARATOR, Chalk::Impl::INPUT_RECORD_SEPARATOR\'s state, as
+; errno is $!\'s): "\n" until a store; undef reads the rest, a string splits on
+; it. The builder lets a store of only a constant (undef or a string not
+; empty) or a local\'s restore through; "" (paragraph mode) stops here.
+; (chomp keeps "\n": the builder refuses a chomp where $/ is written.)
+@t2_rs = internal global %Slot zeroinitializer
+@t2_rs_on = internal global i1 0
+@lit_rs_nl = private unnamed_addr constant [2 x i8] c"\0A\00"
+declare i8* @memmem(i8*, i64, i8*, i64)
+@msg_rs_para = private unnamed_addr constant [75 x i8] c"a readline with $/ the empty string (paragraph mode): stopped (chalk, T2)\0A\00"
+define internal %Slot @t2_rs_get() {
+entry:
+  %on = load i1, i1* @t2_rs_on
+  br i1 %on, label %val, label %nl
+nl:
+  %s = call %Str @t2_str(i8* getelementptr ([2 x i8], [2 x i8]* @lit_rs_nl, i64 0, i64 0), i64 1)
+  %b = call %Slot @t2_box_str(%Str %s)
+  ret %Slot %b
+val:
+  %v = load %Slot, %Slot* @t2_rs
+  ret %Slot %v
+}
+define internal void @t2_rs_set(%Slot %v) {
+  store %Slot %v, %Slot* @t2_rs
+  store i1 1, i1* @t2_rs_on
+  ret void
+}
+; t2_rs_sep(&p, &k) -> 0: "\n" (the default); 1: undef (all); 2: the string p,k.
+define internal i8 @t2_rs_sep(i8** %pp, i64* %kp) {
+entry:
+  %on = load i1, i1* @t2_rs_on
+  br i1 %on, label %val, label %nl
+nl:
+  ret i8 0
+val:
+  %v = load %Slot, %Slot* @t2_rs
+  %t = extractvalue %Slot %v, 0
+  %u = icmp eq i8 %t, 0
+  br i1 %u, label %all, label %str
+all:
+  ret i8 1
+str:
+  %s = call %Str @t2_slot_str(%Slot %v)
+  %sp = extractvalue %Str %s, 0
+  %sk = extractvalue %Str %s, 1
+  %z = icmp eq i64 %sk, 0
+  br i1 %z, label %para, label %ok
+para:
+  call void @t2_stop(i8* getelementptr ([75 x i8], [75 x i8]* @msg_rs_para, i64 0, i64 0), i64 74)
+  unreachable
+ok:
+  store i8* %sp, i8** %pp
+  store i64 %sk, i64* %kp
+  ret i8 2
+}
+; t2_rs_take(p, n) -> how much of the n bytes at p the next line is: to the
+; end of the separator, or all of them.
+define internal i64 @t2_rs_take(i8* %p, i64 %rl) {
+entry:
+  %pp = alloca i8*
+  %kp = alloca i64
+  %w = call i8 @t2_rs_sep(i8** %pp, i64* %kp)
+  %pi = ptrtoint i8* %p to i64
+  switch i8 %w, label %str [ i8 0, label %nl
+                             i8 1, label %all ]
+nl:
+  %q = call i8* @memchr(i8* %p, i32 10, i64 %rl)
+  %f = icmp ne i8* %q, null
+  %qi = ptrtoint i8* %q to i64
+  %o = sub i64 %qi, %pi
+  %o1 = add i64 %o, 1
+  %r = select i1 %f, i64 %o1, i64 %rl
+  ret i64 %r
+all:
+  ret i64 %rl
+str:
+  %sp = load i8*, i8** %pp
+  %sk = load i64, i64* %kp
+  %m = call i8* @memmem(i8* %p, i64 %rl, i8* %sp, i64 %sk)
+  %mf = icmp ne i8* %m, null
+  %mi = ptrtoint i8* %m to i64
+  %mo = sub i64 %mi, %pi
+  %mo1 = add i64 %mo, %sk
+  %r2 = select i1 %mf, i64 %mo1, i64 %rl
+  ret i64 %r2
+}
+; readline: the next line (to the end of $/), undef at the end or unopened.
 define internal %Slot @t2_fh_readline(%Slot %h) {
 entry:
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
@@ -8738,13 +8824,7 @@ chk:
 read:
   %rest = getelementptr i8, i8* %d, i64 %pos
   %rl = sub i64 %n, %pos
-  %nl = call i8* @memchr(i8* %rest, i32 10, i64 %rl)
-  %found = icmp ne i8* %nl, null
-  %nli = ptrtoint i8* %nl to i64
-  %ri = ptrtoint i8* %rest to i64
-  %off = sub i64 %nli, %ri
-  %off1 = add i64 %off, 1
-  %ll = select i1 %found, i64 %off1, i64 %rl
+  %ll = call i64 @t2_rs_take(i8* %rest, i64 %rl)
   %np = add i64 %pos, %ll
   store i64 %np, i64* %f2
   %ll1 = add i64 %ll, 1

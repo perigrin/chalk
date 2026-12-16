@@ -87,10 +87,11 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
     # there is no tie object, and `tied` is false, as in perl. perl puts these
     # names in main whatever package names them.
     # A SCALAR's (docs/plans/2026-12-16-variables-through-the-mop.md): $$, $<
-    # and $! are package scalars in main whose metaobjects ask the system. A
-    # punctuation variable's class takes its English.pm name.
+    # $! and $/ are package scalars in main whose metaobjects ask the system
+    # (or the runtime). A punctuation variable's class takes its English.pm name.
     my %METAOBJECT_CLASS = ( '%' => { SIG => 'Chalk::Impl::SIG', INC => 'Chalk::Impl::INC' },
-        '$' => { '$' => 'Chalk::Impl::PROCESS_ID', '<' => 'Chalk::Impl::REAL_USER_ID', '!' => 'Chalk::Impl::OS_ERROR' } );
+        '$' => { '$' => 'Chalk::Impl::PROCESS_ID', '<' => 'Chalk::Impl::REAL_USER_ID', '!' => 'Chalk::Impl::OS_ERROR',
+                 '/' => 'Chalk::Impl::INPUT_RECORD_SEPARATOR' } );
 
     # metaobject_class_of($sigil, $symbol) -> the class whose instance is the
     # metaobject of perl's container of that name, or undef (a sub, for the
