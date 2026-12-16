@@ -1,5 +1,5 @@
 # ABOUTME: every string constant in T2's runtime is declared the size of its bytes:
-# a miscounted one is an lli type error in every program that links it.
+# ABOUTME: a miscounted one is an lli type error in every program that links it.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;

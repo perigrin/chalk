@@ -1,4 +1,5 @@
 # ABOUTME: A cyclic parent chain on the wire GAPs; it does not exhaust memory.
+# ABOUTME: (an adversarial wire must fail in a way the caller can catch, not recurse forever)
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
