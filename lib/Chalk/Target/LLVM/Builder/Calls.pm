@@ -188,7 +188,7 @@ sub call ($b, $c) {
     if ( my $sig = Chalk::Native::signature( $c->name ) ) {
         my @args = grep { blessed($_) } $c->inputs->@*;
         out( 'a call of ' . $c->name . ' with ' . @args . ' arguments (its C signature takes ' . $sig->{args}->@* . ')' ) unless @args == $sig->{args}->@*;
-        return $b->emit_call(op => 'NativeCall', type => '%Slot', attr => { %$sig }, inputs => [ map { $b->as( $b->value( $args[$_] ), $sig->{args}[$_] eq '%Slot' ? '%Slot' : 'i64' ) } 0 .. $#args ]);
+        return $b->emit_call(op => 'NativeCall', type => '%Slot', attr => { %$sig }, inputs => [ map { $b->as( $b->value( $args[$_] ), $sig->{args}[$_] =~ /\A(?:%Slot|i8\*)\z/ ? '%Slot' : 'i64' ) } 0 .. $#args ]);
     }
     my $sub = $c->target;
     out( $c->name . ' is XS: there is no Perl source to compile' ) if $c->can('xs') && $c->xs;

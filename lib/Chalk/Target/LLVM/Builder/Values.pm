@@ -953,10 +953,11 @@ sub _value ($b, $v) {
     if ($op eq 'Concat') {
         return $b->emit(op => 'Concat', type => '%Str', inputs => [ map { $b->as($b->value($_), '%Str') } $v->inputs->@[0, 1] ]);
     }
+    # $ENV{KEY}: %ENV's metaobject's FETCH (Chalk::Impl::ENV).
     if ($op eq 'EnvRead') {
         my $k = $v->key // out('an EnvRead with no key');
-        $b->{strs}{$k} //= scalar keys $b->{strs}->%*;
-        return $b->emit(op => 'Env', type => '%Slot', attr => { key => $k, id => $b->{strs}{$k} });
+        # (perl's %ENV read does not die: the wire gives it no exceptional edge)
+        return $b->impl_call_no_die( '%ENV', 'FETCH', $b->as( $b->const_str($k), '%Slot' ) );
     }
     # A // WHOSE LEFT SIDE IS NOT A %Slot: a number, a string, a truth is never
     # undef in T2 (undef is a %Slot's tag), so it is the left side, and the

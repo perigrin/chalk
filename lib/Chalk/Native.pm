@@ -19,6 +19,7 @@ no warnings 'experimental::class';
 #       sub setreuid(Int32, Int32) Int32;
 #       sub errno_message() Slot is t2_errno_str;
 #       sub set_errno(Int32) Void is t2_set_errno;
+#       sub getenv(CStr) CStr;
 #       sub input_record_separator() Slot is t2_rs_get;
 #       sub set_input_record_separator(Slot) Void is t2_rs_set;
 #   }
@@ -29,7 +30,8 @@ no warnings 'experimental::class';
 # shortcut: data, not syntax -- perl does not parse `functor`; becomes the
 # declaration above when chalk's grammar has it. A C function here must be
 # one the runtime declares or defines (Runtime.pm), with that type: lli
-# resolves a declared one from the process (libc). An Int32 argument is a %Slot's integer, truncated; a Slot one is the %Slot.
+# resolves a declared one from the process (libc). An Int32 argument is a %Slot's integer, truncated; a Slot one is the %Slot;
+# a CStr one the %Slot's string, NUL-terminated (a CStr result: NULL undef, else a string).
 class Chalk::Native {
     my %FUNCTOR = (
         name   => 'C',
@@ -41,6 +43,7 @@ class Chalk::Native {
             setreuid => { args => [ 'Int32', 'Int32' ], returns => 'Int32' },
             errno_message => { args => [], returns => 'Slot', c => 't2_errno_str' },
             set_errno     => { args => ['Int32'], returns => 'Void', c => 't2_set_errno' },
+            getenv                     => { args => ['CStr'], returns => 'CStr' },
             input_record_separator     => { args => [], returns => 'Slot', c => 't2_rs_get' },
             set_input_record_separator => { args => ['Slot'], returns => 'Void', c => 't2_rs_set' },
         },
@@ -48,7 +51,7 @@ class Chalk::Native {
 
     # How each C type is read into a %Slot: the LLVM type, and its extension to i64.
     my %C_TYPE = ( Int32 => { ll => 'i32', ext => 'sext' }, UInt32 => { ll => 'i32', ext => 'zext' },
-        Slot => { ll => '%Slot' }, Void => { ll => 'void' } );
+        Slot => { ll => '%Slot' }, CStr => { ll => 'i8*' }, Void => { ll => 'void' } );
 
     # signature($name) -> the C signature of Chalk::Native::$name (c: the C
     # function; ll and ext: how its result is read; args: each argument's LLVM

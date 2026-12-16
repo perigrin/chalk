@@ -955,9 +955,9 @@ define internal %Slot @t2_box_str(%Str %v) {
   %s = call %Slot @t2_slot(i8 3, i64 %i)
   ret %Slot %s
 }
-define internal %Slot @t2_env(i8* %k) {
+; t2_box_cstr(p): a C string (the C functor\'s CStr) as a %Slot: NULL undef, else its string.
+define internal %Slot @t2_box_cstr(i8* %v) {
 entry:
-  %v = call i8* @getenv(i8* %k)
   %none = icmp eq i8* %v, null
   br i1 %none, label %undef, label %set
 undef:

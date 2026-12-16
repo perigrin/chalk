@@ -424,6 +424,9 @@ sub special_key ($n) { return $n->sigil . $n->symbol }
 # start-up (special_startup).
 sub special_hash ($b, $n) {
     my $class = $n->metaobject_class;
+    # (%ENV other than B::SoN's read of $ENV{KEY}, which has no memory: a store,
+    # an exists, its keys could not be ordered against that read)
+    out('%ENV other than a read of $ENV{KEY}') if special_key($n) eq '%ENV';
     out("a container whose metaobject, $class, is not linked in") unless $b->{mop} && $b->{mop}->for_class($class);
     my $key = special_key($n);
     return $b->{locs}{"special::$key"} //= $b->emit_entry(op => 'GHash', type => '%Slot',
@@ -433,8 +436,14 @@ sub special_hash ($b, $n) {
 # special_containers -> { %SIG / %INC / %main:: => an EntryDef of it } for each
 # of perl's special containers the program uses (a MOP object its metaobject).
 sub special_containers ($b) {
-    return $b->{special} //= { map { ( special_key($_) => $_ ) }
-        grep { $_->operation eq 'EntryDef' && $_->metaobject_class } _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret}) };
+    return $b->{special} //= do {
+        my @all = _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
+        my %sp = map { ( special_key($_) => $_ ) } grep { $_->operation eq 'EntryDef' && $_->metaobject_class } @all;
+        # (B::SoN's read of $ENV{KEY} names no %ENV: its metaobject is made all the same)
+        $sp{'%ENV'} //= Chalk::IR::Node::EntryDef->new(id => 'chalk:%ENV', sigil => '%', symbol => 'ENV', package => 'main')
+            if grep { $_->operation eq 'EnvRead' } @all;
+        \%sp;
+    };
 }
 
 # impl_global($EntryDef) -> the global its metaobject is held in (a stash's by
@@ -484,7 +493,7 @@ sub special_startup ($b) {
     for my $key (sort keys %$sp) {
         my $n = $sp->{$key};
         my $class = $n->metaobject_class;
-        my $h = $n->sigil eq '$' ? undef : $b->special_hash($n);   # (a scalar's is its metaobject alone)
+        my $h = $n->sigil eq '$' || $key eq '%ENV' ? undef : $b->special_hash($n);   # (a scalar's is its metaobject alone; %ENV's, read only by FETCH)
         my $o;
         if ( defined( my $pkg = $n->metaobject_package ) ) {
             # (the symbols are the compile's: a program that may change its stash
@@ -579,6 +588,9 @@ sub _read_as_a_number ($b, $n, $seen = undef) {
 
 # impl_call($key, $method, @args) -> a call of a method of a special
 # container's metaobject (the instance start-up made: %INC's), by name.
+# impl_call_no_die: the same, for a read the wire gives no way to die (no
+# exceptional edge): no dying branch after it, which no catch would take.
+sub impl_call_no_die ($b, @a) { local $b->{impl_no_die} = 1; return $b->impl_call(@a) }
 sub impl_call ($b, $key, $m, @args) {
     my $n = $b->special_containers->{$key} // out("a call of the metaobject of $key, which the program does not use");
     my $class = $n->metaobject_class;
@@ -587,7 +599,13 @@ sub impl_call ($b, $key, $m, @args) {
     for ( $o, @args ) { $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $_ ]) }
     my $fp = $b->emit(op => 'MResolve', type => 'i8*', attr => { mode => 0 },
         inputs => [ $o, $b->const_str($m), $b->const_str(" at chalk's $class.\n"), $b->const_str('') ]);
-    return $b->emit_call(op => 'MCall', type => '%Slot', inputs => [ $fp, $arr ]);
+    # (called in scalar context, as perl calls magic: not in whatever context
+    # the sub around it was called in -- a list there made FETCH's one value a list)
+    my $no = $b->emit(op => 'Const', type => 'i1', attr => { value => 0 });
+    $b->emit(op => 'SetWant', type => 'void', inputs => [ $no, $no ]);
+    my $no_die = delete $b->{impl_no_die};
+    return $no_die ? $b->emit(op => 'MCall', type => '%Slot', inputs => [ $fp, $arr ])
+        : $b->emit_call(op => 'MCall', type => '%Slot', inputs => [ $fp, $arr ]);
 }
 
 # inc_registry -> (whole, keys): the module registry as the program starts --

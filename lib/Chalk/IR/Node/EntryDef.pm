@@ -89,7 +89,7 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
     # A SCALAR's (docs/plans/2026-12-16-variables-through-the-mop.md): $$, $<
     # $! and $/ are package scalars in main whose metaobjects ask the system
     # (or the runtime). A punctuation variable's class takes its English.pm name.
-    my %METAOBJECT_CLASS = ( '%' => { SIG => 'Chalk::Impl::SIG', INC => 'Chalk::Impl::INC' },
+    my %METAOBJECT_CLASS = ( '%' => { SIG => 'Chalk::Impl::SIG', INC => 'Chalk::Impl::INC', ENV => 'Chalk::Impl::ENV' },
         '$' => { '$' => 'Chalk::Impl::PROCESS_ID', '<' => 'Chalk::Impl::REAL_USER_ID', '!' => 'Chalk::Impl::OS_ERROR',
                  '/' => 'Chalk::Impl::INPUT_RECORD_SEPARATOR' } );
 
