@@ -2,13 +2,13 @@
 # ABOUTME: whose failure perl ignores (errno, $!, says it) -- compiled in by chalk, not a tie.
 use 5.42.0;
 use utf8;
+use experimental 'class';
+no warnings 'experimental::class';
 
-package Chalk::Impl::REAL_USER_ID;
+class Chalk::Impl::REAL_USER_ID {
+    method FETCH () { return Chalk::Native::getuid() }
 
-sub new ($class) { return bless {}, $class }
-
-sub FETCH ($self) { return Chalk::Native::getuid() }
-
-sub STORE ($self, $value) { Chalk::Native::setreuid( $value, -1 ); return }
+    method STORE ($value) { Chalk::Native::setreuid( $value, -1 ); return }
+}
 
 1;

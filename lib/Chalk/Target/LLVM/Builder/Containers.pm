@@ -484,6 +484,13 @@ sub const_data ($b, $d) {
 # symbols the compiler's Class for that package holds (the instance carried
 # from the compile into the run); another's an instance of its Impl class
 # (new, looked up as a method call is). %SIG's hash is the handler table.
+# _feature_class_leaf($class) -> its MOP class where $class is written with
+# the class feature, else undef.
+sub _feature_class_leaf ($b, $class) {
+    my $leaf = $b->{mop}->for_class($class) or return undef;
+    return _is_feature_class($leaf) ? $leaf : undef;
+}
+
 sub special_startup ($b) {
     my $sp = $b->special_containers;
     # (perl's own warnings reach a __WARN__ handler; chalk raises none)
@@ -510,18 +517,16 @@ sub special_startup ($b) {
             }
         }
         else {
-            my $cls = $b->as( $b->const_str($class), '%Slot' );
-            my $arr = $b->emit(op => 'NewArray', type => '%Array*');
-            $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $cls ]);
-            # (the registry new is made with: %INC's)
-            if ($n->symbol eq 'INC') {
-                my ($whole, @keys) = $b->inc_registry;
-                $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => $whole }), '%Slot' ) ]);
-                $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->const_str($_), '%Slot' ) ]) for @keys;
+            # (a metaobject is a feature class: made as any class's new; %INC's
+            # with the registry chalk saw the program load)
+            my $leaf = _feature_class_leaf( $b, $class ) // out("a metaobject, $class, not written as a class");
+            my %arg;
+            if ( $n->symbol eq 'INC' ) {
+                my ( $whole, @keys ) = $b->inc_registry;
+                %arg = ( whole => $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => $whole }), '%Slot' ),
+                         loaded => $b->const_data( \@keys ) );
             }
-            my $fp = $b->emit(op => 'MResolve', type => 'i8*', attr => { mode => 0 },
-                inputs => [ $cls, $b->const_str('new'), $b->const_str(" at chalk's start-up.\n"), $b->const_str('') ]);
-            $o = $b->emit(op => 'MCall', type => '%Slot', inputs => [ $fp, $arr ]);
+            $o = $b->construct_with( $leaf, [ sort keys %arg ], sub ($p) { $arg{$p} } );
         }
         $b->emit(op => 'MopHash', type => 'void', inputs => [ $h, $o ]) if $h;
         $b->emit(op => 'GStore', type => 'void', inputs => [$o], attr => { global => $b->impl_global($n) });
