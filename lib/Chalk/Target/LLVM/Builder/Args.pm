@@ -1,19 +1,28 @@
 # ABOUTME: How a sub reads its arguments -- `shift @_`, `$_[N]`, `my (...) = @_`, a signature, @_ as a
 # ABOUTME: list or written -- for T2's call builder to bind a call's; a shape it cannot bind dies by name.
-package Chalk::Target::LLVM::Builder::Args;
 use 5.42.0;
 use utf8;
+use experimental 'class';
+no warnings 'experimental::class';
 
 
 # Builder/Calls.pm asks, for a sub it calls:
 #
-#   my $an = bless {}, 'Chalk::Target::LLVM::Builder::Args';
+#   my $an = Chalk::Target::LLVM::Builder::Args->new;
 #   my @reads = eval { $an->_collect_positional_arg_reads($graph, $name) };
 #
-# and reads what the walk found off $an: _args_read_as_a_list,
-# _args_list_after_shifts, _args_written, _args_signature, _args_slurpy.
+# and reads what the walk found off $an: read_as_a_list, list_after_shifts,
+# written, signature, slurpy.
 # (Moved whole from the fallback backend, where it was written for its
 # inliner; T2 had read it from there since its calls were its own.)
+
+class Chalk::Target::LLVM::Builder::Args {
+    field $read_as_a_list    :reader;
+    field $list_after_shifts :reader;
+    field $written           :reader;
+    field $signature         :reader = 0;
+    field $slurpy            :reader;
+
 
 # store the global $_? A store to it (EntryWrite, Assign), an s///, tr///
 # or chomp of it, or a call whose callee is not a direct one known here
@@ -63,18 +72,18 @@ sub _is_args_array ($node) {
 # order. Dies (loud GAP) on any OTHER access to @_ that inlining cannot bind:
 # a `pop @_`, a list assignment `my (...) = @_`, or a `$_[N]` subscript — those
 # shapes do not carry the positional binding the caller's args need.
-sub _collect_positional_arg_reads ($self, $graph, $name) {
+method _collect_positional_arg_reads ($graph, $name) {
     my @shifts;
     my @list_assigns; # `my (...) = @_`
     my %subscripts;   # index => the $_[index] Subscript node
     my %params;       # index => the Parameter node (a DECLARED signature)
     my $args_array;   # @_ itself, when the callee reads it as a list
-    $self->{_args_read_as_a_list} = undef;
-    $self->{_args_list_after_shifts} = undef;
+    $read_as_a_list = undef;
+    $list_after_shifts = undef;
     my (%written, $written_src);   # `$_[N] = ...`: N => 1, and @_
-    $self->{_args_written} = undef;
-    $self->{_args_signature} = 0;
-    $self->{_args_slurpy}    = undef;
+    $written = undef;
+    $signature = 0;
+    $slurpy    = undef;
     for my $n ($graph->component) {
         next unless blessed($n);
         my $op = $n->operation;
@@ -219,8 +228,8 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
         die "GAP: direct call to '$name': callee writes \@_ and binds it by "
           . "`shift` or `my (...) = \@_` -- only `\$_[N]` reads see its stores.\n"
             if @shifts || @list_assigns || %params;
-        $self->{_args_written} = [ sort { $a <=> $b } keys %written ];
-        $self->{_args_read_as_a_list} = $written_src;
+        $written = [ sort { $a <=> $b } keys %written ];
+        $read_as_a_list = $written_src;
         return ();
     }
 
@@ -246,15 +255,15 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
                   . "list -- the list after a shift is not the call's arguments.\n"
                     if grep { !$before{ refaddr($_) } } @shifts;
             }
-            $self->{_args_list_after_shifts} = scalar @shifts;
+            $list_after_shifts = scalar @shifts;
         }
-        $self->{_args_read_as_a_list} = $args_array;
+        $read_as_a_list = $args_array;
     }
 
     # A DECLARED SIGNATURE WINS, and it is not capped at one argument. The
     # parameters are returned in index order, so the caller's positional
     # binding (arg_reads[$i] <- arg_refs[$i]) lines up by construction.
-    $self->{_args_signature} = %params ? 1 : 0;
+    $signature = %params ? 1 : 0;
     if (%params) {
         die "GAP: direct call to '$name': callee mixes declared signature "
           . "parameters with `shift \@_` / `\$_[N]` positional reads."
@@ -265,9 +274,9 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
         my ($max) = sort { $b <=> $a } keys %params;
         # A SLURPY LAST (`@rest`, `%opts`) takes every argument past the
         # scalars, and is no one position: bound by the call to an array (a
-        # hash) of them (_args_slurpy).
+        # hash) of them (slurpy).
         if (( $params{$max}->sigil // '$' ) =~ /\A[\@%]\z/) {
-            $self->{_args_slurpy} = delete $params{$max};
+            $slurpy = delete $params{$max};
             $max--;
         }
         return map { $params{$_} } 0 .. $max;
@@ -289,11 +298,11 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
         my @inputs  = $list_assigns[0]->inputs->@*;
         my @targets = @inputs[ 0 .. $#inputs - 1 ];
         # A SLURPY ARRAY LAST takes every argument after the scalars: bound by
-        # the call to an array of them (Builder/Calls.pm, _args_slurpy).
+        # the call to an array of them (Builder/Calls.pm, slurpy).
         # ...or A SLURPY HASH, its pairs.
         if (@targets && blessed($targets[-1]) && $targets[-1]->operation eq 'LexicalAccess'
                 && ( $targets[-1]->sigil // '' ) =~ /\A[\@%]\z/) {
-            $self->{_args_slurpy} = pop @targets;
+            $slurpy = pop @targets;
         }
         for my $t (@targets) {
             die "GAP: direct call to '$name': callee's `my (...) = \@_` has a "
@@ -341,5 +350,11 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
             && scalar(grep { !blessed($_->mem_in) || !$is_shift{ refaddr($_->mem_in) } } @shifts) == 1;
     return @ordered;
 }
+
+}
+
+
+# An argument the callee does not read: its place in a list of reads.
+class Chalk::Target::LLVM::Builder::Unread { }
 
 1;

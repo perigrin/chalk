@@ -1222,7 +1222,7 @@ sub func ($b, $sub, $name, %o) {
     out("closure $name reads a field of its method's object, as a code value") if $self_arg && $closure;
     out("sub $name reads a field and is no closure of a method") if $self_arg && $name !~ /::__ANON__/;
     require Chalk::Target::LLVM::Builder::Args;
-    my $an = bless {}, 'Chalk::Target::LLVM::Builder::Args';
+    my $an = Chalk::Target::LLVM::Builder::Args->new;
     my @reads = $is_method ? () : eval { $an->_collect_positional_arg_reads($g, $name) };
     # @_ READ AS A LIST (join(@_), "@_", scalar(@_), for (@_)): the sub takes
     # @_ as one %Array its caller builds -- the list convention. A write to
@@ -1231,7 +1231,7 @@ sub func ($b, $sub, $name, %o) {
     # convention), its captured cells as its environment.
     # A SUB THAT HANDS ITS @_ ON (`&f;`, `&$code;`) takes it as one array too.
     my $hands_on = grep { $_->operation eq 'Call' && $_->can('shares_args') && $_->shares_args } $g->component;
-    my $list = !$is_method && !$@ && ( $an->{_args_read_as_a_list} || $closure || $hands_on ) && !$an->{_args_written} && !$an->{_args_slurpy} && !$an->{_args_signature};
+    my $list = !$is_method && !$@ && ( $an->read_as_a_list || $closure || $hands_on ) && !$an->written && !$an->slurpy && !$an->signature;
     # @_ WRITTEN, OR READ OTHER THAN BY ONE POSITIONAL STYLE (shifts and
     # $_[N] mixed, a pop, @_ handed to an op): the sub takes @_ as the array
     # of aliases its caller builds -- a store into it reaches the caller's
@@ -1241,7 +1241,7 @@ sub func ($b, $sub, $name, %o) {
     # none -- `my %a = @_` after a shift -- is not: they would read it whole.)
     my $declared = grep { $_->operation eq 'Parameter' } $g->component;
     my $shifted = grep { $_->operation eq 'Call' && $_->mutates_array && blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'ArgsSource' } $g->component;
-    $list ||= !$is_method && !$declared && !$shifted && ( $@ || $an->{_args_written} );
+    $list ||= !$is_method && !$declared && !$shifted && ( $@ || $an->written );
     # (A REFERENCE TO AN ELEMENT OF @_ -- `\$_[0]` -- is to the caller's own
     # container: @_ taken as that array of aliases too.)
     $list ||= !$is_method && !$declared && !$shifted
@@ -1272,7 +1272,7 @@ sub func ($b, $sub, $name, %o) {
     # A SLURPY TAIL (`my ($c, @x) = @_`, `sub f ($c, @x)` -- perigrin: the same)
     # takes @_ as one array: the positional targets its elements 0..k-1, the
     # slurpy one a copy of the rest.
-    my $slurpy = !$is_method && !$@ && !$closure && !$an->{_args_written} && !$an->{_args_read_as_a_list} ? $an->{_args_slurpy} : undef;
+    my $slurpy = !$is_method && !$@ && !$closure && !$an->written && !$an->read_as_a_list ? $an->slurpy : undef;
     my @positional = $slurpy ? @reads : ();
     $list = 1 if $slurpy;
     # A SIGNATURE'S OPTIONAL PARAMETERS (`($a, $b = 3)`): @_ as one array,
@@ -1285,7 +1285,7 @@ sub func ($b, $sub, $name, %o) {
     my @defaulted = grep { $_->operation eq 'Parameter' && blessed( $_->inputs->[0] ) } $g->component;
     # (AN ANON SUB'S SIGNATURE RECORD may be missing: its counts then from its
     # Parameters -- the defaulted ones trail, perl's rule. Audit 6, U1 ug06.)
-    if ( !$is_method && $an->{_args_signature} && @defaulted && !defined $decl->{mandatory}
+    if ( !$is_method && $an->signature && @defaulted && !defined $decl->{mandatory}
             && !grep { $_->operation eq 'Parameter' && ( $_->sigil // '$' ) ne '$' } $g->component ) {
         my $all = 0;   # (not sort: a sort block's $b is the builder here)
         $all < $_->index + 1 and $all = $_->index + 1 for grep { $_->operation eq 'Parameter' } $g->component;
@@ -1295,8 +1295,8 @@ sub func ($b, $sub, $name, %o) {
     # and calls g where none was passed -- reads @_ only by counting it.)
     my $counted = grep { $_->operation eq 'ArgsSource' } $g->component;
     $counted &&= !grep { my $s = $_; $s->operation eq 'ArgsSource' && grep { blessed($_) && $_->operation ne 'Count' } ( $s->consumers // [] )->@* } $g->component;
-    my $optional = !$is_method && !$closure && !$@ && $an->{_args_signature} && ( $decl->{optional} // 0 ) > 0
-        && !$an->{_args_written} && ( !$an->{_args_read_as_a_list} || $counted );
+    my $optional = !$is_method && !$closure && !$@ && $an->signature && ( $decl->{optional} // 0 ) > 0
+        && !$an->written && ( !$an->read_as_a_list || $counted );
     if ($optional) {
         out("sub $name has an optional parameter of no default") if @defaulted != $decl->{optional} && !$counted;
         out("sub $name has a default that is not made the same anywhere") if grep { !$_->inputs->[0]->all_made_the_same } @defaulted;
@@ -1307,19 +1307,19 @@ sub func ($b, $sub, $name, %o) {
     # only $k) has its place all the same: its argument passed, unused. (Its
     # arity is checked at each call: called directly only, as above.)
     my $padded;
-    if (!$optional && !$is_method && !$closure && !$slurpy && !$@ && $an->{_args_signature} && !( $decl->{optional} // 0 )
-           && !$an->{_args_written} && !$an->{_args_read_as_a_list} && ( $decl->{mandatory} // 0 ) >= @reads) {
+    if (!$optional && !$is_method && !$closure && !$slurpy && !$@ && $an->signature && !( $decl->{optional} // 0 )
+           && !$an->written && !$an->read_as_a_list && ( $decl->{mandatory} // 0 ) >= @reads) {
         $padded = ( $decl->{mandatory} // 0 ) > @reads || grep { !defined } @reads;
-        @reads = map { $reads[$_] // bless( {}, 'Chalk::Target::LLVM::Builder::Unread' ) } 0 .. $decl->{mandatory} - 1;
+        @reads = map { $reads[$_] // Chalk::Target::LLVM::Builder::Unread->new } 0 .. $decl->{mandatory} - 1;
     }
     # A CLOSURE'S SIGNATURE (`sub ($n) {...}`, `sub ($id, @rest)`): its
     # parameters from @_, the one array its code value is called with; its
     # arity checked at its entry, at least and at most -- a run-time stop
     # where perl dies (a call through a code value has no count known here).
-    my $sigclosure = $closure && !$@ && $an->{_args_signature} && !$an->{_args_written} && !$an->{_args_read_as_a_list};
+    my $sigclosure = $closure && !$@ && $an->signature && !$an->written && !$an->read_as_a_list;
     my ($cmin, $cmax);
     if ($sigclosure) {
-        $slurpy = $an->{_args_slurpy};
+        $slurpy = $an->slurpy;
         if (( $decl->{optional} // 0 ) > 0 || @defaulted) {
             out("closure $name has an optional parameter of no default") if $slurpy || defined $decl->{optional} && @defaulted != $decl->{optional};
             out("closure $name has a default that is not made the same anywhere") if grep { !$_->inputs->[0]->all_made_the_same } @defaulted;
@@ -1363,24 +1363,24 @@ sub func ($b, $sub, $name, %o) {
     # to its argument; an unread position is a placeholder (its argument
     # passed, unused).
     my @also;
-    if (!$is_method && !$list && !$@ && @reads && !$an->{_args_written} && !$an->{_args_read_as_a_list}
-            && !$an->{_args_slurpy} && !$an->{_args_signature}
+    if (!$is_method && !$list && !$@ && @reads && !$an->written && !$an->read_as_a_list
+            && !$an->slurpy && !$an->signature
             && !grep { blessed($_) && !$_->is_arg_element } @reads) {
         my %by;
         push $by{ $_->inputs->[1]->value }->@*, $_ for grep { $_->is_arg_element } $g->component;
         my $max = -1;   # (not sort: a sort block's $b is the builder here)
         $max < $_ and $max = $_ for keys %by;
-        @reads = map { $by{$_} ? $by{$_}[0] : bless( {}, 'Chalk::Target::LLVM::Builder::Unread' ) } 0 .. $max;
+        @reads = map { $by{$_} ? $by{$_}[0] : Chalk::Target::LLVM::Builder::Unread->new } 0 .. $max;
         @also = map { my $i = $_; map { [ $_, $i ] } $by{$i}->@[ 1 .. $by{$i}->$#* ] } grep { $by{$_} } 0 .. $max;
     }
     out("sub $name reads \@_ other than by shifts, \$_[N] or a signature")
         if !$is_method && !$list && ( $@ || grep { !blessed($_) } @reads
-        or $an->{_args_written} || $an->{_args_read_as_a_list} || $an->{_args_slurpy} );
+        or $an->written || $an->read_as_a_list || $an->slurpy );
     @reads = () if $list;
     # A SIGNATURE'S OPTIONAL PARAMETER has a default the body computes: not
     # T2's yet (dropped, `($a, $b = 3)` gave $b undef). Its arity is checked
     # at each call (perl dies on another).
-    my $sig = $is_method ? $margs{np} > 0 : $an->{_args_signature};
+    my $sig = $is_method ? $margs{np} > 0 : $an->signature;
     if ($sig && !$is_method && !$optional && !$sigclosure) {
         # (a Parameter with a default is bound only where $optional is: else
         # dropped -- audit 6, U1 ug06)
