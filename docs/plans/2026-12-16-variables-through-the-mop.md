@@ -121,6 +121,15 @@ load after a `mkdir` is ordered after it, with no special rule for errno.
    FETCH and STORE. Package arrays and hashes go through their `%Meta`
    already.*
 3. **Tie.** Add the Tied metaclass, with `tie` and `untie` as the swap.
+   *Deferred (perigrin, 2026-12-16: "Stash, resume ratchet"): nothing in
+   chalk ties a scalar, and a tie of a package scalar stays refused by
+   name. The work is in a chalk stash (runtime `@t2_vt_tiescalar`,
+   ScalarTieBind/ScalarTied/ScalarUntie, a 7-case test). What blocks it:
+   the wire gives `"$g $g"` one EntryDef read, so chalk would FETCH once
+   where perl FETCHes twice. The fix is a wire change: each read of a
+   package scalar a `tie` names becomes its own pinned EntryDef (control
+   chain, memory version after), so the read goes through the metaobject
+   and untie keeps the last value fetched.*
 4. **Scope objects.** Captured lexicals move from per-variable cells into a
    `Chalk::MOP::Scope` per block entry, with a scope-exit hook. DESTROY and
    guards then run at scope exit.
