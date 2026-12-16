@@ -72,7 +72,7 @@ same	sub f { return $_[0] ? (1, 2) : () } my @x = f(1); my @y = f(0); print scal
 same	use v5.42; use experimental 'class'; class K { field $r = [1]; method add { push @$r, 2; scalar @$r } } my $a = K->new; my $b = K->new; print $a->add, $a->add, $b->add, "\n";
 same	use v5.42; use experimental 'class'; class K { field @l = (1, 2); method add { push @l, 3; scalar @l } } my $a = K->new; my $b = K->new; print $a->add, $b->add, $a->add, "\n";
 same	use v5.42; use experimental 'class'; class K { field %h = (a => 1); method n { $h{b} = 2; join ",", sort keys %h } } print K->new->n, "\n";
-refused	use v5.42; use experimental 'class'; class K { field $x = 3; field $y = $x + 1; method y { $y } } print K->new->y, "\n";
+same	use v5.42; use experimental 'class'; class K { field $x = 3; field $y = $x + 1; method y { $y } } print K->new->y, "\n";
 refused	use v5.42; use experimental 'class'; my $n = 5; class K { field $x = $n; method x { $x } } print K->new->x, "\n";
 same	use v5.42; use experimental 'class'; class K { field $r = {a => 1}; method a { $r->{a} } } print K->new->a, "\n";
 same	use v5.42; use experimental 'class'; class K { field @l = (1, 2); method s { "@l" } } for (1, 2) { print K->new->s, ";" } print "\n";
