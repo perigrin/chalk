@@ -36,7 +36,7 @@ sub lower ($pl) {
 #
 # AN IMPL CLASS IS LINKED IN AT THE PROGRAM'S WIRE. A program that names
 # %SIG, %INC or a stash gets chalk's own metaobject class linked into its
-# wire (Chalk::Impl::link_json), which B::SoN compiled at wire 1 whatever the
+# wire (the link step, since removed), which B::SoN compiled at wire 1 whatever the
 # program's was: v1 graphs inside a v2 wire are read with their memory as an
 # input (a bless of "one argument" was bless, its class and its memory; a
 # LexicalAccess's memory input made it no location).

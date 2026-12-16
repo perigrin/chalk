@@ -16,7 +16,7 @@ class Chalk::Target::LLVM::Runtime {
 # either), so no name is looked up at run time but through this text: a
 # dropped one the program still names is lli's "use of undefined value",
 # loud, never a wrong answer.
-field $text :param = prelude();
+field $text :param = prelude() . "\n" . impl_text();
 field @entities;   # [ name or undef, text, { name => 1 } it names ]
 
 ADJUST {
@@ -37,6 +37,34 @@ ADJUST {
         @pending = ();
     }
     push @entities, [ undef, join( "\n", @pending ), {} ] if @pending;
+}
+
+# THE METACLASSES' PART (Chalk::Impl::*, a stash's Chalk::MOP::Class): built
+# once by tools/build-impl-runtime.pl beside this file, never per program.
+# impl_text -> its functions' text (Impl.ll).
+sub impl_text { state $t = _beside('Impl.ll'); return $t }
+
+# impl_functions -> { class => { sub => function } } of Impl.tsv; a class
+# the build refused, { class => { '-' => 'REFUSED: why' } }.
+sub impl_functions {
+    state $m = do {
+        my %m;
+        for ( split /\n/, _beside('Impl.tsv') ) {
+            my ( $class, $sub, $fn ) = split /\t/;
+            $m{$class}{$sub} = $fn;
+        }
+        \%m;
+    };
+    return $m;
+}
+
+sub _beside ($name) {
+    my $path = ( __FILE__ =~ s/\.pm\z//r ) . "/$name";
+    open my $fh, '<:raw', $path or die "chalk's runtime is not built ($path: $!): run tools/build-impl-runtime.pl\n";
+    local $/;
+    my $s = readline $fh;
+    close $fh;
+    return $s;
 }
 
 # reached($program) -> the runtime's text but the entities $program's text

@@ -1,36 +1,13 @@
-# ABOUTME: The implementation layer: Perl classes in lib/Chalk/Impl that chalk compiles into a
-# ABOUTME: program as a special container's metaobject (%SIG's, %INC's) -- their wire, cached, and linked in.
+# ABOUTME: Perl facts the lowering asks about special containers: the modules built into chalk, %INC's
+# ABOUTME: keys, when perl may warn. The Impl classes themselves are chalk's runtime (tools/build-impl-runtime.pl).
 use 5.42.0;
 use utf8;
 
 package Chalk::Impl;
 
-use Digest::SHA qw(sha256_hex);
-use File::Basename qw(dirname);
-use File::Spec;
-use File::Path qw(make_path);
-use JSON::PP ();
-use Chalk::IR::Node::EntryDef;
-use Chalk::Sereal::Decoder ();
-
-# docs/plans/2026-11-15-perls-special-hashes-have-mop-metaobjects.md, step 1:
-# an Impl class is compiled by the same path as a program -- B::SoN's wire,
-# chalk's loader, T2 -- and held to the same gates. Chalk, not the program's
-# wire, owns it: B::SoN runs over its file once, and its wire is kept until the
-# file changes. A program that uses the container it backs gets it linked in;
-# one that does not gets nothing.
-
-my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
-my $DIR = File::Spec->catdir( dirname(__FILE__), 'Impl' );
-my $LIB = File::Spec->catdir( dirname(__FILE__), File::Spec->updir );   # chalk's lib: an Impl class's own uses
-
-# WHAT THE RUNTIME CALLS on a special container's metaobject: its constructor
-# (a feature class's field defaults and ADJUST blocks), the container
-# protocol, and a class's own start-up and registry entry points. Linked in:
-# these and what they reach -- never the rest of a class's code.
-my @PROTOCOL = qw(new FETCH STORE EXISTS DELETE CLEAR FIRSTKEY NEXTKEY);
-my %ROOTS = ( 'Chalk::Impl::INC' => ['enter'], 'Chalk::MOP::Class' => ['declare_symbols'] );
-my %WIRE;   # class -> its decoded wire, this process
+# (THE IMPL CLASSES in lib/Chalk/Impl are compiled once, into chalk's runtime
+# -- Runtime/Impl.ll -- never per program: the program's wire names a
+# container's metaclass, and nothing else of it.)
 
 # THE MODULES BUILT INTO CHALK (perigrin: strict and warnings are built into
 # the system): a use or a require of one always succeeds, loads no file, and
@@ -132,147 +109,6 @@ sub warn_handlers_do_nothing ($root, @nodes) {
         }
     }
     return 1;
-}
-
-# file_of($class) -> the file an Impl class is written in.
-sub file_of ($class) {
-    die "Chalk::Impl: no class of chalk's own: $class\n" unless $class =~ /\AChalk::\w+(?:::\w+)*\z/;
-    return File::Spec->catfile( $LIB, split( /::/, $class ) ) . '.pm';
-}
-
-# wire($class) -> the class's wire (decoded), B::SoN's translation of its
-# file: wire v2, as the program's (a v1 graph linked into a v2 wire was read
-# with its memory as an input; B::SoN writes v2 only since stage 6). Made once
-# per content of the file, kept in a cache directory.
-sub wire ($class) {
-    return $WIRE{$class} if $WIRE{$class};
-    my $file = file_of($class);
-    open my $fh, '<:raw', $file or die "GAP: $class, the metaobject of a container the program uses, has no file ($file)\n";
-    my $src = do { local $/; readline($fh) };
-    close $fh;
-    my $son = File::Spec->catfile( $SON, 'B', 'SoN.pm' );
-    die "GAP: $class cannot be compiled in: B::SoN is not at $SON (set PERL5_SON_LIB)\n" unless -f $son;
-    # (its wire is its file's and what that uses: the MOP and the Impl layer,
-    # which depend on nothing above them -- t/bootstrap/mop-depends-on-nothing.t)
-    my @deps = sort( glob( File::Spec->catfile( $LIB, 'Chalk', 'MOP', '*.pm' ) ), glob( File::Spec->catfile( $LIB, 'Chalk', 'MOP', '*', '*.pm' ) ),
-        glob( File::Spec->catfile( $LIB, 'Chalk', 'MOP.pm' ) ), glob( File::Spec->catfile( $DIR, '*.pm' ) ) );
-    my $key = sha256_hex( "wire v2 sereal", $src, ( stat $son )[9] // 0, map { ( $_, ( stat $_ )[9] // 0, -s $_ ) } @deps );
-    my $cache = File::Spec->catdir( File::Spec->tmpdir, "chalk-impl-$<" );
-    my $path  = File::Spec->catfile( $cache, "$class-$key.srl" =~ s/::/-/gr );
-    my $bytes;
-    if ( open my $in, '<:raw', $path ) { local $/; $bytes = readline($in); close $in }
-    unless ( defined $bytes && length $bytes ) {
-        $bytes = qx($^X -I$SON -I$LIB -MO=-q,SoN,sereal,package=$class $file 2>/dev/null);
-        die "GAP: $class cannot be compiled in: B::SoN gave no wire for $file\n" unless $? == 0 && length $bytes;
-        make_path($cache);
-        my $tmp = "$path.$$";
-        if ( open my $out, '>:raw', $tmp ) { print $out $bytes; close $out; rename $tmp, $path }
-    }
-    return $WIRE{$class} = Chalk::Sereal::Decoder->new->decode($bytes);
-}
-
-# needed($data) -> the Impl classes a program's wire needs: those whose
-# container one of the graphs it may run names.
-sub needed ($data) {
-    my %need;
-    # (a followed module's sub the program never reaches is no use of one)
-    require Chalk::IR::Serialize::JSON;
-    my $m = $data->{methods} // {};
-    my @run = Chalk::IR::Serialize::JSON::_reachable_methods( $m, $data->{classes} // {}, $data->{refused} // {} );
-    my @graphs = ( ( map { $m->{$_} } @run ), ( $data->{phase_blocks} // [] )->@* );
-    for my $g (@graphs) {
-        my $ns = $g->{nodes} // [];
-        for my $n ( ref $ns eq 'HASH' ? values %$ns : @$ns ) {
-            # (B::SoN's read of $ENV{KEY}: %ENV's metaobject's FETCH)
-            $need{'Chalk::Impl::ENV'} = 1 if ( $n->{op} // '' ) eq 'EnvRead';
-            next unless ( $n->{op} // '' ) eq 'EntryDef';
-            my $f = $n->{fields} // {};
-            # (the wire names the metaclass; the node says what class that is)
-            my $c = Chalk::IR::Node::EntryDef->new( id => 'wire', package => $f->{package} // '', sigil => $f->{sigil},
-                symbol => $f->{symbol} // '', metaclass => $f->{metaclass} )->metaobject_class or next;
-            $need{$c} = 1;
-        }
-    }
-    return sort keys %need;
-}
-
-# link_json($json) -> the program's JSON wire with the Impl classes it needs
-# linked in (see link), or $json itself where it needs none.
-sub link_json ($json) {
-    # (a cheap look first: a wire naming no special container is not decoded twice)
-    # (perl's special containers by name, and any stash: a name ending in ::)
-    return $json unless $json =~ /"symbol"\s*:\s*"(?:SIG|INC|ENV|\$|<|!|\/|\w+(?:::\w+)*::)"|"op"\s*:\s*"EnvRead"/;
-    my $data = JSON::PP->new->utf8->decode($json);   # (the wire is UTF-8: kept so)
-    my @need = needed($data) or return $json;   # (list context: needed is a sort)
-    return JSON::PP->new->utf8->canonical->encode( link_wire($data) );
-}
-
-# link_wire($data) -> the program's decoded wire, with the Impl classes it needs
-# linked in: their subs and their class records. Changed in place.
-sub link_wire ($data) {
-    for my $class ( needed($data) ) {
-        my $w = wire($class);
-        # ITS OWN BEGIN BLOCKS may only be `use`s (a pragma, a version): an
-        # Impl class runs nothing at compile time.
-        for my $p ( ( $w->{phase_blocks} // [] )->@* ) {
-            my @eff = grep {
-                my $op = $_->{op} // '';
-                $op !~ /\A(?:Start|Constant|MemStart|Return)\z/
-                    && !( $op eq 'Call' && ( ( $_->{fields} // {} )->{name} // '' ) =~ /\A(?:require|import|unimport|VERSION)\z/ )
-            } ( $p->{nodes} // [] )->@*;
-            die "GAP: $class has a $p->{phase} block of its own (an Impl class runs nothing at compile time)\n" if @eff;
-        }
-        die "GAP: the program defines $class, which is chalk's own (the metaobject of a container it uses)\n"
-            if ( $data->{classes} // {} )->{$class} || grep { /\A\Q$class\E::/ } keys +( $data->{methods} // {} )->%*;
-        link_class( $data, $class, $w );
-    }
-    return $data;
-}
-
-# link_class($data, $class, $wire): the subs of $class's wire the runtime's
-# roots reach (the protocol, its constructor's defaults, its own entry
-# points), and the class records they belong to, into the program's wire --
-# as the program's own code, so the loader keeps them and counts none of
-# their files among the modules the program followed. A sub of a record not
-# reached is named in its stash, unloaded (as the loader does for a module's).
-sub link_class ($data, $class, $w) {
-    require Chalk::IR::Serialize::JSON;
-    my %m = ( $w->{methods} // {} )->%*;
-    my %root = map { ( $_ => 1 ) } @PROTOCOL, ( $ROOTS{$class} // [] )->@*;
-    my $is_root = sub ($k) {
-        my ($pkg, $sub) = $k =~ /\A(.+)::(\w+)\z/ or return 0;
-        return $pkg eq $class && ( $root{$sub} || $sub =~ /\A__(?:DEFAULT|ADJUST)_\d+\z/ );
-    };
-    my %scope = map { ( $_ => { $m{$_}->%*, ( $is_root->($_) ? () : ( module => $class ) ) } ) } keys %m;
-    delete $scope{$_}{module} for grep { $is_root->($_) } keys %scope;
-    my %run = map { ( $_ => 1 ) } Chalk::IR::Serialize::JSON::_reachable_methods( \%scope, $w->{classes} // {}, $w->{refused} // {} );
-    for my $k (sort keys %run) {
-        die "GAP: the program defines $k, which is chalk's own ($class, a container's metaobject)\n" if $data->{methods}{$k};
-        my %g = $m{$k}->%*;
-        delete $g{module};
-        $g{impl} = $class;   # (chalk's own code: the loader's whole-program questions are not about it)
-        $data->{methods}{$k} = \%g;
-    }
-    for my $cname ( sort keys +( $w->{classes} // {} )->%* ) {
-        my $cd = $w->{classes}{$cname};
-        my $linked = $cname eq $class || grep { /\A\Q$cname\E::\w+\z/ } keys %run;
-        next unless $linked;
-        die "GAP: the program defines $cname, which is chalk's own ($class, a container's metaobject)\n" if ( $data->{classes} // {} )->{$cname};
-        my %rec = %$cd;
-        delete $rec{external};
-        for my $kind (qw(subs methods)) {
-            my $h = $rec{$kind} or next;
-            my %keep;
-            for my $n ( keys %$h ) {
-                my $gk = ref $h->{$n} eq 'HASH' ? $h->{$n}{graph} // '' : $h->{$n} // '';
-                if ( $run{$gk} ) { $keep{$n} = $h->{$n} } else { push $rec{unloaded}->@*, $n }
-            }
-            $rec{$kind} = \%keep;
-        }
-        $data->{classes}{$cname} = \%rec;
-    }
-    die "GAP: B::SoN gave no class record for $class\n" unless $data->{classes}{$class};
-    return;
 }
 
 1;

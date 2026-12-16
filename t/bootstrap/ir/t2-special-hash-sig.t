@@ -65,18 +65,6 @@ for my $case (
     is($got->[2], $want->[2], "$name: perl's exit code");
 }
 
-# A program that never touches %SIG links no Chalk::Impl::SIG; one that does, links it.
-{
-    require Chalk::Impl;
-    my $wire = sub ($src) {
-        my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
-        print $fh $src; close $fh;
-        return scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
-    };
-    my $plain = $wire->(q{print "hi\n";});
-    is(Chalk::Impl::link_json($plain), $plain, 'a program without %SIG links nothing');
-    like(Chalk::Impl::link_json( $wire->(q{$SIG{USR1} = "IGNORE";}) ), qr/Chalk::Impl::SIG::FETCH/, 'one with %SIG links Chalk::Impl::SIG');
-}
 
 # A WARN INSIDE AN EXPRESSION is on the control chain (B::SoN places it as
 # print), and a message not ending in a newline gets the file and line B::SoN

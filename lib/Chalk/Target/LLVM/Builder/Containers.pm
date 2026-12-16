@@ -427,7 +427,7 @@ sub special_hash ($b, $n) {
     # (%ENV other than B::SoN's read of $ENV{KEY}, which has no memory: a store,
     # an exists, its keys could not be ordered against that read)
     out('%ENV other than a read of $ENV{KEY}') if special_key($n) eq '%ENV';
-    out("a container whose metaobject, $class, is not linked in") unless $b->{mop} && $b->{mop}->for_class($class);
+    $b->runtime_class($class);
     my $key = special_key($n);
     return $b->{locs}{"special::$key"} //= $b->emit_entry(op => 'GHash', type => '%Slot',
         attr => { global => $b->global_named( ( defined $n->metaobject_package ? 'stash::' : 'pkghash::main::' ) . $n->symbol ) });
@@ -450,6 +450,28 @@ sub special_containers ($b) {
 # its package; %SIG's and %INC's by their class, one each).
 sub impl_global ($b, $n) {
     return $b->global_named( 'impl::' . ( defined $n->metaobject_package ? special_key($n) : $n->metaobject_class ) );
+}
+
+# runtime_class($class) -> { sub => function } of a metaobject's class in
+# chalk's runtime (Runtime/Impl.tsv: built once, not with the program); one
+# the runtime lacks or its build refused is refused here, by that reason.
+sub runtime_class ($b, $class) {
+    my $m = Chalk::Target::LLVM::Runtime::impl_functions()->{$class}
+        // out("a container whose metaobject, $class, is not in chalk's runtime");
+    out("a container whose metaobject, $class, chalk's runtime build refused ($m->{'-'})") if $m->{'-'};
+    return $m;
+}
+
+# runtime_new($class, %arg) -> a new metaobject of $class, made by its
+# constructor in chalk's runtime with the named %Slot arguments (@_ as
+# perl's new takes it: the class name first).
+sub runtime_new ($b, $class, %arg) {
+    my $fn = $b->runtime_class($class)->{new} // out("a metaobject, $class, whose class chalk's runtime has no constructor for");
+    my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
+    for my $v ( $b->as( $b->const_str($class), '%Slot' ), map { ( $b->as( $b->const_str($_), '%Slot' ), $arg{$_} ) } sort keys %arg ) {
+        $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $v ]);
+    }
+    return $b->emit_call(op => 'Call', type => '%Slot', inputs => [$arr], attr => { fn => $fn });
 }
 
 # special_classes -> { class => 1 } of the metaobjects' classes.
@@ -483,14 +505,7 @@ sub const_data ($b, $d) {
 # Chalk::MOP::Class -- made as `new(name => ..., mop => undef)` and given the
 # symbols the compiler's Class for that package holds (the instance carried
 # from the compile into the run); another's an instance of its Impl class
-# (new, looked up as a method call is). %SIG's hash is the handler table.
-# _feature_class_leaf($class) -> its MOP class where $class is written with
-# the class feature, else undef.
-sub _feature_class_leaf ($b, $class) {
-    my $leaf = $b->{mop}->for_class($class) or return undef;
-    return _is_feature_class($leaf) ? $leaf : undef;
-}
-
+# (its constructor in chalk's runtime). %SIG's hash is the handler table.
 sub special_startup ($b) {
     my $sp = $b->special_containers;
     # (perl's own warnings reach a __WARN__ handler; chalk raises none)
@@ -507,9 +522,8 @@ sub special_startup ($b) {
             # while it runs -- the loader says how -- would read them stale)
             out("a stash where the program may change it at run time ($Chalk::IR::Serialize::JSON::STASH_CHANGES)")
                 if defined $Chalk::IR::Serialize::JSON::STASH_CHANGES;
-            my $leaf = $b->{mop}->for_class($class) // out("a stash whose metaobject, $class, is not linked in");
             my %arg = ( name => $b->as( $b->const_str($pkg), '%Slot' ), mop => $b->emit(op => 'Undef', type => '%Slot') );
-            $o = $b->new_with( $leaf, %arg );
+            $o = $b->runtime_new( $class, %arg );
             my $desc = $b->{mop}->for_class($pkg);
             if ( $desc && $desc->knows_symbols ) {
                 my %table = map { ( $_ => $desc->symbol($_) ) } $desc->symbol_names;
@@ -517,16 +531,15 @@ sub special_startup ($b) {
             }
         }
         else {
-            # (a metaobject is a feature class: made as any class's new; %INC's
-            # with the registry chalk saw the program load)
-            my $leaf = _feature_class_leaf( $b, $class ) // out("a metaobject, $class, not written as a class");
+            # (a metaobject is made by its class's constructor in chalk's
+            # runtime; %INC's with the registry chalk saw the program load)
             my %arg;
             if ( $n->symbol eq 'INC' ) {
                 my ( $whole, @keys ) = $b->inc_registry;
                 %arg = ( whole => $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => $whole }), '%Slot' ),
                          loaded => $b->const_data( \@keys ) );
             }
-            $o = $b->new_with( $leaf, %arg );
+            $o = $b->runtime_new( $class, %arg );
         }
         $b->emit(op => 'MopHash', type => 'void', inputs => [ $h, $o ]) if $h;
         $b->emit(op => 'ObjScalarBind', type => 'void', inputs => [ $b->special_cell($n), $o ]) if $n->sigil eq '$';

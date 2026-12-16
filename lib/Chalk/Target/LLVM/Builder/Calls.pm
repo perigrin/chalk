@@ -407,16 +407,25 @@ sub make_mop ($b) {
     # UNIVERSAL, at the root of every lookup, first: a package of that name here would be wiped.
     out('a UNIVERSAL package of the program\'s own') if $cls{UNIVERSAL};
     $b->emit(op => 'MopUniversal', type => 'void');
+    # A SPECIAL CONTAINER'S METAOBJECT CLASS (Chalk::Impl::*, a stash's
+    # Chalk::MOP::Class): its stash holds chalk's runtime's functions, built
+    # once (Runtime/Impl.ll) -- the program carries none of its code.
+    for my $class ( sort keys $b->special_classes->%* ) {
+        my $fns = $b->runtime_class($class);
+        my $cs = $b->const_str($class);
+        $b->emit(op => 'MopClass', type => 'void', inputs => [$cs]);
+        $b->{mop_classes}{$class} = 1;
+        $b->emit(op => 'MopDef', type => 'void', inputs => [ $cs, $b->const_str($_) ], attr => { fn => $fns->{$_} }) for sort keys %$fns;
+    }
     for my $cls (@classes) {
         my $cs = $b->const_str($cls->name);
         $b->emit(op => 'MopClass', type => 'void', inputs => [$cs]);
         $b->{mop_classes}{ $cls->name } = 1;
         $b->emit(op => 'MopIsa', type => 'void', inputs => [ $cs, $b->const_str($cls->parent_name) ])
             if defined $cls->parent_name && length $cls->parent_name;
-        # (A SPECIAL CONTAINER'S METAOBJECT CLASS -- Chalk::Impl::* -- every sub:
-        # its new, the container protocol, what its methods call, the runtime's.)
-        my $impl = $b->special_classes->{ $cls->name };
-        my %sub = map { ( $_->name => $_ ) } grep { ( $impl || $called{can} || $dynamic || $called{ $_->name } ) && $_->graph } ( $cls->subs, $cls->methods );
+        # (A SPECIAL CONTAINER'S METAOBJECT CLASS is chalk's runtime's, never the program's own)
+        out( 'the program defines ' . $cls->name . ", which is chalk's own (a container's metaobject)" ) if $b->special_classes->{ $cls->name };
+        my %sub = map { ( $_->name => $_ ) } grep { ( $called{can} || $dynamic || $called{ $_->name } ) && $_->graph } ( $cls->subs, $cls->methods );
         for my $sub (@sub{ sort keys %sub }) {
             my $fn = $b->func($sub, $cls->name . '::' . $sub->name);
             out('a sub of a signature T2 checks at its calls, called other than directly') if $fn->{direct_only} && !$fn->{arity};

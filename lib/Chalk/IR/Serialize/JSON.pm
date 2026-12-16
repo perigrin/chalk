@@ -1271,9 +1271,6 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
 sub _stash_changes ($data) {
     my %methods = ( $data->{methods} // {} )->%*;
     for my $m (values %methods) {
-        # (CHALK'S OWN CODE linked in -- a container's metaobject, Chalk::Impl --
-        # changes no stash: its derefs are of what the runtime hands it)
-        next if $m->{impl};
         my %by = map { ( $_->{id} // '' ) => $_ } ( $m->{nodes} // [] )->@*;
         for my $n (values %by) {
             my $op = $n->{op} // '';
@@ -1377,7 +1374,7 @@ sub from_json ($json_string) {
     # program printing "caf\xe9" printed as two bytes for its last.
     # A SEREAL WIRE (-MO=SoN,sereal) is the same wire, encoded as a Sereal
     # document: its magic says so, and Chalk's own decoder reads it.
-    # A WIRE ALREADY DECODED (Chalk::Impl::link_wire's) is taken as it is.
+    # A WIRE ALREADY DECODED (a hash: a caller that decoded it) is taken as it is.
     my $data    = ref $json_string eq 'HASH' ? $json_string
                 : substr( $json_string, 0, 4 ) eq "=\xF3rl" ? Chalk::Sereal::Decoder->new->decode($json_string)
                 : JSON::PP->new->utf8->decode($json_string);

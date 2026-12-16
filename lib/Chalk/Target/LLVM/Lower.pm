@@ -139,7 +139,12 @@ sub lower_library ($class, %opt) {
             }
         }
         push @fns, [ $_, $b->func( $sub{$_}, $cls->name . '::' . $_ )->{name} ] for grep { $sub{$_} } sort keys %want;
-        push @fns, [ 'new', $b->func( $cls->constructor, $cls->name . '::new' )->{name} ] if $want{new} && $cls->constructor;
+        if ( $want{new} && $cls->constructor ) {
+            my $fn = $b->func( $cls->constructor, $cls->name . '::new' );
+            # (a program calls it as new_by_wire does: @_ as one list)
+            Chalk::Target::LLVM::Builder::out('a constructor not taking @_ as a list') unless $fn->{list};
+            push @fns, [ 'new', $fn->{name} ];
+        }
         1 };
     unless ($ok) { $PATH = { path => 'refused', why => ( $@ =~ s/\n.*//sr ) }; return undef }
     my $ir = eval { Chalk::Target::LLVM::Printer::print_library($b) };
