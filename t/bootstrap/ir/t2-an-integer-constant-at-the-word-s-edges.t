@@ -3,8 +3,8 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-require Chalk::IR::Analysis;
-require Chalk::Target::LLVM::Builder;
+use Chalk::IR::Analysis ();
+use Chalk::Target::LLVM::Builder ();
 
 # A CONSTANT IS A DECIMAL STRING from the wire ([-+]?\d+, leading zeros
 # allowed). Nothing here goes through an NV: one past IV_MAX is not IV_MAX.

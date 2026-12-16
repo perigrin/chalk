@@ -14,8 +14,8 @@ my $LLI  = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found" unless -f "$SON/B/SoN.pm";
 plan skip_all => "perl 5.44 not found" unless -x $PERL;
 
-require Chalk::IR::Serialize::JSON;
-require Chalk::Target::LLVM;
+use Chalk::IR::Serialize::JSON ();
+use Chalk::Target::LLVM ();
 
 # The backend used to recover arity by SCANNING the callee graph for `shift @_`
 # reads. With a declared signature there is no `shift` -- there are Parameter

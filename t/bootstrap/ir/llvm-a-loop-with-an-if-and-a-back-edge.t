@@ -7,7 +7,7 @@ use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
-require Chalk::CodeGen::Pipeline;
+use Chalk::CodeGen::Pipeline ();
 
 # lower($json) -> (ll or undef, why), through T2 alone
 sub lower ($json) {

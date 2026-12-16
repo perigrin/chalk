@@ -38,10 +38,10 @@ my $LOST_ALLOWED = 17;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
-require Chalk::IR::Serialize::JSON;
-require Chalk::IR::Analysis;
-require Chalk::IR::Graph;
-require Chalk::CodeGen::Harness::T2Case;
+use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Analysis ();
+use Chalk::IR::Graph ();
+use Chalk::CodeGen::Harness::T2Case ();
 
 my $ORACLE = 't/bootstrap/ir/data/integer-intervals-oracle.tsv';
 my $EXACT  = '9007199254740992';    # 2**53

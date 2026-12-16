@@ -6,8 +6,8 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis;
-require Chalk::IR::NodeFactory;
-require Chalk::IR::Graph;
+use Chalk::IR::NodeFactory ();
+use Chalk::IR::Graph ();
 
 # WHY THIS FILE EXISTS.
 #

@@ -9,7 +9,7 @@ my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
-require Chalk::CodeGen::Harness::TapDiff;
+use Chalk::CodeGen::Harness::TapDiff ();
 
 my $lib = Chalk::Test::Temp->dir;
 { open my $fh, '>', "$lib/R.pm" or die $!; print $fh "package R; sub new { bless {}, shift } sub name { 1 } sub other { 2 } 1;\n" }

@@ -6,8 +6,8 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis;
-require Chalk::IR::Serialize::JSON;
-require Chalk::IR::NodeFactory;
+use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::NodeFactory ();
 
 # `$c ? $a : $b` NEVER evaluates to `$c`. But the propagation pass collects ALL
 # of a node's inputs (Serialize/JSON.pm:1537) and a TernaryExpr's inputs are

@@ -9,7 +9,7 @@ my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
-require Chalk::CodeGen::Pipeline;
+use Chalk::CodeGen::Pipeline ();
 
 # WHY. A sub never loaded is in its stash for can() to find, but its code
 # is not there: a program that may call what can() hands back was refused

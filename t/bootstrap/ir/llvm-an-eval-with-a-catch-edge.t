@@ -7,7 +7,7 @@ use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
-require Chalk::CodeGen::Pipeline;
+use Chalk::CodeGen::Pipeline ();
 
 # THE WIRE OF docs/plans/2026-11-20-wire-v2.md, section 3.5, written by hand:
 #

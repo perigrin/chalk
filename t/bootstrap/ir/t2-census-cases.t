@@ -8,7 +8,7 @@ my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
-require Chalk::CodeGen::Harness::T2Case;
+use Chalk::CodeGen::Harness::T2Case ();
 
 # Cases by file:N (script/t2-case runs one). Retiring Context.pm needs every
 # census case here (docs/plans/2026-11-14-context-only-census.tsv lists the rest).

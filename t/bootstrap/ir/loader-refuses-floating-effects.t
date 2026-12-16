@@ -18,8 +18,8 @@ sub verdict ($src) {
     return run_probe($pl);
 }
 
-require Chalk::CodeGen::Harness::Producer;
-require Chalk::IR::Serialize::JSON;
+use Chalk::CodeGen::Harness::Producer ();
+use Chalk::IR::Serialize::JSON ();
 require JSON::PP;
 
 

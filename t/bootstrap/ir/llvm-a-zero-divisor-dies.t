@@ -10,8 +10,8 @@ use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 
-require Chalk::CodeGen::Pipeline;
-require Chalk::CodeGen::Harness::Producer;
+use Chalk::CodeGen::Pipeline ();
+use Chalk::CodeGen::Harness::Producer ();
 my $PINS_DIV = Chalk::CodeGen::Harness::Producer->pins_divisions;
 
 # The whole program through B::SoN, chalk's pipeline and lli: its stdout and

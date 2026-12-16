@@ -9,7 +9,7 @@ my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
-require Chalk::CodeGen::Harness::TapDiff;
+use Chalk::CodeGen::Harness::TapDiff ();
 
 sub tap ($src) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
@@ -45,7 +45,7 @@ is $r2->{verdict}, 'SAME', 'a sub not on the wire that nothing running calls' or
 # THE RULE ITSELF, on a wire whose SubDefined names a sub not on it (Errno::import,
 # in a program that loads Errno without following it): answered unless a graph
 # that runs calls it -- here a method of its short name on an unknown invocant.
-require Chalk::CodeGen::Pipeline;
+use Chalk::CodeGen::Pipeline ();
 require JSON::PP;
 sub lower_naming ($src, $site) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');

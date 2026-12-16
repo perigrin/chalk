@@ -12,7 +12,7 @@ use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 
-require Chalk::CodeGen::Pipeline;
+use Chalk::CodeGen::Pipeline ();
 
 sub through_llvm ($src, $env) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');

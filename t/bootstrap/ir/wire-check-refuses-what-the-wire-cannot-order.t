@@ -27,7 +27,7 @@ my $W9    = qr/a read through an element that is not there, which perl makes/;
 
 # Does this B::SoN put a division that may fault on the control chain? (Its
 # `placement-pins` does; before it the division floats and is refused here.)
-require Chalk::CodeGen::Harness::Producer;
+use Chalk::CodeGen::Harness::Producer ();
 my $PINS_DIV = Chalk::CodeGen::Harness::Producer->pins_divisions;
 
 # Each: [source, the refusal's name (undef: perl's output), what it is].

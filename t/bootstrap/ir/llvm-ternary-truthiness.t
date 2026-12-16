@@ -17,7 +17,7 @@ use Chalk::IR::Serialize::JSON ();
 
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
-require Chalk::Target::LLVM;
+use Chalk::Target::LLVM ();
 
 # Observe the value the way a program does: PRINT it, bracketed, then return
 # undef. A program's contract is stdout plus exit status; it has no side

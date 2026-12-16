@@ -14,9 +14,9 @@ my $LLI  = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found"  unless -f "$SON/B/SoN.pm";
 plan skip_all => "perl 5.44 not found"  unless -x $PERL;
 
-require Chalk::IR::Serialize::JSON;
-require Chalk::Target::LLVM;
-require Chalk::IR::NodeFactory;
+use Chalk::IR::Serialize::JSON ();
+use Chalk::Target::LLVM ();
+use Chalk::IR::NodeFactory ();
 
 # Drive a snippet through B::SoN -> Chalk load -> LLVM lower -> lli.
 sub lower_and_run ($body) {

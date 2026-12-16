@@ -10,7 +10,7 @@ use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 
-require Chalk::CodeGen::Pipeline;
+use Chalk::CodeGen::Pipeline ();
 
 # The whole program through B::SoN, chalk's pipeline and lli; its stdout.
 sub through_llvm ($src) {
@@ -54,7 +54,7 @@ for my $c (
 # lowered program (T2 lowers it; it was refused only while a map's loop
 # made its list's call look used as a scalar). Out, err and exit, both
 # orders, and with a print before the death.
-require Chalk::CodeGen::Harness::TapDiff;
+use Chalk::CodeGen::Harness::TapDiff ();
 for my $src (
     q{package A { sub new { bless {}, $_[0] } sub hi { "a" } } package C { sub new { bless {}, $_[0] } } package main; my @o = (A->new, C->new); print join(",", map { $_->hi } @o), "\n";},
     q{package A { sub new { bless {}, $_[0] } sub hi { "a" } } package C { sub new { bless {}, $_[0] } } package main; my @o = (C->new, A->new); print "x\n"; print join(",", map { $_->hi } @o), "\n";},

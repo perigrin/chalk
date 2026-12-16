@@ -6,8 +6,8 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis;
-require Chalk::IR::NodeFactory;
-require Chalk::IR::Graph;
+use Chalk::IR::NodeFactory ();
+use Chalk::IR::Graph ();
 
 # The propagation pass used to strip every `Undef` arm out of a merge's input
 # reprs before joining, on the argument that "Undef contributes no value to

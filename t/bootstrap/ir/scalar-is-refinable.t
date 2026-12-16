@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-require Chalk::IR::Analysis;
+use Chalk::IR::Analysis ();
 my $narrowed = \&Chalk::IR::Analysis::_is_narrowed;
 
 subtest 'Unknown and absence are not commitments' => sub {

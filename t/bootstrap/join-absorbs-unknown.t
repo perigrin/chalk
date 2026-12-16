@@ -7,7 +7,7 @@ use Test::Chalk;
 
 use Chalk::IR::Analysis;
 use Chalk::Grammar::Perl::TypeLibrary;
-require Chalk::IR::Serialize::JSON;
+use Chalk::IR::Serialize::JSON ();
 
 # `Unknown` is the SOUND TOP: everything is a subtype of it, so it wins every
 # least-upper-bound. That is the ANSWER, not a malfunction. A merge of an

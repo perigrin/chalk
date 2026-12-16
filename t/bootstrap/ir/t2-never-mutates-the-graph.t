@@ -8,9 +8,9 @@ use Chalk::Test::Temp;
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 
-require Chalk::CodeGen::Pipeline;
-require Chalk::Target::LLVM;
-require Chalk::Target::LLVM::Lower;
+use Chalk::CodeGen::Pipeline ();
+use Chalk::Target::LLVM ();
+use Chalk::Target::LLVM::Lower ();
 
 sub snapshot (@nodes) {
     return join "\n", map { refaddr($_) . ':' . join(',', map { blessed($_) ? refaddr($_) : 'u' } $_->inputs->@*) } @nodes;

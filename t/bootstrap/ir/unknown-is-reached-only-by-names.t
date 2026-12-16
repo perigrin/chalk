@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-require Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Grammar::Perl::TypeLibrary ();
 my $join = \&Chalk::Grammar::Perl::TypeLibrary::join_types;
 
 # Every %PARENT member except Unknown itself.
