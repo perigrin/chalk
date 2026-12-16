@@ -183,10 +183,12 @@ sub needed ($data) {
         my $ns = $g->{nodes} // [];
         for my $n ( ref $ns eq 'HASH' ? values %$ns : @$ns ) {
             # (B::SoN's read of $ENV{KEY}: %ENV's metaobject's FETCH)
-            $need{ Chalk::IR::Node::EntryDef::metaobject_class_of( '%', 'ENV' ) } = 1 if ( $n->{op} // '' ) eq 'EnvRead';
+            $need{'Chalk::Impl::ENV'} = 1 if ( $n->{op} // '' ) eq 'EnvRead';
             next unless ( $n->{op} // '' ) eq 'EntryDef';
             my $f = $n->{fields} // {};
-            my $c = Chalk::IR::Node::EntryDef::metaobject_class_of( $f->{sigil}, $f->{symbol} ) or next;
+            # (the wire names the metaclass; the node says what class that is)
+            my $c = Chalk::IR::Node::EntryDef->new( id => 'wire', package => $f->{package} // '', sigil => $f->{sigil},
+                symbol => $f->{symbol} // '', metaclass => $f->{metaclass} )->metaobject_class or next;
             $need{$c} = 1;
         }
     }

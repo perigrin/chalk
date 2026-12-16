@@ -199,6 +199,7 @@ sub _extract_fields ($node, $id_remap) {
             package => $node->package,
             sigil   => $node->sigil,
             symbol  => $node->symbol,
+            ( defined $node->metaclass ? ( metaclass => $node->metaclass ) : () ),
         };
     }
     if ($op eq 'CompoundAssign') {
@@ -856,6 +857,7 @@ sub _deserialize_graph ($method_data) {
               . "stash identity, or the producer failed to stamp it."
                 unless defined $fields->{sigil};
             $args{sigil}   = $fields->{sigil};
+            $args{metaclass} = $fields->{metaclass} if defined $fields->{metaclass};
         }
         elsif ($op eq 'RegexMatch') {
             $args{pattern} = $fields->{pattern} // '';

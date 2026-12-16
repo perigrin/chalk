@@ -80,40 +80,33 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
         return $SPECIAL_SCALAR{ $symbol // '' };
     }
 
-    # PERL'S SPECIAL HASHES WHOSE METAOBJECT IS A MOP OBJECT
-    # (docs/plans/2026-11-15-perls-special-hashes-have-mop-metaobjects.md):
-    # a container like any other, its operations answered by an instance of
-    # the class chalk compiles in for it (lib/Chalk/Impl/*.pm). Not a tie:
-    # there is no tie object, and `tied` is false, as in perl. perl puts these
-    # names in main whatever package names them.
-    # A SCALAR's (docs/plans/2026-12-16-variables-through-the-mop.md): $$, $<
-    # $! and $/ are package scalars in main whose metaobjects ask the system
-    # (or the runtime). A punctuation variable's class takes its English.pm name.
-    my %METAOBJECT_CLASS = ( '%' => { SIG => 'Chalk::Impl::SIG', INC => 'Chalk::Impl::INC', ENV => 'Chalk::Impl::ENV' },
-        '$' => { '$' => 'Chalk::Impl::PROCESS_ID', '<' => 'Chalk::Impl::REAL_USER_ID', '!' => 'Chalk::Impl::OS_ERROR',
-                 '/' => 'Chalk::Impl::INPUT_RECORD_SEPARATOR' } );
-
-    # metaobject_class_of($sigil, $symbol) -> the class whose instance is the
-    # metaobject of perl's container of that name, or undef (a sub, for the
-    # wire, before a node exists).
-    #
-    # A STASH (`%main::`, `%Foo::`) is a hash whose metaobject is its
-    # package's Chalk::MOP::Class -- the compiler's own description of the
-    # package, carried into the run: its symbols are the stash's keys.
-    sub metaobject_class_of ($sg, $sym) {
-        return 'Chalk::MOP::Class' if ( $sg // '' ) eq '%' && ( $sym // '' ) =~ /\A\w+(?:::\w+)*::\z/;
-        return $METAOBJECT_CLASS{ $sg // '' }{ $sym // '' };
+    # THE CONTAINER'S METACLASS, as the wire names it (B::SoN decides; which
+    # variables perl gives behaviour of its own is a Perl fact, not chalk's):
+    # the bare name of the Impl class whose FETCH and STORE a read or a store
+    # of this container means. Scalar, Array and Hash are the defaults, which
+    # a target lowers to a plain load and store; any other name is
+    # Chalk::Impl::<name> (lib/Chalk/Impl/*.pm). Not a tie: `tied` is false.
+    my %PLAIN = map { ( $_ => 1 ) } qw(Scalar Array Hash);
+    field $metaclass :param :reader = undef;
+    ADJUST {
+        die "GAP: EntryDef '$symbol' names metaclass '$metaclass', which is no class name"
+            if defined $metaclass && $metaclass !~ /\A\w+\z/;
     }
-
-    # metaobject_classes -> every class a special container's metaobject is.
-    sub metaobject_classes () { return sort( ( map { values %$_ } values %METAOBJECT_CLASS ), 'Chalk::MOP::Class' ) }
 
     # metaobject_package -> the package a stash describes (`main` for
     # `%main::`), undef for a container that is no stash.
     method metaobject_package() { return ( $sigil // '' ) eq '%' && ( $symbol // '' ) =~ /\A(\w+(?:::\w+)*)::\z/ ? $1 : undef }
 
-    # metaobject_class -> this container's metaobject class (a MOP object), or undef.
-    method metaobject_class() { return metaobject_class_of( $sigil, $symbol ) }
+    # metaobject_class -> this container's metaobject class (a MOP object), or
+    # undef for a plain one.
+    #
+    # A STASH (`%main::`, `%Foo::`) is a hash whose metaobject is its
+    # package's Chalk::MOP::Class -- the compiler's own description of the
+    # package, carried into the run: its symbols are the stash's keys.
+    method metaobject_class() {
+        return 'Chalk::MOP::Class' if defined $self->metaobject_package;
+        return defined $metaclass && !$PLAIN{$metaclass} ? "Chalk::Impl::$metaclass" : undef;
+    }
 
     # values_are_only_truths -> true where what a key holds is perl's own, not
     # the program's: %INC's values are paths in perl's file system. Whether a

@@ -440,7 +440,7 @@ sub special_containers ($b) {
         my @all = _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
         my %sp = map { ( special_key($_) => $_ ) } grep { $_->operation eq 'EntryDef' && $_->metaobject_class } @all;
         # (B::SoN's read of $ENV{KEY} names no %ENV: its metaobject is made all the same)
-        $sp{'%ENV'} //= Chalk::IR::Node::EntryDef->new(id => 'chalk:%ENV', sigil => '%', symbol => 'ENV', package => 'main')
+        $sp{'%ENV'} //= Chalk::IR::Node::EntryDef->new(id => 'chalk:%ENV', sigil => '%', symbol => 'ENV', package => 'main', metaclass => 'ENV')
             if grep { $_->operation eq 'EnvRead' } @all;
         \%sp;
     };
