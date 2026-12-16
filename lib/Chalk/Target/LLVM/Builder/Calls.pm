@@ -1895,6 +1895,7 @@ sub io_value ($b, $v) {
         my ($fh, $mode, $to) = @in;
         my $m = $mode->operation eq 'Constant' ? $mode->value // '' : '';
         my $h;
+        my $ok;
         if ($m eq '<') {
             out('an open of a file (or of what is not a reference to a constant string)')
                 unless $to->operation eq 'Constant' && ( $to->const_type // '' ) eq 'ref' && defined $to->value;
@@ -1918,14 +1919,20 @@ sub io_value ($b, $v) {
                    grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' } +($b->{own_nodes} // [])->@*;
             $h = $b->emit(op => 'FhWOpen', type => '%Slot', inputs => [ $b->location($var) ], attr => { trunc => $m eq '>' });
         }
-        else { out('an open in a mode other than <, > or >>') }
+        # A FILE, read and write ("+>" of a path: Chalk::Test::Temp->file):
+        # the handle whatever came of it, the open's value 1 or undef.
+        elsif ( $m eq '+>' && $to->operation ne 'Ref' ) {
+            $h = $b->emit(op => 'FhFOpen', type => '%Slot', inputs => [ $b->as( $b->value($to), '%Str' ) ]);
+            $ok = $b->emit(op => 'FhOpened', type => '%Slot', inputs => [$h]);
+        }
+        else { out('an open in a mode other than <, > or >>, or +> of a path') }
         # A HANDLE REOPENED WHILE SELECTED: perl's select holds the glob (the
         # new handle), T2's the handle it was given (the old one).
         out('a handle opened again in a program that selects one')
             if $b->selects && 1 < grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'opens'
                 && blessed( $_->inputs->[0] ) && ( $_->inputs->[0]->symbol // '' ) eq ( $fh->symbol // '' ) } +($b->{own_nodes} // [])->@*;
         $b->emit(op => 'Store', type => 'void', inputs => [ $h, $b->fh_cell($fh) ]);
-        return $b->emit(op => 'Const', type => 'i64', attr => { value => 1 });
+        return $ok // $b->emit(op => q{Const}, type => q{i64}, attr => { value => 1 });
     }
     if ($kind eq 'selects_output') {
         out('a select of other than one argument') unless @in == 1;

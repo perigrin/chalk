@@ -8084,6 +8084,26 @@ none:
   %u = call %Slot @t2_slot(i8 0, i64 0)
   ret %Slot %u
 }
+; -s PATH: its size in bytes (0 for an empty file, as perl 5.44), undef
+; nothing there. stx_size, a u64, at byte 40 (STATX_SIZE asked).
+define internal %Slot @t2_ftsize(%Str %s) {
+entry:
+  %c = call i8* @t2_cstr(%Str %s)
+  %buf = alloca [256 x i8]
+  %bp = getelementptr [256 x i8], [256 x i8]* %buf, i64 0, i64 0
+  %r = call i32 @statx(i32 -100, i8* %c, i32 0, i32 512, i8* %bp)
+  %ok = icmp eq i32 %r, 0
+  br i1 %ok, label %there, label %none
+there:
+  %sp8 = getelementptr i8, i8* %bp, i64 40
+  %sp = bitcast i8* %sp8 to i64*
+  %n = load i64, i64* %sp
+  %b = call %Slot @t2_box_i64(i64 %n)
+  ret %Slot %b
+none:
+  %u = call %Slot @t2_slot(i8 0, i64 0)
+  ret %Slot %u
+}
 ; -x PATH: 1 executable by the effective user, \'\' not, undef nothing there.
 declare i32 @euidaccess(i8*, i32)
 define internal %Slot @t2_fteexec(%Str %s) {
@@ -8544,8 +8564,16 @@ entry:
 ; $fh, ">", \my $buf) writes into $buf. A handle is { i8* data, i64 len, i64
 ; pos, %Slot* target } (malloc\'d), held in a %Slot (tag 1, its address);
 ; undef where none is open. DATA is one, on the program\'s __DATA__ text.
-%Fh = type { i8*, i64, i64, %Slot* }
+; A FILE HANDLE (open "+>" of a path) is one with no data and no target and
+; a file descriptor, the fifth field: -1 for every other handle, and for one
+; whose open failed or that is closed.
+; shortcut: a print to a file is written at once, where perl buffers it to
+; the close (or about 8K) -- a read of the file before the close sees more
+; than perl does; buffer in the handle when a program needs that.
+%Fh = type { i8*, i64, i64, %Slot*, i64 }
 declare i8* @memchr(i8*, i32, i64)
+declare i32 @open(i8*, i32, ...)
+declare i32 @close(i32)
 @t2_selected = internal global %Slot zeroinitializer
 @t2_data_fh = internal global %Slot zeroinitializer
 @lit_stdout = private unnamed_addr constant [13 x i8] c"main::STDOUT\00"
@@ -8559,7 +8587,7 @@ define internal %Fh* @t2_fh_ptr(%Slot %h) {
   ret %Fh* %r
 }
 define internal %Slot @t2_fh_new(i8* %d, i64 %n, %Slot* %t) {
-  %m = call i8* @malloc(i64 32)
+  %m = call i8* @malloc(i64 40)
   %f = bitcast i8* %m to %Fh*
   %f0 = getelementptr %Fh, %Fh* %f, i32 0, i32 0
   store i8* %d, i8** %f0
@@ -8569,9 +8597,39 @@ define internal %Slot @t2_fh_new(i8* %d, i64 %n, %Slot* %t) {
   store i64 0, i64* %f2
   %f3 = getelementptr %Fh, %Fh* %f, i32 0, i32 3
   store %Slot* %t, %Slot** %f3
+  %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
+  store i64 -1, i64* %f4
   %i = ptrtoint i8* %m to i64
   %s = call %Slot @t2_slot(i8 1, i64 %i)
   ret %Slot %s
+}
+; open "+>" of a path: read and write, made or emptied (O_RDWR|O_CREAT|O_TRUNC,
+; 0666 under the umask, as perl). A handle whatever came of it, as perl
+; makes the glob first; t2_fh_opened says whether the file is open (1), or
+; not (undef, errno set for $!).
+define internal %Slot @t2_fh_fopen(%Str %s) {
+  %c = call i8* @t2_cstr(%Str %s)
+  %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 578, i32 438)
+  %h = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
+  %f = call %Fh* @t2_fh_ptr(%Slot %h)
+  %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
+  %fd64 = sext i32 %fd to i64
+  store i64 %fd64, i64* %f4
+  ret %Slot %h
+}
+define internal %Slot @t2_fh_opened(%Slot %h) {
+entry:
+  %f = call %Fh* @t2_fh_ptr(%Slot %h)
+  %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
+  %fd = load i64, i64* %f4
+  %ok = icmp sge i64 %fd, 0
+  br i1 %ok, label %yes, label %no
+yes:
+  %one = call %Slot @t2_box_i64(i64 1)
+  ret %Slot %one
+no:
+  %u = call %Slot @t2_slot(i8 0, i64 0)
+  ret %Slot %u
 }
 define internal %Slot @t2_fh_ropen(%Str %s) {
   %p = extractvalue %Str %s, 0
@@ -8692,6 +8750,18 @@ go:
   %none = icmp eq %Fh* %f, null
   br i1 %none, label %no, label %chk
 chk:
+  %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
+  %fd = load i64, i64* %f4
+  %file = icmp sge i64 %fd, 0
+  br i1 %file, label %wfile, label %chk2
+wfile:
+  %fd32 = trunc i64 %fd to i32
+  %sp = extractvalue %Str %s, 0
+  %sn = extractvalue %Str %s, 1
+  %w = call i64 @write(i32 %fd32, i8* %sp, i64 %sn)
+  %wok = icmp eq i64 %w, %sn
+  ret i1 %wok
+chk2:
   %f3 = getelementptr %Fh, %Fh* %f, i32 0, i32 3
   %t = load %Slot*, %Slot** %f3
   %not = icmp eq %Slot* %t, null
@@ -8712,7 +8782,28 @@ define internal i1 @t2_fh_close(%Slot %h) {
 entry:
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
   %none = icmp eq %Fh* %f, null
-  br i1 %none, label %no, label %shut
+  br i1 %none, label %no, label %kind
+kind:
+  ; (a file: its descriptor closed; one whose open failed, or closed, is false)
+  %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
+  %fd = load i64, i64* %f4
+  %file = icmp sge i64 %fd, 0
+  br i1 %file, label %cfile, label %mem
+cfile:
+  %fd32 = trunc i64 %fd to i32
+  %cr = call i32 @close(i32 %fd32)
+  store i64 -1, i64* %f4
+  %cok = icmp eq i32 %cr, 0
+  ret i1 %cok
+mem:
+  %f0 = getelementptr %Fh, %Fh* %f, i32 0, i32 0
+  %d = load i8*, i8** %f0
+  %f3c = getelementptr %Fh, %Fh* %f, i32 0, i32 3
+  %tc = load %Slot*, %Slot** %f3c
+  %nod = icmp eq i8* %d, null
+  %not = icmp eq %Slot* %tc, null
+  %dead = and i1 %nod, %not
+  br i1 %dead, label %no, label %shut
 shut:
   %f1 = getelementptr %Fh, %Fh* %f, i32 0, i32 1
   store i64 0, i64* %f1

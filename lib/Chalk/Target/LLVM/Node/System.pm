@@ -16,6 +16,7 @@ class Chalk::Target::LLVM::Node::FtDir :isa(Chalk::Target::LLVM::Node) { method 
 class Chalk::Target::LLVM::Node::FtFile :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_ftfile') } }
 class Chalk::Target::LLVM::Node::FtExec :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fteexec') } }
 class Chalk::Target::LLVM::Node::FtIs :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_ftis') } }
+class Chalk::Target::LLVM::Node::FtSize :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call(q{%Slot @t2_ftsize}) } }
 class Chalk::Target::LLVM::Node::Time :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call i64 @t2_time()' } }
 class Chalk::Target::LLVM::Node::Pid :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Slot @t2_pid()' } }
 class Chalk::Target::LLVM::Node::Uid :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . q{ = call %Slot @t2_uid()} } }
@@ -36,6 +37,8 @@ class Chalk::Target::LLVM::Node::RunEnds :isa(Chalk::Target::LLVM::Node) { metho
 
 # IN-MEMORY HANDLES (t2_fh_*): a handle is a %Slot, undef where none is open.
 class Chalk::Target::LLVM::Node::FhROpen :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fh_ropen') } }
+class Chalk::Target::LLVM::Node::FhFOpen :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call(q{%Slot @t2_fh_fopen}) } }
+class Chalk::Target::LLVM::Node::FhOpened :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call(q{%Slot @t2_fh_opened}) } }
 class Chalk::Target::LLVM::Node::FhWOpen :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = call %Slot @t2_fh_wopen(' . $self->_args($self->inputs->@*) . ', i1 ' . ( $self->attr->{trunc} ? 1 : 0 ) . ')' }
 }
