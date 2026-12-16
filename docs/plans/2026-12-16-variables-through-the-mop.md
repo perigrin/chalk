@@ -124,6 +124,13 @@ load after a `mkdir` is ordered after it, with no special rule for errno.
 4. **Scope objects.** Captured lexicals move from per-variable cells into a
    `Chalk::MOP::Scope` per block entry, with a scope-exit hook. DESTROY and
    guards then run at scope exit.
+   *Deferred with DESTROY (perigrin, 2026-12-16: "Scopes now, DESTROY
+   later", then "Keep it lazy"): B::SoN keeps its lazy cells (MakeCell at
+   the closure). Its one wrong-or-refused case, a closure made each pass
+   over a renewed `my`, is fixed by MakeCell fresh_each_pass (producer
+   cebe390e, chalk 4e014272d). ScopeEnter / ScopeLeave (approved as a wire
+   change) wait until DESTROY is scheduled: nothing reads a scope exit
+   before then.*
 
 ## Risks
 
