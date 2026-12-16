@@ -47,7 +47,7 @@ sub bad ($change) {
     my $w = decode_json($GOOD);
     my $nodes = $w->{methods}{'main::__PROGRAM__'}{nodes};
     $change->( { map { ( $_->{id} => $_ ) } @$nodes }, $nodes );
-    return encode_json($w);
+    return $w;
 }
 
 # refused($json) -> the loader's message, or '' where it loaded
@@ -122,7 +122,7 @@ SKIP: {
         my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
         print $fh $src;
         close $fh;
-        is( refused( scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null) ), '', "$name: its v2 wire loads" );
+        is( refused( scalar qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null) ), '', "$name: its v2 wire loads" );
     }
 }
 
@@ -132,19 +132,19 @@ SKIP: {
 # `dowarn` (final audit 2026-11-24, clause 4): taking it away let a broken
 # B::SoN wire through.
 {
-    my $own = decode_json(bad( sub ($n, $all) { delete $n->{21}{mem_in} } ));
+    my $own = bad( sub ($n, $all) { delete $n->{21}{mem_in} } );
     delete $own->{dowarn};
-    like( refused( encode_json($own) ), qr/\AGAP: wire invariant L/, 'a wire with no dowarn is held to the invariant' );
+    like( refused( $own ), qr/\AGAP: wire invariant L/, 'a wire with no dowarn is held to the invariant' );
     # (third final audit, risk 10: `writer: chalk` let any wire off. Only a
     # graph that touches no memory is: one with a store, a memory edge or a
     # sub call is held like any other.)
     $own->{writer} = 'chalk';
-    like( refused( encode_json($own) ), qr/\AGAP: wire invariant L3/, 'a wire chalk wrote (writer: chalk) that touches memory is held too' );
+    like( refused( $own ), qr/\AGAP: wire invariant L3/, 'a wire chalk wrote (writer: chalk) that touches memory is held too' );
     my $free = { version => 2, writer => 'chalk', methods => { main => { start => 0, returns => [2], nodes => [
         { id => 0, op => 'Start', inputs => [] },
         { id => 1, op => 'Constant', inputs => [], fields => { const_type => 'integer', value => '1' }, stamp => 'Int' },
         { id => 2, op => 'Return', inputs => [ 0, 1 ] } ] } } };
-    is( refused( encode_json($free) ), '', 'one that touches no memory is not (a Return with no memory to name)' );
+    is( refused( $free ), '', 'one that touches no memory is not (a Return with no memory to name)' );
     my $w = decode_json( Chalk::IR::Serialize::JSON::to_json( {} ) );
     is( $w->{writer}, 'chalk', 'to_json says chalk wrote it' );
 }
@@ -152,7 +152,7 @@ SKIP: {
 # A V1 WIRE IS REFUSED (stage 6 deleted v1; t/bootstrap/ir/loader-refuses-wire-v1.t).
 my $v1 = decode_json($GOOD);
 $v1->{version} = 1;
-like( refused( encode_json($v1) ), qr/\AGAP: wire version 1\b/, 'a v1 wire is refused, not upgraded' );
+like( refused( $v1 ), qr/\AGAP: wire version 1\b/, 'a v1 wire is refused, not upgraded' );
 
 # THE EVAL'S EXCEPTIONAL EDGE (stage 8): a die's way out is an Exc, and a block eval's
 # catch Region merges those edges (t/data/wire-v2-eval-catch-edge.json, the
@@ -165,7 +165,7 @@ like( refused( encode_json($v1) ), qr/\AGAP: wire version 1\b/, 'a v1 wire is re
         my $w = decode_json($EVAL);
         my $nodes = $w->{methods}{'main::__PROGRAM__'}{nodes};
         $change->( { map { ( $_->{id} => $_ ) } @$nodes }, $nodes );
-        return encode_json($w);
+        return $w;
     };
     is( refused($EVAL), '', 'an eval wire with its catch edge loads' );
     like( refused( $bad_eval->( sub ($n, $all) { $n->{16}{inputs} = [11] } ) ), qr/\AGAP: wire invariant L7: main::__PROGRAM__: Region#16 /,
@@ -188,7 +188,7 @@ like( refused( encode_json($v1) ), qr/\AGAP: wire version 1\b/, 'a v1 wire is re
         my $nodes = $w->{methods}{'main::f'}{nodes};
         $change->( { map { ( $_->{id} => $_ ) } @$nodes }, $nodes );
         $w->{methods}{'main::f'}{nodes} = [ grep { !$_->{gone} } @$nodes ];
-        return encode_json($w);
+        return $w;
     };
     is( refused($RE), '', 'a wire with a rethrow edge loads' );
     # (an Exc is in an eval by where its edge goes -- into a catch -- not by

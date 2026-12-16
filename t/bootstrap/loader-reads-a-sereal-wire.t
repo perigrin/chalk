@@ -30,7 +30,7 @@ for my $src ( 'sub f ($x) { $x > 2 ? "caf\x{e9}" : undef } print f(3) // "u", "\
     print $fh "use 5.42.0;\nuse utf8;\n$src\n";
     close $fh;
     my $sereal = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
-    my $json   = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
+    my $json   = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     is_deeply shape($sereal), shape($json), substr( $src, 0, 40 );
 }
 

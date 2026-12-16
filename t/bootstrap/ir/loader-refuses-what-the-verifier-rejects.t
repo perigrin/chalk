@@ -2,8 +2,8 @@
 # ABOUTME: ported): a wire the verifier rejects for one of them is refused by name when it is loaded.
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
-use JSON::PP;
 use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON;
 
@@ -28,12 +28,12 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $w = qx($^X -I$SON -MO=-q,SoN,json $f 2>/dev/null);
+    my $w = qx($^X -I$SON -MO=-q,SoN,sereal $f 2>/dev/null);
     die "B::SoN wrote no wire for: $src\n" unless $w =~ /\S/;
     return $w;
 }
 sub refused ($json) { return eval { Chalk::IR::Serialize::JSON::from_json($json); 1 } ? '' : $@ }
-sub rules ($json) { my %r = map { ( $_->{rule} =~ s/:.*//r => 1 ) } SoN::Verify::verify( decode_json($json) )->{violations}->@*; return join ' ', sort keys %r }
+sub rules ($json) { my %r = map { ( $_->{rule} =~ s/:.*//r => 1 ) } SoN::Verify::verify( ref $json ? $json : Chalk::Sereal::Decoder->new->decode($json) )->{violations}->@*; return join ' ', sort keys %r }
 
 # (the audit's v/unverified probes, by the rule the verifier names; vk59's
 # alias rule is L11's, loader-refuses-an-alias-that-is-not-private.t)
@@ -70,9 +70,9 @@ for my $src (
 # A CLEAN WIRE BROKEN BY HAND, one per rule: the verifier names it, and the
 # loader refuses it by its L.
 sub broken ( $src, $edit ) {
-    my $w = decode_json( wire($src) );
+    my $w = Chalk::Sereal::Decoder->new->decode( wire($src) );
     $edit->( $w->{methods}{'main::__PROGRAM__'}{nodes} );
-    return JSON::PP->new->canonical->encode($w);
+    return $w;
 }
 for my $case (
     [ 'effect-floating', 'my $t = 1; print $t, "\n";',

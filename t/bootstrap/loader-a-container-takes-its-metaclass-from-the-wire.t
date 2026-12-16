@@ -3,9 +3,9 @@
 
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
-use JSON::PP ();
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -23,14 +23,14 @@ sub entrydef_class ( $program, $sigil, $symbol, $rewrite = undef ) {
     my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
-    my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return 'no wire' unless $json =~ /\S/;
-    my $wire = JSON::PP->new->decode($json);
+    my $wire = Chalk::Sereal::Decoder->new->decode($json);
     my $is   = sub ($n) { $n->{op} eq 'EntryDef' && $n->{fields}{sigil} eq $sigil && $n->{fields}{symbol} eq $symbol };
     if ( defined $rewrite ) {
         $_->{fields}{metaclass} = $rewrite for grep { $is->($_) } map { ( $_->{nodes} // [] )->@* } values $wire->{methods}->%*;
     }
-    my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->encode($wire) );
+    my $graphs = Chalk::IR::Serialize::JSON::from_json( $wire );
     my ($e) = grep { $_->operation eq 'EntryDef' && $_->sigil eq $sigil && $_->symbol eq $symbol } map { $_->nodes->@* } values %$graphs;
     return $e ? $e->metaobject_class // 'plain' : 'no EntryDef';
 }

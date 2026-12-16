@@ -57,7 +57,7 @@ sub lower_and_run ($program) {
     my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
-    my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return ( 'err', 'no JSON' ) unless $json =~ /\S/;
     my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
     my $mop = (values %$graphs)[0]->mop;

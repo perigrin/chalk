@@ -18,7 +18,7 @@ use Chalk::IR::Graph ();
 sub wire ($src) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
-    return scalar qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $pl 2>/dev/null);
+    return scalar qx($^X -I$SON -MO=-q,SoN,sereal,not_package=SoN $pl 2>/dev/null);
 }
 
 # graph($src) -> the program's nodes, T1 having run (the analysis is its last pass).

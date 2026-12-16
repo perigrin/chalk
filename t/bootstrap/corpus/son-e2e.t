@@ -2,8 +2,8 @@
 # ABOUTME: Validates the producible-now slice through the real producer (not the IR-block builder).
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
-use JSON::PP;
 use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON ();
@@ -114,10 +114,10 @@ sub run_through_bson ($source) {
     print $fh $prog;
     close $fh;
 
-    my $json = qx($PERL -I$SON -MO=SoN,json,$pkg_opts $tmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,$pkg_opts $tmp 2>/dev/null);
     return (undef, "B::SoN produced no JSON") unless $json =~ /\S/;
 
-    my $data = eval { JSON::PP->new->decode($json) };
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
     return (undef, "JSON decode failed: $@") unless $data;
     return (undef, "no main::corpus_case method")
         unless $data->{methods}{'main::corpus_case'};

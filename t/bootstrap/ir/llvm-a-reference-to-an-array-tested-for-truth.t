@@ -25,7 +25,7 @@ sub write_pl ($src) {
 }
 
 sub through_llvm ($pl) {
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my ($units, undef, undef, $err) =
         Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     die "load: $err\n" if $err;
@@ -42,7 +42,7 @@ sub through_llvm ($pl) {
 # `\@held_rows`, read by `!@held_rows` beside it, was ScalarRef).
 {
     my $pl = write_pl(q{my @a; my %h; print "e\n" if !@a; my $r = \@a; my $q = \%h; print ref($r), ref($q), "\n";});
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     # (B::SoN stamped the array's Ref ScalarRef on the wire until its
     # `placement` typed a `my @a` by its sigil; the loader's stamp is the
     # one asserted, whichever the wire says.)

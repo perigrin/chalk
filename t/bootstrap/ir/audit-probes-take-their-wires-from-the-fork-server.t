@@ -29,7 +29,7 @@ sub write_file ( $name, $src ) {
     my $a = write_file( 'a.pl', qq{print "a\\n";\n} );
     my $b = write_file( 'b.pl', qq{print "b\\n";\n} );
     my $wire = "$dir/b.json";
-    system(qq{$^X -I$SON -MO=-q,SoN,json,not_package=SoN $b > $wire 2>$wire.err}) == 0 or die 'compile b';
+    system(qq{$^X -I$SON -MO=-q,SoN,sereal,not_package=SoN $b > $wire 2>$wire.err}) == 0 or die 'compile b';
     my $r = run_probe( $a, { out => $wire, status => 0 } );
     is( $r->[0], 'WRONG', 'the wire handed in is the one lowered and run' ) or diag "@$r";
     is( run_probe( $a, { out => "$dir/none.json", status => 14 } )->[0], 'SAME', 'a timed-out precompile: run_probe compiles it itself' );

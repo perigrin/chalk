@@ -3,8 +3,9 @@
 
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
+use JSON::PP ();   # no import: its to_json/from_json collide with Chalk's (to_json writes JSON)
 use Test::Chalk;
-use JSON::PP ();   # no import: its to_json/from_json collide with Chalk's
 use Chalk::Test::Temp;
 
 use Chalk::IR::Serialize::JSON qw(to_json from_json);
@@ -56,7 +57,7 @@ sub wire_for ($src) {
     my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
-    my $json = qx{$PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null};
+    my $json = qx{$PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null};
     return $json =~ /\S/ ? $json : undef;
 }
 
@@ -64,8 +65,8 @@ sub wire_for ($src) {
 # string-comparing the JSON: key order, whitespace and float formatting are
 # the serializer's business, not the loader's.
 sub stamp_diffs ($before_json, $after_json) {
-    my $before = JSON::PP->new->decode($before_json);
-    my $after  = JSON::PP->new->decode($after_json);
+    my $before = Chalk::Sereal::Decoder->new->decode($before_json);
+    my $after  = JSON::PP->new->utf8->decode($after_json);
     my @diffs;
 
     for my $gname (sort keys %{ $before->{methods} // {} }) {
@@ -127,7 +128,7 @@ for my $name (sort keys %programs) {
         ok $graphs && %$graphs, 'the wire loads at least one graph';
 
         my $reencoded = to_json($graphs);
-        my $decoded = JSON::PP->new->decode($reencoded);
+        my $decoded = JSON::PP->new->utf8->decode($reencoded);
         ok $decoded->{methods} && %{ $decoded->{methods} },
             'the loaded graph re-encodes with its methods intact';
 

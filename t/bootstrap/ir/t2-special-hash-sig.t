@@ -2,6 +2,7 @@
 # ABOUTME: its handlers stored and fetched through it, warn and die asking it, tied() false.
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
 
@@ -24,7 +25,7 @@ sub run ($cmd) {
 sub t2 ($src) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     return ( undef, $err ) if $err;
@@ -169,13 +170,12 @@ for my $src (
 {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh q{$SIG{__WARN__} = sub { print "h: $_[0]" }; warn "a\n";}; close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
-    require JSON::PP;
-    my $d = JSON::PP->new->decode($json);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
+    my $d = Chalk::Sereal::Decoder->new->decode($json);
     ok(exists $d->{dowarn}, 'B::SoN says the switches');
     delete $d->{dowarn};
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
-    my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail(JSON::PP->new->encode($d), $select, program_mode => 1);
+    my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($d, $select, program_mode => 1);
     my $u = ( $units // [] )->[0] // {};
     ok(!( $u->{ok} && ( $u->{path} // '' ) eq 't2' ), 'a wire without them: not lowered by T2');
     like($err // $u->{path_why} // $u->{err} // '', qr/does not say perl's warning switches/, '... refused by name');

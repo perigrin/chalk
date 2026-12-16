@@ -18,7 +18,7 @@ sub load_nodes ($driver, $head = '', @classes) {
     my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $pkgs = join(',', 'package=main', map { "package=$_" } @classes);
-    my $json = qx($PERL -I$SON -MO=SoN,json,$pkgs $tmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,$pkgs $tmp 2>/dev/null);
     return () unless $json =~ /\S/;
     my $graphs = from_json($json);
     my $mop = (values %$graphs)[0]->mop;

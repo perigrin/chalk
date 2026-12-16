@@ -12,7 +12,7 @@ use Chalk::CodeGen::Pipeline ();
 sub mop_of ($src) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my (undef, undef, $mop, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, sub { () }, program_mode => 1);
     die "load: $err" if $err;
     return $mop;

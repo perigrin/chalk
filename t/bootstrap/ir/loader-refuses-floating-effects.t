@@ -2,6 +2,7 @@
 # ABOUTME: never make it), and still loads the floating records it may; what B::SoN places, runs.
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::AuditProbe qw(run_probe);
@@ -20,7 +21,6 @@ sub verdict ($src) {
 
 use Chalk::CodeGen::Harness::Producer ();
 use Chalk::IR::Serialize::JSON ();
-require JSON::PP;
 
 
 # floated($src, $is) -> why the loader refuses $src's wire once the node $is
@@ -31,7 +31,7 @@ sub floated ( $src, $is ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
-    my $wire  = JSON::PP->new->utf8->decode( scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null) );
+    my $wire  = Chalk::Sereal::Decoder->new->decode( scalar qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null) );
     my $nodes = $wire->{methods}{'main::__PROGRAM__'}{nodes};
     my ($n) = grep { defined $_->{control_in} && $is->($_) } $nodes->@* or return 'no such node on the control chain';
     my $before = delete $n->{control_in};
@@ -39,7 +39,7 @@ sub floated ( $src, $is ) {
         $m->{control_in} = $before if defined $m->{control_in} && $m->{control_in} == $n->{id};
         $m->{inputs} = [ map { defined $_ && !ref $_ && $_ == $n->{id} ? $before : $_ } $m->{inputs}->@* ] if $m->{op} =~ /\A(?:Region|If|Loop)\z/;
     }
-    eval { Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->canonical->encode($wire) ) };
+    eval { Chalk::IR::Serialize::JSON::from_json( $wire ) };
     return $@ // '';
 }
 my $list_assign = sub ($n) { $n->{op} eq 'Assign' && defined $n->{fields}{targets} };

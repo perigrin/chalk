@@ -18,7 +18,7 @@ sub through_llvm ($src, $env) {
     print $fh $src;
     close $fh;
     my ($efh, $ef) = Chalk::Test::Temp->file('.err');
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>$ef);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>$ef);
     my $perr = do { local $/; <$efh> } // '';   # (the producer's refusal, when it is the one)
     my $select = sub ($graphs, $mop) {
         my $g = $graphs->{'main::__PROGRAM__'} or return ();

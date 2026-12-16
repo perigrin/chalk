@@ -2,9 +2,9 @@
 # ABOUTME: T2's: as perl, or where T2 refuses it, refused by T2's reason -- never a wrong answer.
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
-use JSON::PP;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
@@ -27,11 +27,11 @@ sub run ($cmd) {
 sub lower ($src, $edit = undef) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     if ($edit) {
-        my $w = JSON::PP->new->decode($json);
+        my $w = Chalk::Sereal::Decoder->new->decode($json);
         $edit->($_) for map { $_->{nodes}->@* } values $w->{methods}->%*;
-        $json = JSON::PP->new->canonical->encode($w);
+        $json = $w;
     }
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);

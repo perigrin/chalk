@@ -2,8 +2,8 @@
 # ABOUTME: `main` is not evidence the wire declared anything about it.
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
-use JSON::PP;
 use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON ();
 
@@ -38,10 +38,10 @@ PROG
 my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
 print $fh $prog;
 close $fh;
-my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
+my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
 die "B::SoN produced no JSON", "\n" unless $json =~ /\S/;
 
-my $data = JSON::PP->new->decode($json);
+my $data = Chalk::Sereal::Decoder->new->decode($json);
 
 subtest 'the producer emits a classes key today' => sub {
     # Recorded so the test states WHY it must synthesise the shape rather than
@@ -51,7 +51,7 @@ subtest 'the producer emits a classes key today' => sub {
 
 subtest 'a wire with NO classes key still loads when it has a sub call' => sub {
     delete $data->{classes};
-    my $stripped = JSON::PP->new->canonical->encode($data);
+    my $stripped = $data;
 
     my $graphs = eval { Chalk::IR::Serialize::JSON::from_json($stripped) };
     my $err = $@;

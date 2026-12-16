@@ -15,7 +15,7 @@ use Chalk::CodeGen::Pipeline ();
 # The whole program through B::SoN, chalk's pipeline and lli: its stdout, or
 # T2's refusal.
 sub through_llvm ($pl) {
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) {
         my $g = $graphs->{'main::__PROGRAM__'} or return ();
         my $ret = $g->returns->[0] or return ();

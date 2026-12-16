@@ -17,7 +17,7 @@ sub through_llvm ($src) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>$pl.err);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>$pl.err);
     my $son  = do { local ( @ARGV, $/ ) = "$pl.err"; <> } // '';
     unlink "$pl.err";
     die "B::SoN: $1\n" if $son =~ /skipped main::__PROGRAM__: (.*)/;

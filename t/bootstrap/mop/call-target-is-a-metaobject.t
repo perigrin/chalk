@@ -19,7 +19,7 @@ sub load ($src, $name) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
-    my $json = qx{$PERL -I$SON -MO=SoN,json,package=main $file 2>$dir/$name.err};
+    my $json = qx{$PERL -I$SON -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
     return Chalk::IR::Serialize::JSON::from_json($json);
 }
@@ -131,7 +131,7 @@ PERL
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
     # No package filter: the class must be emitted for its graph to exist.
-    my $json = qx{$PERL -I$SON -MO=SoN,json $file 2>$dir/mcall.err};
+    my $json = qx{$PERL -I$SON -MO=SoN,sereal $file 2>$dir/mcall.err};
     ok length $json, 'producer emitted JSON' or return;
 
     my $err = '';

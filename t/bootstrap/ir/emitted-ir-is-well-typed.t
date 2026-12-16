@@ -94,7 +94,7 @@ sub emit_ll {
     print $pf "use 5.42.0;\n$src\n";
     close $pf;
 
-    my $json = qx($PERL -I$SON -MO=SoN,json,package=main,package=C $ptmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=C $ptmp 2>/dev/null);
     return (undef, 'producer emitted no JSON') unless $json =~ /\S/;
 
     my $graphs = eval { Chalk::IR::Serialize::JSON::from_json($json) };

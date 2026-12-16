@@ -26,7 +26,7 @@ sub sub_meta ( $program, $class, $name ) {
     my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
-    my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
     my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
     my $mop = (values %$graphs)[0]->mop;
@@ -83,7 +83,7 @@ sub method_meta ( $program, $class, $name ) {
     my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
     print $fh $program;
     close $fh;
-    my $json = qx($PERL -I$SON -MO=SoN,json,package=main,package=$class $tmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=$class $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
     return Chalk::IR::Serialize::JSON::from_json($json);
 }

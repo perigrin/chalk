@@ -17,7 +17,7 @@ sub wire ($src) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
-    return ( scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null), $pl );
+    return ( scalar qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null), $pl );
 }
 
 # The whole program through B::SoN, chalk's pipeline and lli: [stdout and

@@ -84,7 +84,7 @@ sub wire ($src) {
     my $pl = "$DIR/p.pl";
     open my $fh, '>', $pl or die "$pl: $!";
     print $fh $src; close $fh;
-    return scalar qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $pl 2>/dev/null);
+    return scalar qx($^X -I$SON -MO=-q,SoN,sereal,not_package=SoN $pl 2>/dev/null);
 }
 
 # answers($src) -> { node => 'iv' | 'e53' | 'iv,e53' } for each node

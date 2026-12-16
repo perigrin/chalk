@@ -18,7 +18,7 @@ for my $src (
 ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail( $json,
         sub ($g, $m) { my $x = $g->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $x->returns->[0] ]) },
         program_mode => 1 );

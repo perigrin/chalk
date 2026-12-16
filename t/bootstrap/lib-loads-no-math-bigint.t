@@ -36,7 +36,7 @@ if ( -f "$SON/B/SoN.pm" ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh 'my $u = 18446744073709551615; my $x = 4611686018427387904; my $r = $x * 2; my $s = 0; for my $i (1 .. 10) { $s = $s + $i } print "$u $r $s\n";';
     close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal,not_package=SoN $pl 2>/dev/null);
     my $select = sub ( $graphs, $mop ) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ( [ 'main::__PROGRAM__', $g->returns->[0] ] ) };
     my ($units) = Chalk::CodeGen::Pipeline->new->run_detail( $json, $select, program_mode => 1 );
     is( $units->[0]{path} // '', 't2', 'the program went through T2' );

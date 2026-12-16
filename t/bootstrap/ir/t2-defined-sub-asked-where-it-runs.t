@@ -2,6 +2,7 @@
 # ABOUTME: compiled when no graph that may change it runs, refused by name when one does.
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
 
@@ -46,16 +47,15 @@ is $r2->{verdict}, 'SAME', 'a sub not on the wire that nothing running calls' or
 # in a program that loads Errno without following it): answered unless a graph
 # that runs calls it -- here a method of its short name on an unknown invocant.
 use Chalk::CodeGen::Pipeline ();
-require JSON::PP;
 sub lower_naming ($src, $site) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
-    my $d = JSON::PP->new->decode( scalar qx($^X -I$SON -MO=-q,SoN,json,not_package=SoN $pl 2>/dev/null) );
+    my $d = Chalk::Sereal::Decoder->new->decode( scalar qx($^X -I$SON -MO=-q,SoN,sereal,not_package=SoN $pl 2>/dev/null) );
     for my $m ( values %{ $d->{methods} } ) {
         $_->{fields}{unless} = [$site] for grep { $_->{op} eq 'SubDefined' } @{ $m->{nodes} };
     }
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
-    my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail( JSON::PP->new->encode($d), $select, program_mode => 1 );
+    my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail( $d, $select, program_mode => 1 );
     return $err // ( $units->[0]{ok} ? 'lowered' : $units->[0]{err} );
 }
 is lower_naming(q{sub f { eval $main::x } print defined &nope ? "y" : "n", "\n";}, 'Ghost::import'), 'lowered',

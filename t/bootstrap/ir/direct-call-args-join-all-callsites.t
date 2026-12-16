@@ -52,7 +52,7 @@ sub load ($src) {
     binmode $fh, ':utf8';
     print $fh $src;
     close $fh;
-    my $json = qx($PERL -I$SON -MO=SoN,json,package=main $path 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $path 2>/dev/null);
     return undef unless ( $json // '' ) =~ /\S/;
     return Chalk::IR::Serialize::JSON::from_json($json);
 }

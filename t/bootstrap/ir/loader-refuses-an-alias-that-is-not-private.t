@@ -2,8 +2,8 @@
 # ABOUTME: as a value must not be read after a store perl's alias would see; it agrees with the verifier.
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
-use JSON::PP;
 use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON;
 
@@ -24,10 +24,10 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -I$SON -MO=-q,SoN,json $f 2>/dev/null);
+    return scalar qx($^X -I$SON -MO=-q,SoN,sereal $f 2>/dev/null);
 }
 sub refused ($json) { return eval { Chalk::IR::Serialize::JSON::from_json($json); 1 } ? '' : $@ }
-sub v12 ($json) { return scalar grep { $_->{rule} eq 'alias-not-private' } SoN::Verify::verify( decode_json($json) )->{violations}->@* }
+sub v12 ($json) { return scalar grep { $_->{rule} eq 'alias-not-private' } SoN::Verify::verify( Chalk::Sereal::Decoder->new->decode($json) )->{violations}->@* }
 
 # (the audit's y probes the verifier flags: five wrong, the rest right by luck)
 for my $src (

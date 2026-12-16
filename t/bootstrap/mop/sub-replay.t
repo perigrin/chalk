@@ -22,7 +22,7 @@ sub mop_for ($src, $name, %opt) {
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
     my $filter = $opt{no_filter} ? '' : ',package=main';
-    my $json = qx{$PERL -I$SON -MO=SoN,json$filter $file 2>$dir/$name.err};
+    my $json = qx{$PERL -I$SON -MO=SoN,sereal$filter $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
     my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
     my $mop = (values %$graphs)[0]->mop;

@@ -1,11 +1,11 @@
 # ABOUTME: Phase-5 self-hosting coverage measurement: how far each real chalk lib/
 # ABOUTME: .pm file gets through B::SoN -> Pipeline (load + LLVM lower), scoped to its OWN units.
 use 5.42.0;
+use Chalk::Sereal::Decoder ();
 use utf8;
 
 package Chalk::CodeGen::Harness::Phase5LibCoverage;
 
-use JSON::PP ();
 use Chalk::CodeGen::Pipeline;
 
 # measure_file($file, \%opts) -> \%result
@@ -59,11 +59,11 @@ sub measure_file {
     # Stage 1: B::SoN JSON. -I$libdir so the file's own `use Chalk::...` resolve.
     # Count stderr GAP lines (skipped subs) as a signal.
     my $errf = "/tmp/p5lib_$$.err";
-    my $json = qx($perl -I$son -I$libdir -MO=SoN,json $file 2>$errf);
+    my $json = qx($perl -I$son -I$libdir -MO=SoN,sereal $file 2>$errf);
     if (open my $eh, '<', $errf) { local $/; my $e = <$eh>; $res{gaps} = () = $e =~ /^B::SoN: skipped/mg; close $eh }
     unlink $errf;
 
-    my $data = eval { JSON::PP->new->decode($json) };
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
     unless ($data) { $res{stage} = 'NO_JSON'; return \%res }
 
     # Stage 2/3: load, select this file's OWN units, lower each -- through the

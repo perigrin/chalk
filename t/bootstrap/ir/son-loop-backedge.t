@@ -19,14 +19,14 @@ use Chalk::IR::Serialize::JSON ();
 # referenced node exists. A wire v2 Loop's back control (its test's Proj 0) is
 # the other forward reference, patched the same way.
 #
-# The graph is B::SoN's wire (writer loop-my-fresh, `-MO=-q,SoN,json`; the
+# The graph is B::SoN's wire (writer loop-my-fresh, `-MO=-q,SoN,sereal`; the
 # `classes` table dropped) for the corpus control-flow.md D2 contract:
 #   my $n = 3; my $s = 0; while ($n > 0) { $s += $n; $n-- } print "[$s]\n";
 # (The hand-built graph it replaces pinned the loop's Projs on the Loop, with
 # no If and no back control -- a pre-v2 shape T2 refuses by name, "a loop whose
 # test is pinned on it"; a skip_all after that failed assertion hid it.)
 
-my $json = JSON::PP->new->encode({
+my $json = {
     version => 2,
     source  => 'loop-backedge',
     dowarn  => { all_off => JSON::PP::false, all_on => JSON::PP::false, on => JSON::PP::false },
@@ -74,7 +74,7 @@ my $json = JSON::PP->new->encode({
             ],
         },
     },
-});
+};
 
 my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
 my $g = $graphs->{'main::__PROGRAM__'};

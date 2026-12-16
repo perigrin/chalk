@@ -2,8 +2,8 @@
 # ABOUTME: calls itself holds the graph's nodes, so wire-verify.t over 23k wires does not grow.
 use 5.42.0;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
-use JSON::PP;
 use Scalar::Util qw(weaken);
 use Chalk::IR::Serialize::WireReads;
 
@@ -16,14 +16,14 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 # itself the consumer index it closed over.
 my @wires;
 for my $f ( ( sort glob 't/data/audit-probes/ttrb*.pl' )[ 0 .. 39 ] ) {
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $f 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $f 2>/dev/null);
     push @wires, $json if length $json;
 }
 cmp_ok( scalar @wires, '>=', 20, 'the probes compiled' );
 
 my @kept;
 for my $json (@wires) {
-    my $w = JSON::PP->new->decode($json);
+    my $w = Chalk::Sereal::Decoder->new->decode($json);
     my @nodes = map { ( $_->{nodes} // [] )->@* } values( ( $w->{methods} // {} )->%* );
     for my $g ( sort keys( ( $w->{methods} // {} )->%* ) ) {
         eval { Chalk::IR::Serialize::WireReads->new->check( $g, $w->{methods}{$g} ); 1 };

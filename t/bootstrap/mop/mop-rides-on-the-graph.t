@@ -3,9 +3,9 @@
 use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
-use JSON::PP;
 use feature 'try';
 no warnings 'experimental::try';
 use Chalk::IR::Serialize::JSON;
@@ -23,7 +23,7 @@ sub load ($src, $name) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
-    my $json = qx{$PERL -I$SON -MO=SoN,json,package=main $file 2>$dir/$name.err};
+    my $json = qx{$PERL -I$SON -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
     my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
     # The MOP comes off a GRAPH, not off a second return slot -- that is the
@@ -154,7 +154,7 @@ subtest 'the wire/graph disagreement still dies' => sub {
         . "class Base { method m { return 7 } }\n"
         . "my \$b = Base->new; print \$b->m, \"\\n\";\n";
     close $fh;
-    my $json = qx{$PERL -I$SON -MO=SoN,json,package=main $file 2>$dir/disagree.err};
+    my $json = qx{$PERL -I$SON -MO=SoN,sereal,package=main $file 2>$dir/disagree.err};
     ok length $json, 'producer emitted JSON' or return;
 
     # Lie on the wire: the graph plainly returns an Int constant. The lie must
@@ -162,13 +162,13 @@ subtest 'the wire/graph disagreement still dies' => sub {
     # other. Since 37ccfcb2 the wire and the graph are ordered, not
     # alternatives: a wire `Str` against a graph `Int` is no lie (Int <: Str)
     # and reconciles to the narrower, so it can no longer stand in for one.
-    my $data = JSON::PP->new->decode($json);
+    my $data = Chalk::Sereal::Decoder->new->decode($json);
     is $data->{classes}{Base}{method_return_types}{m}, 'Int',
         'the wire and the graph agree to begin with' or return;
     $data->{classes}{Base}{method_return_types}{m} = 'Code';
 
     my $err;
-    try { Chalk::IR::Serialize::JSON::from_json(JSON::PP->new->encode($data)) }
+    try { Chalk::IR::Serialize::JSON::from_json($data) }
     catch ($e) { $err = $e }
 
     ok defined $err, 'the loader refused' or return;

@@ -51,7 +51,7 @@ sub print_program ($ret) {
 sub run_i64 ($src) {
     my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh "package main;\n$src\n"; close $fh;
-    my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return (undef, "no JSON") unless $json =~ /\S/;
     my $graphs = from_json($json);
     my $mop = (values %$graphs)[0]->mop;

@@ -41,7 +41,7 @@ sub load_program ($body) {
     print {$fh} "use 5.42.0;\nuse feature 'class';\n"
               . "no warnings 'experimental::class';\n$body\n";
     close $fh;
-    my $json = qx($PERL -I$SON -MO=SoN,json,$PKG_EXCLUDE $tmp 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,$PKG_EXCLUDE $tmp 2>/dev/null);
     return unless $json =~ /\S/;
     my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
     # The MOP rides on the graphs; sorted for a deterministic choice.

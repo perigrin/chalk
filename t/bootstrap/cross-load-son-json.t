@@ -4,6 +4,7 @@
 use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
+use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 
 # Chalk::IR::Serialize::JSON exports from_json, but JSON::PP also exports a
@@ -21,12 +22,12 @@ unless (-f "$son_lib/B/SoN.pm") {
     plan skip_all => "B::SoN not found at $son_lib/B/SoN.pm";
 }
 
-# Helper: invoke B::SoN,json on a snippet and return the raw JSON string.
+# Helper: invoke B::SoN,sereal on a snippet and return the raw JSON string.
 # The snippet must be a valid Perl expression that compiles under perl 5.42.0.
 # Returns undef if B::SoN produces no usable output.
 sub _run_son_json {
     my ($code) = @_;
-    my $json = `$perl -I$son_lib -MO=SoN,json -e '$code' 2>/dev/null`;
+    my $json = `$perl -I$son_lib -MO=SoN,sereal -e '$code' 2>/dev/null`;
     return undef unless defined $json && length($json) > 10;
     return $json;
 }
@@ -41,8 +42,7 @@ sub _run_son_json {
 # lets us validate schema compatibility for the representable subset.
 sub _load_named_methods {
     my ($json, @names) = @_;
-    require JSON::PP;
-    my $data = eval { JSON::PP->new->decode($json) };
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
     return undef if $@;
 
     my %filtered_methods;
@@ -58,7 +58,7 @@ sub _load_named_methods {
         methods => \%filtered_methods,
     };
 
-    my $filtered_json = JSON::PP->new->canonical->pretty->encode($filtered);
+    my $filtered_json = $filtered;
     my $result = eval { Chalk::IR::Serialize::JSON::from_json($filtered_json) };
     return undef if $@;
     return $result;
@@ -118,8 +118,7 @@ sub _load_named_methods {
   SKIP: {
         skip 'no B::SoN JSON produced', 3 unless defined $json;
 
-        require JSON::PP;
-        my $data = eval { JSON::PP->new->decode($json) };
+        my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
         my $bar_exists = defined $data && exists $data->{methods}{'main::bar'};
 
         ok($bar_exists, 'Test 2: main::bar found in B::SoN JSON');
@@ -225,8 +224,7 @@ sub _load_named_methods {
   SKIP: {
         skip 'no B::SoN JSON produced', 2 unless defined $json;
 
-        require JSON::PP;
-        my $data = eval { JSON::PP->new->decode($json) };
+        my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
         # Scan all methods to find one that actually contains a Length node.
         my ($length_method) = grep {
             grep { $_->{op} eq 'Length' } $data->{methods}{$_}{nodes}->@*
@@ -264,8 +262,7 @@ sub _load_named_methods {
   SKIP: {
         skip 'no B::SoN JSON produced', 3 unless defined $json;
 
-        require JSON::PP;
-        my $data = eval { JSON::PP->new->decode($json) };
+        my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
         # B::SoN often loses the sub name for slice-heavy bodies; scan all
         # methods to find one that actually contains a Slice node.
         my ($slice_method) = grep {
@@ -323,8 +320,7 @@ sub _load_named_methods {
   SKIP: {
         skip 'no B::SoN JSON for schema check', 1 unless defined $json;
 
-        require JSON::PP;
-        my $data = JSON::PP->new->decode($json);
+        my $data = Chalk::Sereal::Decoder->new->decode($json);
 
         my %son_ops;
         for my $method (values $data->{methods}->%*) {

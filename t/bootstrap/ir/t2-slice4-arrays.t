@@ -17,7 +17,7 @@ sub through_llvm ($src, $env) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) {
         my $g = $graphs->{'main::__PROGRAM__'} or return ();
         my $ret = $g->returns->[0] or return ();
@@ -72,7 +72,7 @@ for my $case (
     my $src = q{my @a = (1); $a[-3] = 5; print "no\n";};
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl'); print $fh $src; close $fh;
     my $want = qx($^X $pl 2>&1); my $want_rc = $? >> 8;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my ($units) = Chalk::CodeGen::Pipeline->new->run_detail($json, sub ($g, $m) { ([ 'main::__PROGRAM__', $g->{'main::__PROGRAM__'}->returns->[0] ]) }, program_mode => 1);
     my ($lf, $ll) = Chalk::Test::Temp->file('.ll'); print $lf $units->[0]{ll}; close $lf;
     my $got = qx(timeout 20 $LLI $ll 2>&1);

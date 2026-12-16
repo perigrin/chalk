@@ -17,7 +17,7 @@ sub through_llvm ($src) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src;
     close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) {
         my $g = $graphs->{'main::__PROGRAM__'} or return ();
         my $ret = $g->returns->[0] or return ();
@@ -49,7 +49,7 @@ for my $c (
     if (defined $got) { is($got, $want, "perl's answer for $src") }
     else {
         # Refused where it is made: by chalk, or by B::SoN (on its stderr).
-        my $why = $@ =~ /GAP:/ ? $@ : qx($^X -I$SON -MO=-q,SoN,json -e '$src' 2>&1);
+        my $why = $@ =~ /GAP:/ ? $@ : qx($^X -I$SON -MO=-q,SoN,sereal -e '$src' 2>&1);
         like($why, qr/GAP:/, "refused by name: $src");
     }
 }

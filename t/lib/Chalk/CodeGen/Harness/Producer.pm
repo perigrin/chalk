@@ -1,6 +1,7 @@
 # ABOUTME: Asks the B::SoN a test runs against what it puts on the control chain, so a test whose
 # ABOUTME: right answer depends on a pin asserts the one outcome that producer's wire allows.
 use v5.42.0;
+use Chalk::Sereal::Decoder ();
 use utf8;
 use experimental 'class';
 
@@ -13,7 +14,6 @@ use experimental 'class';
 # have and assert its one outcome.
 class Chalk::CodeGen::Harness::Producer {
     use Chalk::Test::Temp;
-    use JSON::PP   ();
 
     my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
     my %answer;
@@ -27,7 +27,7 @@ class Chalk::CodeGen::Harness::Producer {
         my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
         print $fh $src;
         close $fh;
-        my $wire = eval { JSON::PP::decode_json( scalar qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null) ) } // {};
+        my $wire = eval { Chalk::Sereal::Decoder->new->decode( scalar qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null) ) } // {};
         return ( $wire->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@*;
     }
 

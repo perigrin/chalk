@@ -3,7 +3,6 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use JSON::PP;
 use Chalk::Test::Temp;
 use Chalk::IR::Serialize::JSON;
 
@@ -23,7 +22,7 @@ sub refused ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $f 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $f 2>/dev/null);
     return eval { Chalk::IR::Serialize::JSON::from_json($json); 1 } ? '' : $@;
 }
 

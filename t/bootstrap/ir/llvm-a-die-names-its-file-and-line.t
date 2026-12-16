@@ -16,7 +16,7 @@ use Chalk::CodeGen::Pipeline ();
 # The program at $pl through B::SoN, chalk's pipeline and lli: perl's message
 # names the file it compiled, so both read the same one.
 sub through_llvm_file ($pl) {
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) {
         my $g = $graphs->{'main::__PROGRAM__'} or return ();
         my $ret = $g->returns->[0] or return ();

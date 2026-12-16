@@ -25,7 +25,7 @@ sub write_pl ($src) {
 }
 
 sub through_llvm ($pl) {
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my ($units, undef, undef, $err) =
         Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     die "load: $err\n" if $err;

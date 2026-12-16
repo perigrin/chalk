@@ -19,7 +19,7 @@ use Chalk::CodeGen::Pipeline ();
 sub lower ($src) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
-    my $json = qx($^X -I$SON -Ilib -It/lib -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -Ilib -It/lib -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     my $u = $units->[0] // {};

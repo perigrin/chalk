@@ -60,7 +60,7 @@ sub ll_and_run ($src) {
     print {$sfh} $src;
     close $sfh;
     my $oracle = qx($PERL $spath 2>/dev/null);
-    my $json = qx($PERL -I$SON -MO=SoN,json,not_package=SoN $spath 2>/dev/null);
+    my $json = qx($PERL -I$SON -MO=SoN,sereal,not_package=SoN $spath 2>/dev/null);
     my $select = sub ($graphs, $mop) {
         my $g = $graphs->{'main::__PROGRAM__'} or return ();
         my $ret = $g->returns->[0] or return ();

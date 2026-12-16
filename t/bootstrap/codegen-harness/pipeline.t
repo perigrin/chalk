@@ -30,7 +30,7 @@ binmode $fh, ':utf8';
 print $fh $prog;
 close $fh;
 
-my $json = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
+my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
 die "B::SoN produced no JSON", "\n" unless $json =~ /\S/;
 
 # ---------------------------------------------------------------------------

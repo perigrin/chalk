@@ -37,7 +37,7 @@ for my $case (
     my ($src, $name) = @$case;
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
-    my $json = qx($^X -I$SON -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     my $ll = !$err && $units->[0]{ok} ? $units->[0]{ll} : undef;
@@ -58,7 +58,7 @@ for my $case (
     my ($fh, $pl) = Chalk::Test::Temp->file(".pl");
     print $fh q{package TA; sub TIEARRAY { my $c = shift; $TA::n = shift // 3; bless {}, $c } sub FETCH { my ($s, $i) = @_; $main::L .= "F$i"; "e$i" } sub STORE { my ($s, $i, $v) = @_; $main::L .= "S$i=$v"; 1 } sub FETCHSIZE { $main::L .= "Z"; $TA::n } sub PUSH { $main::L .= "P" . scalar(@_) . $_[1] . ($_[2] // ""); $TA::n = $TA::n + scalar(@_) - 1; $TA::n } sub POP { $main::L .= "O"; $TA::n = $TA::n - 1; "popped" } sub SHIFT { $main::L .= "H"; $TA::n = $TA::n - 1; "shifted" } sub UNSHIFT { $main::L .= "U" . scalar(@_) . $_[1] . ($_[2] // ""); $TA::n = $TA::n + scalar(@_) - 1; $TA::n } package main; my @a; tie @a, "TA"; my $r = \@a; push @$r, 9; print "$$r[0]\n";};
     close $fh;
-    like(scalar qx($^X -I$SON -MO=SoN,json $pl 2>&1 >/dev/null), qr/GAP: a reference to a tied aggregate/, "a tied array through a reference: refused by name");
+    like(scalar qx($^X -I$SON -MO=SoN,sereal $pl 2>&1 >/dev/null), qr/GAP: a reference to a tied aggregate/, "a tied array through a reference: refused by name");
 }
 
 done_testing;
