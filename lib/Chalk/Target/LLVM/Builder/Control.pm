@@ -301,6 +301,23 @@ sub walk ($b, $ctl) {
             push $b->{passed}->@*, $s;
             $ctl = $s;
         }
+        # A CLASS'S CONSTRUCTOR (K::new, from its MOP): the new object, made
+        # where it stands; each field of it set (perl's initfield) by its key.
+        elsif ($op eq 'NewObject') {
+            $b->value($s);
+            push $b->{passed}->@*, $s;
+            $ctl = $s;
+        }
+        elsif ($op eq 'FieldInit') {
+            my ($obj, $val) = $s->inputs->@[0, 1];
+            my ($key) = $b->field_of($s);
+            my $o = $b->as($b->value($obj), '%Slot');
+            my $v = $b->as($b->value($val), '%Slot');
+            $b->hash_reads_settled('a field set');
+            $b->emit(op => 'HSet', type => 'void', inputs => [ $o, $b->const_str($key), $v ]);
+            push $b->{passed}->@*, $s;
+            $ctl = $s;
+        }
         # A delete (or an exists) on the chain: made where it stands.
         elsif ($op =~ /\A(?:Delete|Exists)\z/ && ( $s->can('kind') ? $s->kind // '' : '' ) eq 'hash') {
             $b->hash_reads_settled('a delete') if $op eq 'Delete';

@@ -9,6 +9,7 @@ use Chalk::MOP::Method;
 use Chalk::MOP::Sub;
 use Chalk::MOP::Import;
 use Chalk::MOP::Phaser::Adjust;
+use Chalk::MOP::Phaser::FieldInit;
 
 class Chalk::MOP::Class {
     field $name        :param :reader;
@@ -64,6 +65,11 @@ class Chalk::MOP::Class {
     field $overload_fallback = false;
     method overload_fallback() { return $overload_fallback }
     method declare_overload_fallback() { $self->_assert_unsealed('declare_overload_fallback'); $overload_fallback = true }
+    # ITS CONSTRUCTOR (B::SoN's `constructor`, K::new: built from this MOP's
+    # construction protocol): a Chalk::MOP::Sub that reads @_.
+    field $constructor = undef;
+    method constructor() { return $constructor }
+    method declare_constructor($sub) { $self->_assert_unsealed('declare_constructor'); $constructor = $sub }
     method declare_overload($key, $method_name) {
         $self->_assert_unsealed('declare_overload');
         $overloads{$key} = $method_name;
@@ -189,6 +195,51 @@ class Chalk::MOP::Class {
         );
         push @imports, $import;
         return $import;
+    }
+
+    # is_feature_class: a class of the class feature (its `new` constructs),
+    # told from a plain package.
+    method is_feature_class() { return scalar(@fields) || scalar(@methods) || $is_class ? true : false }
+
+    # construct_instance($visitor): perl's construction protocol, at compile
+    # time, for every call of new at once (which params a call gives is known
+    # only when it runs) -- the same as SoN::MOP::Class's. The class chain
+    # from the root (:isa); for each class, each field by fieldix, then its
+    # ADJUST blocks; last, the check that no other param was given. The
+    # visitor builds each step and says each refusal (refuse($why), which
+    # does not return).
+    # (docs/plans/2026-12-16-construction-protocol-in-the-mop.md)
+    method construct_instance($visitor) {
+        # (plain forms: the bootstrap's Perl target reads postfix `for`,
+        # a bare `defined` and `$i++` as an argument wrongly)
+        my @chain;
+        my $k = $self;
+        while ($k) {
+            $visitor->refuse('an :isa of a package not of the class feature') unless $k->is_feature_class;
+            $visitor->refuse('an :isa cycle') if @chain > 64;
+            unshift @chain, $k;
+            my $p = $k->parent_name;
+            $k = defined $p && length $p ? $mop->for_class($p) // $visitor->refuse("an :isa of a class not here ($p)") : undef;
+        }
+        for my $cls (@chain) {
+            my @byix;
+            for my $x ($cls->fields) { $byix[ $x->fieldix ] = $x }
+            for my $f (grep { defined($_) } @byix) {
+                $visitor->refuse('a field default the producer does not model (' . $cls->name . ' ' . $f->name . ')') if $f->default_unmodeled;
+                my $param = defined $f->param_name;
+                if    ($param && $f->has_default) { $visitor->field_param_or_init($f) }
+                elsif ($param)                    { $visitor->field_param_or_die($f) }
+                elsif ($f->has_default)           { $visitor->field_init($f) }
+                else                              { $visitor->field_empty($f) }
+            }
+            my $i = 0;
+            for my $blk ($cls->adjust_blocks) {
+                $visitor->adjust($blk, $i);
+                $i = $i + 1;
+            }
+        }
+        $visitor->no_other_params;
+        return;
     }
 
     method declare_adjust(%opts) {

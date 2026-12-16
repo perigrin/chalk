@@ -1898,6 +1898,18 @@ sub _attach_call_targets ($graphs, $mop) {
                 next;
             }
 
+            # A FIELD'S DEFAULT OR AN ADJUST BLOCK, called by its class's
+            # constructor: the metaobject whose graph it is (a method of no
+            # parameters, the object first).
+            if ( $cname =~ /\A(.+)::__(DEFAULT|ADJUST)_\d+\z/ && ( my $pg = $graphs->{$cname} ) ) {
+                my ( $pc, $what ) = ( $mop->for_class($1), $2 );
+                my ($ph) = grep { refaddr( $_->graph // 0 ) == refaddr($pg) }
+                    !$pc ? () : $what eq 'DEFAULT' ? ( grep { defined } map { $_->initializer } $pc->fields ) : $pc->adjust_blocks;
+                die "GAP: direct call to '$cname', which no field default or ADJUST block of its class is\n" unless $ph;
+                $node->set_target($ph);
+                next;
+            }
+
             my ($cls_name, $sub_name) = ($node->name // '') =~ /^(.*)::([^:]+)$/;
             my $cls = defined $cls_name ? $mop->for_class($cls_name) : undef;
             my ($sub) = $cls
@@ -2905,7 +2917,12 @@ sub _replay_classes ($classes, $graphs) {
                 $default_node->set_stamp($field_type);
             }
 
+            # THE DEFAULT AS CODE: its graph, which the class's constructor
+            # (K::new) calls on the object being built.
+            my $dgraph = defined $f->{default_ref} ? $graphs->{ $f->{default_ref} } : undef;
             $cls->declare_field($vname,
+                ($dgraph ? (initializer => Chalk::MOP::Phaser::FieldInit->new(graph => $dgraph,
+                    ( defined $f->{default_context} ? ( context => $f->{default_context} ) : () ))) : ()),
                 sigil      => substr($vname, 0, 1),
                 param_name => $f->{param_name},
                 attributes => \@attrs,
@@ -3045,6 +3062,13 @@ sub _replay_classes ($classes, $graphs) {
         for my $aref (($cd->{adjusts} // [])->@*) {
             my $ag = $graphs->{$aref} or next;
             $cls->declare_adjust(graph => $ag);
+        }
+        # ITS CONSTRUCTOR (K::new): a sub of @_, the invocant first.
+        if ( defined( my $ck = $cd->{constructor} ) ) {
+            my $cg = $graphs->{$ck}
+                or die "GAP: class '$name' names constructor '$ck', which is not in the loaded graph set.";
+            $cls->declare_constructor( Chalk::MOP::Sub->new(name => 'new', class => $cls, graph => $cg,
+                params => ['@_'], uses_args => true) );
         }
         # A followed module's subs the program never reaches: names only.
         $cls->declare_unloaded($_) for sort +($cd->{unloaded} // [])->@*;

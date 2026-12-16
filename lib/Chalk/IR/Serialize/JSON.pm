@@ -177,8 +177,11 @@ sub _extract_fields ($node, $id_remap) {
             ( $node->shared ? ( shared => 1 ) : () ),
         };
     }
-    if ($op eq 'FieldAccess') {
+    if ($op eq 'FieldAccess' || $op eq 'FieldInit') {
         return { field_index => $node->field_index, field_stash => $node->field_stash };
+    }
+    if ($op eq 'NewObject') {
+        return { class_name => $node->class_name };
     }
     if ($op eq 'Parameter') {
         return {
@@ -536,7 +539,7 @@ sub _serialize_graph ($graph) {
 # and none is of a kind that stores whenever it runs, reads a variable that
 # lives in memory, or runs a sub (a sub Call, a non-record Assign). Only
 # such a graph, of chalk's own writing, is not held to the invariant.
-my %MEMORY_KIND = map { ( $_ => 1 ) } qw(MemStart EntryWrite CellWrite CellRead Delete ElemRestore MakeCell Unwind);
+my %MEMORY_KIND = map { ( $_ => 1 ) } qw(MemStart EntryWrite CellWrite CellRead Delete ElemRestore MakeCell Unwind NewObject FieldInit);
 sub _memory_free ($g) {
     for my $n ( ( $g->{nodes} // [] )->@* ) {
         my $f = $n->{fields} // {};
@@ -819,9 +822,12 @@ sub _deserialize_graph ($method_data) {
             $args{sigil} = $fields->{sigil} // '$';
             $args{default_when} = $fields->{default_when} if defined $fields->{default_when};
         }
-        elsif ($op eq 'FieldAccess') {
+        elsif ($op eq 'FieldAccess' || $op eq 'FieldInit') {
             $args{field_index} = $fields->{field_index};
             $args{field_stash} = $fields->{field_stash};
+        }
+        elsif ($op eq 'NewObject') {
+            $args{class_name} = $fields->{class_name};
         }
         elsif ($op eq 'CompoundAssign') {
             $args{op} = $fields->{op};

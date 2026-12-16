@@ -395,6 +395,12 @@ sub _all_nodes ($mop, $ret) {
     for my $adj ( $mop ? map { $_->adjust_blocks } $mop->classes : () ) {
         push @n, $adj->graph->component if $adj->can('graph') && $adj->graph;
     }
+    # (A CONSTRUCTOR'S, and each field default's it calls: K::new, from the
+    # wire -- a caller in it is the program's.)
+    for my $cls ( $mop ? $mop->classes : () ) {
+        push @n, $cls->constructor->graph->component if $cls->constructor && $cls->constructor->graph;
+        push @n, $_->graph->component for grep { $_->graph } grep { defined } map { $_->initializer } $cls->fields;
+    }
     # (A PHASE BLOCK'S too: its method calls, its derefs, are the program's.)
     push @n, Chalk::IR::Graph::program_nodes( $_->[1]->returns->[0] )
         for grep { blessed( $_->[1] ) } @Chalk::IR::Serialize::JSON::PHASE_GRAPHS;

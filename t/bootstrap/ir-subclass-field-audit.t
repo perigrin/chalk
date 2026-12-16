@@ -46,7 +46,7 @@ my %ABSTRACT_BASE = map { $_ => 1 } qw(
 # store on both chains and a version, a read at a version, and the Return
 # naming the memory. A wire chalk writes is held to the invariant unless it
 # touches no memory -- third final audit, risk 10.)
-my %STORES = map { ( $_ => 1 ) } qw(EntryWrite CellWrite Delete ElemRestore MakeCell);
+my %STORES = map { ( $_ => 1 ) } qw(EntryWrite CellWrite Delete ElemRestore MakeCell NewObject FieldInit);
 sub _base_graph ($f, $value_node) {
     my $start = $f->make_cfg('Start');
     my $op    = $value_node->operation;
@@ -192,6 +192,17 @@ $SPEC{FieldAccess} = sub ($f) {
     my $node = $f->make('FieldAccess',
         field_index => 2, field_stash => 'My::Class', inputs => []);
     return ($node, { field_index => 2, field_stash => 'My::Class' });
+};
+
+$SPEC{FieldInit} = sub ($f) {
+    my $node = $f->make('FieldInit',
+        field_index => 2, field_stash => 'My::Class', inputs => []);
+    return ($node, { field_index => 2, field_stash => 'My::Class' });
+};
+
+$SPEC{NewObject} = sub ($f) {
+    my $node = $f->make('NewObject', class_name => 'My::Class', inputs => []);
+    return ($node, { class_name => 'My::Class' });
 };
 
 $SPEC{EntryDef} = sub ($f) {

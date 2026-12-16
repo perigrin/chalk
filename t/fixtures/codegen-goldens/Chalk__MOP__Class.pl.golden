@@ -6,6 +6,7 @@ use Chalk::MOP::Method;
 use Chalk::MOP::Sub;
 use Chalk::MOP::Import;
 use Chalk::MOP::Phaser::Adjust;
+use Chalk::MOP::Phaser::FieldInit;
 class Chalk::MOP::Class {
     field $name :param :reader;
     field $superclass :param :reader = undef;
@@ -24,6 +25,7 @@ class Chalk::MOP::Class {
     field @unloaded;
     field %overloads;
     field $overload_fallback = false;
+    field $constructor = undef;
     field $symbols;
     field $symbols_unknown = {};
     method is_sealed() {
@@ -75,6 +77,13 @@ class Chalk::MOP::Class {
     method declare_overload_fallback() {
         $self->_assert_unsealed('declare_overload_fallback');
         $overload_fallback = true;
+    }
+    method constructor() {
+        return $constructor;
+    }
+    method declare_constructor($sub) {
+        $self->_assert_unsealed('declare_constructor');
+        $constructor = $sub;
     }
     method declare_overload($key, $method_name) {
         $self->_assert_unsealed('declare_overload');
@@ -175,6 +184,52 @@ class Chalk::MOP::Class {
         my $import = 'Chalk::MOP::Import'->new('module', $module, 'class', $self, %opts);
         push @imports, $import;
         return $import;
+    }
+    method is_feature_class() {
+        return scalar(@fields) || scalar(@methods) || $is_class ? true : false;
+    }
+    method construct_instance($visitor) {
+        my @chain;
+        my $k = $self;
+        while ($k) {
+            if (!$k->is_feature_class()) {
+                $visitor->refuse('an :isa of a package not of the class feature');
+            }
+            if (@chain > 64) {
+                $visitor->refuse('an :isa cycle');
+            }
+            unshift @chain, $k;
+            my $p = $k->parent_name();
+            $k = defined($p) && length($p) ? $mop->for_class($p) // $visitor->refuse("an :isa of a class not here ($p)") : undef;
+        }
+        for my $cls (@chain) {
+            my @byix;
+            for my $x ($cls->fields()) {
+                $byix[$x->fieldix()] = $x;
+            }
+            for my $f (grep { defined($_); } @byix) {
+                if ($f->default_unmodeled()) {
+                    $visitor->refuse('a field default the producer does not model (' . $cls->name() . ' ' . $f->name() . ')');
+                }
+                my $param = defined($f->param_name());
+                if ($param && $f->has_default()) {
+                    $visitor->field_param_or_init($f);
+                } elsif ($param) {
+                    $visitor->field_param_or_die($f);
+                } elsif ($f->has_default()) {
+                    $visitor->field_init($f);
+                } else {
+                    $visitor->field_empty($f);
+                }
+            }
+            my $i = 0;
+            for my $blk ($cls->adjust_blocks()) {
+                $visitor->adjust($blk, $i);
+                $i = $i + 1;
+            }
+        }
+        $visitor->no_other_params();
+        return;
     }
     method declare_adjust(%opts) {
         $self->_assert_unsealed('declare_adjust');

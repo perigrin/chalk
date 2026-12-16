@@ -351,6 +351,7 @@ sub type_of ($b, $v) {
     return '%Slot*' if $op eq 'MakeCell' || $op eq 'CellParam';   # a captured variable's storage
     return '%Slot' if $op eq 'CellRead' || $op eq 'AnonSub';
     return '%Slot' if $op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'indirect';
+    return '%Slot' if $op eq 'NewObject';   # (the object: a hash blessed into its class)
     if ($op eq 'FieldAccess') {
         my (undef, $sg) = $b->field_of($v);
         return $sg eq '@' ? '%Array*' : '%Slot';   # a scalar's value, or a hash's (its %Slot)
@@ -515,6 +516,11 @@ sub _value ($b, $v) {
     # an array of aliases of its cells (an @_'s, t2_new_args), as perl pushes
     # them for a map or grep: a shift in the block moves none, a store
     # through one is seen.
+    # A NEW OBJECT (a class's constructor): an empty hash blessed into its class.
+    if ( $v->operation eq 'NewObject' ) {
+        my $o = $b->emit(op => 'HNew', type => '%Slot');
+        return $b->emit(op => 'Bless', type => '%Slot', inputs => [ $o, $b->const_str( $v->class_name ) ]);
+    }
     if ( $v->operation eq 'AliasList' ) {
         my $a = $b->emit(op => 'NewArgs', type => '%Array*');
         $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $a, do { local $b->{writing} = 1; $b->array_of( $v->inputs->[0] ) } ]);

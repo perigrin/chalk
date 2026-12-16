@@ -16,6 +16,10 @@ class Chalk::MOP::Field {
     # initializer reading a variable or an earlier field, `field $y = $x + 1`):
     # the field has one, but no graph of it -- has_default is false.
     field $default_unmodeled :param :reader = false;
+    # THE DEFAULT AS CODE (a Chalk::MOP::Phaser::FieldInit): its graph, run on
+    # the object being built -- a default not made of itself (`field $b = $a
+    # * 3`, a map over an earlier field) is called, not inlined.
+    field $initializer   :param :reader = undef;
     field $type          :param :reader = undef;
     # Does this field carry the `:reader` attribute?
     #

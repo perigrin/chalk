@@ -587,6 +587,31 @@ sub method_call ($b, $c) {
         # (class_name), its inputs the named arguments' values.
         my $cn = $c->can('class_name') ? $c->class_name : undef;
         my $cls = defined $cn ? $b->{mop}->for_class($cn) : undef;
+        # ITS CONSTRUCTOR FROM THE WIRE (K::new, built from its MOP): called
+        # with @_ as perl's new is, the class name first, then the named
+        # arguments (B::SoN splits a constant-keyed list onto param_names).
+        if ( $cls && ( my $ctor = $cls->constructor ) ) {
+            my $fn = $b->func( $ctor, $cls->name . '::new' );
+            out('a constructor not taking @_ as a list') unless $fn->{list};
+            my @in = $c->inputs->@*;
+            my @names = +( $c->can('param_names') ? $c->param_names // [] : [] )->@*;
+            my $arr;
+            if (@names) {
+                out('a new whose arguments are not name => value') if @names != @in || grep { _is_list($_) } @in;
+                $arr = $b->emit(op => 'NewArgs', type => '%Array*');
+                $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->const_str( $cls->name ), '%Slot' ) ]);
+                local $b->{arg_call} = $c;
+                for my $i ( 0 .. $#in ) {
+                    $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->const_str( $names[$i] ), '%Slot' ) ]);
+                    $b->emit(op => 'APushAlias', type => 'void', inputs => [ $arr, $b->arg_alias( $in[$i] ) ]);
+                }
+            }
+            else {
+                $arr = do { local $b->{arg_call} = $c; $b->args_array(@in) };
+            }
+            $b->hash_reads_settled('a call');
+            return $b->emit_call(op => 'Call', type => '%Slot', inputs => [$arr], attr => { fn => $fn->{name} }, site => $c);
+        }
         return $b->construct($c, $cls) if $cls && _is_feature_class($cls);
         out('a new of a class not named here') if !$cls && grep { _is_feature_class($_) } $b->{mop}->classes;
     }
@@ -1192,7 +1217,10 @@ sub func ($b, $sub, $name, %o) {
     # an optional or slurpy parameter, is not T2's yet. Its arity is checked by
     # its wrapper where it declares parameters (`method m ()` is not checked).
     my %margs;
-    my $is_method = blessed($sub) && ( $sub->isa('Chalk::MOP::Method') || $sub->isa('Chalk::MOP::Phaser::Adjust') );   # ADJUST: a method of no parameters
+    my $is_method = blessed($sub) && ( $sub->isa('Chalk::MOP::Method') || $sub->isa('Chalk::MOP::Phaser') );   # ADJUST, a field's default: methods of no parameters
+    # (A FIELD'S DEFAULT runs once for each object its constructor makes: a
+    # {...} in it is made where it runs, each object its own)
+    local $b->{in_field_default} = 1 if blessed($sub) && $sub->isa('Chalk::MOP::Phaser::FieldInit');
     if ($is_method) {
         my @gn = $g->component;
         out("method $name reads \@_") if grep { $_->operation eq 'ArgsSource' } @gn;

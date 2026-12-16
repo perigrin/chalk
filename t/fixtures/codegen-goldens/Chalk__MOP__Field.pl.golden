@@ -10,6 +10,7 @@ class Chalk::MOP::Field {
     field $has_default :param :reader = false;
     field $default_value :param :reader = undef;
     field $default_unmodeled :param :reader = false;
+    field $initializer :param :reader = undef;
     field $type :param :reader = undef;
     field $is_reader :param :reader = false;
     field $attributes :param = [];
