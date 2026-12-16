@@ -73,7 +73,7 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
     #   $$   the process's id
     #   $!   the last system call's error (errno), read as its message
     my %SPECIAL_SCALAR = ( "\x17" => 'warnings_switch', "\x0f" => 'os_name', "\x14" => 'start_time', '^' => 'format_top_name',
-        '$' => 'process_id', '!' => 'os_error' );
+        '$' => 'process_id', '!' => 'os_error', '<' => 'real_user_id' );
 
     # special_scalar -> which of perl's special scalars of the run this is
     # (a key of %SPECIAL_SCALAR's values), or undef.

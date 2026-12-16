@@ -1139,6 +1139,7 @@ sub special_scalar ($b, $v) {
     return $b->as( $b->const_str($^O), '%Slot' ) if $k eq 'os_name';
     return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_named("perl's start time") }) if $k eq 'start_time';
     return $b->emit(op => 'Pid', type => '%Slot') if $k eq 'process_id';
+    return $b->emit(op => q{Uid}, type => q{%Slot}) if $k eq q{real_user_id};
     # $! IS A DUALVAR -- errno's number, its message as a string -- and a
     # Slot is one or the other: read only where every use is as a string
     # (`die "...: $!"`), as its message; else refused.

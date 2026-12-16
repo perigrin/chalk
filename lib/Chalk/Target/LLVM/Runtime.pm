@@ -832,6 +832,14 @@ define internal %Slot @t2_pid() {
   %b = call %Slot @t2_box_i64(i64 %q)
   ret %Slot %b
 }
+; t2_uid(): perl\'s $<, the real user id.
+declare i32 @getuid()
+define internal %Slot @t2_uid() {
+  %u = call i32 @getuid()
+  %q = zext i32 %u to i64
+  %b = call %Slot @t2_box_i64(i64 %q)
+  ret %Slot %b
+}
 declare i8* @strerror(i32)
 define internal %Slot @t2_errno_str() {
 entry:
