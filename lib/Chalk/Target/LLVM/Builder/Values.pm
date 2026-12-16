@@ -415,7 +415,8 @@ sub type_of ($b, $v) {
     out('a glob read other than as a string, or a reference to it other than by ref (its slots are the stash\'s)')
         if _glob_name($v) || _glob_of($v);
     my $st = $v->stamp // ''; # static type
-    return '%Slot' if $st =~ /\AMaybe\[/;   # T or undef: a %Slot
+    return '%Slot' if $st =~ /\AMaybe\[/;
+    return '%Slot' if $st eq 'GlobRef';   # a handle: a %Slot of tag 11   # T or undef: a %Slot
     return $SCALAR{$st} // out("a value stamped $st ($op)");
 }
 
@@ -581,6 +582,8 @@ sub _value ($b, $v) {
     }
     my $op = $v->operation;
     my $ty = $b->type_of($v);
+    # A `my $fh` AN OPEN FILLS, read as a value: the handle in its cell.
+    return $b->fh_handle($v) if $b->opened_fh($v);
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'direct') { return $b->call($v) }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method)\z/) { return $b->method_call($v) }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'indirect') {

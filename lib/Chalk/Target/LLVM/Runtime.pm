@@ -482,7 +482,8 @@ entry:
                                i8 5, label %ref
                                i8 6, label %ref
                                i8 8, label %ref
-                               i8 9, label %ref ]
+                               i8 9, label %ref
+                               i8 11, label %ref ]
 same:
   ret %Slot %s
 str:
@@ -1361,7 +1362,8 @@ entry:
                                i8 5, label %ref
                                i8 6, label %ref
                                i8 8, label %ref
-                               i8 9, label %ref ]
+                               i8 9, label %ref
+                               i8 11, label %ref ]
 int:
   %di = sitofp i64 %v to double
   ret double %di
@@ -1615,7 +1617,8 @@ entry:
                                i8 5, label %ref
                                i8 6, label %ref
                                i8 8, label %ref
-                               i8 9, label %ref ]
+                               i8 9, label %ref
+                               i8 11, label %ref ]
 int:
   %si = call %Str @t2_i64_str(i64 %v)
   ret %Str %si
@@ -2043,7 +2046,8 @@ entry:
                                i8 5, label %ref
                                i8 6, label %ref
                                i8 8, label %ref
-                               i8 9, label %ref ]
+                               i8 9, label %ref
+                               i8 11, label %ref ]
 int:
   %bi = icmp ne i64 %v, 0
   ret i1 %bi
@@ -2087,6 +2091,7 @@ declare i32 @memcmp(i8*, i8*, i64)
 @lit_hash = private unnamed_addr constant [5 x i8] c"HASH\00"
 @lit_array = private unnamed_addr constant [6 x i8] c"ARRAY\00"
 @lit_code = private unnamed_addr constant [5 x i8] c"CODE\00"
+@lit_glob = private unnamed_addr constant [5 x i8] c"GLOB\00"
 @lit_scalar = private unnamed_addr constant [7 x i8] c"SCALAR\00"
 @msg_notanarray = private unnamed_addr constant [78 x i8] c"chalk: refused at run time: an array element read through no ARRAY reference\0A\00"
 @msg_refstr = private unnamed_addr constant [62 x i8] c"chalk: refused at run time: a reference read as a str or num\0A\00"
@@ -2315,7 +2320,8 @@ entry:
                              i8 5, label %hash
                              i8 6, label %not
                              i8 7, label %not
-                             i8 8, label %not ]
+                             i8 8, label %not
+                             i8 11, label %not ]
 ok:
   %islv = call i1 @t2_is_lvalue(%Slot %r)
   br i1 %islv, label %lvwrite, label %plain_cell
@@ -2664,13 +2670,17 @@ entry:
   switch i8 %t, label %none [ i8 5, label %hash
                               i8 6, label %arr
                               i8 8, label %code
-                              i8 9, label %sc ]
+                              i8 9, label %sc
+                              i8 11, label %glob ]
 hash:
   %h = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_hash, i64 0, i64 0), i64 4)
   ret %Str %h
 arr:
   %a = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_array, i64 0, i64 0), i64 5)
   ret %Str %a
+glob:
+  %g = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_glob, i64 0, i64 0), i64 4)
+  ret %Str %g
 code:
   %k = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_code, i64 0, i64 0), i64 4)
   ret %Str %k
@@ -2739,7 +2749,8 @@ entry:
   switch i8 %t, label %undef [ i8 5, label %ref
                                i8 6, label %ref
                                i8 8, label %ref
-                               i8 9, label %ref ]
+                               i8 9, label %ref
+                               i8 11, label %ref ]
 undef:
   ret %Slot zeroinitializer
 ref:
@@ -2867,6 +2878,7 @@ entry:
                              i8 5, label %not
                              i8 7, label %not
                              i8 8, label %not
+                             i8 11, label %not
                              i8 9, label %not ]
 ok:
   %a = call %Array* @t2_aderef(%Slot %s)
@@ -2930,6 +2942,7 @@ entry:
                              i8 6, label %not
                              i8 7, label %not
                              i8 8, label %not
+                             i8 11, label %not
                              i8 9, label %not ]
 hash:
   ; (a qr value is a hash of class Regexp here; in perl a REGEXP, no hash)
@@ -3155,7 +3168,8 @@ entry:
   switch i8 %t, label %str [ i8 5, label %ref
                              i8 6, label %ref
                              i8 8, label %ref
-                             i8 9, label %ref ]
+                             i8 9, label %ref
+                               i8 11, label %ref ]
 ref:
   ret %Slot %v
 str:
@@ -7158,7 +7172,7 @@ define internal i8* @t2_mresolve(%Slot %inv, %Str %m, %Str %at, %Str %start, i8 
 entry:
   store %Str %at, %Str* @t2_call_at
   %t = extractvalue %Slot %inv, 0
-  switch i8 %t, label %named [ i8 0, label %undef i8 5, label %ref i8 6, label %ref i8 7, label %unbl i8 8, label %ref i8 9, label %ref ]
+  switch i8 %t, label %named [ i8 0, label %undef i8 5, label %ref i8 6, label %ref i8 7, label %unbl i8 8, label %ref i8 9, label %ref i8 11, label %ref ]
 undef:
   %u0 = call %Str @t2_str(i8* getelementptr ([20 x i8], [20 x i8]* @lit_cm, i64 0, i64 0), i64 19)
   %u1 = call %Str @t2_concat(%Str %u0, %Str %m)
@@ -8562,7 +8576,7 @@ entry:
 }
 ; ---- IN-MEMORY HANDLES: open(my $fh, "<", \"...") reads the string; open(my
 ; $fh, ">", \my $buf) writes into $buf. A handle is { i8* data, i64 len, i64
-; pos, %Slot* target } (malloc\'d), held in a %Slot (tag 1, its address);
+; pos, %Slot* target } (malloc\'d), held in a %Slot (tag 11, its address);
 ; undef where none is open. DATA is one, on the program\'s __DATA__ text.
 ; A FILE HANDLE (open "+>" of a path) is one with no data and no target and
 ; a file descriptor, the fifth field: -1 for every other handle, and for one
@@ -8580,7 +8594,7 @@ declare i32 @close(i32)
 @msg_select = private unnamed_addr constant [62 x i8] c"select of a handle T2 holds as no value: stopped (chalk, T2)\0A\00"
 define internal %Fh* @t2_fh_ptr(%Slot %h) {
   %t = extractvalue %Slot %h, 0
-  %open = icmp eq i8 %t, 1
+  %open = icmp eq i8 %t, 11
   %v = extractvalue %Slot %h, 1
   %p = inttoptr i64 %v to %Fh*
   %r = select i1 %open, %Fh* %p, %Fh* null
@@ -8600,7 +8614,7 @@ define internal %Slot @t2_fh_new(i8* %d, i64 %n, %Slot* %t) {
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
   store i64 -1, i64* %f4
   %i = ptrtoint i8* %m to i64
-  %s = call %Slot @t2_slot(i8 1, i64 %i)
+  %s = call %Slot @t2_slot(i8 11, i64 %i)
   ret %Slot %s
 }
 ; open "+>" of a path: read and write, made or emptied (O_RDWR|O_CREAT|O_TRUNC,
@@ -8654,7 +8668,7 @@ define internal %Slot @t2_fh_data(%Str %s) {
 entry:
   %h = load %Slot, %Slot* @t2_data_fh
   %t = extractvalue %Slot %h, 0
-  %made = icmp eq i8 %t, 1
+  %made = icmp eq i8 %t, 11
   br i1 %made, label %ok, label %mk
 mk:
   %n = call %Slot @t2_fh_ropen(%Str %s)
@@ -8853,7 +8867,7 @@ define internal %Slot @t2_select_fh(%Slot %h, i1 %used) {
 entry:
   %t = extractvalue %Slot %h, 0
   %undef = icmp eq i8 %t, 0
-  %none = call %Slot @t2_slot(i8 1, i64 0)
+  %none = call %Slot @t2_slot(i8 11, i64 0)
   %hh = select i1 %undef, %Slot %none, %Slot %h
   %r = call %Slot @t2_select(%Slot %hh, i1 %used)
   ret %Slot %r

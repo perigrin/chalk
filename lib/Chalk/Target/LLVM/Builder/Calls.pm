@@ -1847,13 +1847,25 @@ sub _opens_it ($pad) {
     return @u && !grep { !( $_->operation eq 'Ref' && !grep { !( $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'opens' ) } grep { blessed($_) } ( $_->consumers // [] )->@* ) } @u;
 }
 
-# fh_handle($fh) -> the handle a filehandle operand names, where it is used.
+# opened_fh($v) -> $v is a read of a `my $fh` an open in this function fills.
+sub opened_fh ($b, $v) {
+    return 0 unless blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->sigil // '' ) eq '$' && ( $v->stamp // '' ) eq 'GlobRef';   # static type
+    my $key = ( $v->symbol // '' ) . '#' . ( $v->can('targ') ? $v->targ // '' : '' );
+    return scalar grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'opens' }
+        grep { blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq q{LexicalAccess} && ( $_->inputs->[0]->symbol // '' ) . '#' . ( $_->inputs->[0]->can('targ') ? $_->inputs->[0]->targ // '' : '' ) eq $key }
+        grep { $_->operation eq 'Call' } +( $b->{own_nodes} // [] )->@*;
+}
+
+# fh_handle($fh) -> the handle a filehandle operand names, where it is used:
+# DATA's, an opened `my $fh`'s (its cell), or the value it is (a handle a
+# sub returned, a copy) -- a print or close of what is no handle dies.
 sub fh_handle ($b, $fh) {
     if ( blessed($fh) && $fh->operation eq 'Constant' && ( $fh->const_type // '' ) eq 'glob' && ( $fh->value // '' ) =~ /\A(?:main::)?DATA\z/ ) {
         my $text = $Chalk::IR::Serialize::JSON::DATA_SECTION // out('DATA in a program with no __DATA__ or __END__ text');
         return $b->emit(op => 'FhData', type => '%Slot', inputs => [ $b->const_str($text) ]);
     }
-    return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->fh_cell($fh) ]);
+    return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->fh_cell($fh) ]) if $b->opened_fh($fh) || !( blessed($fh) && $fh->operation eq q{LexicalAccess} );
+    return $b->as( $b->value($fh), '%Slot' );
 }
 
 # selects() -> the program selects a handle (select of one argument): a
