@@ -8579,7 +8579,6 @@ declare i8* @memchr(i8*, i32, i64)
 declare i32 @open(i8*, i32, ...)
 declare i32 @close(i32)
 declare i64 @read(i32, i8*, i64)
-declare i64 @lseek(i32, i64, i32)
 @t2_selected = internal global %Slot zeroinitializer
 @t2_data_fh = internal global %Slot zeroinitializer
 @lit_stdout = private unnamed_addr constant [13 x i8] c"main::STDOUT\00"
@@ -8652,47 +8651,59 @@ define internal %Slot @t2_fh_ropen(%Str %s) {
   %h = call %Slot @t2_fh_new(i8* %p, i64 %n, %Slot* null)
   ret %Slot %h
 }
-; open "<" of a path: the file read whole into a buffer and closed, a read
-; handle on that buffer (as on a string). Where the open fails, a handle
-; with nothing (t2_fh_opened undef, errno set for $!).
-; shortcut: the file is read whole at the open, so a file that grows after
-; it is not seen and a pipe or a device that does not end hangs; read
-; through the descriptor when a program needs that.
+; open "<" of a path: a handle on its descriptor, read as it is asked for
+; (t2_fh_fill), as perl\'s. Where the open fails, a handle with nothing
+; (t2_fh_opened undef, errno set for $!).
 define internal %Slot @t2_fh_fropen(%Str %s) {
-entry:
   %c = call i8* @t2_cstr(%Str %s)
   %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 0)
-  %bad = icmp slt i32 %fd, 0
-  br i1 %bad, label %fail, label %size
-fail:
-  %none = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
-  ret %Slot %none
-size:
-  %end = call i64 @lseek(i32 %fd, i64 0, i32 2)
-  call i64 @lseek(i32 %fd, i64 0, i32 0)
-  %neg = icmp slt i64 %end, 0
-  %sz = select i1 %neg, i64 0, i64 %end
-  %cap = add i64 %sz, 1
-  %buf = call i8* @malloc(i64 %cap)
-  br label %loop
-loop:
-  %got = phi i64 [ 0, %size ], [ %got1, %more ]
-  %left = sub i64 %sz, %got
-  %full = icmp sle i64 %left, 0
-  br i1 %full, label %done, label %rd
-rd:
-  %at = getelementptr i8, i8* %buf, i64 %got
-  %r = call i64 @read(i32 %fd, i8* %at, i64 %left)
-  %stop = icmp sle i64 %r, 0
-  br i1 %stop, label %done, label %more
-more:
-  %got1 = add i64 %got, %r
-  br label %loop
-done:
-  %n = phi i64 [ %got, %loop ], [ %got, %rd ]
-  call i32 @close(i32 %fd)
-  %h = call %Slot @t2_fh_new(i8* %buf, i64 %n, %Slot* null)
+  %h = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
+  %f = call %Fh* @t2_fh_ptr(%Slot %h)
+  %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
+  %fd64 = sext i32 %fd to i64
+  store i64 %fd64, i64* %f4
   ret %Slot %h
+}
+; t2_fh_fill(f): more of f\'s file read into its buffer, after what is left
+; unread (moved to the front): false at the end of the file, or where f has
+; no descriptor (a handle on a string, or closed).
+; shortcut: the buffer read before is not freed (free\'s declare here is
+; opaque-pointer typed); free it when the runtime frees its strings.
+define internal i1 @t2_fh_fill(%Fh* %f) {
+entry:
+  %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
+  %fd = load i64, i64* %f4
+  %isfd = icmp sge i64 %fd, 0
+  br i1 %isfd, label %go, label %no
+go:
+  %f0 = getelementptr %Fh, %Fh* %f, i32 0, i32 0
+  %d = load i8*, i8** %f0
+  %f1 = getelementptr %Fh, %Fh* %f, i32 0, i32 1
+  %n = load i64, i64* %f1
+  %f2 = getelementptr %Fh, %Fh* %f, i32 0, i32 2
+  %pos = load i64, i64* %f2
+  %rest = sub i64 %n, %pos
+  %cap = add i64 %rest, 65537
+  %nb = call i8* @malloc(i64 %cap)
+  %src = getelementptr i8, i8* %d, i64 %pos
+  %some = icmp sgt i64 %rest, 0
+  br i1 %some, label %keep, label %rd
+keep:
+  call i8* @memcpy(i8* %nb, i8* %src, i64 %rest)
+  br label %rd
+rd:
+  %at = getelementptr i8, i8* %nb, i64 %rest
+  %fd32 = trunc i64 %fd to i32
+  %r = call i64 @read(i32 %fd32, i8* %at, i64 65536)
+  %got = icmp sgt i64 %r, 0
+  %add = select i1 %got, i64 %r, i64 0
+  %nn = add i64 %rest, %add
+  store i8* %nb, i8** %f0
+  store i64 %nn, i64* %f1
+  store i64 0, i64* %f2
+  ret i1 %got
+no:
+  ret i1 0
 }
 ; ">" empties the scalar; ">>" appends to what it holds.
 define internal %Slot @t2_fh_wopen(%Slot* %t, i1 %trunc) {
@@ -8776,7 +8787,8 @@ ok:
   ret i8 2
 }
 ; t2_rs_take(p, n) -> how much of the n bytes at p the next line is: to the
-; end of the separator, or all of them.
+; end of the separator; 0 where none is in them (or $/ is undef): the line
+; goes on past them.
 define internal i64 @t2_rs_take(i8* %p, i64 %rl) {
 entry:
   %pp = alloca i8*
@@ -8791,10 +8803,10 @@ nl:
   %qi = ptrtoint i8* %q to i64
   %o = sub i64 %qi, %pi
   %o1 = add i64 %o, 1
-  %r = select i1 %f, i64 %o1, i64 %rl
+  %r = select i1 %f, i64 %o1, i64 0
   ret i64 %r
 all:
-  ret i64 %rl
+  ret i64 0
 str:
   %sp = load i8*, i8** %pp
   %sk = load i64, i64* %kp
@@ -8803,37 +8815,56 @@ str:
   %mi = ptrtoint i8* %m to i64
   %mo = sub i64 %mi, %pi
   %mo1 = add i64 %mo, %sk
-  %r2 = select i1 %mf, i64 %mo1, i64 %rl
+  %r2 = select i1 %mf, i64 %mo1, i64 0
   ret i64 %r2
 }
 ; readline: the next line (to the end of $/), undef at the end or unopened.
+; A file\'s handle reads more (t2_fh_fill) until a line ends, or the file.
 define internal %Slot @t2_fh_readline(%Slot %h) {
 entry:
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
   %none = icmp eq %Fh* %f, null
-  br i1 %none, label %undef, label %chk
-chk:
+  br i1 %none, label %undef, label %scan
+scan:
   %f0 = getelementptr %Fh, %Fh* %f, i32 0, i32 0
   %d = load i8*, i8** %f0
   %f1 = getelementptr %Fh, %Fh* %f, i32 0, i32 1
   %n = load i64, i64* %f1
   %f2 = getelementptr %Fh, %Fh* %f, i32 0, i32 2
   %pos = load i64, i64* %f2
-  %more = icmp slt i64 %pos, %n
-  br i1 %more, label %read, label %undef
-read:
   %rest = getelementptr i8, i8* %d, i64 %pos
   %rl = sub i64 %n, %pos
+  %some = icmp sgt i64 %rl, 0
+  br i1 %some, label %take, label %more
+take:
   %ll = call i64 @t2_rs_take(i8* %rest, i64 %rl)
-  %np = add i64 %pos, %ll
+  %ends = icmp ne i64 %ll, 0
+  br i1 %ends, label %line, label %more
+more:
+  %got = call i1 @t2_fh_fill(%Fh* %f)
+  br i1 %got, label %scan, label %last
+last:
+  ; (the end of the file: what is left is the last line, if any)
+  %d2 = load i8*, i8** %f0
+  %n2 = load i64, i64* %f1
+  %pos2 = load i64, i64* %f2
+  %rest2 = getelementptr i8, i8* %d2, i64 %pos2
+  %rl2 = sub i64 %n2, %pos2
+  %left = icmp sgt i64 %rl2, 0
+  br i1 %left, label %line, label %undef
+line:
+  %src = phi i8* [ %rest, %take ], [ %rest2, %last ]
+  %len = phi i64 [ %ll, %take ], [ %rl2, %last ]
+  %p0 = phi i64 [ %pos, %take ], [ %pos2, %last ]
+  %np = add i64 %p0, %len
   store i64 %np, i64* %f2
-  %ll1 = add i64 %ll, 1
-  %buf = call i8* @malloc(i64 %ll1)
-  call i8* @memcpy(i8* %buf, i8* %rest, i64 %ll)
-  %end = getelementptr i8, i8* %buf, i64 %ll
+  %len1 = add i64 %len, 1
+  %buf = call i8* @malloc(i64 %len1)
+  call i8* @memcpy(i8* %buf, i8* %src, i64 %len)
+  %end = getelementptr i8, i8* %buf, i64 %len
   store i8 0, i8* %end
-  %line = call %Str @t2_str(i8* %buf, i64 %ll)
-  %ls = call %Slot @t2_box_str(%Str %line)
+  %str = call %Str @t2_str(i8* %buf, i64 %len)
+  %ls = call %Slot @t2_box_str(%Str %str)
   ret %Slot %ls
 undef:
   %u = call %Slot @t2_slot(i8 0, i64 0)
@@ -8865,7 +8896,14 @@ chk:
   %f2 = getelementptr %Fh, %Fh* %f, i32 0, i32 2
   %pos = load i64, i64* %f2
   %at = icmp sge i64 %pos, %n
-  ret i1 %at
+  br i1 %at, label %ahead, label %no
+ahead:
+  ; (a file\'s handle: at the end only if nothing more is read, as perl\'s eof)
+  %got = call i1 @t2_fh_fill(%Fh* %f)
+  %end = xor i1 %got, 1
+  ret i1 %end
+no:
+  ret i1 0
 yes:
   ret i1 1
 }
@@ -8930,6 +8968,10 @@ cfile:
   %fd32 = trunc i64 %fd to i32
   %cr = call i32 @close(i32 %fd32)
   store i64 -1, i64* %f4
+  %f1x = getelementptr %Fh, %Fh* %f, i32 0, i32 1
+  store i64 0, i64* %f1x
+  %f2x = getelementptr %Fh, %Fh* %f, i32 0, i32 2
+  store i64 0, i64* %f2x
   %cok = icmp eq i32 %cr, 0
   ret i1 %cok
 mem:

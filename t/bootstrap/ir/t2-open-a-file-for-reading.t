@@ -24,6 +24,12 @@ for my $src (
     qq{$W open my \$r, '<', "D/F\$\$" or die "no: \$!"; my \@l = <\$r>; close \$r; print scalar(\@l), " \$l[1]";},
     qq{$W open my \$r, '<', "D/F\$\$" or die; while ( my \$l = <\$r> ) { print "> \$l" } close \$r;},
     q{open my $r, '<', "/nonexistent/x" or print "no: $!\n";},
+    # (read through the descriptor as it is asked for, not whole at the open:
+    # a device with no size, and a file written again after the open, are read)
+    q{open my $r, '<', '/dev/urandom' or die; my $l = <$r>; print defined $l ? "a line\n" : "none\n";},
+    qq{$W open my \$r, '<', "D/F\$\$" or die; my \$a = <\$r>; open my \$w2, '+>', "D/F\$\$" or die; print \$w2 "x\\ny\\nz\\nw\\n"; close \$w2; my \@rest = <\$r>; print \$a, \@rest;},
+    qq{$W open my \$r, '<', "D/F\$\$" or die; my \$a = <\$r>; my \$b = <\$r>; print eof(\$r) ? "end\\n" : "more\\n"; my \$c = <\$r>; print eof(\$r) ? "end\\n" : "more\\n";},
+    qq{$W open my \$r, '<', "D/F\$\$" or die; my \$a = <\$r>; close \$r; my \$b = <\$r>; print \$a, defined \$b ? "more\\n" : "closed\\n";},
 ) {
     ( my $s = $src ) =~ s/\bD\//$dir\//g;
     my $r = tap("$s\n");
