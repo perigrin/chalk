@@ -1915,6 +1915,12 @@ sub _attach_call_targets ($graphs, $mop) {
             my ($sub) = $cls
                 ? (grep { $_->name eq $sub_name } $cls->subs)
                 : ();
+            # A METHOD OF A CLOSED CLASS called direct (B::SoN: `$self->m` where
+            # nothing subclasses the class): its own method, the object first.
+            if (!$sub && $cls && $mop->was_declared($cls_name)) {
+                my ($m) = grep { $_->name eq $sub_name } $cls->methods;
+                if ($m) { $node->set_target($m); next }
+            }
 
             if ($sub) {
                 # A CALL OF A SUB WITH A COPY FOR ITS CONTEXT (Serialize::JSON's

@@ -48,6 +48,11 @@ for my $case (
     [ 'an ADJUST reads a field again after storing it',
         q{class Pt { field $x :param; field $p; field $q; ADJUST { $p = $x; $x = 9; $q = $x } method sum { $p + $q } }
           print Pt->new(x => 5)->sum, "\n";} ],
+    # (B::SoN makes `$self->m` of a class nothing subclasses a direct call of its method)
+    [ '$self->m in a closed class: its method, in either context',
+        q{class P { field $n :param = 0; method run ($j) { return $self->go($j) } method go ($j) { return ($j, $n) }
+          method one { my $c = $self->go(7); return $c } }
+          my @r = P->new(n => 5)->run(1); print "@r\n"; print P->new(n => 2)->one, "\n";} ],
 ) {
     my ($name, $src) = @$case;
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
