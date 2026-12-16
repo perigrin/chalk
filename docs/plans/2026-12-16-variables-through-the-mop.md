@@ -45,6 +45,13 @@ hashes to scalars and to lexical scopes. Things perigrin said:
    the metaobject. Magic is the same swap, to a built-in metaclass. A
    special variable's metaobject is a MOP object, not a tie, so `tied $!`
    stays false, as `tied %SIG` does.
+   **The layout (perigrin, 2026-12-16: "%Scalar is fine"):** every scalar
+   container is a `%Scalar = { %Slot, %Meta* }`, references included. A
+   null meta is a plain scalar. Heap cells, `my` slots, package globals
+   (named by an alias of the slot), the read-only literal pool and `$@`'s
+   runtime cell all take it; a `%Slot*` still points at the slot, so the
+   meta is beside it. `t2_mop_load` / `t2_mop_store` read the slot where the
+   meta is null and call its vtable (0 fetch, 1 store) where it is not.
 3. **No wire change in phase 1.** B::SoN already sends package reads
    (`EntryDef` with package, symbol and `mem_in`) and stores. Chalk decides
    how to lower them. Any wire change needs perigrin first.
@@ -109,6 +116,10 @@ load after a `mkdir` is ordered after it, with no special rule for errno.
 2. **The MOP call for package variables.** Every package access goes
    through the slot's metaclass as a call. The census and corpus-gate must
    not lose a case to it. Code is slower until the optimizing pass comes.
+   *Done for package scalars and the special scalars (chalk d01c21009,
+   c35aca131): a special's metaobject is its Impl object, its vtable
+   FETCH and STORE. Package arrays and hashes go through their `%Meta`
+   already.*
 3. **Tie.** Add the Tied metaclass, with `tie` and `untie` as the swap.
 4. **Scope objects.** Captured lexicals move from per-variable cells into a
    `Chalk::MOP::Scope` per block entry, with a scope-exit hook. DESTROY and
