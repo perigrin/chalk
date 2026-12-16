@@ -45,7 +45,7 @@ my @VALUE = qw(
     Assign CompoundAssign
     Add Subtract Multiply Divide Concat NumLt StrEq DefinedOr
     Not Length Negate Defined
-    Subscript PadAccess FieldAccess
+    Subscript LexicalAccess FieldAccess
     ArrayLiteral HashLiteral Slice
     RegexMatch
 );

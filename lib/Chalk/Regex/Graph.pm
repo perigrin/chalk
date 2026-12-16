@@ -106,7 +106,7 @@ sub translit ( $from, $to, $flags ) {
     my @map = grep { !$seen{ $_->[0] }++ } map { [ $f[$_], $t[$_] ] } 0 .. $#f;
     my $g = bless { n => [], const => {}, var => {}, stamp => {} }, __PACKAGE__;
     $g->start;
-    $g->{s}   = $g->node( 'PadAccess', f => { sigil => '$', symbol => 's' }, stamp => 'Str' );
+    $g->{s}   = $g->node( 'LexicalAccess', f => { sigil => '$', symbol => 's' }, stamp => 'Str' );
     $g->node( 'Assign', in => [ $g->{s}, $g->node( 'ArgsSource', stamp => 'Array' ) ], f => { targets => 1, record => 1 }, stamp => 'List' );
     $g->{len} = $g->node( 'Length', in => [ $g->{s} ], stamp => 'Int' );
     $g->set( acc => $g->str_(''), 'Str' );
@@ -410,17 +410,17 @@ sub depth ($g) { return $g->node( 'Count', in => [ $g->{stack} ], stamp => 'Int'
 
 sub build ( $g, $p ) {
     $g->start;
-    $g->{s}   = $g->node( 'PadAccess', f => { sigil => '$', symbol => 's' }, stamp => 'Str' );
+    $g->{s}   = $g->node( 'LexicalAccess', f => { sigil => '$', symbol => 's' }, stamp => 'Str' );
     my @params = ( $g->{s} );
-    push @params, $g->{limit} = $g->node( 'PadAccess', f => { sigil => '$', symbol => 'limit' }, stamp => 'Int' ) if $g->{flavor} eq 'split';
+    push @params, $g->{limit} = $g->node( 'LexicalAccess', f => { sigil => '$', symbol => 'limit' }, stamp => 'Int' ) if $g->{flavor} eq 'split';
     if ( $g->{flavor} eq 'gscalar' || $g->{from} ) {
-        push @params, $g->{pfrom} = $g->node( 'PadAccess', f => { sigil => '$', symbol => 'from' }, stamp => 'Scalar' ),
-                      $g->{pnoempty} = $g->node( 'PadAccess', f => { sigil => '$', symbol => 'noempty' }, stamp => 'Scalar' );
+        push @params, $g->{pfrom} = $g->node( 'LexicalAccess', f => { sigil => '$', symbol => 'from' }, stamp => 'Scalar' ),
+                      $g->{pnoempty} = $g->node( 'LexicalAccess', f => { sigil => '$', symbol => 'noempty' }, stamp => 'Scalar' );
     }
-    push @params, $g->{rv} = $g->node( 'PadAccess', f => { sigil => '$', symbol => 'rv' }, stamp => 'Scalar' )
+    push @params, $g->{rv} = $g->node( 'LexicalAccess', f => { sigil => '$', symbol => 'rv' }, stamp => 'Scalar' )
         if $g->{segs} && grep { $_->{kind} =~ /\A(?:val|call)\z/ } $g->{segs}->@*;
-    push @params, map { $g->{rlit}[$_] = $g->node( 'PadAccess', f => { sigil => '$', symbol => "lit$_" }, stamp => 'Str' ) } 0 .. $g->{nrlit} - 1;
-    push @params, map { $g->{code}[$_] = $g->node( 'PadAccess', f => { sigil => '$', symbol => "code$_" }, stamp => 'Scalar' ) } 0 .. $g->{ncode} - 1;
+    push @params, map { $g->{rlit}[$_] = $g->node( 'LexicalAccess', f => { sigil => '$', symbol => "lit$_" }, stamp => 'Str' ) } 0 .. $g->{nrlit} - 1;
+    push @params, map { $g->{code}[$_] = $g->node( 'LexicalAccess', f => { sigil => '$', symbol => "code$_" }, stamp => 'Scalar' ) } 0 .. $g->{ncode} - 1;
     $g->node( 'Assign', in => [ @params, $g->node( 'ArgsSource', stamp => 'Array' ) ], f => { targets => scalar @params, record => 1 }, stamp => 'List' );
     $g->{len}   = $g->node( 'Length', in => [ $g->{s} ], stamp => 'Int' );
     $g->{stack} = $g->node( 'ArrayLiteral', stamp => 'Array' );

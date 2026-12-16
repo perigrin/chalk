@@ -85,8 +85,8 @@ sub isa_write ($b, $s) {
 sub args_elem ($b, $s, $r) {
     my @t = $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ];
     # (the last may be slurpy: the arguments from its position on)
-    out('a `my (...) = @_` of what is not a scalar') if grep { !blessed($_) || $_->operation ne 'PadAccess' || ( $_->sigil // '' ) ne '$' } @t[ 0 .. $#t - 1 ];
-    out('a `my (...) = @_` of what is not a variable') unless blessed($t[-1]) && $t[-1]->operation eq 'PadAccess';
+    out('a `my (...) = @_` of what is not a scalar') if grep { !blessed($_) || $_->operation ne 'LexicalAccess' || ( $_->sigil // '' ) ne '$' } @t[ 0 .. $#t - 1 ];
+    out('a `my (...) = @_` of what is not a variable') unless blessed($t[-1]) && $t[-1]->operation eq 'LexicalAccess';
     my ($i) = grep { $t[$_]->symbol eq $r->symbol && ( $t[$_]->sigil // '' ) eq ( $r->sigil // '' ) } 0 .. $#t;
     out('a read after `my (...) = @_` of no target') unless defined $i;
     my $sg = $t[$i]->sigil // '$';
@@ -110,10 +110,10 @@ sub args_rest ($b, $arr, $k, $sg) {
 # convention: each target, and each read of one after it, is @_'s element
 # now -- made here, before a shift after it.
 sub list_args_assign ($b, $s) {
-    for my $r ( $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ], grep { blessed($_) && $_->operation eq 'PadAccess' } ( $s->consumers // [] )->@* ) {
+    for my $r ( $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ], grep { blessed($_) && $_->operation eq 'LexicalAccess' } ( $s->consumers // [] )->@* ) {
         $b->{memo}{ refaddr($r) } //= $b->args_elem($s, $r);
     }
-    for my $t (grep { blessed($_) && $_->operation eq 'PadAccess' && $_->is_location } $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ]) {
+    for my $t (grep { blessed($_) && $_->operation eq 'LexicalAccess' && $_->is_location } $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ]) {
         $b->emit(op => 'Store', type => 'void', inputs => [ $b->{memo}{ refaddr($t) }, $b->location($t) ]);   # (see args_assign)
     }
 }
@@ -123,7 +123,7 @@ sub list_args_assign ($b, $s) {
 # target or read not an argument is not T2's (it would read undef).
 sub args_assign ($b, $s) {
     my @t = $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ];
-    out('a `my (...) = @_` of what is not a scalar') if grep { !blessed($_) || $_->operation ne 'PadAccess' || ( $_->sigil // '' ) ne '$' } @t;
+    out('a `my (...) = @_` of what is not a scalar') if grep { !blessed($_) || $_->operation ne 'LexicalAccess' || ( $_->sigil // '' ) ne '$' } @t;
     my %arg_of;
     for my $t (@t) {
         my $a = $b->{args}{ refaddr($t) } // out('a `my (...) = @_` target that is not an argument');
@@ -134,7 +134,7 @@ sub args_assign ($b, $s) {
         # there too -- read through its cell, it was undef ("0 0" for "10 50").
         $b->emit(op => 'Store', type => 'void', inputs => [ $b->as($a, '%Slot'), $b->location($t) ]) if $t->is_location;
     }
-    for my $r (grep { blessed($_) && $_->operation eq 'PadAccess' } ( $s->consumers // [] )->@*) {
+    for my $r (grep { blessed($_) && $_->operation eq 'LexicalAccess' } ( $s->consumers // [] )->@*) {
         next if $b->{args}{ refaddr($r) };
         next if $r->is_assign_target;   # the next list assign's target, versioned by this one
         out('a read after `my (...) = @_` of no target') unless blessed( $r->mem_in ) && refaddr( $r->mem_in ) == refaddr($s);
@@ -154,7 +154,7 @@ sub plain_anon ($b, $c) {
     # (A FILE LEXICAL it reads -- `my @a; my sub t { scalar @a }` -- is no
     # capture: one variable for the program, reached as a named sub reaches it)
     return 0 if grep { $_->operation eq 'CellParam'
-        || $_->operation eq 'PadAccess' && !( $_->can('file') && $_->file ) && ( $_->shared || !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) } $t->graph->component;
+        || $_->operation eq 'LexicalAccess' && !( $_->can('file') && $_->file ) && ( $_->shared || !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) } $t->graph->component;
     return 0 if grep { $_->operation eq 'AnonSub' && ( $_->name // '' ) eq $c->name } +($b->{own_nodes} // [])->@*;
     out('a closure called directly and as a code value') if ( $b->{funcs}{ refaddr($t) } // {} )->{closure};
     return 1;
@@ -766,7 +766,7 @@ sub arg_alias ($b, $n) {
     if ($op eq 'Lvalue') {
         return $b->{memo}{ refaddr($n) } //= $b->_lvalue_alias($n);
     }
-    if ($op eq 'PadAccess' && ( $n->sigil // '' ) eq '$' && $n->is_location) {
+    if ($op eq 'LexicalAccess' && ( $n->sigil // '' ) eq '$' && $n->is_location) {
         # A READ AT AN OLDER VERSION THAN THE CALL'S, which B::SoN did not
         # pass as a place, is the value it read, as a package scalar's below:
         # `f(--$x, $x--)` hands f $x and the old $x, a copy -- passed as $x
@@ -839,7 +839,7 @@ sub arg_alias ($b, $n) {
     # sub took by value, a choice of variables, a deref -- refused where a
     # sub writes @_)
     out('an argument perl aliases (' . $n->operation . ') passed where a sub writes @_')
-        if $b->may_write_args && ( $n->operation =~ /\A(?:PadAccess|TernaryExpr|PostfixDeref|Assign|Subscript|And|Or|DefinedOr|Phi)\z/ );
+        if $b->may_write_args && ( $n->operation =~ /\A(?:LexicalAccess|TernaryExpr|PostfixDeref|Assign|Subscript|And|Or|DefinedOr|Phi)\z/ );
     return $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as($b->value($n), '%Slot') ]);
 }
 
@@ -1202,7 +1202,7 @@ sub func ($b, $sub, $name, %o) {
         out("method $name has a slurpy parameter B::SoN gives not as declared")
             if grep { $_->operation eq 'Parameter' && ( $_->can('sigil') ? $_->sigil // '$' : '$' ) ne '$' && !( defined $sl && ( $_->index // -1 ) == $sl ) } @gn;
         $margs{slurpy} = $sl;
-        $margs{ refaddr($_) } = 0 for grep { $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq 'self' } @gn;
+        $margs{ refaddr($_) } = 0 for grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq 'self' } @gn;
         $margs{ refaddr($_) } = $_->index + 1 for grep { $_->operation eq 'Parameter' && ( $_->can('sigil') ? $_->sigil // '$' : '$' ) eq '$' } @gn;
         $margs{np} = $np;
     }
@@ -1835,7 +1835,7 @@ sub ret_way ($b, $want, $w) {
 # is not T2's.
 sub fh_cell ($b, $fh) {
     out('a filehandle that is not a `my $fh` (or DATA)')
-        unless blessed($fh) && $fh->operation eq 'PadAccess' && ( $fh->stamp // '' ) eq 'GlobRef' && ( $fh->sigil // '' ) eq '$';   # static type
+        unless blessed($fh) && $fh->operation eq 'LexicalAccess' && ( $fh->stamp // '' ) eq 'GlobRef' && ( $fh->sigil // '' ) eq '$';   # static type
     out('a `my $fh` shared with a sub') if $fh->can('shared') && $fh->shared;
     my $key = 'fh:' . $fh->symbol . '#' . ( $fh->can('targ') ? $fh->targ // '' : '' );
     return $b->{locs}{$key} //= $b->emit_entry(op => 'Alloca', type => '%Slot*', attr => { name => '$' . $fh->symbol });
@@ -1868,7 +1868,7 @@ sub selects ($b) {
 # once among @nodes): back along the chain from it, straight, the close is met.
 sub _after_close ($ver, $fh, $nodes) {
     my $sym = $fh->can('symbol') ? $fh->symbol // '' : '';
-    my $is_fh = sub ($x) { blessed($x) && $x->operation eq 'PadAccess' && ( $x->symbol // '' ) eq $sym };
+    my $is_fh = sub ($x) { blessed($x) && $x->operation eq 'LexicalAccess' && ( $x->symbol // '' ) eq $sym };
     my $opens = grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'opens' && $is_fh->( $_->inputs->[0] ) } @$nodes;
     return 0 unless $opens == 1;
     my %been;
@@ -1903,7 +1903,7 @@ sub io_value ($b, $v) {
         elsif ($m eq '>' || $m eq '>>') {
             my $var = $to->operation eq 'Ref' ? $to->inputs->[0] : undef;
             out('an open for writing of a file (or of what is not a `my` scalar)')
-                unless blessed($var) && $var->operation eq 'PadAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location;
+                unless blessed($var) && $var->operation eq 'LexicalAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location;
             # B::SoN versions no memory at a print to a handle: a read of the
             # variable before the close is one node with any read after the
             # open (a copy taken between two prints read what the last left).
@@ -1915,7 +1915,7 @@ sub io_value ($b, $v) {
                 if ( $var->can('shared') && $var->shared )
                 || grep { refaddr($_) != refaddr($var) && ( $_->symbol // '' ) eq $var->symbol && !_opens_it($_)
                           && !_after_close( $_->mem_in, $fh, $b->{own_nodes} ) }
-                   grep { $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' } +($b->{own_nodes} // [])->@*;
+                   grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' } +($b->{own_nodes} // [])->@*;
             $h = $b->emit(op => 'FhWOpen', type => '%Slot', inputs => [ $b->location($var) ], attr => { trunc => $m eq '>' });
         }
         else { out('an open in a mode other than <, > or >>') }
@@ -1933,7 +1933,7 @@ sub io_value ($b, $v) {
         out('a select of undef (a `my $fh` never opened)') if $x->operation eq 'Constant' && !defined $x->value;
         my $used = $b->_value_read($v);
         return $b->emit(op => 'FhSelect', type => '%Slot', inputs => [ $b->fh_handle($x) ], attr => { used => $used })
-            if $x->operation eq 'PadAccess' && ( $x->stamp // '' ) eq 'GlobRef';   # static type
+            if $x->operation eq 'LexicalAccess' && ( $x->stamp // '' ) eq 'GlobRef';   # static type
         return $b->emit(op => 'SelectName', type => '%Slot', inputs => [ $b->as( $b->value($x), '%Slot' ) ], attr => { used => $used });
     }
     if ($kind eq 'waits_for_handles') {

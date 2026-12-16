@@ -188,7 +188,7 @@ sub agg_versions ($b, $phi) {
         my $st = $n->stamp // '';   # static type
         if ( $op eq 'Phi' ) { return undef if $n->memory; push @phis, $n; push @q, $n->inputs->@*; next }
         if ( $op eq 'TernaryExpr' && $st =~ /\A(?:Array|List)\z/ ) { push @q, $n->inputs->@[1, 2]; next }
-        if ( $op eq 'PadAccess' && !$n->shared && !( $n->can('file') && $n->file ) && ( $n->is_my_array || $n->is_my_hash ) ) {
+        if ( $op eq 'LexicalAccess' && !$n->shared && !( $n->can('file') && $n->file ) && ( $n->is_my_array || $n->is_my_hash ) ) {
             $var{ $n->name . '#' . ( $n->can('targ') ? $n->targ // '' : '' ) } = 1;
             $kind{ $n->sigil } = 1;
             next;
@@ -261,7 +261,7 @@ sub _fresh_arrays ($phi, $seen, $pad) {
         next if $in->operation eq 'Phi' && _fresh_arrays($in, $seen, $pad);
         # (a sub's list: a fresh array, the call's in list context)
         next if $in->operation eq 'Call' && $in->is_sub_call && _list_use($in);
-        if ( $in->operation eq 'PadAccess' && $in->is_my_array && !$in->shared && !( $in->can('file') && $in->file ) ) {
+        if ( $in->operation eq 'LexicalAccess' && $in->is_my_array && !$in->shared && !( $in->can('file') && $in->file ) ) {
             $pad->{ $in->name . '#' . ( $in->can('targ') ? $in->targ // '' : '' ) } = $in;
             next;
         }
@@ -358,7 +358,7 @@ sub type_of ($b, $v) {
     return '%Slot' if $op eq 'EntryDef' && $v->special_scalar;   # (special_scalar)
     return '%Slot' if $op eq 'EntryDef' && ( $v->sigil // '' ) eq '$' && ( $v->symbol // '' ) eq 'AUTOLOAD';
     return '%Str' if $op eq 'EntryDef';
-    return '%Slot' if $op eq 'PadAccess' && $v->is_location;
+    return '%Slot' if $op eq 'LexicalAccess' && $v->is_location;
     return '%Slot' if $op eq 'Increment' || $op eq 'Decrement';
     return '%Slot' if $op eq 'Call' && ( $v->dispatch_kind // '' ) =~ /\A(?:direct|method|dynamic_method)\z/;
     return '%Slot' if $op eq 'Call' && $v->is_tie_builtin;
@@ -565,15 +565,15 @@ sub _value ($b, $v) {
     if (my $arg = $b->{args}{ refaddr($v) }) { return $arg }
     # (A PLACE OF A `my (...) = @_` TARGET -- an array item of a foreach or
     # map list, B::SoN's alias -- is that target: the same variable)
-    if ($b->{argsarr} && $v->operation eq 'PadAccess' && $v->place) {
+    if ($b->{argsarr} && $v->operation eq 'LexicalAccess' && $v->place) {
         my $k = ( $v->sigil // '' ) . ( $v->symbol // '' );
-        my ($t) = grep { blessed($_) && $_->operation eq 'PadAccess' && !$_->place && ( $_->sigil // '' ) . ( $_->symbol // '' ) eq $k }
+        my ($t) = grep { blessed($_) && $_->operation eq 'LexicalAccess' && !$_->place && ( $_->sigil // '' ) . ( $_->symbol // '' ) eq $k }
             map { $_->inputs->@[ 0 .. $_->inputs->$#* - 1 ] }
             grep { $_->is_args_list_assign } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} );
         return $b->value($t) if $t;
     }
     # (a read after the Assign takes it as input; a target read is its input)
-    if ($b->{argsarr} && $v->operation eq 'PadAccess'
+    if ($b->{argsarr} && $v->operation eq 'LexicalAccess'
         && ( my ($as) = ( ( grep { blessed($_) && $_->is_args_list_assign } $v->inputs->@* ),
                           ( grep { blessed($_) && $_->is_args_list_assign && grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@[ 0 .. $_->inputs->$#* - 1 ] } ( $v->consumers // [] )->@* ) ) )) {
         out('a read of `my (...) = @_` in a sub that shifts @_') if $b->{args_mutated};
@@ -587,7 +587,7 @@ sub _value ($b, $v) {
         my ($code, @args) = $v->inputs->@*;
         return $b->code_call($v, $b->as($b->value($code), '%Slot'), @args);
     }
-    if ($op eq 'MakeCell' && blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'PadAccess'
+    if ($op eq 'MakeCell' && blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'LexicalAccess'
         && ( $v->inputs->[0]->sigil // '' ) =~ /\A[\@%]\z/) {
         # A `my` ARRAY OR HASH A CLOSURE CAPTURES: its cell holds a reference
         # to the variable's one storage (made at the function's entry), which
@@ -719,7 +719,7 @@ sub _value ($b, $v) {
     }
     # A READ OF A VARIABLE KEPT IN MEMORY: a load, where it is first used (or
     # earlier, before a store that replaces its version: reads_before).
-    if ($op eq 'PadAccess' && $v->is_location) {
+    if ($op eq 'LexicalAccess' && $v->is_location) {
         return $b->as($b->emit(op => 'Load', type => '%Slot', inputs => [ $b->location($v) ]), $ty);
     }
     if (my $h = $b->hash_value($v, $op)) { return $h }
@@ -1495,7 +1495,7 @@ sub print_to_handle ($b, $p) {
     return 1 if !( $p->can('has_filehandle') && $p->has_filehandle ) && $b->selects;
     return 0 unless $p->can('has_filehandle') && $p->has_filehandle;
     my $fh = $p->inputs->[0];
-    return blessed($fh) && $fh->operation eq 'PadAccess' ? 1 : 0;
+    return blessed($fh) && $fh->operation eq 'LexicalAccess' ? 1 : 0;
 }
 
 # past_ascii -> a string constant of the program goes past ASCII (T2's

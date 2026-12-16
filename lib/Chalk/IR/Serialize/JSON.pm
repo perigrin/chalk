@@ -169,7 +169,7 @@ sub _extract_fields ($node, $id_remap) {
     if ($op eq 'Proj') {
         return { index => $node->index };
     }
-    if ($op eq 'PadAccess') {
+    if ($op eq 'LexicalAccess') {
         return {
             targ   => $node->targ,
             sigil  => $node->sigil,
@@ -747,14 +747,14 @@ sub _deserialize_graph ($method_data) {
         elsif ($op eq 'Proj') {
             $args{index} = $fields->{index};
         }
-        elsif ($op eq 'PadAccess') {
+        elsif ($op eq 'LexicalAccess') {
             $args{targ} = $fields->{targ};
             # REQUIRED, not defaulted, for the reason spelled out on EntryDef
             # below: the sigil is identity-bearing, and defaulting one invents
             # an identity. A wire carrying the pre-split `varname` blob reaches
             # here with no sigil, and must fail LOUDLY rather than hash-cons
             # `$a` and `@a` together.
-            die "GAP: PadAccess '" . ($fields->{symbol} // '?')
+            die "GAP: LexicalAccess '" . ($fields->{symbol} // '?')
               . "' arrived with no sigil -- the wire predates the sigil/symbol "
               . "split (perl5-son 2aa5fd7), or the producer failed to stamp it."
                 unless defined $fields->{sigil};
@@ -774,7 +774,7 @@ sub _deserialize_graph ($method_data) {
             $nd->{stamp} = 'Scalar'
                 if $location && ( $nd->{stamp} // 'Unknown' ) eq 'Unknown';
             # AN @ VARIABLE IS AN ARRAY, a % one a HASH, whatever inference
-            # missed: `my @r;` arrives as a bare PadAccess stamped Unknown --
+            # missed: `my @r;` arrives as a bare LexicalAccess stamped Unknown --
             # or Scalar, when a foreach walks it.
             # A SHARED one too: it is its module global's aggregate.
             if (( $nd->{stamp} // 'Unknown' ) =~ /\A(?:Unknown|Scalar)\z/
@@ -795,7 +795,7 @@ sub _deserialize_graph ($method_data) {
             # A REFERENCE TO A SCALAR VARIABLE is a ScalarRef, whatever
             # inference missed (`\$n` arrives Unknown).
             if (( $nd->{stamp} // 'Unknown' ) eq 'Unknown'
-                    && blessed($inputs[0]) && $inputs[0]->operation eq 'PadAccess') {
+                    && blessed($inputs[0]) && $inputs[0]->operation eq 'LexicalAccess') {
                 my %by_sigil = ('$' => 'ScalarRef', '@' => 'ArrayRef', '%' => 'HashRef');
                 $nd->{stamp} = $by_sigil{ $inputs[0]->sigil // '' } // 'Unknown';
             }
@@ -805,7 +805,7 @@ sub _deserialize_graph ($method_data) {
             # arrives Scalar (fixed above) and `\@a` ScalarRef (Earley.pm's
             # `\@held_rows`, tested by `!@held_rows`). (`\(@a)` is a
             # reference to each element: its stamp is not the array's.)
-            if (!$fields->{each} && blessed($inputs[0]) && $inputs[0]->operation eq 'PadAccess'
+            if (!$fields->{each} && blessed($inputs[0]) && $inputs[0]->operation eq 'LexicalAccess'
                     && ( $inputs[0]->sigil // '' ) =~ /\A[@%]\z/) {
                 $nd->{stamp} = $inputs[0]->sigil eq '@' ? 'ArrayRef' : 'HashRef';
             }
@@ -916,7 +916,7 @@ sub _deserialize_graph ($method_data) {
         if ( $fields->{place} ) {
             $args{place}  = true;
             $args{vivify} = true if $fields->{vivify};
-            $args{fresh_each_pass} = 1 if $fields->{fresh_each_pass} && $op eq 'PadAccess';
+            $args{fresh_each_pass} = 1 if $fields->{fresh_each_pass} && $op eq 'LexicalAccess';
         }
         my $node;
         if ($op eq 'Loop' && $phi_backedge_slot == 1) {

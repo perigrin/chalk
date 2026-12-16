@@ -21,7 +21,7 @@ class Chalk::IR::Node::RegexSubst :isa(Chalk::IR::Node::Regex) {
     method is_in_place() {
         my $subj = $self->inputs->[0];
         return ( $self->flags // '' ) !~ /r/ && $self->is_pinned
-            && blessed($subj) && $subj->operation eq 'PadAccess';
+            && blessed($subj) && $subj->operation eq 'LexicalAccess';
     }
     method staleness_kind() { 'opaque' }
 

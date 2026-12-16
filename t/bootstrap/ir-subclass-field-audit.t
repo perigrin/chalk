@@ -183,8 +183,8 @@ $SPEC{Exc} = sub ($f) {
     return ($node, {});
 };
 
-$SPEC{PadAccess} = sub ($f) {
-    my $node = $f->make('PadAccess', targ => 3, sigil => '$', symbol => 'x', inputs => []);
+$SPEC{LexicalAccess} = sub ($f) {
+    my $node = $f->make('LexicalAccess', targ => 3, sigil => '$', symbol => 'x', inputs => []);
     return ($node, { targ => 3, sigil => '$', symbol => 'x' });
 };
 

@@ -39,7 +39,7 @@ sub lower ($pl) {
 # wire (Chalk::Impl::link_json), which B::SoN compiled at wire 1 whatever the
 # program's was: v1 graphs inside a v2 wire are read with their memory as an
 # input (a bless of "one argument" was bless, its class and its memory; a
-# PadAccess's memory input made it no location).
+# LexicalAccess's memory input made it no location).
 #
 # A FOREACH ALIAS'S REFERENCE IS NO VERSION. On v2 every pinned read names
 # the memory it follows; only one taken where it stands (`\$a[$i]` ordered

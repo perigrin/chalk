@@ -1,4 +1,4 @@
-# ABOUTME: Pure nodes over mutable-location reads (PadAccess/Subscript/FieldAccess) must
+# ABOUTME: Pure nodes over mutable-location reads (LexicalAccess/Subscript/FieldAccess) must
 # ABOUTME: re-lower per consumption point; serving them from the value cache reads stale state.
 use 5.42.0;
 use utf8;
@@ -15,9 +15,9 @@ use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 
 
-# The lower_value cache memoizes SSA refs by node id. PadAccess was already
+# The lower_value cache memoizes SSA refs by node id. LexicalAccess was already
 # excluded (llvm-reassign-soundness.t), but a PURE node whose transitive
-# inputs read a mutable location (PadAccess pad slot, Subscript element,
+# inputs read a mutable location (LexicalAccess pad slot, Subscript element,
 # FieldAccess field) hash-conses across a mutation and the cache then serves
 # the pre-mutation SSA ref at the post-mutation consumption point
 # (whole-branch review C1/C2). Such nodes must re-lower at every consumption.
@@ -74,14 +74,14 @@ sub print_and_return {
 # my $x = 1; my $y = $x + 10; $x = 2; my $z = $x + 10; return $y + $z;
 # The two `$x + 10` Adds hash-cons to ONE node; the cache must not serve
 # the pre-assign SSA ref at the $z position. perl: 11 + 12 = 23.
-subtest 'pure Add over reassigned PadAccess re-lowers per consumption (C1)' => sub {
+subtest 'pure Add over reassigned LexicalAccess re-lowers per consumption (C1)' => sub {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $nx = $f->make('Constant', value => '$x', const_type => 'string');
     my $vx = $f->make('VarDecl', inputs => [$nx, int_const($f, 1)]);
     $vx->set_stamp('Int');
 
-    my $rx1 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx1->set_stamp('Int');
     my $c10 = int_const($f, 10);
     my $add1 = $f->make('Add', inputs => [$rx1, $c10]);
@@ -90,11 +90,11 @@ subtest 'pure Add over reassigned PadAccess re-lowers per consumption (C1)' => s
     my $vy = $f->make('VarDecl', inputs => [$ny, $add1]);
     $vy->set_stamp('Int');
 
-    my $rxL = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     my $asg = $f->make('Assign', inputs => [$rxL, int_const($f, 2)]);
     $asg->set_stamp('Int');
 
-    my $rx2 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     my $add2 = $f->make('Add', inputs => [$rx2, $c10]);
     $add2->set_stamp('Int');
     is($add2->id, $add1->id, 'precondition: the two pure Adds hash-cons to one node');
@@ -102,9 +102,9 @@ subtest 'pure Add over reassigned PadAccess re-lowers per consumption (C1)' => s
     my $vz = $f->make('VarDecl', inputs => [$nz, $add2]);
     $vz->set_stamp('Int');
 
-    my $ryF = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
+    my $ryF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
     $ryF->set_stamp('Int');
-    my $rzF = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'z', inputs => [$vz]);
+    my $rzF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'z', inputs => [$vz]);
     $rzF->set_stamp('Int');
     my $sum = $f->make('Add', inputs => [$ryF, $rzF]);
     $sum->set_stamp('Int');
@@ -131,7 +131,7 @@ subtest 'repeat scalar rebind increments twice (C1+C3 interaction)' => sub {
     my $vx = $f->make('VarDecl', inputs => [$nx, int_const($f, 1)]);
     $vx->set_stamp('Int');
 
-    my $rx = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx->set_stamp('Int');
     my $c1 = int_const($f, 1);
 
@@ -147,7 +147,7 @@ subtest 'repeat scalar rebind increments twice (C1+C3 interaction)' => sub {
 
     isnt($asg1->id, $asg2->id, 'precondition: the two Assigns are distinct (Family-A)');
 
-    my $rxF = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rxF->set_stamp('Int');
     # Existing chain: vx -> asg1 -> asg2; the Print goes after asg2.
     $asg2->set_control_in($asg1);
@@ -218,7 +218,7 @@ subtest 'pre-store binding keeps its old value (no over-correction)' => sub {
         inputs => [$f->make('Subscript', inputs => [$arr, $i0]), int_const($f, 9)]);
     $st->set_stamp('Int');
 
-    my $rp = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'p', inputs => [$vp]);
+    my $rp = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'p', inputs => [$vp]);
     $rp->set_stamp('Slot');
 
     # Existing chain: vp -> st; the Print goes after st.
@@ -244,7 +244,7 @@ subtest 'repeat compound assign fires twice (C3 behavioral)' => sub {
     ]);
     $vd->set_stamp('Int');
 
-    my $pa = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
+    my $pa = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
     $pa->set_stamp('Int');
     my $c2 = int_const($f, 2);
 
@@ -260,7 +260,7 @@ subtest 'repeat compound assign fires twice (C3 behavioral)' => sub {
 
     isnt($ca1->id, $ca2->id, 'precondition: the two CompoundAssigns are distinct (Family-A)');
 
-    my $ret_pad = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
+    my $ret_pad = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
     $ret_pad->set_stamp('Int');
     # Existing chain: vd -> ca1 -> ca2; the Print goes after ca2.
     $ca2->set_control_in($ca1);

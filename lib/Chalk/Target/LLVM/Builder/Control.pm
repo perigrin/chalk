@@ -63,7 +63,7 @@ sub walk ($b, $ctl) {
             if ( $s->can('has_filehandle') && $s->has_filehandle ) {
                 my $fh = shift @args;
                 my $name = blessed($fh) && $fh->operation eq 'Constant' && ( $fh->stamp // '' ) eq 'Glob' ? $fh->value // '' : '';
-                if ( blessed($fh) && $fh->operation eq 'PadAccess' ) {
+                if ( blessed($fh) && $fh->operation eq 'LexicalAccess' ) {
                     # (to a handle never opened perl dies -- a stop here, which an eval would not catch)
                     out('a print to a `my $fh` in a program with an eval') if $b->{has_eval};
                     $b->reads_before($_) for $b->{passed}->@*;
@@ -958,7 +958,7 @@ sub if_stmt ($b, $if) {
     # node, the assignments' targets and the reads after the join alike, and
     # no merge. Its value after the join is the join's phi of what each arm
     # left it (list_assign's memo), else what it was before the if.
-    my %tgt = map { ( refaddr($_) => $_ ) } grep { blessed($_) && $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' }
+    my %tgt = map { ( refaddr($_) => $_ ) } grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' }
         map { $_->inputs->@[ 0 .. $_->targets - 1 ] } grep { $_->operation eq 'Assign' && $_->can('targets') && defined $_->targets } +($b->{own_nodes} // [])->@*;
     for my $k ( sort keys %tgt ) {
         my @arms = map { $arm_of[$_] } @live;

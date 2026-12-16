@@ -142,7 +142,7 @@ my %REQUIRED;
 BEGIN {
     %REQUIRED = (
         Constant       => { value => 1, const_type => 'integer' },
-        PadAccess      => { targ => 1, sigil => '$', symbol => 'x' },
+        LexicalAccess      => { targ => 1, sigil => '$', symbol => 'x' },
         FieldAccess    => { field_index => 0, field_stash => 'Foo' },
         Coerce         => { from_repr => 'Int', to_repr => 'Str' },
         PostfixDeref   => { sigil => '@' },

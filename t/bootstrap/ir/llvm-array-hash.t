@@ -8,7 +8,7 @@ use Chalk::CodeGen::Harness::Rooted qw(rooted);
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Node::Constant;
 use Chalk::IR::Node::VarDecl;
-use Chalk::IR::Node::PadAccess;
+use Chalk::IR::Node::LexicalAccess;
 use Chalk::IR::Node::Return;
 use Chalk::Target::LLVM;
 

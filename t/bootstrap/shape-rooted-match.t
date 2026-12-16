@@ -29,9 +29,9 @@ sub verdict ($spec, $real) {
 %xn=Constant("$x") :Str
 %vx=VarDecl(%xn) :Int
 %one=Constant(1) :Int
-%lhs=PadAccess(%vx, "$x") :Int
+%lhs=LexicalAccess(%vx, "$x") :Int
 %as=Assign(%lhs, %one) :Int
-%rx=PadAccess(%vx, "$x") :Int
+%rx=LexicalAccess(%vx, "$x") :Int
 %onep=Constant(1) :Int
 %sum=Add(%rx, %onep) :Int
 return %sum
@@ -40,7 +40,7 @@ IR
     my $wrong = <<'IR';
 %xn=Constant("$x") :Str
 %vx=VarDecl(%xn) :Int
-%rx=PadAccess(%vx, "$x") :Int
+%rx=LexicalAccess(%vx, "$x") :Int
 %one=Constant(1) :Int
 %sum=Add(%rx, %one) :Int
 return %sum
@@ -57,8 +57,8 @@ IR
 %bn=Constant("$b") :Str
 %b1=Constant(7) :Int
 %vb=VarDecl(%bn, %b1) :Int
-%pa=PadAccess(%va, "$a") :Int
-%pb=PadAccess(%vb, "$b") :Int
+%pa=LexicalAccess(%va, "$a") :Int
+%pb=LexicalAccess(%vb, "$b") :Int
 %r=DefinedOr(%pa, %pb) :Int
 return %r
 IR
@@ -145,7 +145,7 @@ IR
     my $spec = <<'IR';
 %an=Constant("$a") :Str
 %va=VarDecl(%an) :Int
-%pa=PadAccess(%va, "$a") :Int
+%pa=LexicalAccess(%va, "$a") :Int
 return %pa
 IR
     my $wrong = <<'IR';
@@ -197,8 +197,8 @@ IR
 %bn=Constant("$b") :Str
 %b1=Constant(7) :Int
 %vb=VarDecl(%bn, %b1) :Int
-%pa=PadAccess(%va, "$a") :Int
-%pb=PadAccess(%vb, "$b") :Int
+%pa=LexicalAccess(%va, "$a") :Int
+%pb=LexicalAccess(%vb, "$b") :Int
 %s=Subtract(%pa, %pb) :Int
 return %s
 IR
@@ -209,8 +209,8 @@ IR
 %bn=Constant("$b") :Str
 %b1=Constant(7) :Int
 %vb=VarDecl(%bn, %b1) :Int
-%pa=PadAccess(%va, "$a") :Int
-%pb=PadAccess(%vb, "$b") :Int
+%pa=LexicalAccess(%va, "$a") :Int
+%pb=LexicalAccess(%vb, "$b") :Int
 %s=Subtract(%pa, %pb) :Int
 %k=Constant(100) :Int
 %w=Add(%s, %k) :Int
@@ -228,8 +228,8 @@ IR
 %bn=Constant("$b") :Str
 %b1=Constant(7) :Int
 %vb=VarDecl(%bn, %b1) :Int
-%pa=PadAccess(%va, "$a") :Int
-%pb=PadAccess(%vb, "$b") :Int
+%pa=LexicalAccess(%va, "$a") :Int
+%pb=LexicalAccess(%vb, "$b") :Int
 %s=Subtract(%pa, %pb) :Int
 return %s
 IR
@@ -246,15 +246,15 @@ IR
 %vx    = VarDecl(%xn) :Int
 %c1    = Constant(1) :Int
 %c2    = Constant(2) :Int
-%lhs1  = PadAccess(%vx, "$x") :Int
+%lhs1  = LexicalAccess(%vx, "$x") :Int
 %as1   = Assign(%lhs1, %c1) :Int
-%lhs2  = PadAccess(%vx, "$x") :Int
+%lhs2  = LexicalAccess(%vx, "$x") :Int
 %as2   = Assign(%lhs2, %c2) :Int
 %if    = If(%vx, %cmp)
 %proj0 = Proj(%if, index: 0)
 %proj1 = Proj(%if, index: 1)
 %region = Region(%proj0, %proj1)
-%rx    = PadAccess(%vx, "$x") :Int
+%rx    = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx -> %if
 branch_control: %proj0 -> %as1
@@ -301,18 +301,18 @@ IR
 }
 
 # Concat-assign: spec pad($s) .= "b", real Concat("a","b").
-# A PadAccess spelling carries its sigil: build_graph_from_ir refuses a bare
+# A LexicalAccess spelling carries its sigil: build_graph_from_ir refuses a bare
 # "s" since b9d90061 split a variable into sigil + symbol.
 {
     my $spec = <<'IR';
 %sn   = Constant("$s") :Str
 %init = Constant("a") :Str
 %vs   = VarDecl(%sn, %init) :Str
-%ps   = PadAccess(%vs, "$s") :Str
+%ps   = LexicalAccess(%vs, "$s") :Str
 %b    = Constant("b") :Str
 %cat  = Concat(%ps, %b) :Str
 %as   = Assign(%ps, %cat) :Str
-%rs   = PadAccess(%vs, "$s") :Str
+%rs   = LexicalAccess(%vs, "$s") :Str
 return %rs
 control: %vs -> %as
 IR

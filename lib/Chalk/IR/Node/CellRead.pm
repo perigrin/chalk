@@ -29,7 +29,7 @@ class Chalk::IR::Node::CellRead :isa(Chalk::IR::Value) {
     field $place  :param :reader = false;
     field $vivify :param :reader = false;
 
-    # A MUTABLE-LOCATION LOAD, exactly like PadAccess/Subscript/FieldAccess.
+    # A MUTABLE-LOCATION LOAD, exactly like LexicalAccess/Subscript/FieldAccess.
     # Its lowered value is program-point-dependent -- a later write changes
     # what an identical read returns -- so it must re-lower at every
     # consumption point and never be served from the value cache.

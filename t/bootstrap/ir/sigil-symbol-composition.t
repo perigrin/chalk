@@ -1,10 +1,10 @@
-# ABOUTME: Pins that PadAccess/EntryDef expose one sigil-qualified name accessor.
+# ABOUTME: Pins that LexicalAccess/EntryDef expose one sigil-qualified name accessor.
 # ABOUTME: The wire splits sigil from symbol; consumers must never re-compose it by hand.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Node::PadAccess;
+use Chalk::IR::Node::LexicalAccess;
 use Chalk::IR::Node::EntryDef;
 
 # The wire carries `sigil` and `symbol` SEPARATELY, and `symbol` is BARE
@@ -13,8 +13,8 @@ use Chalk::IR::Node::EntryDef;
 # -- which is exactly how the same rename cost the producer two regressions.
 # So the composition lives in ONE place: `name`.
 
-subtest 'PadAccess composes sigil + symbol into name' => sub {
-    my $n = Chalk::IR::Node::PadAccess->new(
+subtest 'LexicalAccess composes sigil + symbol into name' => sub {
+    my $n = Chalk::IR::Node::LexicalAccess->new(
         id => 1, targ => 4, sigil => '$', symbol => 'x', inputs => [],
     );
     is $n->sigil,  '$', 'sigil is readable on its own';
@@ -42,10 +42,10 @@ subtest 'sigil stays identity-bearing under the split' => sub {
         '$_ and @_ do NOT hash-cons together';
 };
 
-subtest 'PadAccess identity distinguishes sigils too' => sub {
+subtest 'LexicalAccess identity distinguishes sigils too' => sub {
     my %common = (targ => 0, symbol => 'a', inputs => []);
-    my $s = Chalk::IR::Node::PadAccess->new(id => 5, sigil => '$', %common);
-    my $a = Chalk::IR::Node::PadAccess->new(id => 6, sigil => '@', %common);
+    my $s = Chalk::IR::Node::LexicalAccess->new(id => 5, sigil => '$', %common);
+    my $a = Chalk::IR::Node::LexicalAccess->new(id => 6, sigil => '@', %common);
     isnt $s->content_hash, $a->content_hash, '$a and @a are different variables';
 };
 

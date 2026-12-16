@@ -1,5 +1,5 @@
 # ABOUTME: `\@a` is an array reference even where @a is also tested for truth (`!@a`): B::SoN
-# ABOUTME: stamps that PadAccess Scalar and its Ref ScalarRef; the loader stamps the Ref by the sigil.
+# ABOUTME: stamps that LexicalAccess Scalar and its Ref ScalarRef; the loader stamps the Ref by the sigil.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;

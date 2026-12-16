@@ -54,7 +54,7 @@ use Chalk::IR::Node::RefType;
 use Chalk::IR::Node::Count;
 use Chalk::IR::Node::Length;
 use Chalk::IR::Node::Slice;
-use Chalk::IR::Node::PadAccess;
+use Chalk::IR::Node::LexicalAccess;
 use Chalk::IR::Node::FieldAccess;
 use Chalk::IR::Node::EntryDef;
 use Chalk::IR::Node::ArgsSource;
@@ -123,7 +123,7 @@ my %DATA_CLASSES = map { $_ => "Chalk::IR::Node::$_" } qw(
     And Or BitAnd BitOr BitXor LeftShift RightShift
     Assign Repeat Match NotMatch DefinedOr Xor Range Yada IsaOp
     Not Negate Complement Defined UnaryPlus Ref RefType Length Count
-    PadAccess FieldAccess EntryDef ArgsSource Parameter Subscript Slice
+    LexicalAccess FieldAccess EntryDef ArgsSource Parameter Subscript Slice
     Call HashLiteral ArrayLiteral
     Interpolate AnonSub
     RegexMatch RegexSubst RegexCapture Print EnvRead SubDefined TryCatch

@@ -16,7 +16,7 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 sub ic ($f, $v) { my $c = $f->make('Constant', value => "$v", const_type => 'integer'); $c->set_stamp('Int'); $c }
 sub sc ($f, $v) { my $c = $f->make('Constant', value => $v, const_type => 'string'); $c->set_stamp('Str'); $c }
 sub pa ($f, $vd, $n) {
-    my $p = $f->make('PadAccess', targ => 0, sigil => '$', symbol => $n, inputs => [$vd]);
+    my $p = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => $n, inputs => [$vd]);
     $p->set_stamp('Int');
     $p;
 }

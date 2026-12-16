@@ -6,7 +6,7 @@ use experimental 'class';
 
 use Chalk::IR::Node::Access;
 
-class Chalk::IR::Node::PadAccess :isa(Chalk::IR::Node::Access) {
+class Chalk::IR::Node::LexicalAccess :isa(Chalk::IR::Node::Access) {
     field $targ   :param :reader;
 
     # The sigil and the bare symbol are carried SEPARATELY, matching the wire
@@ -32,7 +32,7 @@ class Chalk::IR::Node::PadAccess :isa(Chalk::IR::Node::Access) {
     # (Builder fresh_var), which the callee's `\$_[N]` may outlive.
     field $fresh_each_pass :param :reader = 0;
 
-    method operation() { 'PadAccess' }
+    method operation() { 'LexicalAccess' }
 
     sub identity_kind { q(hash_consed) }
 
@@ -59,8 +59,8 @@ class Chalk::IR::Node::PadAccess :isa(Chalk::IR::Node::Access) {
         # it is NOT identity-bearing: two semantically identical reads at
         # different pad indices must hash-cons together. `targ` is retained as a
         # field for diagnostics / round-trip only (no consumer reads it
-        # behaviorally; PadAccess resolves to its VarDecl via inputs[0]).
-        return join('|', 'PadAccess', 'name=' . $self->name(),
+        # behaviorally; LexicalAccess resolves to its VarDecl via inputs[0]).
+        return join('|', 'LexicalAccess', 'name=' . $self->name(),
             ($shared ? 'shared' : ()), ($fresh_each_pass ? 'fresh' : ()), $self->_serialize_inputs());
     }
 

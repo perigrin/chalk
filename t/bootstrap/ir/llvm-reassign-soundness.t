@@ -12,7 +12,7 @@ use Chalk::IR::Node::Constant;
 use Chalk::IR::Node::Add;
 use Chalk::IR::Node::NumGt;
 use Chalk::IR::Node::NumLt;
-use Chalk::IR::Node::PadAccess;
+use Chalk::IR::Node::LexicalAccess;
 use Chalk::IR::Node::VarDecl;
 use Chalk::IR::Node::Assign;
 use Chalk::IR::Node::If;
@@ -83,14 +83,14 @@ sub print_and_return {
 #
 # The Phase 3c LLVM backend uses a "scoped-elaboration" model:
 #   - VarDecl stores the initializer's SSA value in var_table[vd_id].
-#   - PadAccess reads var_table[vd_id] at the moment it is lowered.
+#   - LexicalAccess reads var_table[vd_id] at the moment it is lowered.
 #   - Assign and CompoundAssign UPDATE var_table[vd_id] before any later read.
 #   - The control-chain pre-pass processes nodes in forward order, ensuring
-#     var_table holds the most-recent assignment at every PadAccess.
+#     var_table holds the most-recent assignment at every LexicalAccess.
 #   - If/loop control flow uses phi nodes at merge points, also updating
 #     var_table for the post-merge read.
 #
-# Because PadAccess nodes for the same variable hash-cons to ONE node object
+# Because LexicalAccess nodes for the same variable hash-cons to ONE node object
 # (same targ, varname, and VarDecl input), the old "B1 poison guard" would
 # always fire for any variable that is reassigned after any read. The new model
 # supersedes it: var_table is always current at the lowering point, so there
@@ -103,7 +103,7 @@ sub print_and_return {
 # GROUP A: Case (a) — Canonical: my $x=1; my $y=$x; $x=2; return $x+$y
 #
 # This is the original B1 test case. The pre-assign read ($y=$x) and the
-# post-assign read (return $x+$y) hash-cons to ONE PadAccess node. The new
+# post-assign read (return $x+$y) hash-cons to ONE LexicalAccess node. The new
 # model reads var_table at lowering time, so the return read gets x=2.
 # Expected: perl = 2+1 = 3.
 # ===========================================================================
@@ -115,21 +115,21 @@ sub print_and_return {
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]); $vx->set_stamp('Int');
 
     # my $y = $x (pre-assign read)
-    my $rx1 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx1->set_stamp('Int');
     my $ny  = $f->make('Constant', value => '$y', const_type => 'string');
     my $vy  = $f->make('VarDecl', inputs => [$ny, $rx1]); $vy->set_stamp('Int');
 
     # $x = 2
     my $c2  = int_const($f, 2);
-    my $rxL = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rxL->set_stamp('Int');
     my $asg = $f->make('Assign', inputs => [$rxL, $c2]); $asg->set_stamp('Int');
 
     # return $x + $y  (post-assign read)
-    my $rx2 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx2->set_stamp('Int');
-    my $ryF = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
+    my $ryF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
     $ryF->set_stamp('Int');
     my $add = $f->make('Add', inputs => [$rx2, $ryF]); $add->set_stamp('Int');
     # Existing chain: vx -> vy -> asg; the Print goes after asg.
@@ -138,9 +138,9 @@ sub print_and_return {
 
     # Verify hash-consing: the "before" and "after" reads are the same node.
     is($rx1->id, $rx2->id,
-        'Case (a): pre-assign and post-assign $x reads hash-cons to same PadAccess node');
+        'Case (a): pre-assign and post-assign $x reads hash-cons to same LexicalAccess node');
     is($rx1->id, $rxL->id,
-        'Case (a): lhs of Assign also hash-cons to same PadAccess node');
+        'Case (a): lhs of Assign also hash-cons to same LexicalAccess node');
 
     my $ll = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
     # T2 REFUSES IT, by its reason (the old VarDecl dialect, which only the retired fallback lowered).
@@ -163,35 +163,35 @@ sub print_and_return {
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]); $vx->set_stamp('Int');
 
     # my $y = $x  (x=1)
-    my $rx_for_y = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx_for_y = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx_for_y->set_stamp('Int');
     my $ny = $f->make('Constant', value => '$y', const_type => 'string');
     my $vy = $f->make('VarDecl', inputs => [$ny, $rx_for_y]); $vy->set_stamp('Int');
 
     # $x = 2
     my $c2   = int_const($f, 2);
-    my $rxL1 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxL1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rxL1->set_stamp('Int');
     my $asg1 = $f->make('Assign', inputs => [$rxL1, $c2]); $asg1->set_stamp('Int');
 
     # my $z = $x  (x=2 after first assign)
-    my $rx_for_z = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx_for_z = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx_for_z->set_stamp('Int');
     my $nz = $f->make('Constant', value => '$z', const_type => 'string');
     my $vz = $f->make('VarDecl', inputs => [$nz, $rx_for_z]); $vz->set_stamp('Int');
 
     # $x = 3
     my $c3   = int_const($f, 3);
-    my $rxL2 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxL2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rxL2->set_stamp('Int');
     my $asg2 = $f->make('Assign', inputs => [$rxL2, $c3]); $asg2->set_stamp('Int');
 
     # return $x + $y + $z  (x=3 after second assign)
-    my $rx_final = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx_final = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx_final->set_stamp('Int');
-    my $ry_final = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
+    my $ry_final = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
     $ry_final->set_stamp('Int');
-    my $rz_final = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'z', inputs => [$vz]);
+    my $rz_final = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'z', inputs => [$vz]);
     $rz_final->set_stamp('Int');
 
     my $sum1 = $f->make('Add', inputs => [$rx_final, $ry_final]); $sum1->set_stamp('Int');
@@ -202,11 +202,11 @@ sub print_and_return {
     $vy->set_control_in($vx);
     my $ret = print_and_return($f, $sum2, $asg2);
 
-    # All five $x PadAccess nodes must be the same hash-consed node.
+    # All five $x LexicalAccess nodes must be the same hash-consed node.
     my @x_ids = map { $_->id } ($rx_for_y, $rxL1, $rx_for_z, $rxL2, $rx_final);
     my $all_same = (scalar do { my %u; @u{@x_ids} = (); keys %u } == 1);
     ok($all_same,
-        'Case (b): all five $x PadAccess nodes hash-cons to one node (stale-cache risk maximal)');
+        'Case (b): all five $x LexicalAccess nodes hash-cons to one node (stale-cache risk maximal)');
 
     my $ll = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
     # T2 REFUSES IT, by its reason (the old VarDecl dialect, which only the retired fallback lowered).
@@ -242,14 +242,14 @@ for my $pair ([5, 6], [-1, 2]) {
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]); $vx->set_stamp('Int');
 
     # my $y = $x  (pre-branch read; x=1)
-    my $rx_for_y = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx_for_y = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx_for_y->set_stamp('Int');
     my $ny = $f->make('Constant', value => '$y', const_type => 'string');
     my $vy = $f->make('VarDecl', inputs => [$ny, $rx_for_y]); $vy->set_stamp('Int');
 
     # condition: $n > 0
     my $c0  = int_const($f, 0);
-    my $rn  = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'n', inputs => [$vn]);
+    my $rn  = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'n', inputs => [$vn]);
     $rn->set_stamp('Int');
     my $cmp = $f->make('NumGt', inputs => [$rn, $c0]); $cmp->set_stamp('Boolean');
 
@@ -262,15 +262,15 @@ for my $pair ([5, 6], [-1, 2]) {
 
     # then-branch: $x = 5
     my $c5  = int_const($f, 5);
-    my $lhs = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $lhs = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $lhs->set_stamp('Int');
     my $asg = $f->make('Assign', inputs => [$lhs, $c5]); $asg->set_stamp('Int');
     $asg->set_control_in($proj0);
 
     # post-merge reads
-    my $rx_post = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx_post = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx_post->set_stamp('Int');
-    my $ry_post = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
+    my $ry_post = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
     $ry_post->set_stamp('Int');
 
     my $add = $f->make('Add', inputs => [$rx_post, $ry_post]); $add->set_stamp('Int');
@@ -290,7 +290,7 @@ for my $pair ([5, 6], [-1, 2]) {
 # GROUP D: Case (d) — Loop-carried reassign: while($i<3){ $x=$x+1; $s=$s+$x; $i++ }; return $s
 #
 # Loop body reassigns $x and accumulates into $s each iteration.
-# All reads/writes of $x hash-cons to one PadAccess (same vd, targ, varname).
+# All reads/writes of $x hash-cons to one LexicalAccess (same vd, targ, varname).
 # i=0, x=0, s=0 initially:
 #   iter 1: x=1, s=0+1=1
 #   iter 2: x=2, s=1+2=3
@@ -320,9 +320,9 @@ for my $pair ([5, 6], [-1, 2]) {
     my $vx  = $f->make('VarDecl', inputs => [$nxl, $c0x]); $vx->set_stamp('Int');
     my $vs  = $f->make('VarDecl', inputs => [$ns, $c0s]); $vs->set_stamp('Int');
 
-    my $ri0 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'i', inputs => [$vi]); $ri0->set_stamp('Int');
-    my $rx0 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]); $rx0->set_stamp('Int');
-    my $rs0 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]); $rs0->set_stamp('Int');
+    my $ri0 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'i', inputs => [$vi]); $ri0->set_stamp('Int');
+    my $rx0 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]); $rx0->set_stamp('Int');
+    my $rs0 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]); $rs0->set_stamp('Int');
 
     my $loop   = $f->make('Loop', inputs => [$vs, undef]);
     my $i_phi  = $f->make('Phi', region => $loop, values => [$ri0]); $i_phi->set_stamp('Int');
@@ -363,7 +363,7 @@ for my $pair ([5, 6], [-1, 2]) {
 # GROUP E: Case (e) — Interleaved read/reassign/read/reassign/read
 #
 # my $x=1; acc1=$x; $x=2; acc2=$x; $x=3; acc3=$x; return acc1+acc2+acc3
-# Every read of $x is the same hash-consed PadAccess node. var_table holds
+# Every read of $x is the same hash-consed LexicalAccess node. var_table holds
 # the current value at each read point.
 # Expected: 1+2+3=6 (perl=6).
 # ===========================================================================
@@ -375,41 +375,41 @@ for my $pair ([5, 6], [-1, 2]) {
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]); $vx->set_stamp('Int');
 
     # acc1 = $x  (x=1)
-    my $r1 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $r1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $r1->set_stamp('Int');
     my $n1 = $f->make('Constant', value => '$acc1', const_type => 'string');
     my $v1 = $f->make('VarDecl', inputs => [$n1, $r1]); $v1->set_stamp('Int');
 
     # $x = 2
     my $c2   = int_const($f, 2);
-    my $rxL1 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxL1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rxL1->set_stamp('Int');
     my $asg1 = $f->make('Assign', inputs => [$rxL1, $c2]); $asg1->set_stamp('Int');
 
     # acc2 = $x  (x=2)
-    my $r2 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $r2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $r2->set_stamp('Int');
     my $n2 = $f->make('Constant', value => '$acc2', const_type => 'string');
     my $v2 = $f->make('VarDecl', inputs => [$n2, $r2]); $v2->set_stamp('Int');
 
     # $x = 3
     my $c3   = int_const($f, 3);
-    my $rxL2 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxL2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rxL2->set_stamp('Int');
     my $asg2 = $f->make('Assign', inputs => [$rxL2, $c3]); $asg2->set_stamp('Int');
 
     # acc3 = $x  (x=3)
-    my $r3 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $r3 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $r3->set_stamp('Int');
     my $n3 = $f->make('Constant', value => '$acc3', const_type => 'string');
     my $v3 = $f->make('VarDecl', inputs => [$n3, $r3]); $v3->set_stamp('Int');
 
     # return acc1+acc2+acc3
-    my $ra1 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'acc1', inputs => [$v1]);
+    my $ra1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'acc1', inputs => [$v1]);
     $ra1->set_stamp('Int');
-    my $ra2 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'acc2', inputs => [$v2]);
+    my $ra2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'acc2', inputs => [$v2]);
     $ra2->set_stamp('Int');
-    my $ra3 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'acc3', inputs => [$v3]);
+    my $ra3 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'acc3', inputs => [$v3]);
     $ra3->set_stamp('Int');
 
     my $sum1 = $f->make('Add', inputs => [$ra1, $ra2]); $sum1->set_stamp('Int');

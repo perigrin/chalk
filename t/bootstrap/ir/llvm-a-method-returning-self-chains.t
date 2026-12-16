@@ -35,7 +35,7 @@ sub through_llvm ($src) {
     return $out;
 }
 
-# `return $self` is a PadAccess the producer leaves Unknown, so the call was
+# `return $self` is a LexicalAccess the producer leaves Unknown, so the call was
 # Unknown -- "the lattice TOP" -- and a method called on it refused (pvm 243
 # 247: fluent `->add("a")->add("b")`).
 for my $c (

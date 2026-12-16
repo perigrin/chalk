@@ -87,7 +87,7 @@ subtest 'Assign with a scalar-rebind lhs ALSO has per-call identity' => sub {
             $f->make('Constant', value => 'x', const_type => 'string'),
             $f->make('Constant', value => '1', const_type => 'integer'),
         ]);
-    my $pa = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
+    my $pa = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
     $pa->set_stamp('Int');
     my $v = $f->make('Constant', value => '9', const_type => 'integer');
     $v->set_stamp('Int');
@@ -107,7 +107,7 @@ subtest 'CompoundAssign has per-call identity' => sub {
             $f->make('Constant', value => 'x', const_type => 'string'),
             $f->make('Constant', value => '1', const_type => 'integer'),
         ]);
-    my $pa = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
+    my $pa = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
     my $v  = $f->make('Constant', value => '2', const_type => 'integer');
 
     my $c1 = $f->make('CompoundAssign', op => '+=', inputs => [$pa, $v]);
@@ -125,7 +125,7 @@ subtest 'RegexSubst has per-call identity' => sub {
             $f->make('Constant', value => 's', const_type => 'string'),
             $f->make('Constant', value => 'aaa', const_type => 'string'),
         ]);
-    my $pa = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vd]);
+    my $pa = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vd]);
 
     my $r1 = $f->make('RegexSubst', pattern => 'a', replacement => 'b',
         flags => '', inputs => [$pa]);
@@ -237,8 +237,8 @@ subtest 'Graph::nodes does not leak content-identical per-call orphans' => sub {
 
 subtest 'content-hash ids that merely END in #N are not treated per-call' => sub {
     # A content-hash id embeds input ids, so a hash-consed node whose LAST
-    # serialized input is per-call ends in #N too (every PadAccess over a
-    # VarDecl: "PadAccess|...|VarDecl#3"). The per-call discriminator must
+    # serialized input is per-call ends in #N too (every LexicalAccess over a
+    # VarDecl: "LexicalAccess|...|VarDecl#3"). The per-call discriminator must
     # not match those — merge() must keep canonicalizing content-equal
     # distinct objects for hash-consed nodes (review I1).
     my $f = Chalk::IR::NodeFactory->new;
@@ -249,14 +249,14 @@ subtest 'content-hash ids that merely END in #N are not treated per-call' => sub
             $f->make('Constant', value => 'x', const_type => 'string'),
             $f->make('Constant', value => '1', const_type => 'integer'),
         ]);
-    my $pa = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
+    my $pa = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
     like($pa->id, qr/#\d+$/,
-        'precondition: the hash-consed PadAccess id ends in the per-call suffix');
+        'precondition: the hash-consed LexicalAccess id ends in the per-call suffix');
 
     # A content-identical node OBJECT built outside the factory (the shape
     # deserialization and _seed produce).
-    require Chalk::IR::Node::PadAccess;
-    my $clone = Chalk::IR::Node::PadAccess->new(
+    require Chalk::IR::Node::LexicalAccess;
+    my $clone = Chalk::IR::Node::LexicalAccess->new(
         id => $pa->content_hash, targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
 
     is($g->merge($pa), $pa, 'first merge returns the node');

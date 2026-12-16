@@ -264,7 +264,7 @@ L: GREEN
 A callee that reads its arguments as an aggregate — `my ($a,$b) = @_` — does NOT
 carry the positional binding the caller's args need: the producer emits the pad
 params but does not connect the list-assign to `@_` in the graph, so the two
-PadAccess reads have no def linking them to the caller's `3` and `4`. Inlining
+LexicalAccess reads have no def linking them to the caller's `3` and `4`. Inlining
 binds only positional `shift @_` reads; this shape (and its `$_[N]`-subscript and
 multiple-`shift` siblings) GAPs loudly rather than miscompiling to a stale/zero
 value. Flip to GREEN when the producer connects `my (...) = @_` to the call

@@ -70,12 +70,12 @@ sub lower_program ($class, $ret, %opt) {
             for my $a (@list_assigns) {
                 my @in = $a->inputs->@*;
                 my @t = splice @in, 0, $a->targets;
-                my @agg = grep { blessed($_) && ( $_->operation eq 'PadAccess' && ( $_->sigil // '' ) =~ /\A[\@%]\z/
+                my @agg = grep { blessed($_) && ( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) =~ /\A[\@%]\z/
                                                   || $_->operation =~ /\A(?:ArrayLiteral|HashLiteral|EntryDef)\z/ && ( $_->can('sigil') ? $_->sigil // '' : '' ) ne '$' ) } @t;
                 Chalk::Target::LLVM::Builder::out('a list assignment to an array or hash')
-                    if @agg && ( $a->record || grep { $_->operation eq 'PadAccess' && $bound{ $_->sigil . $_->symbol } } @agg );
+                    if @agg && ( $a->record || grep { $_->operation eq 'LexicalAccess' && $bound{ $_->sigil . $_->symbol } } @agg );
                 Chalk::Target::LLVM::Builder::out('a list assignment into scalars from an array or hash kept in memory')
-                    if ( grep { blessed($_) && $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' } @t )
+                    if ( grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' } @t )
                     && grep { blessed($_) && ( $_->is_my_array || $_->is_my_hash ) && ( $_->stamp // '' ) !~ /\A(?:Array|Hash)\z/ } @in;
             }
         }

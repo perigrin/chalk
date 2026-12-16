@@ -34,7 +34,7 @@ use Chalk::CodeGen::Pipeline;
 #   unused    -- no Parameter node at all
 #   trailing  -- only the LAST parameter is read (index 1 present, 0 absent)
 #   middle    -- a HOLE: indices {0,2}, so a dense list misnumbers %argN
-#   forwarded -- the parameter reaches another call as PadAccess, not Parameter
+#   forwarded -- the parameter reaches another call as LexicalAccess, not Parameter
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -118,7 +118,7 @@ subtest 'a hole in the middle does not misnumber the arguments' => sub {
     is $lli, $perl, 'lli agrees -- 3 would mean it added arguments 0 and 1';
 };
 
-# THE PARAMETER IS PASSED ONWARD, not consumed. It arrives as PadAccess rather
+# THE PARAMETER IS PASSED ONWARD, not consumed. It arrives as LexicalAccess rather
 # than Parameter, so a Parameter-scan sees nothing at all -- the same undercount
 # as the unused case, reached a different way.
 #

@@ -1218,7 +1218,7 @@ sub run ($class, $graphs, $classes = undef) {
 # THE KIND BREAKDOWN THAT WAS RECORDED HERE WAS WRONG, and the way it was wrong
 # is worth keeping. It read:
 #
-#     Phi 21, ArgsSource 18, PadAccess 12, Call 6, Ref 3
+#     Phi 21, ArgsSource 18, LexicalAccess 12, Call 6, Ref 3
 #
 # Those counts came from loading whole producer JSON files, which carry the
 # producer's OWN internals (B::GV::SAFENAME, B::SoN::_cv_is_user_code,
@@ -1226,7 +1226,7 @@ sub run ($class, $graphs, $classes = undef) {
 # guts, not Chalk's corpus. A follow-up census scoped the way the corpus gate
 # scopes -- ProgramRunner's not_package= exclusion list -- found:
 #
-#     PadAccess   3 of 3   (ALL of them; closed, see _stamp_field_access_reprs)
+#     LexicalAccess   3 of 3   (ALL of them; closed, see _stamp_field_access_reprs)
 #     ArgsSource  1 of 1   (the `shift @_` read in a sub with args)
 #
 # Two kinds, not five. `Phi`, `Call` and `Ref` do not appear in user code at
@@ -1280,12 +1280,12 @@ sub run ($class, $graphs, $classes = undef) {
 # THIS IS A REAL GAP IN THE LOADER'S TYPING, not a bad assertion. Each of the
 # five is a node that DEFINES a value and reaches lowering with no type, which
 # is exactly the GIGO condition the analysis pipeline exists to remove
-# (docs/plans/2026-08-24-loader-analysis-pipeline.md). `PadAccess` in a
+# (docs/plans/2026-08-24-loader-analysis-pipeline.md). `LexicalAccess` in a
 # `:reader` accessor body is the clearest instance: `Pair::left` returns a pad
 # read that nothing types.
 #
 # TO ENABLE: close the three remaining roots, or narrow the assertion to the
-# kinds that are genuinely covered and widen it as each is fixed. PadAccess and
+# kinds that are genuinely covered and widen it as each is fixed. LexicalAccess and
 # ArgsSource are closed. Call (2) and Ref (1) are unexamined, and the 7 Phis
 # should follow from them without rules of their own -- worth re-measuring
 # rather than assuming, since every census this session has corrected the one
@@ -1400,7 +1400,7 @@ our %TIED;
 
 # _rewrite_tied_scalars(\%graphs): a tie of a lexical scalar x to CLASS, where the tie is
 # on its graph's straight line (no arm or loop holds it), and $x is one
-# PadAccess nothing stores, refers to or unties: its read becomes
+# LexicalAccess nothing stores, refers to or unties: its read becomes
 # CLASS's FETCH on the tie's object, and a tied() of x the object. One read at
 # most -- each would run FETCH, and a method call is lowered once -- and
 # only after the tie. tied() of what nothing ties is undef.
@@ -1451,8 +1451,8 @@ sub _rewrite_tied_scalars ($graphs) {
         my %tied_vars;
         TIE: for my $tie (grep { $is_call->($_, 'tie') } @nodes) {
             my ($var) = $tie->inputs->@*;
-            next unless blessed($var) && $var->operation eq 'PadAccess' && ( $var->sigil // '$' ) eq '$';
-            next if grep { $_->operation eq 'PadAccess' && ( $_->name // '' ) eq ( $var->name // '' )
+            next unless blessed($var) && $var->operation eq 'LexicalAccess' && ( $var->sigil // '$' ) eq '$';
+            next if grep { $_->operation eq 'LexicalAccess' && ( $_->name // '' ) eq ( $var->name // '' )
                            && refaddr($_) != refaddr($var) } @nodes;
             # On the straight line: back to Start through no arm or loop.
             for (my $c = $tie->control_in; ; $c = $back->($c)) {
@@ -1509,7 +1509,7 @@ sub _rewrite_tied_scalars ($graphs) {
         # tied(): the tie's object, or undef where nothing ties it.
         for my $t (grep { $is_call->($_, 'tied') } @nodes) {
             my ($var) = $t->inputs->@*;
-            next unless blessed($var) && $var->operation eq 'PadAccess';
+            next unless blessed($var) && $var->operation eq 'LexicalAccess';
             my $tie = $tied_vars{ refaddr($var) };
             next if !$tie && grep { $is_call->($_, 'tie') && refaddr($_->inputs->[0] // 0) == refaddr($var) } @nodes;
             my $v = $tie // do {
@@ -1642,7 +1642,7 @@ sub _attach_formats ($graphs, $mop) {
             && !grep { blessed($_) } $n->inputs->@*;
         # A FORMAT READING A LEXICAL: B::SoN drops the program's store into it
         # (`my $lex = "mine"` printed nothing). Left refused.
-        next if grep { $_->operation eq 'PadAccess' } _all_graph_nodes($graphs->{$name});
+        next if grep { $_->operation eq 'LexicalAccess' } _all_graph_nodes($graphs->{$name});
         $n->set_target($sub{$name} //= Chalk::MOP::Sub->new(
             name => $name, class => $mop->for_class('main'),
             graph => $graphs->{$name}, params => ['@_'], uses_args => true));
@@ -1661,11 +1661,11 @@ sub _widen_shared_scalar_reads ($graphs) {
     my %stored;
     for my $n (grep { $_->operation eq 'Assign' } @all) {
         my ($t, $v) = $n->inputs->@[0, 1];
-        next unless blessed($t) && $t->operation eq 'PadAccess' && $t->shared
+        next unless blessed($t) && $t->operation eq 'LexicalAccess' && $t->shared
             && ( $t->sigil // '' ) eq '$' && blessed($v);
         push $stored{ $t->symbol }->@*, $v->stamp // 'Unknown';   # static type
     }
-    for my $n (grep { $_->operation eq 'PadAccess' && $_->shared && ( $_->sigil // '' ) eq '$' } @all) {
+    for my $n (grep { $_->operation eq 'LexicalAccess' && $_->shared && ( $_->sigil // '' ) eq '$' } @all) {
         my $kinds = $stored{ $n->symbol } or next;
         my $own = $n->stamp // 'Unknown';   # static type
         my $j = _join_repr($own, @$kinds);
@@ -1763,7 +1763,7 @@ sub _type_calls_returning_self ($graphs) {
             my @r = grep { blessed($_) && $_->operation eq 'Return' } $g->returns->@*;
             next unless @r && !grep {
                 my $v = $_->inputs->[0];
-                !( blessed($v) && $v->operation eq 'PadAccess' && ( $v->symbol // '' ) eq 'self'
+                !( blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->symbol // '' ) eq 'self'
                    && ( $v->sigil // '' ) eq '$' )
             } @r;
             $n->set_stamp('Object');
@@ -1788,7 +1788,7 @@ sub _class_of_self_chains ($graphs, $mop) {
         my @r = grep { blessed($_) && $_->operation eq 'Return' } $g->returns->@*;
         return @r && !grep {
             my $v = $_->inputs->[0];
-            !( blessed($v) && $v->operation eq 'PadAccess' && ( $v->symbol // '' ) eq 'self'
+            !( blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->symbol // '' ) eq 'self'
                && ( $v->sigil // '' ) eq '$' )
         } @r;
     };
@@ -2299,7 +2299,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
 
             # A PARAMETER PASSED ONWARD IS A PAD READ, NOT A Parameter NODE.
             # `method outer($k) { $self->inner($k) }` never consumes $k with an
-            # operation, so the producer emits `PadAccess{varname:'$k'}` and no
+            # operation, so the producer emits `LexicalAccess{varname:'$k'}` and no
             # Parameter node at all -- the loop above finds nothing to stamp and
             # the read reaches the backend with no representation.
             #
@@ -2334,7 +2334,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
                     my $repr = $arg->stamp         or next;
                     for my $n ($callee->nodes->@*) {
                         next unless blessed($n)
-                                 && $n->operation eq 'PadAccess'
+                                 && $n->operation eq 'LexicalAccess'
                                  && $n->name() eq $pname;
                         # A HOLE IS `Unknown` OR ABSENT, not merely undef.
                         # `defined ->stamp` reads Unknown as a
@@ -3440,7 +3440,7 @@ sub _propagate_computed_reprs ($graphs) {
                 # list assignment's target, or a merge this rule boxed.
                 my $boxable = $op eq 'TernaryExpr' || grep {
                     ( $_->stamp // '' ) =~ /\A(?:ArrayRef|HashRef|CodeRef|ScalarRef)\z/
-                    || ( $_->operation eq 'PadAccess' && ( $_->stamp // '' ) eq 'Scalar'
+                    || ( $_->operation eq 'LexicalAccess' && ( $_->stamp // '' ) eq 'Scalar'
                          && !defined $_->inputs->[0] && !blessed( $_->mem_in ) )
                     || ( $_->operation eq 'Phi' && ( $_->stamp // '' ) eq 'Scalar' )
                 } @in;
@@ -3545,7 +3545,7 @@ sub _element_repr ($container) {
     # element a foreach iterator in memory reads since aliases-as-places).
     # SO DOES @_: `my @c = @_` made where a store may change it (audit 8)
     return 'Scalar' if grep { /\A(?:List|Hash)\z/ } @reprs
-        or grep { blessed($_) && $_->operation =~ /\A(?:Call|Phi|TernaryExpr|PadAccess|PostfixDeref|And|Or|ArgsSource)\z/ && ( $_->stamp // '' ) eq 'Array' } @elems
+        or grep { blessed($_) && $_->operation =~ /\A(?:Call|Phi|TernaryExpr|LexicalAccess|PostfixDeref|And|Or|ArgsSource)\z/ && ( $_->stamp // '' ) eq 'Array' } @elems
         or ( grep { $_ eq 'Array' } @reprs ) && grep { $_ ne 'Array' } @reprs;
     # A NESTED aggregate: the elements are themselves aggregates ([[1,2],[3,4]]).
     # Aggregate reprs (ArrayRef/HashRef) are not scalar-widenable, so the element
@@ -3808,7 +3808,7 @@ sub _stamp_list_assign_targets ($graphs) {
     for my $g (values %$graphs) {
         for my $n (grep { $_->operation eq 'Assign' && $_->can('targets') && $_->targets } $g->nodes->@*) {
             for my $t ($n->inputs->@[ 0 .. $n->targets - 1 ]) {
-                next unless blessed($t) && $t->operation eq 'PadAccess' && ( $t->sigil // '' ) eq '$'
+                next unless blessed($t) && $t->operation eq 'LexicalAccess' && ( $t->sigil // '' ) eq '$'
                     && !_is_narrowed($t->stamp) && ( $t->stamp // 'Unknown' ) eq 'Unknown'
                     && !defined $t->inputs->[0] && !blessed( $t->mem_in );
                 $t->set_stamp('Scalar');
@@ -3834,7 +3834,7 @@ sub _stamp_field_access_reprs ($classes, $graphs) {
             $field_type{$key} = $f->{type} if defined $f->{type};
 
             # A :reader field gets a SYNTHESIZED accessor graph, named
-            # Class::fieldname, whose body reads the field through a PadAccess
+            # Class::fieldname, whose body reads the field through a LexicalAccess
             # rather than the FieldAccess an explicit `method get { return $v }`
             # produces. Same field, same type, different node kind -- and the
             # FieldAccess arm below is the only rule that ever typed it, so the
@@ -3843,11 +3843,11 @@ sub _stamp_field_access_reprs ($classes, $graphs) {
             # Record (graph name, variable name) -> type so the walk can type
             # it. The variable name is matched too: an accessor graph contains
             # exactly one field read, but keying on the graph alone would type
-            # ANY PadAccess that appeared there, and a future accessor body with
+            # ANY LexicalAccess that appeared there, and a future accessor body with
             # a local would be silently mistyped.
             #
             # The GRAPH key is sigil-free (it names a method) while the stored
-            # name keeps its sigil (it is compared against PadAccess::name).
+            # name keeps its sigil (it is compared against LexicalAccess::name).
             if ($f->{is_reader} && defined $f->{type} && defined $f->{name}) {
                 my $accessor = $f->{name} =~ s/^[\$\@\%]//r;
                 $reader_graph_type{"$cname\::$accessor"} =
@@ -3872,7 +3872,7 @@ sub _stamp_field_access_reprs ($classes, $graphs) {
         my $reader = $reader_graph_type{$gname};
         for my $node ($g->nodes->@*) {
             # The :reader accessor's field read (see %reader_graph_type above).
-            if ($reader && $node->operation eq 'PadAccess'
+            if ($reader && $node->operation eq 'LexicalAccess'
                     && !_is_narrowed($node->stamp)
                     && $node->name() eq $reader->{name}) {
                 $node->set_stamp($reader->{type});

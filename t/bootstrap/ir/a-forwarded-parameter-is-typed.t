@@ -1,4 +1,4 @@
-# ABOUTME: A parameter passed onward reads as PadAccess, and must still get a type.
+# ABOUTME: A parameter passed onward reads as LexicalAccess, and must still get a type.
 # ABOUTME: Only a Parameter node was seeded, so a forwarded parameter reached the backend untyped.
 use 5.42.0;
 use lib 'lib', 't/lib';
@@ -10,8 +10,8 @@ use Chalk::CodeGen::Pipeline;
 # `method outer($k) { $self->inner($k) }` -- the parameter is PASSED ONWARD
 # rather than consumed by an operation. Measured on the wire:
 #
-#   C::outer  PadAccess stamp=Object   {varname: '$self'}
-#             PadAccess stamp=Unknown  {varname: '$k'}     <- no type
+#   C::outer  LexicalAccess stamp=Object   {varname: '$self'}
+#             LexicalAccess stamp=Unknown  {varname: '$k'}     <- no type
 #             Call      stamp=Num      {name: 'inner'}
 #
 #   signature: {kind: declared, mandatory: 1,
@@ -23,19 +23,19 @@ use Chalk::CodeGen::Pipeline;
 #
 # WHY IT WAS MISSED: the argument-seeding pass stamps `Parameter` NODES by
 # index. A forwarded parameter never becomes a Parameter node; it is a pad read.
-# So the seeding found nothing to stamp and the PadAccess reached the backend
+# So the seeding found nothing to stamp and the LexicalAccess reached the backend
 # with no representation:
 #
-#   GAP: PadAccess reached LLVM backend with NO representation (undef)
+#   GAP: LexicalAccess reached LLVM backend with NO representation (undef)
 #
 # THE PRECEDENT IS ALREADY IN THE FILE. A `:reader` accessor's body reads its
-# field through a PadAccess, and that is typed by matching `varname` against a
+# field through a LexicalAccess, and that is typed by matching `varname` against a
 # known declaration (Analysis.pm:2418). This is the same mechanism keyed on the
 # method signature instead of a field.
 #
 # THE SOUNDNESS RULE THIS MUST RESPECT: backward inference may only FILL A HOLE,
 # never preempt a source. Every case below asserts a pad read that is
-# `Unknown` -- a hole. A PadAccess that already carries a type must be left
+# `Unknown` -- a hole. A LexicalAccess that already carries a type must be left
 # alone, which the last subtest pins from the other direction.
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";

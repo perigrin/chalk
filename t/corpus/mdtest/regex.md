@@ -119,9 +119,9 @@ context: scalar
 %nc     = Constant("s") :Str
 %val    = Constant("foobar") :Str
 %vd     = VarDecl(%nc, %val) :Str
-%pa1    = PadAccess(%vd, "$s") :Scalar
+%pa1    = LexicalAccess(%vd, "$s") :Scalar
 %subst  = RegexSubst(%pa1, pattern: "foo", replacement: "baz") :Str
-%pa2    = PadAccess(%vd, "$s") :Str
+%pa2    = LexicalAccess(%vd, "$s") :Str
 control: %vd -> %subst
 %nl = Constant("\n") :Str
 %p  = Print(%pa2, %nl)
@@ -131,8 +131,8 @@ L: GREEN
 ```
 
 Re-measured 2026-11-08. `s///` changes `$s` in place, and `say($s)` reads `$s`
-again after it. The graph says so: a PadAccess of `$s` feeds the RegexSubst,
-and a second PadAccess of `$s`, after it, feeds the Print. The earlier spec
+again after it. The graph says so: a LexicalAccess of `$s` feeds the RegexSubst,
+and a second LexicalAccess of `$s`, after it, feeds the Print. The earlier spec
 printed the RegexSubst node itself, which is not what perl does (`s///`
 returns a count, not the string).
 
@@ -295,7 +295,7 @@ the pad target (`targ=1 flags=0x02`) and a package subject is pushed with
 OPf_STACKED (`targ=0 flags=0x46`).
 
 The producer read `$op->targ` unconditionally, so both targ-less forms got a
-fabricated read of pad slot 0 — emitted as `PadAccess(varname: "$?0")`, which
+fabricated read of pad slot 0 — emitted as `LexicalAccess(varname: "$?0")`, which
 names no variable. That reached the backend unstamped and GAPped there, and the
 GAP text blamed TypeInference ("fix TypeInference so this node carries an
 explicit repr"). Stamping it would have compiled a match against an

@@ -17,7 +17,7 @@ class Chalk::IR::Node::Transliterate :isa(Chalk::IR::Value) {
     method is_in_place() {
         my $subj = $self->inputs->[0];
         return ( $self->flags // '' ) !~ /r/ && $self->is_pinned
-            && blessed($subj) && $subj->operation eq 'PadAccess';
+            && blessed($subj) && $subj->operation eq 'LexicalAccess';
     }
     method staleness_kind() { 'opaque' }
     method is_fixed() { return true }

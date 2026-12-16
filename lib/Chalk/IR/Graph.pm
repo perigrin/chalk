@@ -65,7 +65,7 @@ class Chalk::IR::Graph {
         return unless defined $node && blessed($node);
         # Per-call ids are bare "Op#N" tokens; content-hash ids are
         # pipe-joined ("Op|...") and can END in an embedded per-call input
-        # id ("PadAccess|...|VarDecl#3"), so the suffix alone is not enough.
+        # id ("LexicalAccess|...|VarDecl#3"), so the suffix alone is not enough.
         my $id = $node->id();
         if (defined $id && $id !~ /\|/ && $id =~ /#\d+$/) {
             $cache{$id} = $node;
@@ -363,7 +363,7 @@ class Chalk::IR::Graph {
                 blessed($_) && $_->operation eq 'Assign'
                     && blessed($_->inputs->[-1]) && $_->inputs->[-1]->operation eq 'ArgsSource'
             } ($n->consumers // [])->@*
-                if $op eq 'PadAccess' && $n->can('consumers');
+                if $op eq 'LexicalAccess' && $n->can('consumers');
             next unless $op =~ /\A(?:If|Loop|Proj|Region)\z/ && $n->can('consumers');
             push @q, grep {
                 blessed($_) && (

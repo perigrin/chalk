@@ -215,7 +215,7 @@ END_MD
 # ---------------------------------------------------------------------------
 
 my %REFUSED = (
-    ( map { $_ => 'PadAccess' } qw(D4 D6 D7 D9) ),
+    ( map { $_ => 'LexicalAccess' } qw(D4 D6 D7 D9) ),
     D1 => 'a statement VarDecl',
     ( map { $_ => 'Phi' } qw(D2 D2b D2c D2d D2e D3 D3a D3b D3e D5 T3) ),
     ( map { $_ => 'a control node with 2 successors' } qw(T4 T4b T4d T6 T7) ),

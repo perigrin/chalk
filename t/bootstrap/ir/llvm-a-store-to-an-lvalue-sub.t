@@ -44,7 +44,7 @@ sub perl_says ($pl, $env) {
 
 
 # `slot() = 42` is an Assign whose lhs is the Call; refused as "Assign lhs
-# must be a PadAccess(VarDecl), VarDecl, or Subscript(lvalue); got Call".
+# must be a LexicalAccess(VarDecl), VarDecl, or Subscript(lvalue); got Call".
 for my $case (
     [ q{my $slot = 0; sub slot :lvalue { $slot } slot() = 42; print slot(), " $slot\n";}, 'a sub returning a file lexical' ],
     [ q{my $slot = 0; sub slot :lvalue { $slot } slot() = 42;

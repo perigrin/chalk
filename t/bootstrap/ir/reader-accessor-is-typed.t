@@ -1,5 +1,5 @@
 # ABOUTME: Pins that a :reader accessor's synthesized body carries the field's type.
-# ABOUTME: Box::v reads $v through a PadAccess; the type is in the MOP either way.
+# ABOUTME: Box::v reads $v through a LexicalAccess; the type is in the MOP either way.
 
 use 5.42.0;
 use lib 't/lib';
@@ -11,7 +11,7 @@ use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 # A `field $v :param :reader` produces TWO ways to read the same field:
 #
 #   method get { return $v }   ->  graph Box::get, a FieldAccess
-#   $box->v                    ->  graph Box::v,   a PadAccess
+#   $box->v                    ->  graph Box::v,   a LexicalAccess
 #
 # Same field, same known type, different node kind -- and the loader's typing
 # rule (_stamp_field_access_reprs) was only ever written for FieldAccess. So
@@ -19,7 +19,7 @@ use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 # explicit method did not.
 #
 # That is condition 1 of slice 5 (docs/plans/2026-08-24-loader-analysis-pipeline.md):
-# every Value node carries a stamp. Measured over eight programs, PadAccess was
+# every Value node carries a stamp. Measured over eight programs, LexicalAccess was
 # 3 of 3 untyped -- not a sample of a large population, the whole of it.
 #
 # The type is not in doubt at any point: the MOP records `field $v type=Int`
@@ -74,12 +74,12 @@ subtest 'the :reader accessor body is typed too' => sub {
     # THE REGRESSION THIS FILE EXISTS FOR, and it is now closed AT THE SOURCE.
     #
     # The defect was that `field $v :param :reader` produced TWO ways to read
-    # one field -- a FieldAccess in an explicit `method get`, and a PadAccess
+    # one field -- a FieldAccess in an explicit `method get`, and a LexicalAccess
     # in the synthesized accessor -- while the loader's typing rule
     # (_stamp_field_access_reprs) was written only for FieldAccess. Same field,
     # same known type, one of them untyped.
     #
-    # The producer no longer synthesizes a PadAccess. Measured on the pinned
+    # The producer no longer synthesizes a LexicalAccess. Measured on the pinned
     # producer, BOTH graphs are now Start -> FieldAccess -> Return:
     #
     #     Box::get -> ['Start', 'FieldAccess', 'Return']

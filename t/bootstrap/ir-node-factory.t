@@ -62,9 +62,9 @@ isa_ok($call, 'Chalk::IR::Node::Call');
 is($call->dispatch_kind(), 'builtin');
 is($call->name(), 'push');
 
-# PadAccess and FieldAccess
-my $pad = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x');
-isa_ok($pad, 'Chalk::IR::Node::PadAccess');
+# LexicalAccess and FieldAccess
+my $pad = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x');
+isa_ok($pad, 'Chalk::IR::Node::LexicalAccess');
 my $fa = $f->make('FieldAccess', field_index => 1, field_stash => 'Foo');
 isa_ok($fa, 'Chalk::IR::Node::FieldAccess');
 

@@ -376,9 +376,9 @@ class Chalk::IR::Node {
     method is_package_aggregate() { return 0 }       # EntryDef
     method is_argv()              { return 0 }       # EntryDef
     method is_isa_array()         { return 0 }       # EntryDef
-    method is_my_hash()           { return 0 }       # PadAccess
-    method is_my_array()          { return 0 }       # PadAccess
-    method is_named_hash()        { return 0 }       # PadAccess, HashLiteral
+    method is_my_hash()           { return 0 }       # LexicalAccess
+    method is_my_array()          { return 0 }       # LexicalAccess
+    method is_named_hash()        { return 0 }       # LexicalAccess, HashLiteral
     method is_array_deref()       { return 0 }       # PostfixDeref
     method is_arg_element()       { return 0 }       # Subscript
     method is_args_list_assign()  { return 0 }       # Assign

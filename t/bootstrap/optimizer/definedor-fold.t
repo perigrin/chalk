@@ -94,8 +94,8 @@ subtest 'a DYNAMIC index is left alone' => sub {
     my $arr = $f->make('ArrayLiteral', inputs => [@elems]);
     $arr->set_stamp('ArrayRef');
 
-    # A PadAccess index is not a Constant, so nothing is statically decidable.
-    my $idx = $f->make('PadAccess', targ => 1, sigil => '$', symbol => 'i', inputs => []);
+    # A LexicalAccess index is not a Constant, so nothing is statically decidable.
+    my $idx = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'i', inputs => []);
     $idx->set_stamp('Int');
 
     my $sub = $f->make('Subscript', inputs => [$arr, $idx]);

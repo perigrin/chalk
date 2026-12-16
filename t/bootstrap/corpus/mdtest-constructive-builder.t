@@ -233,11 +233,11 @@ END_IR
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %c1) :Int
 %c2   = Constant(2) :Int
-%read = PadAccess(%vx, "$x_r") :Int
+%read = LexicalAccess(%vx, "$x_r") :Int
 %sum  = Add(%read, %c2) :Int
-%lhs  = PadAccess(%vx, "$x_l") :Int
+%lhs  = LexicalAccess(%vx, "$x_l") :Int
 %ca   = CompoundAssign(%lhs, %sum, op: "+=") :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx -> %ca
 L: GREEN
@@ -259,7 +259,7 @@ END_IR
 
         my $ca_inputs = $ctrl->inputs;
         is(scalar(@$ca_inputs), 2, 'CompoundAssign has 2 inputs (lhs, rhs)');
-        isa_ok($ca_inputs->[0], 'Chalk::IR::Node::PadAccess', 'lhs is PadAccess');
+        isa_ok($ca_inputs->[0], 'Chalk::IR::Node::LexicalAccess', 'lhs is LexicalAccess');
         isa_ok($ca_inputs->[1], 'Chalk::IR::Node::Add', 'rhs is Add');
     }
 }
@@ -303,11 +303,11 @@ END_IR
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %c1) :Int
 %c2   = Constant(2) :Int
-%read = PadAccess(%vx, "$x_r") :Int
+%read = LexicalAccess(%vx, "$x_r") :Int
 %sum  = Add(%read, %c2) :Int
-%lhs  = PadAccess(%vx, "$x_l") :Int
+%lhs  = LexicalAccess(%vx, "$x_l") :Int
 %ca   = CompoundAssign(%lhs, %sum, op: "+=") :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 %co   = Coerce(%rx : Int -> Str) :Str
 %nl   = Constant("\n") :Str
 %p    = Print(%co, %nl)

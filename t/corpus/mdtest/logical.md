@@ -130,11 +130,11 @@ context: scalar
 %cn  = Constant("$a") :Str
 %ca  = Constant(3) :Int
 %vda = VarDecl(%cn, %ca) :Int
-%pa  = PadAccess(%vda, "$a") :Int
+%pa  = LexicalAccess(%vda, "$a") :Int
 %cnb = Constant("$b") :Str
 %cb  = Constant(7) :Int
 %vdb = VarDecl(%cnb, %cb) :Int
-%pb  = PadAccess(%vdb, "$b") :Int
+%pb  = LexicalAccess(%vdb, "$b") :Int
 %r   = DefinedOr(%pa, %pb) :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%r : Int -> Str) :Str
@@ -521,7 +521,7 @@ distinguishes a Boolean result from its Str coercion (which would be `Str:`) —
 Int-as-0 or Str-as-empty miscompiles are caught at the oracle layer.
 
 Source: `my $a = 5; !$a` — $a is 5 (truthy), so !$a is false. The ir-block
-models the Not over a PadAccess(:Int), coercing Int to Boolean via truthiness, then
+models the Not over a LexicalAccess(:Int), coercing Int to Boolean via truthiness, then
 negating. The final return is :Boolean, and the type-tagged output is `Bool:`.
 
 ```perl
@@ -542,7 +542,7 @@ context: scalar
 %cn   = Constant("$a") :Str
 %c5   = Constant(5) :Int
 %vd   = VarDecl(%cn, %c5) :Int
-%pa   = PadAccess(%vd, "$a") :Int
+%pa   = LexicalAccess(%vd, "$a") :Int
 %b    = Coerce(%pa : Int -> Boolean) :Boolean
 %nb   = Not(%b) :Boolean
 %nl = Constant("\n") :Str
@@ -1091,7 +1091,7 @@ L: GREEN
 
 `my $a;` declares a variable whose value is `undef` — perl is unambiguous, and
 `Undef` is a first-class representation. The producer used to bind a bare
-declaration to an unstamped `PadAccess`, so `$a // 9` reached the backend with
+declaration to an unstamped `LexicalAccess`, so `$a // 9` reached the backend with
 an untyped `DefinedOr`.
 
 That looked like a defective merge, and it was not: a merge carries the JOIN of

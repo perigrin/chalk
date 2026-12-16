@@ -19,7 +19,7 @@ use Chalk::IR::Node::Divide;
 use Chalk::IR::Node::Modulo;
 use Chalk::IR::Node::Coerce;
 use Chalk::IR::Node::VarDecl;
-use Chalk::IR::Node::PadAccess;
+use Chalk::IR::Node::LexicalAccess;
 use Chalk::IR::Node::Return;
 use Chalk::IR::Graph::TypedInvariant;
 use Chalk::MOP;
@@ -185,7 +185,7 @@ sub rewrite_behavior {
 #   %name = Op(%a, %b) :Repr          -- binary/unary data ops
 #   %name = Coerce(%x : From -> To) :Repr
 #   %name = VarDecl(%nameconst, %init) :Repr
-#   %name = PadAccess(%vd, "$varname") :Repr
+#   %name = LexicalAccess(%vd, "$varname") :Repr
 #   return %name
 #   control: %a -> %b                  -- control_in chain
 #   L: GREEN | L: GAP(reason)         -- verdict (not a node; parsed separately)
@@ -551,16 +551,16 @@ sub _build_node_from_rhs {
             inputs => [ $sym->{$nc_name}, $sym->{$init_name} ]);
     }
 
-    # PadAccess(%vd, "$x") — the corpus spells the variable the way perl does,
+    # LexicalAccess(%vd, "$x") — the corpus spells the variable the way perl does,
     # sigil included; the node carries the halves separately, so split here at
     # the parse boundary rather than changing the corpus notation.
-    if ($rhs =~ /^PadAccess\(\s*(%\w+)\s*,\s*"([^"]*)"\s*\)$/) {
+    if ($rhs =~ /^LexicalAccess\(\s*(%\w+)\s*,\s*"([^"]*)"\s*\)$/) {
         my ($vd_name, $spelling) = ($1, $2);
-        croak "build_graph_from_ir: PadAccess VarDecl '$vd_name' undefined at $name"
+        croak "build_graph_from_ir: LexicalAccess VarDecl '$vd_name' undefined at $name"
             unless exists $sym->{$vd_name};
         my ($sigil, $symbol) = $spelling =~ /^([\$\@\%])(.*)$/
-            or croak "build_graph_from_ir: PadAccess '$spelling' has no sigil at $name";
-        return $factory->make('PadAccess',
+            or croak "build_graph_from_ir: LexicalAccess '$spelling' has no sigil at $name";
+        return $factory->make('LexicalAccess',
             targ   => 0,
             sigil  => $sigil,
             symbol => $symbol,
@@ -1265,9 +1265,9 @@ sub shape_subset_check {
 
     # Propagation-satisfaction (zhi 019f2a50): perl's optree copy/const-
     # propagates lexical pads away before B::SoN walks, so `my $x = 1; $x`
-    # loads as just Constant(1) — no VarDecl/PadAccess/name-Constant. The
+    # loads as just Constant(1) — no VarDecl/LexicalAccess/name-Constant. The
     # corpus keeps the pad-explicit shape (it names the lexical idiom); the
-    # pad scaffolding (name-Constant + VarDecl + PadAccess) is subsumed ONLY
+    # pad scaffolding (name-Constant + VarDecl + LexicalAccess) is subsumed ONLY
     # when the real graph actually propagated it away (has no pad node). The
     # bound VALUE stays required, so a propagated real graph must still carry
     # the right value. A producer that KEEPS the pad (Chalk) is NOT conceded:
@@ -1443,27 +1443,27 @@ sub _store_is_conditional {
 }
 
 # _store_target_vardecl($assign) -> the VarDecl bound by the store's lhs
-# PadAccess, or undef if the lhs is not a pad rebind.
+# LexicalAccess, or undef if the lhs is not a pad rebind.
 sub _store_target_vardecl {
     my ($assign) = @_;
     return undef unless $assign->can('inputs') && $assign->inputs->@*;
     my $lhs = $assign->inputs->[0];
-    return undef unless blessed($lhs) && _node_kind($lhs) eq 'PadAccess';
+    return undef unless blessed($lhs) && _node_kind($lhs) eq 'LexicalAccess';
     return undef unless $lhs->can('inputs') && $lhs->inputs->@*;
     my $vd = $lhs->inputs->[0];
     return blessed($vd) ? $vd : undef;
 }
 
-# _last_pad_store($padaccess, $ctx) -> the single store node to this pad, or ().
+# _last_pad_store($lexical_access, $ctx) -> the single store node to this pad, or ().
 # Returns the store (Assign/CompoundAssign) when EXACTLY one exists; a
 # multi-store (branch) pad is handled as {any} before this is consulted.
 sub _last_pad_store {
-    my ($padaccess) = @_;
-    return () unless $padaccess->can('inputs') && $padaccess->inputs->@*;
-    my $vd = $padaccess->inputs->[0];
+    my ($lexical_access) = @_;
+    return () unless $lexical_access->can('inputs') && $lexical_access->inputs->@*;
+    my $vd = $lexical_access->inputs->[0];
     return () unless blessed($vd);
     my @stores;
-    for my $node (_collect_bidirectional($padaccess)) {
+    for my $node (_collect_bidirectional($lexical_access)) {
         my $k = _node_kind($node);
         next unless $k eq 'Assign' || $k eq 'CompoundAssign';
         my $svd = _store_target_vardecl($node);
@@ -1512,9 +1512,9 @@ sub _collect_bidirectional {
 #                                       change / implicit aggregate deref)
 #   Assign/CompoundAssign(Subscript) -> the lval Subscript read (an element
 #                                       store returns the read-back slot value)
-#   Assign/CompoundAssign(PadAccess) -> the store's rhs (a scalar rebind
+#   Assign/CompoundAssign(LexicalAccess) -> the store's rhs (a scalar rebind
 #                                       returns its assigned value)
-#   PadAccess                        -> {any} if branch-merged; else its single
+#   LexicalAccess                        -> {any} if branch-merged; else its single
 #                                       store's value; else its VarDecl init;
 #                                       else uninitialised (unresolvable -> the
 #                                       node itself, which cannot match a value)
@@ -1539,7 +1539,7 @@ sub _resolve {
             last;
         }
 
-        if ($k eq 'PadAccess') {
+        if ($k eq 'LexicalAccess') {
             my ($next, $any) = _resolve_pad($node, $ctx, $store_seen);
             return (undef, 1) if $any;
             last unless defined $next;      # uninitialised — stays the pad
@@ -1568,14 +1568,14 @@ sub _advance_store {
     return true;
 }
 
-# _resolve_pad($padaccess, $ctx) -> ($value_node, $any)
+# _resolve_pad($lexical_access, $ctx) -> ($value_node, $any)
 # ($node, 1) for a branch-merged pad ({any}); (init_or_store_rhs, 0) for a
 # resolvable pad; (undef, 0) for an uninitialised read (no store, no init).
 sub _resolve_pad {
-    my ($padaccess, $ctx, $store_seen) = @_;
+    my ($lexical_access, $ctx, $store_seen) = @_;
     $store_seen //= {};
-    my $vd = $padaccess->can('inputs') && $padaccess->inputs->@*
-        ? $padaccess->inputs->[0] : undef;
+    my $vd = $lexical_access->can('inputs') && $lexical_access->inputs->@*
+        ? $lexical_access->inputs->[0] : undef;
     return (undef, 0) unless blessed($vd);
 
     # Branch-merged pad (2+ stores) — the merged value is unnameable: {any}.
@@ -1593,7 +1593,7 @@ sub _resolve_pad {
     # id): the FIRST resolution of a pad to its store rhs marks the VarDecl;
     # any read of the SAME pad reached while that store rhs is being expanded
     # is a pre-store read and resolves to the init.
-    my ($store) = _last_pad_store($padaccess);
+    my ($store) = _last_pad_store($lexical_access);
     if (defined $store) {
         return ($init, 0) if $store_seen->{ $vd->id };
         $store_seen->{ $vd->id } = 1;
@@ -1791,7 +1791,7 @@ sub _concat_fold_value {
 # _pair_match($spec, $real) -> bool — the PAIR predicate: same kind, same
 # declared repr (operand-returning ops load unstamped — accept undef real
 # repr), same Constant value, same Coerce from/to, AND same distinguishing
-# LEAF attributes (FieldAccess field_index/field_stash; PadAccess varname).
+# LEAF attributes (FieldAccess field_index/field_stash; LexicalAccess varname).
 # The leaf-attr comparison is the H1 fix: a swap of two same-kind NON-literal
 # operands (FieldAccess field0 vs field1) is invisible to a kind+repr compare.
 sub _pair_match {
@@ -1835,7 +1835,7 @@ sub _pair_match {
         return false unless _leaf_eq($spec, $real, 'field_stash');
     }
 
-    if ($sk eq 'PadAccess') {
+    if ($sk eq 'LexicalAccess') {
         return false unless _leaf_eq($spec, $real, 'varname');
     }
 
@@ -2093,7 +2093,7 @@ sub _fold_satisfied_ids {
 
 # _mark_pad_scaffolding($spec_return, $real_return, \%satisfied) — add the ids
 # of lexical pad scaffolding (each VarDecl, its name Constant, and every
-# PadAccess) to the satisfied set, so they are not required of a producer that
+# LexicalAccess) to the satisfied set, so they are not required of a producer that
 # PROPAGATED the pad away. Subsumption is conceded per-kind ONLY when the real
 # graph has NO node of that kind — i.e. propagation actually happened. A
 # producer that KEEPS the pad (Chalk) is not conceded: its pad nodes must
@@ -2107,7 +2107,7 @@ sub _mark_pad_scaffolding {
     # Which pad kinds did the real graph propagate away (emit zero of)?
     my %real_kind;
     $real_kind{ _node_kind($_) } = 1 for _collect_all_nodes($real_return);
-    my $pad_propagated  = !$real_kind{PadAccess};
+    my $pad_propagated  = !$real_kind{LexicalAccess};
     my $decl_propagated = !$real_kind{VarDecl};
 
     # Consumer counts so a name-Constant shared beyond its VarDecl survives.
@@ -2119,7 +2119,7 @@ sub _mark_pad_scaffolding {
 
     for my $node (@nodes) {
         my $kind = _node_kind($node);
-        if ($kind eq 'PadAccess' && $pad_propagated) {
+        if ($kind eq 'LexicalAccess' && $pad_propagated) {
             $satisfied->{ $node->id } = 1;
         }
         elsif ($kind eq 'VarDecl' && $decl_propagated) {
@@ -2142,7 +2142,7 @@ sub _mark_pad_scaffolding {
 # producer that KEEPS it is not conceded). Two categories:
 #   (1) Assign/CompoundAssign: perl propagates a pure scalar/field rebind's
 #       stored value to the read site, so no assign node survives. Subsume a
-#       spec Assign/CompoundAssign whose lhs (inputs[0]) is a PadAccess or
+#       spec Assign/CompoundAssign whose lhs (inputs[0]) is a LexicalAccess or
 #       FieldAccess -- a pure rebind. An element/aggregate store (Subscript
 #       lhs) is a real effect and stays required.
 #   (2) If/Proj/Region: perl propagates a branch whose arms are pure values
@@ -2174,7 +2174,7 @@ sub _mark_assign_select_propagation {
         my $kind = _node_kind($node);
         if (($kind eq 'Assign' && $assign_propagated)
             || ($kind eq 'CompoundAssign' && $caccign_propagated)) {
-            # Pure LEXICAL rebind only: lhs (inputs[0]) is a PadAccess. A pad is
+            # Pure LEXICAL rebind only: lhs (inputs[0]) is a LexicalAccess. A pad is
             # SSA-like and propagates safely. A FieldAccess store is an
             # object-state mutation of shared heap (the RC4 class) and is NOT a
             # pure rebind — never subsume it, or a dropped field write-back
@@ -2183,7 +2183,7 @@ sub _mark_assign_select_propagation {
             my $lhs = $node->can('inputs') && $node->inputs->@*
                 ? $node->inputs->[0] : undef;
             my $lk = blessed($lhs) ? _node_kind($lhs) : '';
-            $satisfied->{ $node->id } = 1 if $lk eq 'PadAccess';
+            $satisfied->{ $node->id } = 1 if $lk eq 'LexicalAccess';
         }
         elsif (($kind eq 'If' || $kind eq 'Proj' || $kind eq 'Region')
                && $ifelse_propagated) {

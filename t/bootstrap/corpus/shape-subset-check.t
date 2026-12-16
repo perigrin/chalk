@@ -328,11 +328,11 @@ END_IR
 # ---------------------------------------------------------------------------
 # Propagation-satisfaction (zhi 019f2a50): perl's optree copy/const-propagates
 # lexical pads away before B::SoN walks, so `my $x = 1; $x` loads as just
-# Constant(1) — no VarDecl/PadAccess/name-Constant. The corpus keeps the
+# Constant(1) — no VarDecl/LexicalAccess/name-Constant. The corpus keeps the
 # pad-explicit shape (it names the lexical idiom); the matcher treats a spec
-# VarDecl+PadAccess read chain as satisfied when the value the VarDecl binds is
+# VarDecl+LexicalAccess read chain as satisfied when the value the VarDecl binds is
 # present in the real graph (the pad was propagated). The scaffolding
-# (name-Constant, VarDecl, PadAccess) is subsumed; the value stays required.
+# (name-Constant, VarDecl, LexicalAccess) is subsumed; the value stays required.
 # A non-propagating producer (Chalk) still matches the pad-explicit shape.
 # ---------------------------------------------------------------------------
 
@@ -342,7 +342,7 @@ subtest 'a propagated pad (my $x = 1; $x) is satisfied by the value directly (A1
 %one  = Constant(1) :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %one) :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx
 END_IR
@@ -364,7 +364,7 @@ subtest 'a propagated pad over a computed select (D6 ternary) matches the value 
 %tern = TernaryExpr(%cmp, %c1, %c2) :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %tern) :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx
 END_IR
@@ -389,7 +389,7 @@ subtest 'propagation does not subsume the value node itself (still required)' =>
 %one  = Constant(1) :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %one) :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx
 END_IR
@@ -406,7 +406,7 @@ subtest 'the pad-explicit shape still matches a pad-explicit real graph (Chalk p
 %one  = Constant(1) :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %one) :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx
 END_IR
@@ -425,7 +425,7 @@ subtest 'a pad-KEEPING producer with a mis-typed pad still FAILs (repr not dropp
 %one  = Constant(1) :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %one) :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx
 END_IR
@@ -433,7 +433,7 @@ END_IR
 %one  = Constant(1) :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %one) :Str
-%rx   = PadAccess(%vx, "$x") :Str
+%rx   = LexicalAccess(%vx, "$x") :Str
 return %rx
 control: %vx
 END_IR
@@ -472,9 +472,9 @@ subtest 'a propagated scalar Assign is subsumed (A4/C1)' => sub {
 %xn  = Constant("$x") :Str
 %vx  = VarDecl(%xn) :Int
 %one = Constant(1) :Int
-%lhs = PadAccess(%vx, "$x") :Int
+%lhs = LexicalAccess(%vx, "$x") :Int
 %as  = Assign(%lhs, %one) :Int
-%rx  = PadAccess(%vx, "$x") :Int
+%rx  = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx -> %as
 END_IR
@@ -492,9 +492,9 @@ subtest 'a propagated CompoundAssign is subsumed (K1/K2/C2)' => sub {
 %xn  = Constant("$i") :Str
 %vx  = VarDecl(%xn) :Int
 %one = Constant(1) :Int
-%lhs = PadAccess(%vx, "$i") :Int
+%lhs = LexicalAccess(%vx, "$i") :Int
 %ca  = CompoundAssign(%lhs, %one, op: "+=") :Int
-%rx  = PadAccess(%vx, "$i") :Int
+%rx  = LexicalAccess(%vx, "$i") :Int
 return %rx
 control: %vx -> %ca
 END_IR
@@ -539,7 +539,7 @@ END_IR
 };
 
 subtest 'an element-store Assign is NOT subsumed (effectful, teeth)' => sub {
-    # Only a pure scalar rebind (Assign with a PadAccess lhs) propagates. An
+    # Only a pure scalar rebind (Assign with a LexicalAccess lhs) propagates. An
     # element store (Subscript lhs) is a real effect the real graph must carry;
     # subsuming it would mask a dropped array/hash write.
     my $spec = <<'END_IR';
@@ -565,7 +565,7 @@ subtest 'a genuine If (no real select) is NOT subsumed (teeth)' => sub {
     # If the real graph has no TernaryExpr select, the spec If is a real branch
     # the producer failed to emit -- must FAIL, not be conceded. The If is on
     # the control chain (reachable from Return) and the value is a runtime
-    # PadAccess (not a foldable ternary), so only the If rule is under test.
+    # LexicalAccess (not a foldable ternary), so only the If rule is under test.
     my $spec = <<'END_IR';
 %n     = Constant(5) :Int
 %zero  = Constant(0) :Int
@@ -575,7 +575,7 @@ subtest 'a genuine If (no real select) is NOT subsumed (teeth)' => sub {
 %if    = If(%vx, %cmp)
 %proj0 = Proj(%if, index: 0)
 %region = Region(%proj0)
-%rx    = PadAccess(%vx, "$x") :Int
+%rx    = LexicalAccess(%vx, "$x") :Int
 return %rx
 control: %vx -> %if
 END_IR
@@ -593,7 +593,7 @@ END_IR
 
 subtest 'a FieldAccess-store Assign is NOT subsumed (object-state effect, teeth)' => sub {
     # A field write-back ($self->{n} = ...) is an object-state mutation of
-    # shared heap -- the RC4 class. Only a lexical PadAccess rebind propagates;
+    # shared heap -- the RC4 class. Only a lexical LexicalAccess rebind propagates;
     # subsuming a FieldAccess store would false-green a dropped field write.
     # (Review finding: FieldAccess was wrongly treated as a pure rebind.)
     my $spec = <<'END_IR';

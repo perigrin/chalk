@@ -1,5 +1,5 @@
 # ABOUTME: Tests for Chalk::IR data and access node classes.
-# ABOUTME: Verifies Constant, Phi, PadAccess, FieldAccess, EntryDef, Subscript.
+# ABOUTME: Verifies Constant, Phi, LexicalAccess, FieldAccess, EntryDef, Subscript.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -8,7 +8,7 @@ use Chalk::IR::Node;
 use Chalk::IR::Node::Constant;
 use Chalk::IR::Node::Phi;
 use Chalk::IR::Node::Access;
-use Chalk::IR::Node::PadAccess;
+use Chalk::IR::Node::LexicalAccess;
 use Chalk::IR::Node::FieldAccess;
 use Chalk::IR::Node::EntryDef;
 use Chalk::IR::Node::Subscript;
@@ -36,12 +36,12 @@ my $v3 = Chalk::IR::Node->new(id => 'v3');
 $phi->set_backedge($v3);
 is($phi->inputs()->[1]->id(), 'v3', 'Phi backedge updated');
 
-my $pad = Chalk::IR::Node::PadAccess->new(id => 'pad_0', targ => 3, sigil => '$', symbol => 'x');
-isa_ok($pad, 'Chalk::IR::Node::Access', 'PadAccess isa Access');
-is($pad->operation(), 'PadAccess', 'PadAccess operation');
-is($pad->targ(), 3, 'PadAccess targ');
-is($pad->name(), '$x', 'PadAccess name is the qualified spelling');
-like($pad->content_hash(), qr/PadAccess\|name=\$x/, 'PadAccess content_hash keyed on the qualified name, not targ');
+my $pad = Chalk::IR::Node::LexicalAccess->new(id => 'pad_0', targ => 3, sigil => '$', symbol => 'x');
+isa_ok($pad, 'Chalk::IR::Node::Access', 'LexicalAccess isa Access');
+is($pad->operation(), 'LexicalAccess', 'LexicalAccess operation');
+is($pad->targ(), 3, 'LexicalAccess targ');
+is($pad->name(), '$x', 'LexicalAccess name is the qualified spelling');
+like($pad->content_hash(), qr/LexicalAccess\|name=\$x/, 'LexicalAccess content_hash keyed on the qualified name, not targ');
 
 my $fa = Chalk::IR::Node::FieldAccess->new(id => 'fa_0', field_index => 0, field_stash => 'MyClass');
 isa_ok($fa, 'Chalk::IR::Node::Access', 'FieldAccess isa Access');

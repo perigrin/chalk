@@ -35,7 +35,7 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
     sub identity_kind { q(hash_consed) }
 
     # The qualified spelling, composed in ONE place -- see the note on
-    # PadAccess::name. This is the variable's name WITHOUT its package;
+    # LexicalAccess::name. This is the variable's name WITHOUT its package;
     # `_pkg_*_global_name` consumers pass `package` alongside it.
     method name() { $sigil . $symbol }
 

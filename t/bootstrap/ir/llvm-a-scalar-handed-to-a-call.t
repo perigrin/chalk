@@ -35,7 +35,7 @@ sub through_llvm ($src) {
     return $out;
 }
 
-# A `my $x` HANDED TO A CALL arrives in memory form: its PadAccess reads a
+# A `my $x` HANDED TO A CALL arrives in memory form: its LexicalAccess reads a
 # memory version, not a VarDecl, and every store to it was refused ("Assign
 # lhs ... got MemStart", 38 pvm corpus cases). It is one %Slot per variable
 # per call -- an inlined sub's `my $x` is not its caller's -- stored boxed

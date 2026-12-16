@@ -43,7 +43,7 @@ sub regex_result ($b, $m) {
     if ( $m->operation eq 'RegexMatch' && @code == 1 && $flags eq '' && ( $pat // '' ) =~ /\A\(\?\?\{.*\}\)\z/s ) {
         my $g = $Chalk::IR::Serialize::JSON::CODE_GRAPHS{ $m->code_bodies->[0] };
         out('a postponed subexpression whose body does more than read')
-            if grep { $_->operation !~ /\A(?:Start|MemStart|Return|Constant|PadAccess|CellParam|CellRead|EntryDef)\z/ } $g->component;
+            if grep { $_->operation !~ /\A(?:Start|MemStart|Return|Constant|LexicalAccess|CellParam|CellRead|EntryDef)\z/ } $g->component;
         out('a postponed subexpression whose match is read in list context') if _is_list($m);
         out('a group of a postponed subexpression\'s match read (its groups are its own)')
             if grep { $_->operation eq 'RegexCapture' && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($m) } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} );
@@ -83,7 +83,7 @@ sub code_bodies ($b, $m) {
 # not match empty there again). Made at the function's entry, undef.
 sub pos_cells ($b, $pad) {
     out('a pos() of what is not a `my` scalar kept here')
-        unless blessed($pad) && $pad->operation eq 'PadAccess' && ( $pad->sigil // '$' ) eq '$' && $pad->is_location;
+        unless blessed($pad) && $pad->operation eq 'LexicalAccess' && ( $pad->sigil // '$' ) eq '$' && $pad->is_location;
     my $key = 'pos#' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
     return ( $b->{locs}{$key} //= [ map {
         my $p = Chalk::Target::LLVM::Node::_n(op => 'Alloca', type => '%Slot*', attr => { name => "pos(" . $pad->name . ")$_" });
@@ -94,12 +94,12 @@ sub pos_cells ($b, $pad) {
 
 # pos_reset($pad): a variable written has no pos() (perl's), if it keeps one.
 sub pos_reset ($b, $pad) {
-    return unless blessed($pad) && $pad->operation eq 'PadAccess';
+    return unless blessed($pad) && $pad->operation eq 'LexicalAccess';
     my $name = $pad->name;
     return unless grep {
         my $x = $_->operation =~ /\A(?:RegexMatch|Match)\z/ && ( ( $_->flags // '' ) =~ /g/ || ( $_->can('pattern') ? $_->pattern // '' : '' ) =~ /\\G/ ) ? $_->inputs->[0]
               : $_->operation eq 'Call' && $_->gives_match_offset ? $_->inputs->[0] : undef;
-        blessed($x) && $x->operation eq 'PadAccess' && ( $x->name // '' ) eq $name
+        blessed($x) && $x->operation eq 'LexicalAccess' && ( $x->name // '' ) eq $name
     } +($b->{own_nodes} // [])->@*;
     $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $b->pos_cells($pad);
 }
@@ -125,7 +125,7 @@ sub regex_list ($b, $m) {
     # pos() undef (its last try fails). Of another, pos() is never set: a
     # scalar m//g of it is refused (pos_cells). Audit 6, U9: un64 un65.
     my $sn = $m->inputs->[0];
-    my $pos = $flags =~ /g/ && blessed($sn) && $sn->operation eq 'PadAccess' && ( $sn->sigil // '$' ) eq '$' && $sn->is_location;
+    my $pos = $flags =~ /g/ && blessed($sn) && $sn->operation eq 'LexicalAccess' && ( $sn->sigil // '$' ) eq '$' && $sn->is_location;
     out('an m//gc in list context (pos() kept at its last match)') if $pos && $flags =~ /c/;
     my @from = $pos ? map { $b->emit(op => 'Load', type => '%Slot', inputs => [$_]) } $b->pos_cells($sn) : ();
     my $fn = $b->regex_fn( $pat // '', $flags, $flags =~ /g/ ? 'all' : 'list', @lit ? ( rlits => scalar @lit ) : (), $pos ? ( from => 1 ) : () );
@@ -213,7 +213,7 @@ sub subst_replacement ($b, $s, $repl) {
             next;
         }
         push @todo, grep { !( $_->can('is_memory_version') && $_->is_memory_version ) } grep { blessed($_) } $x->inputs->@*
-            unless $x->operation =~ /\A(?:Phi|PadAccess|EntryDef)\z/;
+            unless $x->operation =~ /\A(?:Phi|LexicalAccess|EntryDef)\z/;
     }
     return $b->as( $b->value($repl), '%Slot' ) unless %own;
     out('an s/// whose replacement reads the captures of more than one match') if keys %own > 1;
@@ -297,7 +297,7 @@ sub substr_write ($b, $s) {
     out('a substr statement of other than four arguments') unless @a == 4;
     my $pad = $a[0];
     out('a four-argument substr of what is not a `my` scalar kept here')
-        unless $pad->operation eq 'PadAccess' && ( $pad->sigil // '' ) eq '$' && $pad->is_location;
+        unless $pad->operation eq 'LexicalAccess' && ( $pad->sigil // '' ) eq '$' && $pad->is_location;
     my $old = $b->as( $b->value($pad), '%Str' );
     my $off = $b->as( $b->value( $a[1] ), 'i64' );
     my $len = $b->as( $b->value( $a[2] ), 'i64' );
@@ -319,7 +319,7 @@ sub regex_subst_stmt ($b, $s) {
     my $new = $b->regex_subst_part( $s, 0 );
     return unless $s->is_in_place;   # (its value is the new string: what reads it reads)
     out('an s/// or tr in place of what is not a `my` scalar kept here')
-        unless $subj->operation eq 'PadAccess' && ( $subj->sigil // '' ) eq '$' && $subj->is_location;
+        unless $subj->operation eq 'LexicalAccess' && ( $subj->sigil // '' ) eq '$' && $subj->is_location;
     my $ptr = $b->location($subj);
     $b->reads_before( $subj->mem_in );
     $b->emit(op => 'Store', type => 'void', inputs => [ $new, $ptr ]);

@@ -16,9 +16,9 @@ require Chalk::CodeGen::Harness::TapDiff;
 my $src = <<'PERL';
 package N; sub new { bless { op => $_[1], in => $_[2] }, $_[0] } sub operation { $_[0]{op} } sub inputs { $_[0]{in} }
 package main;
-sub pad_vd { my ($node) = @_; return undef unless $node->can('operation') && $node->operation eq 'PadAccess'; my $in = $node->inputs->[0]; return ( defined $in && $in->can('operation') && $in->operation eq 'VarDecl' ) ? $in : undef; }
+sub pad_vd { my ($node) = @_; return undef unless $node->can('operation') && $node->operation eq 'LexicalAccess'; my $in = $node->inputs->[0]; return ( defined $in && $in->can('operation') && $in->operation eq 'VarDecl' ) ? $in : undef; }
 sub resolve { my ($node) = @_; return undef unless defined $node; return $node if $node->can('operation') && $node->operation eq 'VarDecl'; return pad_vd($node); }
-my $vd = N->new('VarDecl', []); my $pa = N->new('PadAccess', [$vd]);
+my $vd = N->new('VarDecl', []); my $pa = N->new('LexicalAccess', [$vd]);
 for my $x ($vd, $pa, N->new('Other', []), undef) { my $r = resolve($x); print defined $r ? $r->operation : 'undef', "\n" }
 PERL
 my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');

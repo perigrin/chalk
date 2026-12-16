@@ -83,7 +83,7 @@ sub _through_ref ($b, $n, $seen = undef) {
     # A READ OF WHAT IS READ THROUGH A REFERENCE (`join "", sort keys
     # %{$s->{k}}`) may stop as that one may: made where it stands too.
     unless ($op =~ /\A(?:Subscript|Count|PostfixDeref)\z/) {
-        return 0 if $op =~ /\A(?:Phi|Constant|PadAccess|Parameter|ArgsSource|MemStart)\z/ || ( $seen //= {} )->{ refaddr($n) }++;
+        return 0 if $op =~ /\A(?:Phi|Constant|LexicalAccess|Parameter|ArgsSource|MemStart)\z/ || ( $seen //= {} )->{ refaddr($n) }++;
         return scalar grep { blessed($_) && !$_->is_memory_version
                              && $b->_through_ref($_, $seen) } $n->inputs->@*;
     }
@@ -164,14 +164,14 @@ sub location ($b, $pad) {
     # runs once -- so one global, by its name (B::SoN spells a second `my` of
     # one name apart: `c__2`). The program and each sub reach the same one.
     # shortcut: a file lexical made anew in a loop is one variable here; refuse if a program needs it.
-    if (blessed($pad) && $pad->operation eq 'PadAccess' && $pad->can('file') && $pad->file && $pad->is_location
+    if (blessed($pad) && $pad->operation eq 'LexicalAccess' && $pad->can('file') && $pad->file && $pad->is_location
             && ( $pad->sigil // '$' ) eq '$') {
         return $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named( 'my::' . $pad->symbol ) });
     }
     out('a variable that is not a `my` scalar kept here (' . ( blessed($pad) ? $pad->operation . ' ' . ( $pad->can('sigil') ? $pad->sigil // '' : '' )
         . ( $pad->can('symbol') ? $pad->symbol // '' : '' ) . ( $pad->can('shared') && $pad->shared ? ' shared' : '' )
         . ( $pad->can('is_location') && !$pad->is_location ? ' not-location' : '' ) : 'none' ) . ')')
-        unless blessed($pad) && $pad->operation eq 'PadAccess' && $pad->is_location
+        unless blessed($pad) && $pad->operation eq 'LexicalAccess' && $pad->is_location
         && ( $pad->sigil // '$' ) eq '$'
         # A SHARED VARIABLE is this function's only where a MakeCell here
         # captures it (it owns it); a named sub's view of an outer `my` is not
@@ -188,7 +188,7 @@ sub location ($b, $pad) {
         my $captured = $pad->shared || grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{own_nodes} // [])->@*;
         # (REFERENCED -- `\$x` -- it outlives the call too)
         # (an LVALUE reference -- `\substr($x, ...)` -- names it through its substr)
-        $captured ||= grep { $_->operation eq 'Ref' && grep { blessed($_) && $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq ( $pad->symbol // '' ) } ( $_->inputs->@*, $_->lvalue_variable // () ) } +($b->{own_nodes} // [])->@*;
+        $captured ||= grep { $_->operation eq 'Ref' && grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq ( $pad->symbol // '' ) } ( $_->inputs->@*, $_->lvalue_variable // () ) } +($b->{own_nodes} // [])->@*;
         my $p = Chalk::Target::LLVM::Node::_n(op => ( $captured ? 'HeapCell' : 'Alloca' ), type => '%Slot*', attr => { name => $pad->name });
         unshift $b->{blocks}[0]{nodes}->@*, $p;
         $p;
@@ -199,14 +199,14 @@ sub location ($b, $pad) {
 # that B::SoN says is made anew each pass (Ref's fresh_each_pass: `for (...)
 # { my $x = $_; push @l, \$x }`), not a closure's: each pass's is a cell
 # of its own (fresh_cell). Or one a call is handed as a place B::SoN says is
-# made anew each pass (PadAccess fresh_each_pass: the callee may keep
+# made anew each pass (LexicalAccess fresh_each_pass: the callee may keep
 # `\$_[0]`, `3,3,3` for perl's `1,2,3`).
 sub fresh_var ($b, $pad) {
-    return 0 unless blessed($pad) && $pad->operation eq 'PadAccess' && ( $pad->sigil // '' ) eq '$' && !$pad->shared;
+    return 0 unless blessed($pad) && $pad->operation eq 'LexicalAccess' && ( $pad->sigil // '' ) eq '$' && !$pad->shared;
     return $b->{fresh_vars}{ $pad->name } //= scalar grep {
-        $_->operation eq 'Ref' && $_->fresh_each_pass && do { my $t = $_->lvalue_variable // $_->inputs->[0]; blessed($t) && $t->operation eq 'PadAccess'
+        $_->operation eq 'Ref' && $_->fresh_each_pass && do { my $t = $_->lvalue_variable // $_->inputs->[0]; blessed($t) && $t->operation eq 'LexicalAccess'
             && ( $t->name // '' ) eq $pad->name }
-        || $_->operation eq 'PadAccess' && $_->fresh_each_pass && ( $_->name // '' ) eq $pad->name
+        || $_->operation eq 'LexicalAccess' && $_->fresh_each_pass && ( $_->name // '' ) eq $pad->name
     } +($b->{own_nodes} // [])->@*;
 }
 
@@ -278,7 +278,7 @@ sub reads_before ($b, $version, $only = undef) {
                              # (a variable made anew each pass, read before its `my`: none -- B::SoN's store target;
                              # read after it, this pass, it is made here as any read: a call
                              # storing it through @_ follows -- fifth final audit, Q17, vt87)
-                             && !( $_->operation eq 'PadAccess' && $b->fresh_var($_) && !$b->fresh_made($_) )
+                             && !( $_->operation eq 'LexicalAccess' && $b->fresh_var($_) && !$b->fresh_made($_) )
                              # (a `local $!` or `$?`'s save, never read but to put back: nothing -- walk)
                              && !$b->_errno_or_status_unread($_) }
         +($b->{readers}{ refaddr($version) } // [])->@*;
@@ -368,7 +368,7 @@ sub assign ($b, $s) {
     # its inputs, in order.
     if (blessed($target) && blessed($v) && $v->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/
             && ( $target->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/
-                 || $target->operation eq 'PadAccess' && ( $target->sigil // '' ) =~ /\A[\@%]\z/ )) {
+                 || $target->operation eq 'LexicalAccess' && ( $target->sigil // '' ) =~ /\A[\@%]\z/ )) {
         my $h = $target->operation eq 'HashLiteral' || ( $target->can('sigil') && ( $target->sigil // '' ) eq '%' );
         my $list = $b->emit(op => 'NewArray', type => '%Array*');
         for my $e (grep { blessed($_) } $v->inputs->@*) {
@@ -404,7 +404,7 @@ sub lvalue_sub_store ($b, $c, $v) {
     my $t = $c->target;
     my $ret = blessed($t) && $t->can('graph') && $t->graph ? $t->graph->returns->[0] : undef;
     my $lv = blessed($ret) && $ret->operation eq 'Return' && $ret->inputs->@* == 1 ? $ret->inputs->[0] : undef;
-    my $file = blessed($lv) && $lv->operation eq 'PadAccess' && ( $lv->sigil // '' ) eq '$' && $lv->can('file') && $lv->file;
+    my $file = blessed($lv) && $lv->operation eq 'LexicalAccess' && ( $lv->sigil // '' ) eq '$' && $lv->can('file') && $lv->file;
     out('an assignment to an lvalue sub whose value is not a scalar of the file or a package')
         unless $file || blessed($lv) && $lv->is_package_scalar && !( $b->is_topic($lv) && $b->topic_alias );
     my $val = $b->as($b->value($v), '%Slot');
@@ -530,9 +530,9 @@ sub list_assign ($b, $s) {
     # AN ELEMENT, A SLICE, A CAPTURED SCALAR (B::SoN names each by the node
     # that is its place, the Assign on the chain): stored there, see below.
     my $pinned = $s->is_pinned;
-    my $is_cell = sub ($t) { $t->operation eq 'MakeCell' && !( blessed( $t->inputs->[0] ) && $t->inputs->[0]->operation eq 'PadAccess' && ( $t->inputs->[0]->sigil // '' ) =~ /\A[\@%]\z/ ) };
+    my $is_cell = sub ($t) { $t->operation eq 'MakeCell' && !( blessed( $t->inputs->[0] ) && $t->inputs->[0]->operation eq 'LexicalAccess' && ( $t->inputs->[0]->sigil // '' ) =~ /\A[\@%]\z/ ) };
     out('a list assignment to an array or hash') if grep {
-        !( blessed($_) && ( $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$'
+        !( blessed($_) && ( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$'
                             || $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'undef'
                             || ( $_->is_my_array || $_->is_my_hash ) && !( $_->can('shared') && $_->shared )
                             || $pinned && ( $_->operation =~ /\A(?:Subscript|Slice)\z/ || $is_cell->($_) ) ) )
@@ -544,7 +544,7 @@ sub list_assign ($b, $s) {
     }
     # (its value in scalar context: the count of the list assigned)
     $b->{memo}{ refaddr($s) } = $b->emit(op => 'ALen', type => 'i64', inputs => [$list])
-        if grep { !( $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' ) && $_->operation ne 'Constant' } @t;
+        if grep { !( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' ) && $_->operation ne 'Constant' } @t;
     # EVERY PLACE BEFORE ANY STORE, as perl: the list is made, then each
     # target's place (its index or key, its container), then the stores, left
     # to right -- `($a[0], $a[$a[0]]) = ...` reads the second index before the
@@ -593,7 +593,7 @@ sub list_assign ($b, $s) {
             $at = $i + $stores->@*;
             next;
         }
-        next unless $t->operation eq 'PadAccess';
+        next unless $t->operation eq 'LexicalAccess';
         if (( $t->sigil // '' ) ne '$') {
             # THE REST, into the variable's own array or hash (in place: a
             # read made before it is made first); nothing is left for a
@@ -634,7 +634,7 @@ sub list_assign ($b, $s) {
     # A READ MADE AFTER IT (its input this Assign): the target's element; a
     # variable it does not assign, what the last list assign before it gave
     # (`my ($t) = @_; my ($f) = caller; ... $t`: $t's version is this Assign).
-    for my $r (grep { blessed($_) && $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '$' } ( $s->consumers // [] )->@*) {
+    for my $r (grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' } ( $s->consumers // [] )->@*) {
         next if $b->{memo}{ refaddr($r) } || $b->{args}{ refaddr($r) };
         next if $r->is_assign_target;
         # (B::SoN reads it AT this Assign's version: its mem_in)
@@ -659,15 +659,15 @@ sub _cell_variable ($cell) {
     for (1 .. 64) {
         return undef unless blessed($mem);
         my $v = $mem->inputs->[0];
-        return $v if blessed($v) && $v->operation eq 'PadAccess' && $v->is_location && $v->name eq $want;
+        return $v if blessed($v) && $v->operation eq 'LexicalAccess' && $v->is_location && $v->name eq $want;
         # (`my ($x, $y) = (1, 2)`: any of a list assign's targets)
         if ( $mem->operation eq 'Assign' && defined $mem->targets ) {
-            my ($t) = grep { blessed($_) && $_->operation eq 'PadAccess' && $_->is_location && $_->name eq $want } $mem->inputs->@[ 0 .. $mem->targets - 1 ];
+            my ($t) = grep { blessed($_) && $_->operation eq 'LexicalAccess' && $_->is_location && $_->name eq $want } $mem->inputs->@[ 0 .. $mem->targets - 1 ];
             return $t if $t;
         }
         # Another variable's cell, made just before, is a step too (two captures),
         # as is a location read, at the memory it reads at.
-        return undef unless $mem->operation =~ /\A(?:Assign|EntryWrite|Call|MakeCell|PadAccess)\z/;
+        return undef unless $mem->operation =~ /\A(?:Assign|EntryWrite|Call|MakeCell|LexicalAccess)\z/;
         $mem = $mem->mem_in;
     }
     return undef;

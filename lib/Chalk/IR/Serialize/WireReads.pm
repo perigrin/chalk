@@ -69,7 +69,7 @@ class Chalk::IR::Serialize::WireReads {
         my ( $op, $f ) = ( $t->{op}, _f($t) );
         return 'element' if $op eq 'Subscript';
         return 'slice'   if $op eq 'Slice';
-        if ( $op eq 'PadAccess' ) {
+        if ( $op eq 'LexicalAccess' ) {
             return 'my-aggregate' if ( $f->{sigil} // '$' ) ne '$';
             return 'my-scalar-in-memory' if ( $t->{inputs} // [] )->@* || $f->{shared} || defined $t->{mem_in};
             return 'ssa-scalar';
@@ -150,9 +150,9 @@ class Chalk::IR::Serialize::WireReads {
         # and no record binds the name.
         my %bound = map { ( '$' . ( _f( $by{$_} // {} )->{symbol} // '' ) => 1 ) } grep { defined && !ref } map { $targets->($_) } grep { $record->($_) } @nodes;
         my %in_memory = map { ( '$' . _f($_)->{symbol} => 1 ) }
-            grep { $_->{op} eq 'PadAccess' && ( _f($_)->{sigil} // '$' ) eq '$' && defined $_->{mem_in} && defined _f($_)->{symbol} && !$bound{ '$' . _f($_)->{symbol} } } @nodes;
+            grep { $_->{op} eq 'LexicalAccess' && ( _f($_)->{sigil} // '$' ) eq '$' && defined $_->{mem_in} && defined _f($_)->{symbol} && !$bound{ '$' . _f($_)->{symbol} } } @nodes;
         my $name_of = sub ($n) {
-            return undef unless $n && $n->{op} =~ /\A(?:PadAccess|ArrayLiteral|HashLiteral)\z/;
+            return undef unless $n && $n->{op} =~ /\A(?:LexicalAccess|ArrayLiteral|HashLiteral)\z/;
             my $f = _f($n);
             return defined $f->{symbol} ? ( $f->{sigil} // '' ) . $f->{symbol} : undef;
         };
@@ -231,19 +231,19 @@ class Chalk::IR::Serialize::WireReads {
             return 'cell'        if $op =~ /\A(?:CellRead|CellParam|MakeCell)\z/;
             return 'through-ref' if $op eq 'PostfixDeref';
             return 'args'        if $op eq 'ArgsSource';
-            if ( $op eq 'PadAccess' && ( $f->{sigil} // '$' ) eq '$' ) {
+            if ( $op eq 'LexicalAccess' && ( $f->{sigil} // '$' ) eq '$' ) {
                 return 'my-shared' if $f->{shared};
                 return $in_memory{ '$' . ( $f->{symbol} // '' ) } ? 'my-in-memory' : undef;
             }
             if ( defined( my $k = $name_of->($n) ) ) {
-                return 'package' if $op ne 'PadAccess' && $f->{symbol} =~ /::/;
+                return 'package' if $op ne 'LexicalAccess' && $f->{symbol} =~ /::/;
                 return $mutated{$k} ? 'my-aggregate' : undef;
             }
             return undef if $op =~ /\A(?:ArrayLiteral|HashLiteral|Constant|Range)\z/;
             if ( $op =~ /\A(?:Subscript|Slice|Count)\z/ ) {
                 my $c = $container->($n) or return undef;
                 return 'through-ref' if $c->{op} =~ /\A(?:Subscript|Slice)\z/;
-                return 'through-ref' if $c->{op} eq 'PadAccess' && ( _f($c)->{sigil} // '$' ) eq '$';
+                return 'through-ref' if $c->{op} eq 'LexicalAccess' && ( _f($c)->{sigil} // '$' ) eq '$';
                 return __SUB__->($c);
             }
             return ( $n->{stamp} // '' ) =~ /\A(?:Array|List|Hash)\z/ ? undef : 'through-ref';
@@ -253,7 +253,7 @@ class Chalk::IR::Serialize::WireReads {
             # (a list slice, `(f())[0]`, picks from values)
             next if $op eq 'Slice' && defined $f->{index_count};
             my $class;
-            if    ( $op =~ /\A(?:Subscript|Slice|Count|PostfixDeref|CellRead|EntryDef|PadAccess|FieldAccess)\z/ ) { $class = $place_class->($n) }
+            if    ( $op =~ /\A(?:Subscript|Slice|Count|PostfixDeref|CellRead|EntryDef|LexicalAccess|FieldAccess)\z/ ) { $class = $place_class->($n) }
             elsif ( $op eq 'RefType' ) { $class = 'object-class' }
             elsif ( $op eq 'ArgsSource' ) {
                 $class = 'args' if $stores_beyond_own && grep { $live{ $_->[0]{id} } && $record->( $_->[0] ) } ( $cons{ $n->{id} } // [] )->@*;

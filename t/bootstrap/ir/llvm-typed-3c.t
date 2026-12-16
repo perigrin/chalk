@@ -1,4 +1,4 @@
-# ABOUTME: Tests for Phase 3c typed-IR lowering: arith-div, arith-mod, VarDecl/PadAccess SSA model.
+# ABOUTME: Tests for Phase 3c typed-IR lowering: arith-div, arith-mod, VarDecl/LexicalAccess SSA model.
 # ABOUTME: Each group is a RED->GREEN TDD cycle; tests cover Num representation and mutable scalars.
 use 5.42.0;
 use utf8;
@@ -16,7 +16,7 @@ use Chalk::IR::Node::Divide;
 use Chalk::IR::Node::Modulo;
 use Chalk::IR::Node::Assign;
 use Chalk::IR::Node::CompoundAssign;
-use Chalk::IR::Node::PadAccess;
+use Chalk::IR::Node::LexicalAccess;
 use Chalk::IR::Node::Return;
 use Chalk::IR::Node::Coerce;
 use Chalk::Target::LLVM;
@@ -240,27 +240,27 @@ sub print_program {
 }
 
 # ===========================================================================
-# GROUP 3: VarDecl / PadAccess — SSA-value threading for lexical scalars
+# GROUP 3: VarDecl / LexicalAccess — SSA-value threading for lexical scalars
 #
 # Design: the LLVM backend uses SSA-value threading (not alloca+store+load)
 # for straight-line code. VarDecl stores the initializer's SSA value in a
-# "var table" keyed by the VarDecl node's id. PadAccess looks up its VarDecl
+# "var table" keyed by the VarDecl node's id. LexicalAccess looks up its VarDecl
 # (via inputs->[0]) in the var table and returns that SSA value.
 # Assign updates the var table entry for its target VarDecl.
 #
 # Graph wiring convention for hand-authored test graphs:
-#   PadAccess.inputs[0] = the VarDecl node (find-by-reference)
-#   Assign.inputs[0]    = the PadAccess node (target lvalue)
+#   LexicalAccess.inputs[0] = the VarDecl node (find-by-reference)
+#   Assign.inputs[0]    = the LexicalAccess node (target lvalue)
 #   Assign.inputs[1]    = the new value node
 #
 # Control-chain processing: the lower() function walks the control chain
 # (via control_in) to process side-effect Assign nodes BEFORE lowering
 # the Return value. VarDecl and Assign are side-effect nodes in the control
-# chain; PadAccess is a pure value read.
+# chain; LexicalAccess is a pure value read.
 # ===========================================================================
 
 # VAR-1 (A1): my $x = 1; return $x
-# Graph: VarDecl($x, Constant(1)) → PadAccess($x) → Return
+# Graph: VarDecl($x, Constant(1)) → LexicalAccess($x) → Return
 {
     my $f = Chalk::IR::NodeFactory->new;
 
@@ -271,8 +271,8 @@ sub print_program {
     ]);
     $vd->set_stamp('Int');
 
-    # PadAccess: inputs[0] = VarDecl (the source slot)
-    my $pad  = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
+    # LexicalAccess: inputs[0] = VarDecl (the source slot)
+    my $pad  = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
     $pad->set_stamp('Int');
 
     my $ret  = print_program($f, $pad);
@@ -280,11 +280,11 @@ sub print_program {
     my $ll = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
     # T2 REFUSES IT, by its reason (the old VarDecl dialect, which only the retired fallback lowered).
     ok(!defined $ll, "VAR-1 (A1): my \$x=1; return \$x —: T2 lowers no module for it");
-    like($@, qr/GAP: T2: out of its slices \(\QPadAccess\E\)/, "VAR-1 (A1): my \$x=1; return \$x —: refused by T2's reason");
+    like($@, qr/GAP: T2: out of its slices \(\QLexicalAccess\E\)/, "VAR-1 (A1): my \$x=1; return \$x —: refused by T2's reason");
 }
 
 # VAR-2 (C1): my $x = 1; $x = 2; return $x
-# Graph: VarDecl($x, 1) → Assign($x, 2) [in control chain] → PadAccess($x) → Return
+# Graph: VarDecl($x, 1) → Assign($x, 2) [in control chain] → LexicalAccess($x) → Return
 {
     my $f = Chalk::IR::NodeFactory->new;
 
@@ -296,18 +296,18 @@ sub print_program {
     ]);
     $vd->set_stamp('Int');
 
-    # PadAccess for the LHS of Assign (the target slot)
-    my $lhs  = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
+    # LexicalAccess for the LHS of Assign (the target slot)
+    my $lhs  = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
     $lhs->set_stamp('Int');
 
-    # Assign: inputs[0] = lhs PadAccess (target), inputs[1] = new value
+    # Assign: inputs[0] = lhs LexicalAccess (target), inputs[1] = new value
     my $asgn = $f->make('Assign', inputs => [$lhs, $c2]);
     $asgn->set_stamp('Int');
     # Wire Assign into the control chain: Assign.control_in = VarDecl
     $asgn->set_control_in($vd);
 
-    # The PadAccess that Return reads (after the Assign)
-    my $pad  = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
+    # The LexicalAccess that Return reads (after the Assign)
+    my $pad  = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
     $pad->set_stamp('Int');
 
     # The Print comes after the Assign in the control chain, so it observes the
@@ -333,16 +333,16 @@ sub print_program {
     ]);
     $vd->set_stamp('Int');
 
-    # PadAccess for reading current $x (the read side of +=)
-    my $read_pad = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x_read', inputs => [$vd]);
+    # LexicalAccess for reading current $x (the read side of +=)
+    my $read_pad = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x_read', inputs => [$vd]);
     $read_pad->set_stamp('Int');
 
     # The Add node for $x + 2
     my $added = $f->make('Add', inputs => [$read_pad, $c2]);
     $added->set_stamp('Int');
 
-    # PadAccess for the LHS of the CompoundAssign (the target slot)
-    my $lhs_pad = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x_lhs', inputs => [$vd]);
+    # LexicalAccess for the LHS of the CompoundAssign (the target slot)
+    my $lhs_pad = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x_lhs', inputs => [$vd]);
     $lhs_pad->set_stamp('Int');
 
     # CompoundAssign: inputs[0] = lhs (target slot), inputs[1] = computed value
@@ -350,8 +350,8 @@ sub print_program {
     $ca->set_stamp('Int');
     $ca->set_control_in($vd);
 
-    # PadAccess for return (after compound assign)
-    my $ret_pad = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x_ret', inputs => [$vd]);
+    # LexicalAccess for return (after compound assign)
+    my $ret_pad = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x_ret', inputs => [$vd]);
     $ret_pad->set_stamp('Int');
 
     my $ret = print_program($f, $ret_pad, $ca);
@@ -479,13 +479,13 @@ sub print_program {
 # B1 SOUNDNESS: my $x=1; my $y=$x; $x=2; return $x + $y  (perl = 3)
 #
 # The pre-assign read ($y=$x) and post-assign read (return $x+$y) hash-cons
-# to the SAME PadAccess node. The scoped-elaboration var_table+phi model
-# reads var_table[vd_id] at each PadAccess lowering point, so the Return
+# to the SAME LexicalAccess node. The scoped-elaboration var_table+phi model
+# reads var_table[vd_id] at each LexicalAccess lowering point, so the Return
 # read sees x=2 (the post-assign value) rather than the stale x=1. This
 # supersedes the original "B1 poison guard" (introduced in the 3c gate
 # review), which died with a GAP when it saw a cached pre-assign read being
 # re-read. The new model is program-point-correct: no stale cache exists
-# for PadAccess nodes because they always read the current var_table entry.
+# for LexicalAccess nodes because they always read the current var_table entry.
 # See t/bootstrap/ir/llvm-reassign-soundness.t for the full adversarial
 # proof covering straight-line, branch, and loop shapes.
 # ===========================================================================
@@ -496,22 +496,22 @@ sub print_program {
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]); $vx->set_stamp('Int');
 
     # my $y = $x;  (pre-assign read of $x — x=1)
-    my $rx1 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx1->set_stamp('Int');
     my $ny  = $f->make('Constant', value => '$y', const_type => 'string');
     my $vy  = $f->make('VarDecl', inputs => [$ny, $rx1]); $vy->set_stamp('Int');
 
     # $x = 2;  (reassignment — updates var_table[vx] to new SSA value)
     my $c2  = int_const($f, 2);
-    my $rxL = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rxL->set_stamp('Int');
     my $asg = $f->make('Assign', inputs => [$rxL, $c2]); $asg->set_stamp('Int');
 
     # return $x + $y;  ($x and $rxL and $rx1 are all the same hash-consed node;
     # the scoped model reads var_table[vx] which now holds x=2)
-    my $rx2 = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx2->set_stamp('Int');
-    my $ryF = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
+    my $ryF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
     $ryF->set_stamp('Int');
     my $add = $f->make('Add', inputs => [$rx2, $ryF]); $add->set_stamp('Int');
     $asg->set_control_in($vy); $vy->set_control_in($vx);

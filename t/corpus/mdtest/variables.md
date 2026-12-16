@@ -3,15 +3,15 @@
 Lexical variable declaration, assignment, compound assignment, and reads in
 the Chalk typed-IR model.
 
-The SSA model uses `VarDecl` for declarations, `PadAccess` for reads, and
-`Assign` for writes. `PadAccess` nodes are hash-consed by `(targ, varname,
-inputs[0])`: two `PadAccess` nodes with the same varname referencing the same
+The SSA model uses `VarDecl` for declarations, `LexicalAccess` for reads, and
+`Assign` for writes. `LexicalAccess` nodes are hash-consed by `(targ, varname,
+inputs[0])`: two `LexicalAccess` nodes with the same varname referencing the same
 `VarDecl` are the SAME node in the graph. The B1 stale-read guard detects
 when a cached pre-assign read would be served as a post-assign value and GAPs
 rather than MISCOMPILEing.
 
 For read-modify-write idioms (`$x += 2`, `++$x`) the internal read, the lhs
-slot, and the final return read must use DISTINCT `PadAccess` nodes. This is
+slot, and the final return read must use DISTINCT `LexicalAccess` nodes. This is
 done by giving each a unique `varname` string (`$x_r` for the internal read,
 `$x_l` for the write-back lhs, `$x` for the result read). The LLVM target
 handles both `Assign` and `CompoundAssign` through the same `_lower_assign`
@@ -21,7 +21,7 @@ code path. The named-SSA builder supports the keyword-arg form
 ## A1 my-decl with init and read
 
 `my $x = 1; return $x` — the simplest lexical-variable idiom. A single
-`VarDecl` initialised to `1`, a single `PadAccess` read, and a `Return`.
+`VarDecl` initialised to `1`, a single `LexicalAccess` read, and a `Return`.
 The control chain threads through `%vx` so the declare happens before the
 read.
 
@@ -42,7 +42,7 @@ context: scalar
 %one  = Constant(1) :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %one) :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%rx : Int -> Str) :Str
 %p  = Print(%co_p, %nl)
@@ -56,12 +56,12 @@ L: GREEN
 `my $x; $x = 1; return $x` — a declaration with no initialiser followed by
 a plain assignment. `VarDecl` is built with one argument (the name constant
 only; no init — the builder's unary-op handler). The `Assign` stores `1`
-into the variable. The `PadAccess` reads the post-assign value.
+into the variable. The `LexicalAccess` reads the post-assign value.
 
-The lhs of `Assign` is a `PadAccess(%vx, "$x")` node. Because `Assign` in
+The lhs of `Assign` is a `LexicalAccess(%vx, "$x")` node. Because `Assign` in
 `_lower_assign` never calls `lower_value(lhs)` (it only uses `lhs` to find
-the owning `VarDecl`), the lhs `PadAccess` is never recorded as a read in
-`reads_of_var`. When the result `PadAccess` is lowered, `reads_of_var` is
+the owning `VarDecl`), the lhs `LexicalAccess` is never recorded as a read in
+`reads_of_var`. When the result `LexicalAccess` is lowered, `reads_of_var` is
 empty, no poisoning has occurred, and the updated var-table value `1` is
 served correctly.
 
@@ -82,9 +82,9 @@ context: scalar
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn) :Int
 %one  = Constant(1) :Int
-%lhs  = PadAccess(%vx, "$x") :Int
+%lhs  = LexicalAccess(%vx, "$x") :Int
 %as   = Assign(%lhs, %one) :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%rx : Int -> Str) :Str
 %p  = Print(%co_p, %nl)
@@ -180,7 +180,7 @@ L: GREEN
 assignment. `$x += 2` is a read-modify-write (RMW): read the current value
 of `$x`, add `2`, write the result back to `$x`.
 
-RMW requires three distinct `PadAccess` nodes to avoid the B1 stale-read
+RMW requires three distinct `LexicalAccess` nodes to avoid the B1 stale-read
 guard: the internal read (`$x_r`, for the Add input), the lhs write-back slot
 (`$x_l`, for the CompoundAssign lhs), and the result read (`$x`, for the Return).
 Using distinct varnames gives each a unique content hash, so they are
@@ -208,11 +208,11 @@ context: scalar
 %xname = Constant("$x") :Str
 %vx    = VarDecl(%xname, %one) :Int
 %two   = Constant(2) :Int
-%read  = PadAccess(%vx, "$x_r") :Int
+%read  = LexicalAccess(%vx, "$x_r") :Int
 %sum   = Add(%read, %two) :Int
-%lhs   = PadAccess(%vx, "$x_l") :Int
+%lhs   = LexicalAccess(%vx, "$x_l") :Int
 %ca    = CompoundAssign(%lhs, %sum, op: "+=") :Int
-%rx    = PadAccess(%vx, "$x") :Int
+%rx    = LexicalAccess(%vx, "$x") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%rx : Int -> Str) :Str
 %p  = Print(%co_p, %nl)

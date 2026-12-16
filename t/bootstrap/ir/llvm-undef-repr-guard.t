@@ -114,7 +114,7 @@ subtest 'undef-repr VarDecl dies loudly instead of silently lowering as Int' => 
     $c1->set_stamp('Int');
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]);
     # Intentionally do NOT set representation on vx — this is the gap.
-    my $rx = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rx = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rx->set_stamp('Int');
     my $ret = printed($f, $rx);
 
@@ -132,8 +132,8 @@ subtest 'undef-repr VarDecl dies loudly instead of silently lowering as Int' => 
     }
 };
 
-# Test 5: undef-repr PadAccess dies loudly (site: line ~1806, _lower_padaccess)
-subtest 'undef-repr PadAccess dies loudly instead of silently lowering as Int' => sub {
+# Test 5: undef-repr LexicalAccess dies loudly (site: line ~1806, _lower_lexical_access)
+subtest 'undef-repr LexicalAccess dies loudly instead of silently lowering as Int' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     my $nx = $f->make('Constant', value => '$x', const_type => 'string');
     $nx->set_stamp('Str');
@@ -141,8 +141,8 @@ subtest 'undef-repr PadAccess dies loudly instead of silently lowering as Int' =
     $c1->set_stamp('Int');
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]);
     $vx->set_stamp('Int');
-    my $rx = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
-    # Intentionally do NOT set representation on PadAccess.
+    my $rx = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    # Intentionally do NOT set representation on LexicalAccess.
     my $ret = printed($f, $rx);
 
     my ($ll, $err);
@@ -150,11 +150,11 @@ subtest 'undef-repr PadAccess dies loudly instead of silently lowering as Int' =
     $err = $@;
 
     ok(defined $err && length $err,
-        'undef-repr PadAccess: lower() dies loudly')
+        'undef-repr LexicalAccess: lower() dies loudly')
         or diag("Got no error; .ll:\n" . substr($ll // '', 0, 300));
     if (defined $err && length $err) {
         like($err, qr/representation|repr|GAP/i,
-            'PadAccess error message mentions representation or GAP')
+            'LexicalAccess error message mentions representation or GAP')
             or diag("error: $err");
     }
 };
@@ -170,7 +170,7 @@ subtest 'undef-repr Assign dies loudly instead of silently lowering as Int' => s
     $c2->set_stamp('Int');
     my $vx  = $f->make('VarDecl', inputs => [$nx, $c1]);
     $vx->set_stamp('Int');
-    my $rxL = $f->make('PadAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
+    my $rxL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     $rxL->set_stamp('Int');
     my $asg = $f->make('Assign', inputs => [$rxL, $c2]);
     # Intentionally do NOT set representation on Assign.

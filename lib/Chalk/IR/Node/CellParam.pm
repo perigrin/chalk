@@ -32,7 +32,7 @@ class Chalk::IR::Node::CellParam :isa(Chalk::IR::Value) {
     # an unknown operation instead. Refusal over miscompile.
     #
     # This is the mirror of a defect already paid for: a forwarded parameter
-    # spelled as PadAccess instead of Parameter cost three separate layers of
+    # spelled as LexicalAccess instead of Parameter cost three separate layers of
     # blind spot (typing, ABI, lowering). One thing with two spellings is
     # expensive; two things with one spelling is worse, because it fails
     # silently rather than loudly.

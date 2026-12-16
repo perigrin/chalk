@@ -521,7 +521,7 @@ cpa21	SAME
 cpa22	SAME	
 cpa23	SAME	
 cpa24	SAME	
-cpa25	REFUSED	GAP: T2: out of its slices (PadAccess)
+cpa25	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 cpa26	SAME	
 cpa27	SAME	
 cpa28	SAME	
@@ -838,7 +838,7 @@ fac59	SAME
 fac60	SAME	
 fac61	SAME	
 fac62	SAME	
-fac63	REFUSED	GAP: T2: out of its slices (PadAccess)
+fac63	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 fac64	SAME	
 fac65	SAME	
 fad01	SAME	
@@ -1028,7 +1028,7 @@ fag44	SAME
 fag45	SAME	
 fag46	SAME	
 fag47	SAME	
-fag48	REFUSED	GAP: T2: out of its slices (PadAccess)
+fag48	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 fag49	SAME	
 fag50	SAME	
 fag51	SAME	
@@ -1076,7 +1076,7 @@ fai12	SAME
 fai13	SAME	
 fai14	SAME	
 fai15	SAME	
-fai16	REFUSED	GAP: T2: out of its slices (PadAccess)
+fai16	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 fai17	SAME	
 fai18	REFUSED	B::SoN: GAP: a ternary whose arm stores an element is an lvalue (a call argument, a reference or a foreach list); the alias is not yet lowered
 fai19	SAME	
@@ -2247,7 +2247,7 @@ kd112	REFUSED	GAP: T2: out of its slices (sub main::g returns a list as one valu
 kd113	SAME	
 kd114	SAME	
 kd115	REFUSED	GAP: T2: out of its slices (the value of a list assignment to scalars)
-kd116	REFUSED	GAP: T2: out of its slices (a variable that is not a `my` scalar kept here (PadAccess @a shared not-location))
+kd116	REFUSED	GAP: T2: out of its slices (a variable that is not a `my` scalar kept here (LexicalAccess @a shared not-location))
 kd117	REFUSED	GAP: T2: out of its slices (sub main::g returns a list as one value)
 kd118	REFUSED	GAP: T2: out of its slices (sub main::h2 returns a list as one value)
 kd119	REFUSED	GAP: T2: out of its slices (sub main::h returns a list as one value)
@@ -2403,7 +2403,7 @@ kd268	SAME
 kd269	SAME	
 kd270	SAME	
 kd271	SAME	
-kd272	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd272	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kd273	SAME	
 kd274	SAME	
 kd275	SAME	
@@ -2434,7 +2434,7 @@ kd299	SAME
 kd300	SAME	
 kd301	SAME	
 kd302	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
-kd303	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd303	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kd304	SAME	
 kd305	SAME	
 kd306	SAME	
@@ -2443,7 +2443,7 @@ kd308	SAME
 kd309	SAME	
 kd310	SAME	
 kd311	SAME	
-kd312	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd312	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kd313	SAME	
 kd314	SAME	
 kd315	SAME	
@@ -2454,7 +2454,7 @@ kd319	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed wh
 kd320	REFUSED	GAP: T2: out of its slices (a loop body that ends neither going round nor leaving)
 kd321	SAME	
 kd322	SAME	
-kd323	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd323	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kd324	SAME	
 kd325	SAME	
 kd326	SAME	
@@ -2504,7 +2504,7 @@ kd369	SAME
 kd370	SAME	
 kd371	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
 kd372	SAME	
-kd373	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd373	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kd374	SAME	
 kd375	SAME	
 kd376	SAME	
@@ -2541,7 +2541,7 @@ kd406	SAME
 kd407	SAME	
 kd408	SAME	
 kd409	SAME	
-kd410	REFUSED	GAP: T2: out of its slices (PadAccess)
+kd410	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kd411	SAME	
 kd412	SAME	
 kd413	SAME	
@@ -2659,12 +2659,12 @@ ke048	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is 
 ke049	SAME	
 ke050	SAME	
 ke051	SAME	
-ke052	REFUSED	GAP: T2: out of its slices (PadAccess)
+ke052	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ke053	SAME	
 ke054	SAME	
-ke055	REFUSED	GAP: T2: out of its slices (PadAccess)
+ke055	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ke056	SAME	
-ke057	REFUSED	GAP: T2: out of its slices (PadAccess)
+ke057	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ke058	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
 ke059	SAME	
 ke060	SAME	
@@ -2703,7 +2703,7 @@ ke092	SAME
 ke093	SAME	
 ke094	SAME	
 ke095	SAME	
-ke096	REFUSED	GAP: T2: out of its slices (PadAccess)
+ke096	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ke097	SAME	
 ke098	SAME	
 ke099	SAME	
@@ -2740,7 +2740,7 @@ ke129	REFUSED	B::SoN: GAP: a loop body writes its iterator (3) where its ops do 
 ke130	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
 ke131	SAME	
 ke132	REFUSED	load: from_json failed: GAP: main::up2, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference
-ke133	REFUSED	GAP: T2: out of its slices (PadAccess)
+ke133	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ke134	REFUSED	GAP: T2: out of its slices (a reference to an element at an index not a constant (perl takes it where its statement runs; B::SoN gives it no place))
 ke135	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
 ke136	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
@@ -3069,8 +3069,8 @@ kf080	SAME
 kf081	SAME	
 kf082	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
 kf083	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
-kf084	REFUSED	GAP: T2: out of its slices (PadAccess)
-kf085	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf084	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+kf085	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kf086	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (lslice), whose body may store, is not yet lowered
 kf087	REFUSED	GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
 kf088	REFUSED	GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
@@ -3098,7 +3098,7 @@ kf111	SAME
 kf112	SAME	
 kf113	SAME	
 kf114	SAME	
-kf116	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf116	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kf117	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
 kf118	REFUSED	B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
 kf119	SAME	
@@ -3147,7 +3147,7 @@ kf161	SAME
 kf162	SAME	
 kf163	SAME	
 kf164	REFUSED	GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
-kf165	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf165	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kf166	SAME	
 kf167	SAME	
 kf168	SAME	
@@ -3159,9 +3159,9 @@ kf173	REFUSED	B::SoN: GAP: a demoted foreach iterator (3) its ops show rebound, 
 kf174	SAME	
 kf175	SAME	
 kf176	REFUSED	B::SoN: GAP: a loop body writes its iterator (3) where its ops do not show it, not yet lowered
-kf177	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf177	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kf178	SAME	
-kf179	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf179	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kf180	SAME	
 kf181	SAME	
 kf182	SAME	
@@ -3170,7 +3170,7 @@ kf184	SAME
 kf185	SAME	
 kf186	REFUSED	GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
 kf187	SAME	
-kf188	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf188	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kf189	REFUSED	GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
 kf190	REFUSED	GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
 kf191	REFUSED	GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
@@ -3221,7 +3221,7 @@ kf237	REFUSED	B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
 kf238	REFUSED	B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
 kf239	REFUSED	GAP: T2: out of its slices (Call builtin avalues)
 kf240	SAME	
-kf241	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf241	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kf242	SAME	
 kf243	SAME	
 kf244	REFUSED	GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
@@ -3268,11 +3268,11 @@ kf284	SAME
 kf289	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
 kf290	SAME	
 kf291	SAME	
-kf292	REFUSED	GAP: T2: out of its slices (PadAccess)
-kf293	REFUSED	GAP: T2: out of its slices (PadAccess)
-kf294	REFUSED	GAP: T2: out of its slices (PadAccess)
-kf295	REFUSED	GAP: T2: out of its slices (PadAccess)
-kf296	REFUSED	GAP: T2: out of its slices (PadAccess)
+kf292	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+kf293	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+kf294	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+kf295	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+kf296	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kf297	SAME	
 kf298	SAME	
 kf299	SAME	
@@ -3549,12 +3549,12 @@ kg252	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is 
 kg253	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
 kg254	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
 kg255	REFUSED	load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
-kg256	REFUSED	GAP: T2: out of its slices (PadAccess)
-kg257	REFUSED	GAP: T2: out of its slices (PadAccess)
-kg258	REFUSED	GAP: T2: out of its slices (PadAccess)
+kg256	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+kg257	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+kg258	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kg259	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
 kg260	REFUSED	B::SoN: GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its body may store by name, is not yet lowered -- perl's alias
-kg261	REFUSED	GAP: T2: out of its slices (PadAccess)
+kg261	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 kg262	REFUSED	B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
 kg263	REFUSED	B::SoN: GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its body may store by name, is not yet lowered -- perl's alias
 kg264	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
@@ -4123,7 +4123,7 @@ lw90	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
 lw91	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a foreach whose body writes its alias and may store into the array anoth
 lw92	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a foreach whose body writes its alias and may store into the array anoth
 lw93	SAME	
-lw94	REFUSED	GAP: T2: out of its slices (PadAccess)
+lw94	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 lw95	SAME	
 lw96	REFUSED	B::SoN: GAP: a foreach whose body writes its alias and may store into the array another way (a call) not yet lowered
 m4	SAME	
@@ -4464,7 +4464,7 @@ reh25	REFUSED	GAP: T2: out of its slices (the value of a list assignment to scal
 reh26	SAME	
 reh27	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 reh28	SAME	
-reh29	REFUSED	GAP: T2: out of its slices (PadAccess)
+reh29	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 reh30	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 rei01	SAME	
 rei02	SAME	
@@ -4704,8 +4704,8 @@ req05	REFUSED	B::SoN: GAP: a `defer` or `finally` block is not yet lowered -- it
 req06	REFUSED	load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way
 req07	SAME	
 req08	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
-req09	REFUSED	GAP: T2: out of its slices (PadAccess)
-req10	REFUSED	GAP: T2: out of its slices (PadAccess)
+req09	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+req10	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 req11	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
 req12	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
 req13	SAME	
@@ -4869,7 +4869,7 @@ ttb02	SAME
 ttb03	REFUSED	GAP: T2: out of its slices (a choice of lists taken as a scalar (Call))
 ttb04	SAME	
 ttb05	SAME	
-ttb06	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttb06	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttb07	SAME	
 ttb08	SAME	
 ttb09	SAME	
@@ -6618,8 +6618,8 @@ ttj40	SAME
 ttj41	SAME	
 ttj42	SAME	
 ttj43	REFUSED	GAP: T2: out of its slices (a reference to a constant where the program dereferences a scalar (a write through it dies; its referent's type is not given))
-ttj44	REFUSED	GAP: T2: out of its slices (PadAccess)
-ttj45	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttj44	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+ttj45	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttj46	REFUSED	GAP: T2: out of its slices (a slice of kind )
 ttj47	REFUSED	GAP: T2: out of its slices (a range taken as a scalar (Call))
 ttj48	REFUSED	GAP: T2: out of its slices (Call builtin splice)
@@ -15088,7 +15088,7 @@ ttrj025	SAME
 ttrj026	SAME	
 ttrj027	SAME	
 ttrj028	SAME	
-ttrj029	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrj029	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrj030	SAME	
 ttrj031	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 ttrj032	REFUSED	B::SoN: GAP: an increment of entersub (a Call) is not yet lowered -- its store would be lost
@@ -15473,12 +15473,12 @@ ttrk0293	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on 
 ttrk0294	SAME	
 ttrk0295	SAME	
 ttrk0296	SAME	
-ttrk0297	REFUSED	GAP: T2: out of its slices (PadAccess)
-ttrk0298	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrk0297	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+ttrk0298	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrk0299	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrk0300	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrk0301	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
-ttrk0302	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrk0302	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrk0303	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrk0304	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
 ttrk0305	SAME	
@@ -15502,22 +15502,22 @@ ttrk0322	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on 
 ttrk0323	REFUSED	GAP: T2: out of its slices (a slice of kind )
 ttrk0324	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (lslice) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrk0325	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (lslice), whose body may store, is not yet lowered
-ttrk0326	REFUSED	GAP: T2: out of its slices (PadAccess)
-ttrk0327	REFUSED	GAP: T2: out of its slices (PadAccess)
-ttrk0328	REFUSED	GAP: T2: out of its slices (PadAccess)
-ttrk0329	REFUSED	GAP: T2: out of its slices (PadAccess)
-ttrk0330	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrk0326	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+ttrk0327	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+ttrk0328	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+ttrk0329	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+ttrk0330	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrk0331	REFUSED	load: from_json failed: GAP: main::inc, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases
 ttrk0332	SAME	
 ttrk0333	SAME	
-ttrk0334	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrk0334	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrk0335	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrk0336	REFUSED	B::SoN: GAP: loop control (last) inside a loop body not yet lowered
-ttrk0337	REFUSED	GAP: T2: out of its slices (PadAccess)
-ttrk0338	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrk0337	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+ttrk0338	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrk0339	REFUSED	GAP: T2: out of its slices (sub main::sh reads @_ other than by shifts, $_[N] or a signature)
 ttrk0340	REFUSED	GAP: T2: out of its slices (a direct call of a closure made elsewhere)
-ttrk0341	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrk0341	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrk0342	SAME	
 ttrk0343	SAME	
 ttrk0344	SAME	
@@ -15561,7 +15561,7 @@ ttrk0381	REFUSED	GAP: T2: out of its slices (an argument perl aliases (Or) passe
 ttrk0382	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (or), whose body may store, is not yet lowered
 ttrk0383	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrk0384	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (or), whose body may store, is not yet lowered
-ttrk0385	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrk0385	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrk0386	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (or), whose body may store, is not yet lowered
 ttrk0387	REFUSED	GAP: T2: out of its slices (sub main::sh reads @_ other than by shifts, $_[N] or a signature)
 ttrk0388	REFUSED	GAP: T2: out of its slices (a direct call of a closure made elsewhere)
@@ -15577,7 +15577,7 @@ ttrk0397	REFUSED	GAP: T2: out of its slices (an argument perl aliases (And) pass
 ttrk0398	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (and), whose body may store, is not yet lowered
 ttrk0399	REFUSED	B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
 ttrk0400	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (and), whose body may store, is not yet lowered
-ttrk0401	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrk0401	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrk0402	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (and), whose body may store, is not yet lowered
 ttrk0403	REFUSED	GAP: T2: out of its slices (sub main::sh reads @_ other than by shifts, $_[N] or a signature)
 ttrk0404	REFUSED	GAP: T2: out of its slices (a direct call of a closure made elsewhere)
@@ -17365,7 +17365,7 @@ ttrq022	REFUSED	GAP: T2: out of its slices (a hash element of a named hash)
 ttrq023	REFUSED	GAP: T2: out of its slices (a direct call with no sub)
 ttrq024	SAME	
 ttrq025	SAME	
-ttrq026	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrq026	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrq027	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
 ttrq028	REFUSED	GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
 ttrq029	REFUSED	GAP: T2: out of its slices (sub main::mygrep reads @_ other than by shifts, $_[N] or a signature)
@@ -17596,7 +17596,7 @@ ttrs082	SAME
 ttrs083	SAME	
 ttrs084	SAME	
 ttrs085	SAME	
-ttrs086	REFUSED	GAP: T2: out of its slices (PadAccess)
+ttrs086	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 ttrs087	SAME	
 ttrs088	SAME	
 ttrs089	SAME	
@@ -18900,8 +18900,8 @@ uue101	SAME
 uue102	REFUSED	B::SoN: GAP: `split` with a runtime-interpolated pattern is not yet lowered -- the pattern is not a compile-time literal
 uue103	REFUSED	GAP: T2: out of its slices (an array through an element read whole)
 uue104	SAME	
-uue105	REFUSED	GAP: T2: out of its slices (PadAccess)
-uue106	REFUSED	GAP: T2: out of its slices (PadAccess)
+uue105	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+uue106	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 uue107	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a store through a reference)
 uue108	SAME	
 uue109	SAME	
@@ -19329,7 +19329,7 @@ uuj18	SAME
 uuj19	SAME	
 uuj20	SAME	
 uuj21	SAME	
-uuj22	REFUSED	GAP: T2: out of its slices (PadAccess)
+uuj22	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 uuj23	SAME	
 uuj24	REFUSED	GAP: T2: out of its slices (a field default the producer does not model)
 uuj25	SAME	
@@ -19442,7 +19442,7 @@ uuk176	REFUSED	GAP: T2: out of its slices (an array or hash through a reference 
 uuk177	SAME	
 uuk178	SAME	
 uuk179	SAME	
-uuk18	REFUSED	GAP: T2: out of its slices (PadAccess)
+uuk18	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 uuk180	SAME	
 uuk181	SAME	
 uuk182	SAME	
@@ -20196,7 +20196,7 @@ uuo20	SAME
 uuo21	SAME	
 uuo22	SAME	
 uuo23	SAME	
-uuo24	REFUSED	GAP: T2: out of its slices (PadAccess)
+uuo24	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 uuo25	SAME	
 uuo26	SAME	
 uuo27	SAME	
@@ -20626,7 +20626,7 @@ vvd106	REFUSED	B::SoN: GAP: an assignment used as the target of a sub's write th
 vvd107	REFUSED	B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
 vvd108	SAME	
 vvd109	SAME	
-vvd11	REFUSED	GAP: T2: out of its slices (PadAccess)
+vvd11	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 vvd110	SAME	
 vvd111	SAME	
 vvd112	SAME	
@@ -21169,7 +21169,7 @@ vvg132	SAME
 vvg133	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
 vvg134	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
 vvg135	REFUSED	GAP: T2: out of its slices (a reference to a constant where the program dereferences a scalar (a write through it dies; its referent's type is not given))
-vvg136	REFUSED	GAP: T2: out of its slices (PadAccess)
+vvg136	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 vvg137	SAME	
 vvg138	SAME	
 vvg139	SAME	
@@ -22392,7 +22392,7 @@ vvq56	REFUSED	GAP: T2: out of its slices (a list assignment to an array or hash)
 vvq57	SAME	
 vvq58	SAME	
 vvq59	SAME	
-vvq60	REFUSED	GAP: T2: out of its slices (PadAccess)
+vvq60	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 vvq61	SAME	
 vvq62	SAME	
 vvq63	SAME	
@@ -22949,7 +22949,7 @@ xxb10	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not 
 xxb11	REFUSED	B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
 xxb12	SAME	
 xxb13	SAME	
-xxb14	REFUSED	GAP: T2: out of its slices (PadAccess)
+xxb14	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 xxb15	SAME	
 xxb16	SAME	
 xxb17	SAME	
@@ -23329,7 +23329,7 @@ xxk06	REFUSED	B::SoN: GAP: a ?: used as the target of an assignment is not yet l
 xxk07	SAME	
 xxk08	REFUSED	B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
 xxk09	SAME	
-xxk10	REFUSED	GAP: T2: out of its slices (PadAccess)
+xxk10	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 xxk11	SAME	
 xxk12	SAME	
 xxk13	REFUSED	B::SoN: GAP: a ?: used as the target of an assignment is not yet lowered -- its store would be lost (one of two `my` scalars is: an arm that is a package scalar, an ele
@@ -23952,7 +23952,7 @@ yyc180	SAME
 yyc181	SAME	
 yyc182	SAME	
 yyc19	SAME	
-yyc20	REFUSED	GAP: T2: out of its slices (PadAccess)
+yyc20	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 yyc21	SAME	
 yyc22	SAME	
 yyc23	SAME	
@@ -24245,7 +24245,7 @@ yyf48	SAME
 yyf49	SAME	
 yyf50	SAME	
 yyf51	SAME	
-yyf52	REFUSED	GAP: T2: out of its slices (PadAccess)
+yyf52	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 yyf53	REFUSED	GAP: T2: out of its slices (a reference to an element at an index not a constant (perl takes it where its statement runs; B::SoN gives it no place))
 yyf54	REFUSED	GAP: T2: out of its slices (a list assignment to a slice of @_)
 yyf55	SAME	
@@ -24524,7 +24524,7 @@ yyj11	REFUSED	B::SoN: GAP: an anonymous sub closing over $j is not yet lowered -
 yyj12	REFUSED	B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
 yyj13	REFUSED	B::SoN: GAP: an anonymous sub closing over $sq is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
 yyj14	REFUSED	B::SoN: GAP: an anonymous sub closing over $n, $m is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads on
-yyj15	REFUSED	GAP: T2: out of its slices (PadAccess)
+yyj15	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 yyj16	SAME	
 yyj17	SAME	
 yyj18	SAME	
@@ -25200,8 +25200,8 @@ zlv04	REFUSED	B::SoN: GAP: a ?: used as the target of an op= is not yet lowered 
 zlv05	SAME	
 zlv06	SAME	
 zlv07	SAME	
-zlv08	REFUSED	GAP: T2: out of its slices (PadAccess)
-zlv09	REFUSED	GAP: T2: out of its slices (PadAccess)
+zlv08	REFUSED	GAP: T2: out of its slices (LexicalAccess)
+zlv09	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 zlv10	SAME	
 zlv11	SAME	
 zlv12	REFUSED	B::SoN: GAP: a ?: used as the target of an assignment is not yet lowered -- its store would be lost (one of two `my` scalars is: an arm that is a package scalar, an ele
@@ -25220,7 +25220,7 @@ zlv24	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet
 zlv25	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
 zlv26	SAME	
 zlv27	REFUSED	B::SoN: GAP: an assignment used as the target of an op= is not yet lowered -- its store would be lost
-zlv28	REFUSED	GAP: T2: out of its slices (PadAccess)
+zlv28	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 zlv29	SAME	
 zlv30	SAME	
 zlv31	SAME	
@@ -25443,7 +25443,7 @@ zpa62	SAME
 zpa63	SAME	
 zpa64	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
 zpa65	SAME	
-zpa66	REFUSED	GAP: T2: out of its slices (PadAccess)
+zpa66	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 zpa67	SAME	
 zpa68	SAME	
 zpa69	SAME	
@@ -25596,7 +25596,7 @@ zps56	SAME
 zps57	SAME	
 zps58	SAME	
 zps59	SAME	
-zps60	REFUSED	GAP: T2: out of its slices (PadAccess)
+zps60	REFUSED	GAP: T2: out of its slices (LexicalAccess)
 zps61	SAME	
 zps62	SAME	
 zps63	SAME	

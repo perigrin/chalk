@@ -47,8 +47,8 @@ for my $case (
     [ q{my $r = [10, 20, 30]; print scalar(@$r), " ", ref($r), "\n";}, "3 ARRAY\n", 'ref of an anonymous array' ],
     [ q{my %h = (k => 1); my $n = 5; print ref(\%h), " ", ref(\$n), " [", ref($n), "]\n";}, "HASH SCALAR []\n", 'ref of each kind, and of none' ],
     [ q{sub w { $_[0][$_[1]] = "z"; 1 } my @a = qw(a b c); w(\@a, 1); print "@a\n";}, "a z c\n", 'a sub writes through the reference it is handed' ],
-    # AN EMPTY HASH, filled: `my %h;` is a bare % PadAccess, and was refused
-    # ("PadAccess has no VarDecl input"); each new key is an insert.
+    # AN EMPTY HASH, filled: `my %h;` is a bare % LexicalAccess, and was refused
+    # ("LexicalAccess has no VarDecl input"); each new key is an insert.
     [ q{my %h; for my $i (1 .. 6) { $h{"k$i"} = $i * 2 } print $h{k1} + $h{k6}, " ", scalar(keys %h), "\n";}, "14 6\n", 'an empty hash filled in a loop' ],
     [ q{sub inc { my ($h, $k) = @_; $h->{$k} = ($h->{$k} // 0) + 1 } my %c; inc(\%c, "x"); inc(\%c, "x"); inc(\%c, "y"); print "$c{x}$c{y}\n";}, "21\n", 'a counting hash a sub fills' ],
 ) {

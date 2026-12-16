@@ -43,7 +43,7 @@ ok((grep { /K2.*post.?increment/i } @titles), 'case: K2 post-increment present')
 # SECTION 3: Both K1 and K2 declare L: GREEN
 #
 # Unlike the control-flow topic (all GAP), both increment cases are GREEN.
-# The Assign write-back + distinct PadAccess nodes give the LLVM target
+# The Assign write-back + distinct LexicalAccess nodes give the LLVM target
 # enough information to lower runtime-free.
 # ---------------------------------------------------------------------------
 
@@ -58,10 +58,10 @@ subtest 'both K1 and K2 declare L: GREEN' => sub {
 };
 
 # ---------------------------------------------------------------------------
-# SECTION 4: Distinct PadAccess nodes prevent the B1 stale-read guard
+# SECTION 4: Distinct LexicalAccess nodes prevent the B1 stale-read guard
 #
 # The RMW read ($i_r), the lhs slot ($i_l), and the final return read ($i)
-# use different varnames — they hash-cons to DIFFERENT PadAccess nodes.
+# use different varnames — they hash-cons to DIFFERENT LexicalAccess nodes.
 # This means no aliasing occurs and the B1 poison guard never fires.
 # Verify by checking that the built graph produces no GAP result from lli.
 # ---------------------------------------------------------------------------

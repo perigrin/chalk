@@ -159,7 +159,7 @@ subtest 'constructive proof: multiple-statements builds; T2 refuses the block by
         # (son-corpus-wide.t). T2 refuses the block by its reason.
         my ($L, $meta) = Chalk::CodeGen::Harness::LLVMDriver->run($return_node);
         ok($meta->{marked_unsupported}, 'multiple-statements block: T2 lowers no module for it');
-        like($meta->{lower_error} // '', qr/\AGAP: T2: out of its slices \(\QPadAccess\E\)/, "multiple-statements block: refused by T2's reason");
+        like($meta->{lower_error} // '', qr/\AGAP: T2: out of its slices \(\QLexicalAccess\E\)/, "multiple-statements block: refused by T2's reason");
     }
 };
 

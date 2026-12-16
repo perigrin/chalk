@@ -36,9 +36,9 @@ sub through_llvm ($src) {
 }
 
 # A SHARED FILE LEXICAL IS A LOCATION, not an SSA value: B::SoN reads it
-# through memory (PadAccess shared, on a memory version) and stores it with
+# through memory (LexicalAccess shared, on a memory version) and stores it with
 # an Assign, in the program and in every sub that closes over it. chalk
-# refused every one ("Assign lhs must be a PadAccess(VarDecl) ... got
+# refused every one ("Assign lhs must be a LexicalAccess(VarDecl) ... got
 # MemStart", 60 pvm corpus cases). It is one module global, boxed in a Slot.
 for my $case (
     [ q{my $count = 0; sub inc { if ($count < 5) { $count = $count + 1 } return 0 } inc(); inc(); print "$count\n";}, "2\n", 'a sub increments a file counter under a branch' ],

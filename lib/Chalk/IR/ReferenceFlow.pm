@@ -128,7 +128,7 @@ class Chalk::IR::ReferenceFlow {
         my $op = $n->operation;
         # (a `my` by its name: same-named ones in other subs are one location
         # here -- more held, never less; a `my @a = (...)` is its literal)
-        return 'pad:' . ( $n->sigil // '' ) . ( $n->symbol // '' ) if $op eq 'PadAccess';
+        return 'pad:' . ( $n->sigil // '' ) . ( $n->symbol // '' ) if $op eq 'LexicalAccess';
         return 'pad:' . ( $op eq 'ArrayLiteral' ? '@' : '%' ) . $n->symbol if $op =~ /\A(?:Array|Hash)Literal\z/ && defined $n->symbol;
         return 'gv:' . ( $n->sigil // '' ) . $n->qualified_name if $op eq 'EntryDef';
         return 'field:' . ( $n->field_stash // '' ) . ':' . ( $n->field_index // '' ) if $op eq 'FieldAccess';
@@ -189,7 +189,7 @@ class Chalk::IR::ReferenceFlow {
                     for my $t ( $c->inputs->@[ 0 .. $nt - 1 ] ) {
                         next unless blessed($t);
                         # (`my ($a, $b) = @_`: a parameter, held where it is read)
-                        if ( $t->operation eq 'PadAccess' && !$t->is_location ) { $hold->($t); my $why = $store->($t); return $why if $why; next }
+                        if ( $t->operation eq 'LexicalAccess' && !$t->is_location ) { $hold->($t); my $why = $store->($t); return $why if $why; next }
                         my $why = $store->($t);
                         return $why if $why;
                     }

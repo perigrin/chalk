@@ -145,7 +145,7 @@ my @test_cases = (
     ['lib/Chalk/IR/Node/Constant.pm',       'Chalk::IR::Node::Constant'],
     ['lib/Chalk/IR/Node/Call.pm',           'Chalk::IR::Node::Call'],
     ['lib/Chalk/IR/Node/FieldAccess.pm',    'Chalk::IR::Node::FieldAccess'],
-    ['lib/Chalk/IR/Node/PadAccess.pm',      'Chalk::IR::Node::PadAccess'],
+    ['lib/Chalk/IR/Node/LexicalAccess.pm',      'Chalk::IR::Node::LexicalAccess'],
     ['lib/Chalk/IR/Node/EntryDef.pm',    'Chalk::IR::Node::EntryDef'],
     ['lib/Chalk/IR/Node/Loop.pm',           'Chalk::IR::Node::Loop'],
     ['lib/Chalk/IR/Node/Phi.pm',            'Chalk::IR::Node::Phi'],

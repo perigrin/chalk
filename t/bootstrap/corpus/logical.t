@@ -227,7 +227,7 @@ subtest 'L3 constructive proof: the block builds; T2 refuses it by name' => sub 
     if (defined $return_node) {
         my ($L, $meta) = Chalk::CodeGen::Harness::LLVMDriver->run($return_node);
         ok($meta->{marked_unsupported}, 'L3 block: T2 lowers no module for it');
-        like($meta->{lower_error} // '', qr/\AGAP: T2: out of its slices \(\QPadAccess\E\)/, "L3 block: refused by T2's reason");
+        like($meta->{lower_error} // '', qr/\AGAP: T2: out of its slices \(\QLexicalAccess\E\)/, "L3 block: refused by T2's reason");
     }
 };
 
@@ -308,7 +308,7 @@ subtest 'L4 constructive proof: the block builds; T2 refuses it by name' => sub 
     if (defined $return_node) {
         my ($L, $meta) = Chalk::CodeGen::Harness::LLVMDriver->run($return_node);
         ok($meta->{marked_unsupported}, 'L4 block: T2 lowers no module for it');
-        like($meta->{lower_error} // '', qr/\AGAP: T2: out of its slices \(\QPadAccess\E\)/, "L4 block: refused by T2's reason");
+        like($meta->{lower_error} // '', qr/\AGAP: T2: out of its slices \(\QLexicalAccess\E\)/, "L4 block: refused by T2's reason");
     }
 };
 

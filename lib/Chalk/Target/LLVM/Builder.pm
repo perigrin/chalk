@@ -113,7 +113,7 @@ sub build ($b, $ret) {
         # main line's `my`, which then leaves it (`my $x; BEGIN { $x = 5 }` is 5):
         # run first here, the `my` reset it. Refused.
         out('a BEGIN block reading or writing a lexical of the main program')
-            if $kind eq 'BEGIN' && grep { $_->operation eq 'PadAccess' && ( $_->shared || !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) }
+            if $kind eq 'BEGIN' && grep { $_->operation eq 'LexicalAccess' && ( $_->shared || !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) }
                 Chalk::IR::Graph::program_nodes( $g->returns->[0] );
         my $sub = Chalk::MOP::Sub->new( name => "main::$kind", class => undef, graph => $g, params => ['@_'], uses_args => 1 );
         my $fn = $b->func( $sub, lc($kind) . '_' . ++$b->{nphase} );
@@ -159,7 +159,7 @@ sub _is_list ($n) {
     return 1 if $n->operation eq 'Call' && $n->gives_a_list;
     # A MATCH IN LIST CONTEXT (B::SoN stamps it Boolean): by what takes it.
     return _match_in_list($n) if $n->operation =~ /\A(?:RegexMatch|Match)\z/;
-    return 1 if $n->operation eq 'PadAccess' && ( $n->sigil // '' ) =~ /\A[@%]\z/;
+    return 1 if $n->operation eq 'LexicalAccess' && ( $n->sigil // '' ) =~ /\A[@%]\z/;
     # (a merge of an array's or a hash's versions, B::SoN's stamp Unknown or
     # Hash: `@p` after a loop that whole-assigns it -- one it refuses is
     # refused where it is typed)

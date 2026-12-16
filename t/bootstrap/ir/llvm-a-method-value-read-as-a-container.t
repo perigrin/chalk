@@ -56,8 +56,8 @@ print f(N->new("Phi", [N->new("P", [N->new("V", [])])])), "\n";}, 'an element of
 my $s = {}; sub f { my ($self, $phi) = @_; my $init = $phi->inputs->[0]; $self->{t}{ $init->operation } = 1; } f($s, N->new("Phi", [N->new("P", [])])); print join(",", keys %{$s->{t}}), "\n";}, 'a store keyed by a method value: perl, or refused' ],
     [ q{package N { sub new { bless { o => $_[1], i => $_[2], id => $_[3] }, $_[0] } sub operation { $_[0]{o} } sub inputs { $_[0]{i} } sub id { $_[0]{id} } }
 sub upd { my ($self, $phi, $ref) = @_; my $inputs = $phi->inputs; return unless defined $inputs && @$inputs; my $init = $inputs->[0]; return unless defined $init;
-  if ($init->operation eq 'PadAccess') { my $vd = $init->inputs->[0]; if (defined $vd && $vd->operation eq 'VarDecl') { $self->{t}{ $vd->id } = $ref; $self->{p}{ $phi->id } = $vd->id; return } } }
-my $s = {}; upd($s, N->new("Phi", [N->new("PadAccess", [N->new("VarDecl", [], 5)])], 9), "R"); upd($s, N->new("Phi", [N->new("PadAccess", [undef])], 3), "Q"); upd($s, N->new("Phi", [], 4), "Z");
+  if ($init->operation eq 'LexicalAccess') { my $vd = $init->inputs->[0]; if (defined $vd && $vd->operation eq 'VarDecl') { $self->{t}{ $vd->id } = $ref; $self->{p}{ $phi->id } = $vd->id; return } } }
+my $s = {}; upd($s, N->new("Phi", [N->new("LexicalAccess", [N->new("VarDecl", [], 5)])], 9), "R"); upd($s, N->new("Phi", [N->new("LexicalAccess", [undef])], 3), "Q"); upd($s, N->new("Phi", [], 4), "Z");
 print join(",", map { "$_=$s->{t}{$_}" } sort keys %{$s->{t}}), " ", join(",", %{$s->{p}}), "\n";}, 'pvm 175' ],
     [ q{package N { sub new { bless { o => $_[1], i => $_[2] }, $_[0] } sub operation { $_[0]{o} } sub inputs { $_[0]{i} } }
 sub upd { my ($self, $init) = @_; if ($init->operation eq "P") { my $vd = $init->inputs->[0]; if ($vd->operation eq "V") { $self->{t} = 1; return } } }

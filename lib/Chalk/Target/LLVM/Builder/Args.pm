@@ -106,7 +106,7 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
                 && blessed($n->inputs->[-1]) && _is_args_array($n->inputs->[-1])) {
             # `my @p = @_` is a copy of the list, not a position.
             my @t = $n->inputs->@[ 0 .. $n->inputs->$#* - 1 ];
-            next if @t == 1 && blessed($t[0]) && $t[0]->operation eq 'PadAccess'
+            next if @t == 1 && blessed($t[0]) && $t[0]->operation eq 'LexicalAccess'
                 && ( $t[0]->sigil // '' ) eq '@';
             push @list_assigns, $n;
         }
@@ -162,7 +162,7 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
                     next if $cop eq 'Call' && $c->reads_its_list;
                     next if $cop eq 'Assign' && blessed($c->inputs->[0])
                         && refaddr($c->inputs->[-1]) == refaddr($n)
-                        && $c->inputs->[0]->operation eq 'PadAccess'
+                        && $c->inputs->[0]->operation eq 'LexicalAccess'
                         && ( $c->inputs->[0]->sigil // '' ) eq '@';
                     die "GAP: direct call to '$name': callee hands \@_ to a $cop"
                       . ( $cop eq 'Call' ? ' ' . ( $c->name // '?' ) : '' )
@@ -291,7 +291,7 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
         # A SLURPY ARRAY LAST takes every argument after the scalars: bound by
         # the call to an array of them (Builder/Calls.pm, _args_slurpy).
         # ...or A SLURPY HASH, its pairs.
-        if (@targets && blessed($targets[-1]) && $targets[-1]->operation eq 'PadAccess'
+        if (@targets && blessed($targets[-1]) && $targets[-1]->operation eq 'LexicalAccess'
                 && ( $targets[-1]->sigil // '' ) =~ /\A[\@%]\z/) {
             $self->{_args_slurpy} = pop @targets;
         }
@@ -299,7 +299,7 @@ sub _collect_positional_arg_reads ($self, $graph, $name) {
             die "GAP: direct call to '$name': callee's `my (...) = \@_` has a "
               . "slurpy target -- an array or hash takes every remaining "
               . "argument, which inlining does not bind."
-                unless blessed($t) && $t->operation eq 'PadAccess'
+                unless blessed($t) && $t->operation eq 'LexicalAccess'
                     && ( $t->can('sigil') ? ($t->sigil // '$') : '$' ) eq '$';
         }
         return @targets;

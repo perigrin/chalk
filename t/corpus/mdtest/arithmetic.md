@@ -363,8 +363,8 @@ context: scalar
 %c4   = Constant(4) :Int
 %yn   = Constant("$y") :Str
 %vy   = VarDecl(%yn, %c4) :Int
-%rx   = PadAccess(%vx, "$x") :Int
-%ry   = PadAccess(%vy, "$y") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
+%ry   = LexicalAccess(%vy, "$y") :Int
 %dx   = Coerce(%rx : Int -> Num) :Num
 %dy   = Coerce(%ry : Int -> Num) :Num
 %div  = Divide(%dx, %dy) :Num

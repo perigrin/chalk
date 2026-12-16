@@ -798,7 +798,7 @@ subtest 'L22 push @a, $x ? 1 : 0 pushes the ternary' => sub {
 # --- L2/L3 postfix binds tighter than L5 unary ---
 # perlop: `->` (L2) and postfix `++` (L3) bind tighter than `!` (L5):
 # `!$x->m` is !($x->m), `!$s{$k}++` is !($s{$k}++).
-# (IR/Node/PadAccess.pm, IR/Node/TernaryExpr.pm)
+# (IR/Node/LexicalAccess.pm, IR/Node/TernaryExpr.pm)
 for my $src ('!$x->m', '!$x->m->@*', '!$s{$k}++') {
     subtest "L2/L3 postfix inside L5 !: $src" => sub {
         my $expr = parse_expr($src);

@@ -36,7 +36,7 @@ sub through_llvm ($src) {
 }
 
 # A SHARED AGGREGATE IS ONE AGGREGATE. `my @p` at file level that a named
-# sub reads or writes is the same @p in every graph (PadAccess shared), and
+# sub reads or writes is the same @p in every graph (LexicalAccess shared), and
 # was refused ("a store to a shared file lexical @p that is not a scalar",
 # ~17 pvm cases across names). It lives behind a module global pointer,
 # made empty on first use; assigning the whole aggregate overwrites it in

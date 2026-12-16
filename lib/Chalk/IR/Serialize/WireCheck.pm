@@ -111,7 +111,7 @@ class Chalk::IR::Serialize::WireCheck {
         };
         my $agg = sub ($id) {
             my $n = $g->{by}{ $id // '' } // return 0;
-            return $n->{op} eq 'PadAccess' && $self->_f( $n, 'shared' ) && ( $self->_f( $n, 'sigil' ) // '' ) =~ /\A[\@%]\z/;
+            return $n->{op} eq 'LexicalAccess' && $self->_f( $n, 'shared' ) && ( $self->_f( $n, 'sigil' ) // '' ) =~ /\A[\@%]\z/;
         };
         # NOT WHERE THE CALL CANNOT REACH IT (audit 8, R9): a sub, and every
         # sub it calls by name, names no aggregate of its sigil and name, and

@@ -84,7 +84,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
     # appends: an element's index stands.
     sub _my_symbol($n) {
         return undef unless blessed($n);
-        return $n->symbol if $n->operation eq 'PadAccess' && $n->is_my_array;
+        return $n->symbol if $n->operation eq 'LexicalAccess' && $n->is_my_array;
         return $n->symbol if $n->operation eq 'ArrayLiteral' && defined $n->symbol && ( $n->stamp // '' ) eq 'Array' && !$n->stored_whole_into;   # static type
         return undef;
     }

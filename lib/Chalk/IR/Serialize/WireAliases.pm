@@ -54,7 +54,7 @@ class Chalk::IR::Serialize::WireAliases {
             my ( $op, $f ) = ( $n->{op}, _f($n) );
             return '$' . ( $f->{package} // 'main' ) . "::$f->{symbol}" if $op eq 'EntryDef' && ( $f->{sigil} // '' ) eq '$';
             return 'agg:' . ( $f->{sigil} // '' ) . ( $f->{package} ? "$f->{package}::" : '' ) . $f->{symbol} if $op eq 'EntryDef';
-            return 'my:' . ( $f->{sigil} // '' ) . $f->{symbol} if $op eq 'PadAccess' && $f->{shared};
+            return 'my:' . ( $f->{sigil} // '' ) . $f->{symbol} if $op eq 'LexicalAccess' && $f->{shared};
             return 'agg:' . ( $f->{sigil} // '' ) . $f->{symbol} if $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $f->{symbol};
             if ( $op eq 'Subscript' ) { my $c = $src->( $g, $by{$g}{ $n->{inputs}[0] // '' } ); return defined $c ? "elem:$c" : undef }
             return undef;

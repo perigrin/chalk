@@ -15,7 +15,7 @@ require Chalk::Impl;
 # (an LVALUE reference's, a magic lvalue alias's): a `my` T2 keeps in memory,
 # a captured one's cell, a package scalar's; refused for any other.
 sub lvalue_cell ($b, $var, $what) {
-    return $var->operation eq 'PadAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location ? $b->location($var)
+    return $var->operation eq 'LexicalAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location ? $b->location($var)
          : $var->operation eq 'CellRead' ? $b->value( $var->inputs->[0] )
          : $var->operation eq 'MakeCell' ? $b->value($var)
          : $var->is_package_scalar ? $b->scalar_addr($var)
@@ -241,7 +241,7 @@ sub hash_value ($b, $v, $op) {
     }
     # A `my` HASH READ WHOLE AT A MEMORY VERSION (B::SoN's mem_in): a copy of
     # it as it is there, made where the read is (reads_before).
-    if ( $v->is_my_hash && $op eq 'PadAccess' && $v->is_versioned_read ) {
+    if ( $v->is_my_hash && $op eq 'LexicalAccess' && $v->is_versioned_read ) {
         my $h = $b->emit(op => 'HNew', type => '%Slot');
         my $place = $b->_place_of($v);
         $b->emit(op => 'HFromArray', type => 'void', inputs => [ $h, $b->emit(op => 'HPairs', type => '%Array*', inputs => [ $place ? $b->hash_of($place) : $b->hash_var($v) ]) ]);
@@ -342,7 +342,7 @@ sub hash_value ($b, $v, $op) {
             # file's): the sorting sub's own, reached through an environment the
             # sort sets for the comparator's calls (@t2_cmp_env), by position.
             my (%idx, @envpad);
-            for my $p (grep { $_->operation eq 'PadAccess' && $_->can('shared') && $_->shared && !( $_->can('file') && $_->file ) }
+            for my $p (grep { $_->operation eq 'LexicalAccess' && $_->can('shared') && $_->shared && !( $_->can('file') && $_->file ) }
                        $sub->graph->component) {
                 my $k = ( $p->sigil // '$' ) . $p->name . '#' . ( $p->can('targ') ? $p->targ // '' : '' );
                 $idx{$k} //= do { push @envpad, $p; $#envpad };
@@ -390,7 +390,7 @@ sub _hash_name ($n) {
         ( my $sym = $n->symbol ) =~ s/\A%//;
         return $sym =~ /::/ ? "pkg:$sym" : "my:$sym";
     }
-    return 'my:' . $n->symbol if $op eq 'PadAccess' && $n->is_my_hash && defined $n->symbol;
+    return 'my:' . $n->symbol if $op eq 'LexicalAccess' && $n->is_my_hash && defined $n->symbol;
     return 'pkg:' . $n->qualified_name if $op eq 'EntryDef' && $n->is_package_aggregate && $n->sigil eq '%';
     return undef;
 }
@@ -401,7 +401,7 @@ sub _hash_name ($n) {
 # `my` aggregate is of: what it lowers to is the variable -- its storage, or
 # the arguments `my ($c, @x) = @_` bound it to (args_rest) -- undef if none.
 sub _place_of ($b, $v) {
-    my ($p) = grep { $_->operation eq 'PadAccess' && !blessed( $_->mem_in ) && !$_->inputs->@*
+    my ($p) = grep { $_->operation eq 'LexicalAccess' && !blessed( $_->mem_in ) && !$_->inputs->@*
                      && $_->name eq $v->name && ( $_->targ // '' ) eq ( $v->targ // '' ) } ( $b->{own_nodes} // [] )->@*;
     return $p;
 }
@@ -933,7 +933,7 @@ sub array_value ($b, $v, $op) {
         return $a;
     }
     # A `my` ARRAY READ WHOLE AT A MEMORY VERSION: a copy, as for a hash.
-    if ( $v->is_my_array && $op eq 'PadAccess' && $v->is_versioned_read ) {
+    if ( $v->is_my_array && $op eq 'LexicalAccess' && $v->is_versioned_read ) {
         my $a = $b->emit(op => 'NewArray', type => '%Array*');
         my $place = $b->_place_of($v);
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $a, $place ? $b->array_of($place) : $b->array_var($v) ]);
@@ -1076,7 +1076,7 @@ sub captured ($b, $pad) {
 # (scalar_ref): a `my` scalar kept in memory, a literal, or a choice of such.
 sub _scalar_ref_of ($t) {
     return 0 unless blessed($t);
-    return 1 if $t->operation eq 'PadAccess' && ( $t->sigil // '' ) eq '$' && $t->is_location;
+    return 1 if $t->operation eq 'LexicalAccess' && ( $t->sigil // '' ) eq '$' && $t->is_location;
     return 1 if $t->operation eq 'Constant' && ( $t->const_type // '' ) =~ /\A(?:integer|number|string|undef)\z/;
     return $t->operation eq 'TernaryExpr' && !_is_list($t) && _scalar_ref_of( $t->inputs->[1] ) && _scalar_ref_of( $t->inputs->[2] ) ? 1 : 0;
 }
@@ -1087,7 +1087,7 @@ sub _scalar_ref_of ($t) {
 # such, the reference the arm taken makes.
 sub scalar_ref ($b, $v, $t) {
     my $op = $t->operation;
-    if ( $op eq 'PadAccess' ) {
+    if ( $op eq 'LexicalAccess' ) {
         # (A `my` MADE ANEW EACH PASS -- B::SoN's fresh_each_pass on the Ref,
         # `my $x` in a loop's body, `\$x` taken -- is a cell of its own each
         # pass: fresh_cell. Any other is the function's one variable, its one

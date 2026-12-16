@@ -22,7 +22,7 @@ my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 # value.
 #
 # This driver covers the computation slice (Int/Num arithmetic, VarDecl/Assign,
-# PadAccess, Coerce, TernaryExpr/NumGt) — the same idioms as LLVM corner.
+# LexicalAccess, Coerce, TernaryExpr/NumGt) — the same idioms as LLVM corner.
 # It does NOT require a Chalk::MOP; it works directly from the Return node.
 #
 # emission_meta keys:
@@ -104,7 +104,7 @@ sub run {
 # chain, so the script's stdout is the behavior record.
 #
 # Covers the computation slice: Int/Num constants, Add/Subtract/Multiply/Divide/
-# Modulo, Coerce, VarDecl/PadAccess/Assign/CompoundAssign/Print (straight-line only),
+# Modulo, Coerce, VarDecl/LexicalAccess/Assign/CompoundAssign/Print (straight-line only),
 # TernaryExpr with Boolean condition.
 sub _emit_return_as_perl {
     my ($return_node) = @_;
@@ -164,10 +164,10 @@ sub _emit_ctrl_stmt {
         return 'print(' . join( ', ', @args ) . ');';
     }
     elsif ( $op eq 'Assign' || $op eq 'CompoundAssign' ) {
-        # inputs[0] = lhs (PadAccess), inputs[1] = rhs
+        # inputs[0] = lhs (LexicalAccess), inputs[1] = rhs
         my $lhs    = $node->inputs->[0];
         my $rhs    = $node->inputs->[1];
-        my $lhs_var = _resolve_padaccess( $lhs, $var_table );
+        my $lhs_var = _resolve_lexical_access( $lhs, $var_table );
         my $rhs_expr = _emit_expr( $rhs, $var_table );
 
         if ( $op eq 'CompoundAssign' ) {
@@ -229,11 +229,11 @@ sub _emit_expr {
         # Coerce is transparent for Perl — Perl handles implicit coercions.
         return _emit_expr( $node->inputs->[0], $var_table );
     }
-    elsif ( $op eq 'PadAccess' ) {
-        return _resolve_padaccess( $node, $var_table );
+    elsif ( $op eq 'LexicalAccess' ) {
+        return _resolve_lexical_access( $node, $var_table );
     }
     elsif ( $op eq 'VarDecl' ) {
-        # VarDecl as a value (when referenced directly rather than via PadAccess).
+        # VarDecl as a value (when referenced directly rather than via LexicalAccess).
         my $perl_var = $var_table->{ $node->id };
         return $perl_var if defined $perl_var;
         die "ReturnNodePerlDriver: VarDecl id=" . $node->id . " not in var_table";
@@ -279,16 +279,16 @@ sub _emit_expr {
     }
 }
 
-# _resolve_padaccess($node, \%var_table) -> $perl_var_name
-# Resolves a PadAccess node to a Perl variable name via its VarDecl input.
-sub _resolve_padaccess {
+# _resolve_lexical_access($node, \%var_table) -> $perl_var_name
+# Resolves a LexicalAccess node to a Perl variable name via its VarDecl input.
+sub _resolve_lexical_access {
     my ( $node, $var_table ) = @_;
 
     my $op = $node->can('operation') ? $node->operation : '';
 
-    if ( $op eq 'PadAccess' ) {
+    if ( $op eq 'LexicalAccess' ) {
         my $vd = $node->inputs->[0];
-        die "ReturnNodePerlDriver: PadAccess has no VarDecl input"
+        die "ReturnNodePerlDriver: LexicalAccess has no VarDecl input"
             unless defined $vd;
         my $perl_var = $var_table->{ $vd->id };
         die "ReturnNodePerlDriver: VarDecl id=" . $vd->id . " not in var_table"
@@ -302,7 +302,7 @@ sub _resolve_padaccess {
         return $perl_var;
     }
     else {
-        die "ReturnNodePerlDriver: expected PadAccess or VarDecl, got op=$op";
+        die "ReturnNodePerlDriver: expected LexicalAccess or VarDecl, got op=$op";
     }
 }
 
