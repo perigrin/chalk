@@ -253,7 +253,8 @@ sub _extract_fields ($node, $id_remap) {
     }
     if ($op eq 'MakeCell') {
         return { ( defined $node->cell_name ? ( cell_name => $node->cell_name ) : () ),
-                 captured_written => $node->captured_written ? 1 : 0 };
+                 captured_written => $node->captured_written ? 1 : 0,
+                 ( $node->fresh_each_pass ? ( fresh_each_pass => 1 ) : () ) };
     }
     if ($op eq 'EntryWrite')    { return { binds => $node->binds ? 1 : 0, ( $node->local ? ( local => 1 ) : () ) } }
     if ($op eq 'LocalAlias')    { return { ( defined $node->name ? ( name => $node->name ) : () ) } }
@@ -661,6 +662,8 @@ sub _deserialize_graph ($method_data) {
             # showing up in the behavioural corpus rather than a guess here.
             $args{captured_written} = $fields->{captured_written} ? 1 : 0
                 if exists $fields->{captured_written};
+            # (a variable its loop renews each pass: a cell per pass)
+            $args{fresh_each_pass} = 1 if $fields->{fresh_each_pass};
         }
         elsif ($op eq 'CellParam') {
             # Position within the closure's CELL inputs -- not the caller's

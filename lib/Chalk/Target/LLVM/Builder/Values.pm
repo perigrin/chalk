@@ -640,7 +640,8 @@ sub _value ($b, $v) {
         my $ver = $v->mem_in;
         my $at = blessed($ver) ? $b->{at}{ refaddr($ver) } : undef;
         my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{depth};
-        out('a variable captured in a loop body or an arm') if $depth;
+        # (one its loop renews each pass is the pass's own cell: fresh_cell)
+        out('a variable captured in a loop body or an arm') if $depth && !( $v->fresh_each_pass && $b->fresh_var($var) );
         return $b->location($var);
     }
     if ($op eq 'CellParam') {

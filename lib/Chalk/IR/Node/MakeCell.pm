@@ -33,6 +33,10 @@ class Chalk::IR::Node::MakeCell :isa(Chalk::IR::Value) {
     # `$c = $c + 1` as read-only) and says written whenever it cannot tell.
     field $captured_written :param :reader = 0;
 
+    # THE VARIABLE IS ONE ITS LOOP RENEWS EACH PASS (B::SoN: `my $y` in the
+    # body): each pass's cell is that pass's variable.
+    field $fresh_each_pass :param :reader = 0;
+
     method operation() { 'MakeCell' }
     method staleness_kind() { 'opaque' }
 

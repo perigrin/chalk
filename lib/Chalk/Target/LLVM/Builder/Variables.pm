@@ -207,6 +207,8 @@ sub fresh_var ($b, $pad) {
         $_->operation eq 'Ref' && $_->fresh_each_pass && do { my $t = $_->lvalue_variable // $_->inputs->[0]; blessed($t) && $t->operation eq 'LexicalAccess'
             && ( $t->name // '' ) eq $pad->name }
         || $_->operation eq 'LexicalAccess' && $_->fresh_each_pass && ( $_->name // '' ) eq $pad->name
+        # (or captured, by a closure made each pass: its cell is the pass's own)
+        || $_->operation eq 'MakeCell' && $_->fresh_each_pass && ( $_->cell_name // '' ) eq $pad->name
     } +($b->{own_nodes} // [])->@*;
 }
 
