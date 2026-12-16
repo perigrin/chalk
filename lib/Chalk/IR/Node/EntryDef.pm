@@ -70,7 +70,10 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
     #   $^T  the time the program started, in seconds since the epoch
     #   $^   the top-of-page format name of the selected output handle
     #        ("STDOUT_TOP" for STDOUT)
-    my %SPECIAL_SCALAR = ( "\x17" => 'warnings_switch', "\x0f" => 'os_name', "\x14" => 'start_time', '^' => 'format_top_name' );
+    #   $$   the process's id
+    #   $!   the last system call's error (errno), read as its message
+    my %SPECIAL_SCALAR = ( "\x17" => 'warnings_switch', "\x0f" => 'os_name', "\x14" => 'start_time', '^' => 'format_top_name',
+        '$' => 'process_id', '!' => 'os_error' );
 
     # special_scalar -> which of perl's special scalars of the run this is
     # (a key of %SPECIAL_SCALAR's values), or undef.

@@ -108,7 +108,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # reference refers to (Scalar::Util's reftype).
         return_type => {
             ( map { ( $_ => 'Num' ) } qw(int abs rand hex oct) ),
-            require => 'Int', index => 'Int',
+            require => 'Int', index => 'Int', mkdir => 'Int',
             ( map { ( $_ => 'Boolean' ) } qw(chdir ftdir ftis ftfile fteexec) ),
             blessed => 'Str', reftype_of_ref => 'Str', reftype => 'Str',
             sub_defined => 'Boolean', overload_binop => 'Scalar',
@@ -136,7 +136,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         #              formline
         family => {
             ( map { ( $_ => 'number' ) }    qw(int abs rand hex oct) ),
-            ( map { ( $_ => 'path' ) }      qw(ftdir ftis ftfile fteexec chdir require) ),
+            ( map { ( $_ => 'path' ) }      qw(ftdir ftis ftfile fteexec chdir mkdir require) ),
             ( map { ( $_ => 'substring' ) } qw(substr index) ),
             ( map { ( $_ => 'object' ) }    qw(bless blessed reftype reftype_of_ref) ),
             ( map { ( $_ => 'array' ) }     qw(shift pop) ),
@@ -169,8 +169,9 @@ class Chalk::Grammar::Perl::BuiltinTable {
         reads_state => { map { ( $_ => 1 ) } qw(keys values each sort caller pos tie untie bless formline join warn time rand) },
 
         # IT CHANGES STATE A LATER READ SEES: chdir the working directory
-        # (the next -d's), require %INC and the subs it compiles in.
-        changes_state => { map { ( $_ => 1 ) } qw(chdir require) },
+        # (the next -d's), mkdir the file system (the next -d's), require
+        # %INC and the subs it compiles in.
+        changes_state => { map { ( $_ => 1 ) } qw(chdir mkdir require) },
 
         # IT DOES SOMETHING BESIDES MAKE ITS VALUE (perlfunc): changes an
         # array, a hash, a string, a handle, a file, a process, an object's
@@ -189,7 +190,8 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # tells them apart by what they do. (The number family's is
         # number_kind, the case functions' case_change.)
         #   path       -d PATH is it a directory, -e PATH is anything there, chdir
-        #              the working directory changed, require a file loaded
+        #              the working directory changed, mkdir a directory made
+        #              (1, or 0 and $!), require a file loaded
         #   substring  substr a piece of the string, index the position of one
         #   object     bless a reference blessed into a class, blessed the
         #              class it was, `ref \$x` the kind of thing $x holds
@@ -220,7 +222,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         #              class overloads it by method name) the handler's value,
         #              else the op's
         kind => {
-            ftdir => 'is_directory', ftis => 'is_present', ftfile => 'is_plain_file', fteexec => 'is_executable', chdir => 'changes_directory', require => 'loads_file',
+            ftdir => 'is_directory', ftis => 'is_present', ftfile => 'is_plain_file', fteexec => 'is_executable', chdir => 'changes_directory', mkdir => 'makes_directory', require => 'loads_file',
             substr => 'piece', index => 'position',
             bless => 'blesses', blessed => 'class_name', reftype => 'referent_type', reftype_of_ref => 'referent_kind', refaddr => 'referent_address',
             join => 'joined', unpack => 'unpacked', glob => 'file_names', each => 'next_pair',

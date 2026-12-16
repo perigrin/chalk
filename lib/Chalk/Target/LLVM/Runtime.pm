@@ -824,6 +824,42 @@ no:
   %es = call %Slot @t2_box_str(%Str %e)
   ret %Slot %es
 }
+; t2_pid(): perl\'s $$. t2_errno_str(): $! as a string -- errno\'s message, \'\' for none.
+declare i32 @getpid()
+define internal %Slot @t2_pid() {
+  %p = call i32 @getpid()
+  %q = sext i32 %p to i64
+  %b = call %Slot @t2_box_i64(i64 %q)
+  ret %Slot %b
+}
+declare i8* @strerror(i32)
+define internal %Slot @t2_errno_str() {
+entry:
+  %e = call i32 @t2_errno()
+  %z = icmp eq i32 %e, 0
+  br i1 %z, label %none, label %some
+none:
+  %n = call %Str @t2_str(i8* getelementptr ([1 x i8], [1 x i8]* @t2_empty, i64 0, i64 0), i64 0)
+  %nb = call %Slot @t2_box_str(%Str %n)
+  ret %Slot %nb
+some:
+  %m = call i8* @strerror(i32 %e)
+  %l = call i64 @strlen(i8* %m)
+  %s = call %Str @t2_str(i8* %m, i64 %l)
+  %sb = call %Slot @t2_box_str(%Str %s)
+  ret %Slot %sb
+}
+; t2_mkdir(path): perl\'s mkdir PATH -- 1, or 0 with errno ($!) set, mode 0777 less the umask.
+declare i32 @mkdir(i8*, i32)
+define internal %Slot @t2_mkdir(%Str %s) {
+entry:
+  %c = call i8* @t2_cstr(%Str %s)
+  %r = call i32 @mkdir(i8* %c, i32 511)
+  %ok = icmp eq i32 %r, 0
+  %v = zext i1 %ok to i64
+  %b = call %Slot @t2_box_i64(i64 %v)
+  ret %Slot %b
+}
 @t2_empty = private unnamed_addr constant [1 x i8] c"\00"
 ; t2_slot_int(x) / t2_slot_rand(x): perl\'s int and rand of a slot.
 declare double @llvm.trunc.f64(double)

@@ -17,7 +17,10 @@ class Chalk::Target::LLVM::Node::FtFile :isa(Chalk::Target::LLVM::Node) { method
 class Chalk::Target::LLVM::Node::FtExec :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fteexec') } }
 class Chalk::Target::LLVM::Node::FtIs :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_ftis') } }
 class Chalk::Target::LLVM::Node::Time :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call i64 @t2_time()' } }
+class Chalk::Target::LLVM::Node::Pid :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Slot @t2_pid()' } }
+class Chalk::Target::LLVM::Node::ErrnoStr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Slot @t2_errno_str()' } }
 class Chalk::Target::LLVM::Node::Chdir :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_chdir') } }
+class Chalk::Target::LLVM::Node::Mkdir :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_mkdir') } }
 class Chalk::Target::LLVM::Node::Print :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->_void( '@t2_' . ( ( $self->attr->{fd} // 1 ) == 2 ? 'eprint' : 'print' ) ) }
 }

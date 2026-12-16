@@ -46,7 +46,7 @@ my %NUMBER_NODE = (integer_part => 'IntOf', random => 'Rand', absolute => 'AbsOf
 
 # THE NODE that makes a path family's value, by what it asks of the path (a
 # require, which loads the file, is made apart: path_value).
-my %PATH_NODE = (is_directory => 'FtDir', is_present => 'FtIs', is_plain_file => 'FtFile', is_executable => 'FtExec', changes_directory => 'Chdir');
+my %PATH_NODE = (is_directory => 'FtDir', is_present => 'FtIs', is_plain_file => 'FtFile', is_executable => 'FtExec', changes_directory => 'Chdir', makes_directory => 'Mkdir');
 
 # builtin_type($node) -> a builtin's T2 type where its family makes it one in
 # every context (from what T1 says it returns), else undef. The scalar
@@ -1138,6 +1138,17 @@ sub special_scalar ($b, $v) {
     }
     return $b->as( $b->const_str($^O), '%Slot' ) if $k eq 'os_name';
     return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_named("perl's start time") }) if $k eq 'start_time';
+    return $b->emit(op => 'Pid', type => '%Slot') if $k eq 'process_id';
+    # $! IS A DUALVAR -- errno's number, its message as a string -- and a
+    # Slot is one or the other: read only where every use is as a string
+    # (`die "...: $!"`), as its message; else refused.
+    if ($k eq 'os_error') {
+        out('$! read other than as a string (its number and its message are one dualvar)')
+            if grep { $_->operation ne 'Coerce' || ( $_->to_repr // '' ) ne 'Str' }
+               grep { $_->is_pinned || $_->consumers->@* }    # (a dead floating node is no use: the wire leaves merges nothing reads)
+               grep { grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@* } $v->consumers->@*;
+        return $b->emit(op => 'ErrnoStr', type => '%Slot');
+    }
     if ($k eq 'format_top_name') {
         out('$^ where the program selects another handle (its top-of-page format name is that handle\'s)') if $b->selects;
         return $b->as( $b->const_str('STDOUT_TOP'), '%Slot' );
