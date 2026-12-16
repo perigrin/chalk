@@ -30,7 +30,9 @@ sub print_module ($bld) {   # not $b: sort below uses $a and $b
         my $len = byte_length($s);
         push @L, sprintf('@s%d = private unnamed_addr constant [%d x i8] c"%s\00"', $strs->{$s}, $len + 1, _c($s));
     }
-    push @L, "$_ = internal global %Slot zeroinitializer" for sort values +($bld->{globals} // {})->%*;
+    # each a %Scalar, its name an alias of the slot (the meta beside it)
+    push @L, "$_.s = internal global %Scalar zeroinitializer", "$_ = internal alias %Slot, %Slot* getelementptr (%Scalar, %Scalar* $_.s, i32 0, i32 0)"
+        for sort values +($bld->{globals} // {})->%*;
     # THE PROGRAM'S PACKAGE SCALARS BY NAME, for a string used as a reference
     # without strict refs (t2_symref).
     {

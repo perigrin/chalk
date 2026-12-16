@@ -515,8 +515,7 @@ sub walk ($b, $ctl) {
                 $b->emit(op => 'AliasStore', type => 'void', attr => { msg => $at->{msg}, id => $at->{id} },
                     inputs => [ $b->emit(op => 'SRef', type => '%Slot', inputs => [ $b->scalar_addr( $s->inputs->[0] ) ]), $val ]);
             }
-            elsif ( $b->bound_scalar( $s->inputs->[0] ) ) { $b->emit(op => 'Store', type => 'void', inputs => [ $val, $b->scalar_addr( $s->inputs->[0] ) ]) }
-            else { $b->emit(op => 'GStore', type => 'void', inputs => [$val], attr => { global => $b->global_of($s->inputs->[0]) }) }
+            else { $b->mop_store( $b->scalar_addr( $s->inputs->[0] ), $val ) }
             push $b->{passed}->@*, $s;
             $ctl = $s;
         }

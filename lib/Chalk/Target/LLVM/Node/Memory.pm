@@ -8,12 +8,12 @@ no warnings 'experimental::class';
 class Chalk::Target::LLVM::Node::Alloca :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my $nm = $self->name;
-        return "$nm = alloca %Slot  ; my " . $self->attr->{name} . "\n  store %Slot zeroinitializer, %Slot* $nm";
+        return "$nm.s = alloca %Scalar  ; my " . $self->attr->{name} . "\n  store %Scalar zeroinitializer, %Scalar* $nm.s\n  $nm = getelementptr %Scalar, %Scalar* $nm.s, i32 0, i32 0";
     }
 }
 # A LITERAL'S READ-ONLY CELL (t2_ro_pool's): one per site, a store through it dies.
 class Chalk::Target::LLVM::Node::ROCell :isa(Chalk::Target::LLVM::Node) {
-    method to_ll () { $self->name . ' = getelementptr [256 x %Slot], [256 x %Slot]* @t2_ro_pool, i64 0, i64 ' . $self->attr->{index} }
+    method to_ll () { $self->name . ' = getelementptr [256 x %Scalar], [256 x %Scalar]* @t2_ro_pool, i64 0, i64 ' . $self->attr->{index} . ', i32 0' }
 }
 # A `my` made anew each pass: a new cell where the pass reaches it.
 class Chalk::Target::LLVM::Node::NewCell :isa(Chalk::Target::LLVM::Node) {
@@ -73,6 +73,14 @@ class Chalk::Target::LLVM::Node::BindAddr :isa(Chalk::Target::LLVM::Node) {
 }
 class Chalk::Target::LLVM::Node::GStore :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { 'store %Slot ' . $self->inputs->[0]->name . ', %Slot* ' . $self->attr->{global} }
+}
+# A SCALAR CONTAINER read and written through its metaobject (t2_mop_load,
+# t2_mop_store): its cell, and for a store the value.
+class Chalk::Target::LLVM::Node::MopLoad :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { $self->name . ' = call %Slot @t2_mop_load(%Slot* ' . $self->inputs->[0]->name . ')' }
+}
+class Chalk::Target::LLVM::Node::MopStore :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { my @in = $self->inputs->@*; 'call void @t2_mop_store(%Slot* ' . $in[0]->name . ', %Slot ' . $in[1]->name . ')' }
 }
 class Chalk::Target::LLVM::Node::KindOfRef :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_kind_of_ref') } }
 

@@ -58,6 +58,9 @@ method reached($program) {
 # bits, a Num's bits, a Str's heap pointer). Numbers print as perl prints them: %.15g, Inf, -Inf, NaN.
 sub prelude { return '%Str = type { i8*, i64 }
 %Slot = type { i8, i64 }
+; A SCALAR CONTAINER: its slot and its metaobject (null: a plain scalar);
+; defined before any constant sizes it
+%Scalar = type { %Slot, %Meta* }
 declare i32 @snprintf(i8*, i64, i8*, ...)
 declare i8* @malloc(i64)
 declare i8* @memcpy(i8*, i8*, i64)
@@ -2275,8 +2278,7 @@ old:
 new:
   %pk = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_qrpat, i64 0, i64 0), i64 7)
   %pv = call %Slot @t2_hget(%Slot %q, %Str %pk)
-  %mem = call i8* @malloc(i64 16)
-  %nc = bitcast i8* %mem to %Slot*
+  %nc = call %Slot* @t2_cell_new()
   store %Slot %pv, %Slot* %nc
   %ns = call %Slot @t2_sref(%Slot* %nc)
   call void @t2_hset(%Slot %q, %Str %k, %Slot %ns)
@@ -2449,9 +2451,7 @@ old:
   %oc = inttoptr i64 %v to %Slot*
   ret %Slot* %oc
 new:
-  %mem = call i8* @malloc(i64 16)
-  %nc = bitcast i8* %mem to %Slot*
-  store %Slot zeroinitializer, %Slot* %nc
+  %nc = call %Slot* @t2_cell_new()
   %ns = call %Slot @t2_sref(%Slot* %nc)
   call void @t2_hset(%Slot %t, %Str %full, %Slot %ns)
   ret %Slot* %nc
@@ -3015,20 +3015,32 @@ one:
 ; points at {its function, its cells}.
 ; A LITERAL\'S CELL, READ-ONLY (`\0`, `\"x"`: perl\'s reference is to the
 ; constant itself, one per site): one of a pool, a store through which dies.
-@t2_ro_pool = internal global [256 x %Slot] zeroinitializer
+@t2_ro_pool = internal global [256 x %Scalar] zeroinitializer
 define internal i1 @t2_is_ro(%Slot* %c) {
   %p = ptrtoint %Slot* %c to i64
-  %lo = ptrtoint [256 x %Slot]* @t2_ro_pool to i64
-  %hi = ptrtoint %Slot* getelementptr ([256 x %Slot], [256 x %Slot]* @t2_ro_pool, i64 1, i64 0) to i64
+  %lo = ptrtoint [256 x %Scalar]* @t2_ro_pool to i64
+  %hi = ptrtoint [256 x %Scalar]* getelementptr ([256 x %Scalar], [256 x %Scalar]* @t2_ro_pool, i64 1) to i64
   %a = icmp uge i64 %p, %lo
   %b = icmp ult i64 %p, %hi
   %r = and i1 %a, %b
   ret i1 %r
 }
+; THE MOP LOAD AND STORE of a scalar container (docs/plans/
+; 2026-12-16-variables-through-the-mop.md, phase 2): every package scalar is
+; read and written through them. (Plain for now: the cell itself.)
+define internal %Slot @t2_mop_load(%Slot* %c) {
+  %v = load %Slot, %Slot* %c
+  ret %Slot %v
+}
+define internal void @t2_mop_store(%Slot* %c, %Slot %v) {
+  store %Slot %v, %Slot* %c
+  ret void
+}
 define internal %Slot* @t2_cell_new() {
-  %m = call i8* @malloc(i64 16)
-  %c = bitcast i8* %m to %Slot*
-  store %Slot zeroinitializer, %Slot* %c
+  %m = call i8* @malloc(i64 24)
+  %sc = bitcast i8* %m to %Scalar*
+  store %Scalar zeroinitializer, %Scalar* %sc
+  %c = getelementptr %Scalar, %Scalar* %sc, i32 0, i32 0
   ret %Slot* %c
 }
 define internal %Slot** @t2_env_new(i64 %n) {
@@ -4885,7 +4897,7 @@ define internal %Slot @t2_ro_imm(%Slot %v) {
   %d = call i1 @t2_defined(%Slot %v)
   %i1 = select i1 %t, i64 254, i64 255
   %i = select i1 %d, i64 %i1, i64 253
-  %c = getelementptr [256 x %Slot], [256 x %Slot]* @t2_ro_pool, i64 0, i64 %i
+  %c = getelementptr [256 x %Scalar], [256 x %Scalar]* @t2_ro_pool, i64 0, i64 %i, i32 0
   store %Slot %v, %Slot* %c
   %s = call %Slot @t2_sref(%Slot* %c)
   ret %Slot %s

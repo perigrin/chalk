@@ -202,7 +202,7 @@ sub call ($b, $c) {
     # called, first.
     if ( defined( my $full = $c->can('autoloads') ? $c->autoloads : undef ) ) {
         my $pkg = blessed( $sub->class ) ? $sub->class->name : $sub->class // 'main';
-        $b->emit(op => 'GStore', type => 'void', inputs => [ $b->as( $b->const_str($full), '%Slot' ) ], attr => { global => $b->global_named("${pkg}::AUTOLOAD") });
+        $b->mop_store( $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named("${pkg}::AUTOLOAD") }), $b->as( $b->const_str($full), '%Slot' ) );
     }
     my @args = $c->inputs->@*;
     # A CLOSURE OF A METHOD READING ITS FIELDS is handed the object, last:

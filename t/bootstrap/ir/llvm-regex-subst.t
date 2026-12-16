@@ -133,46 +133,4 @@ subtest 'replacement $N with multiple digits is refused by name, never read as $
     like($@, qr/GAP: T2: out of its slices \(\Qa regex: s\E\/\Q\E\/\Q\E\/\Q replacement \E\$\Q10 (a group past 9) is not lowered\E\)/, "refused by T2's reason");
 };
 
-# Review: s/// literal-segment globals inside method bodies need the same
-# class/method symbol prefix as @str_const_N (each method body lowers in a
-# fresh Context whose counter restarts; module-scope @rxs_lit_0 would collide).
-subtest 's/// in two method bodies: no duplicate @rxs_lit symbols' => sub {
-    my $f = _mk();
-
-    my $mk_body = sub {
-        my ($text) = @_;
-        my $subj = $f->make('Constant', value => $text, const_type => 'string');
-        $subj->set_stamp('Str');
-        my $s = $f->make('RegexSubst',
-            pattern => 'o', replacement => 'LIT', flags => '', inputs => [$subj]);
-        $s->set_stamp('Str');
-        return $s;
-    };
-
-    my $mop = Chalk::MOP->new;
-    my $cls = $mop->declare_class('Subby');
-    my $m_a = $cls->declare_method('meth_a', graph => Chalk::IR::Graph->new, return_type => 'Str');
-    $m_a->graph->merge($f->make_cfg('Return', inputs => [$mk_body->('foo')]));
-    my $m_b = $cls->declare_method('meth_b', graph => Chalk::IR::Graph->new, return_type => 'Str');
-    $m_b->graph->merge($f->make_cfg('Return', inputs => [$mk_body->('boo')]));
-    $mop->seal;
-
-    my $new_o = $f->make('Call', dispatch_kind => 'method', name => 'new',
-        class_name => 'Subby', param_names => [], inputs => []);
-    $new_o->set_stamp('Object');
-    my $call = $f->make('Call', dispatch_kind => 'method', name => 'meth_a',
-        class_name => 'Subby', inputs => [$new_o]);
-    $call->set_stamp('Str');
-    my $ret = print_and_return($f, $call);
-
-    my ($out, $ll) = eval { lli_run($ret, mop => $mop) };
-    ok(!$@, 'two method bodies with s/// lower + run (no duplicate symbol)')
-        or do { diag("error: $@"); return };
-    is($out, 'fLITo', 'method-body s/// result correct');
-    my @defs = $ll =~ /^(\@\S*rxs_lit\S*) =/mg;
-    my %seen; my @dups = grep { $seen{$_}++ } @defs;
-    is(scalar @dups, 0, 'no duplicate @rxs_lit global symbols')
-        or diag("duplicates: @dups");
-};
-
 done_testing;

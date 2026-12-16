@@ -561,7 +561,7 @@ sub _value ($b, $v) {
     return $b->special_scalar($v) if $v->operation eq 'EntryDef' && $v->special_scalar;
     # $AUTOLOAD: a package scalar perl writes (a call an AUTOLOAD answers sets
     # it -- call), the program reads.
-    return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_of($v) })
+    return $b->mop_load( $b->scalar_addr($v) )
         if $v->operation eq 'EntryDef' && ( $v->sigil // '' ) eq '$' && ( $v->symbol // '' ) eq 'AUTOLOAD';
     # $] IS THE VERSION OF THE PERL T2 IS: the one compiling (whose semantics it
     # keeps), read-only.
@@ -770,8 +770,7 @@ sub _value ($b, $v) {
     if ($v->is_package_scalar) {
         out('a package scalar read of no one version') if $b->{unversioned}{ refaddr($v) };
         return $b->emit(op => 'AliasVal', type => '%Slot', inputs => [ $b->topic_raw ]) if $b->is_topic($v) && $b->topic_alias;
-        return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->scalar_addr($v) ]) if $b->bound_scalar($v);
-        return $b->emit(op => 'GLoad', type => '%Slot', attr => { global => $b->global_of($v) });
+        return $b->mop_load( $b->scalar_addr($v) );
     }
     # `defined &{EXPR}` (B::SoN's sub_defined(value, package)): a code value's
     # sub is defined; a name is looked up in its package's stash (the
@@ -1666,6 +1665,11 @@ sub ro_literal_ref ($b, $s, $c) {
     $b->emit(op => 'Store', type => 'void', inputs => [ $x, $cell ]);
     return $b->emit(op => 'SRef', type => '%Slot', inputs => [$cell]);
 }
+# mop_load($cell) / mop_store($cell, $value): a scalar container read and
+# written through its metaobject (docs/plans/2026-12-16-variables-through-the-mop.md).
+sub mop_load ($b, $cell) { return $b->emit(op => 'MopLoad', type => '%Slot', inputs => [$cell]) }
+sub mop_store ($b, $cell, $v) { return $b->emit(op => 'MopStore', type => 'void', inputs => [ $cell, $v ]) }
+
 # scalar_addr($EntryDef) -> the %Slot* of the scalar its name is bound to now.
 sub scalar_addr ($b, $n) {
     my $static = $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_of($n) });
