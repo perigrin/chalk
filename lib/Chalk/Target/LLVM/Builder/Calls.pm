@@ -458,125 +458,24 @@ sub _is_feature_class ($cls) {
     return scalar( $cls->fields ) || scalar( $cls->methods ) || ( $cls->can('is_class') && $cls->is_class );
 }
 
-# construct($Call, $cls) -> a new object of a class of the class feature:
-# blessed, each field (in order) given its named argument, else its default,
-# else undef -- an array field an empty array. A name it has no field for, or
-# a required one missing, is perl's death: refused (T2 has no die yet).
-sub construct ($b, $c, $leaf) {
-    my @in = $c->inputs->@*;
-    my @names = +($c->can('param_names') ? $c->param_names // [] : [])->@*;
-    out('a new whose arguments are not name => value') if @names != @in || grep { _is_list($_) } @in;
-    my %arg = map { ( $names[$_] => $in[$_] ) } 0 .. $#in;
-    # (A PLACE is read as it is at the call, through its alias, as a method's
-    # place invocant is: its value, made where nothing had run, was the
-    # variable before the program's store -- `[]` for perl's `[1]`, audit 11, F1)
-    my $at_call = sub ($a) {
-        return $b->as( $b->value($a), '%Slot' ) unless $a->can('place') && $a->place;
-        local $b->{arg_call} = $c;
-        my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
-        $b->emit(op => 'APushAlias', type => 'void', inputs => [ $arr, $b->arg_alias($a) ]);
-        return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ]);
-    };
-    return $b->construct_with( $leaf, \@names, sub ($p) { exists $arg{$p} ? $at_call->( $arg{$p} ) : undef } );
+# new_by_wire($cls, $arr, $site) -> a new object of $cls: its constructor from
+# the wire (K::new, built from its MOP) called with @_ in $arr -- the class
+# name, then each name and value. A class the wire gives none is refused.
+sub new_by_wire ($b, $cls, $arr, $site = undef) {
+    my $ctor = $cls->constructor // out('a new of ' . $cls->name . ', a class the wire gives no constructor');
+    my $fn = $b->func( $ctor, $cls->name . '::new' );
+    out('a constructor not taking @_ as a list') unless $fn->{list};
+    return $b->emit_call(op => 'Call', type => '%Slot', inputs => [$arr], attr => { fn => $fn->{name} }, ( $site ? ( site => $site ) : () ));
 }
 
-# construct_with($leaf, \@names, $arg) -> a new object of $leaf made with the
-# named arguments @names, each one's %Slot $arg->($name) gives where its field
-# is set (a call's `new`, or chalk's start-up making a container's metaobject).
-sub construct_with ($b, $leaf, $names, $argval) {
-    my @names = @$names;
-    # ITS CLASSES, the root first (:isa): each class's fields, then its
-    # ADJUST blocks, in that order, as perl initializes them.
-    my @chain;
-    for (my $k = $leaf; $k; $k = defined $k->parent_name && length $k->parent_name ? $b->{mop}->for_class( $k->parent_name ) // out('an :isa of a class not here') : undef) {
-        out('an :isa of a package not of the class feature') unless _is_feature_class($k);
-        out('an :isa cycle') if @chain > 64;
-        unshift @chain, $k;
+# new_with($cls, %arg) -> a new object of $cls made with the named %Slot
+# arguments (chalk's start-up making a container's metaobject).
+sub new_with ($b, $cls, %arg) {
+    my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
+    for my $v ( $b->as( $b->const_str( $cls->name ), '%Slot' ), map { ( $b->as( $b->const_str($_), '%Slot' ), $arg{$_} ) } sort keys %arg ) {
+        $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $v ]);
     }
-    my %given = map { ( $_ => 1 ) } @names;
-    my %param = map { ( $_->param_name => 1 ) } grep { defined $_->param_name } map { $_->fields } @chain;
-    out("a new with a parameter its class has not ($_)") for grep { !$param{$_} } @names;
-    my $obj = $b->emit(op => 'HNew', type => '%Slot');
-    $obj = $b->emit(op => 'Bless', type => '%Slot', inputs => [ $obj, $b->const_str( $leaf->name ) ]);
-    for my $cls (@chain) {
-        my @byix;   # in field order (no sort block: its $b is the builder here)
-        $byix[ $_->fieldix ] = $_ for $cls->fields;
-        for my $f (grep { defined } @byix) {
-            # (one B::SoN gives no graph of: made undef, perl's was its value)
-            out('a field default the producer does not model') if $f->default_unmodeled;
-            my $key = $b->const_str( $cls->name . '::' . $f->name );
-            if ($f->sigil eq '@') {
-                my $a = $b->emit(op => 'NewArray', type => '%Array*');
-                $b->field_default_into($a, $f->default_value) if $f->has_default;
-                $b->emit(op => 'HSet', type => 'void', inputs => [ $obj, $key, $b->emit(op => 'ARef', type => '%Slot', inputs => [$a]) ]);
-                next;
-            }
-            if ($f->sigil eq '%') {
-                my $h = $b->emit(op => 'HNew', type => '%Slot');
-                if ($f->has_default) {
-                    my $l = $b->emit(op => 'NewArray', type => '%Array*');
-                    $b->field_default_into($l, $f->default_value);
-                    $b->emit(op => 'HFromArray', type => 'void', inputs => [ $h, $l ]);
-                }
-                $b->emit(op => 'HSet', type => 'void', inputs => [ $obj, $key, $h ]);
-                next;
-            }
-            out('a ' . $f->sigil . ' field') unless $f->sigil eq '$';
-            my $v;
-            if (defined $f->param_name && $given{ $f->param_name }) { $v = $argval->( $f->param_name ) }
-            elsif ($f->has_default) { $v = $b->field_default( $f->default_value ) }
-            elsif (defined $f->param_name) { out('a new missing a required parameter (perl dies)') }
-            else { $v = $b->emit(op => 'Undef', type => '%Slot') }
-            $b->emit(op => 'HSet', type => 'void', inputs => [ $obj, $key, $v ]);
-        }
-        my $i = 0;
-        for my $adj ($cls->adjust_blocks) {
-            out('an ADJUST of no graph') unless $adj->can('graph') && $adj->graph;
-            my $fn = $b->func($adj, $cls->name . '::ADJUST_' . $i++);
-            $b->hash_reads_settled('an ADJUST');
-            $b->emit_call(op => 'Call', type => '%Slot', inputs => [$obj], attr => { fn => $fn->{name} });
-        }
-    }
-    return $obj;
-}
-
-# field_default($node) -> a scalar field's default, made anew for this object
-# (perl evaluates it at each construction: `field $r = [...]` is a new array
-# each time, `field $b = Box->new` a new call): built with a memo of its own,
-# so nothing made for one object is another's. Only a default made of
-# itself -- constants, [...] and (...) of them, a method call on a class by
-# name -- is T2's: one reading a variable or an earlier field is not.
-# field_default_into($array, $node): an aggregate field's default, its list
-# pushed onto $array (a new one per object).
-sub _self_made ($n, $seen) {
-    return 0 unless blessed($n);
-    return 1 if $seen->{ refaddr($n) }++;
-    my $op = $n->operation;
-    return 0 unless $op eq 'Constant' || $op eq 'ArrayLiteral' && ( $n->stamp // '' ) =~ /\A(?:Array|ArrayRef)\z/   # static type
-        || $op eq 'HashLiteral' && ( $n->stamp // '' ) =~ /\A(?:Hash|HashRef)\z/   # (`{...}`: a new hash each object, as `[...]` is)
-        || $op eq 'Call' && ( $n->dispatch_kind // '' ) eq 'method' && blessed( $n->inputs->[0] ) && $n->inputs->[0]->operation eq 'Constant';
-    return !grep { !_self_made($_, $seen) } grep { blessed($_) } $n->inputs->@*;
-}
-sub field_default ($b, $d) {
-    out('a field default that is not made of itself') unless _self_made($d, {});
-    local $b->{memo} = {};
-    local $b->{depth} = 0;   # (made here, for this object: an arm's or a body's is its own)
-    local $b->{lscope};
-    local $b->{scope_in};
-    local $b->{in_field_default} = 1;   # (a {...} in it is made here, each object its own)
-    return $b->as($b->value($d), '%Slot');
-}
-sub field_default_into ($b, $arr, $d) {
-    out('a field default that is not made of itself') unless _self_made($d, {});
-    local $b->{memo} = {};
-    local $b->{depth} = 0;
-    local $b->{lscope};
-    local $b->{scope_in};
-    for my $e ( $d->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( $d->stamp // '' ) =~ /\A(?:Array|Hash)\z/ ? $d->inputs->@* : $d ) {   # static type
-        next unless blessed($e);
-        if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $arr, $b->array_of($e) ]) }
-        else { $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as($b->value($e), '%Slot') ]) }
-    }
+    return $b->new_by_wire($cls, $arr);
 }
 
 # method_call($Call) -> a method call: @_ built (the invocant first), the
@@ -590,9 +489,7 @@ sub method_call ($b, $c) {
         # ITS CONSTRUCTOR FROM THE WIRE (K::new, built from its MOP): called
         # with @_ as perl's new is, the class name first, then the named
         # arguments (B::SoN splits a constant-keyed list onto param_names).
-        if ( $cls && ( my $ctor = $cls->constructor ) ) {
-            my $fn = $b->func( $ctor, $cls->name . '::new' );
-            out('a constructor not taking @_ as a list') unless $fn->{list};
+        if ( $cls && _is_feature_class($cls) ) {
             my @in = $c->inputs->@*;
             my @names = +( $c->can('param_names') ? $c->param_names // [] : [] )->@*;
             my $arr;
@@ -610,9 +507,8 @@ sub method_call ($b, $c) {
                 $arr = do { local $b->{arg_call} = $c; $b->args_array(@in) };
             }
             $b->hash_reads_settled('a call');
-            return $b->emit_call(op => 'Call', type => '%Slot', inputs => [$arr], attr => { fn => $fn->{name} }, site => $c);
+            return $b->new_by_wire($cls, $arr, $c);
         }
-        return $b->construct($c, $cls) if $cls && _is_feature_class($cls);
         out('a new of a class not named here') if !$cls && grep { _is_feature_class($_) } $b->{mop}->classes;
     }
     my @args = $c->inputs->@*;

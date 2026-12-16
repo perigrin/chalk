@@ -509,7 +509,7 @@ sub special_startup ($b) {
                 if defined $Chalk::IR::Serialize::JSON::STASH_CHANGES;
             my $leaf = $b->{mop}->for_class($class) // out("a stash whose metaobject, $class, is not linked in");
             my %arg = ( name => $b->as( $b->const_str($pkg), '%Slot' ), mop => $b->emit(op => 'Undef', type => '%Slot') );
-            $o = $b->construct_with( $leaf, [ 'name', 'mop' ], sub ($p) { $arg{$p} } );
+            $o = $b->new_with( $leaf, %arg );
             my $desc = $b->{mop}->for_class($pkg);
             if ( $desc && $desc->knows_symbols ) {
                 my %table = map { ( $_ => $desc->symbol($_) ) } $desc->symbol_names;
@@ -526,7 +526,7 @@ sub special_startup ($b) {
                 %arg = ( whole => $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => $whole }), '%Slot' ),
                          loaded => $b->const_data( \@keys ) );
             }
-            $o = $b->construct_with( $leaf, [ sort keys %arg ], sub ($p) { $arg{$p} } );
+            $o = $b->new_with( $leaf, %arg );
         }
         $b->emit(op => 'MopHash', type => 'void', inputs => [ $h, $o ]) if $h;
         $b->emit(op => 'GStore', type => 'void', inputs => [$o], attr => { global => $b->impl_global($n) });

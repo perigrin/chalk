@@ -16,14 +16,14 @@ class Chalk::Impl::INC {
     # modules that load no other): a key not in it is no module loaded.
     field $whole :param;
     field $loaded :param = [];
-    field %registry;   # (what a require enters while the program runs)
+    field %registry = map { ( $_ => true ) } $loaded->@*;   # (and what a require enters while the program runs)
 
     # enter($key): a require of a built-in module (strict, warnings) loads no
     # file and enters it here.
     method enter ($key) { $registry{$key} = true; return true }
 
     method EXISTS ($key) {
-        return true if exists $registry{$key} || grep { $_ eq $key } $loaded->@*;
+        return true if exists $registry{$key};
         return false if $whole;
         return refuse("whether $key is in %INC (a module chalk did not see loaded may be)");
     }
