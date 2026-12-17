@@ -52,8 +52,7 @@ sub wire_with_method_return_type ($claimed) {
             },
         },
     };
-    require JSON::PP;
-    return JSON::PP->new->canonical->encode($data);
+    return $data;
 }
 
 subtest 'the wire agreeing with the graph loads cleanly' => sub {

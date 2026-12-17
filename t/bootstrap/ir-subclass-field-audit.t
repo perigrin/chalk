@@ -8,7 +8,8 @@ use Test::Chalk;
 use File::Basename qw(basename);
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-use Chalk::IR::Serialize::JSON qw(to_json from_json);
+use Chalk::IR::Serialize::JSON qw(to_wire from_json);
+use Chalk::Test::WireText;
 
 # =============================================================================
 # COVERAGE (non-vacuous per the AC): enumerate every lib/Chalk/IR/Node/*.pm
@@ -431,8 +432,8 @@ for my $op (sort keys %SPEC) {
             $graph = _base_graph($f, $node);
         }
 
-        my $json   = to_json({ $op => $graph });
-        my $loaded = from_json($json);
+        my $json   = Chalk::Test::WireText->of({ $op => $graph });
+        my $loaded = from_json(Chalk::Test::WireText->read($json));
         ok(exists $loaded->{$op}, "round-trip: $op graph present after from_json") or return;
 
         my ($found) = grep { blessed($_) && $_->operation eq $op } $loaded->{$op}->nodes->@*;
@@ -474,7 +475,7 @@ subtest 'round-trip: Start' => sub {
     my $ret   = $f->make_cfg('Return', inputs => [$start, $val]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $loaded = from_json(to_json({ Start => $graph }));
+    my $loaded = from_json(to_wire({ Start => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Start' } $loaded->{Start}->nodes->@*;
     ok(defined $found, 'Start node found after round-trip');
 };
@@ -492,7 +493,7 @@ subtest 'round-trip: If' => sub {
     my $ret = $f->make_cfg('Return', inputs => [$region, $val]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $loaded = from_json(to_json({ If => $graph }));
+    my $loaded = from_json(to_wire({ If => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'If' } $loaded->{If}->nodes->@*;
     ok(defined $found, 'If node found after round-trip');
 };
@@ -514,7 +515,7 @@ subtest 'round-trip: Loop' => sub {
     my $ret = $f->make_cfg('Return', inputs => [$region, $val]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $loaded = from_json(to_json({ Loop => $graph }));
+    my $loaded = from_json(to_wire({ Loop => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Loop' } $loaded->{Loop}->nodes->@*;
     ok(defined $found, 'Loop node found after round-trip');
     my $back = $found ? $found->inputs->[1] : undef;
@@ -535,7 +536,7 @@ subtest 'round-trip: Region' => sub {
     my $ret = $f->make_cfg('Return', inputs => [$region, $val]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $loaded = from_json(to_json({ Region => $graph }));
+    my $loaded = from_json(to_wire({ Region => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Region' } $loaded->{Region}->nodes->@*;
     ok(defined $found, 'Region node found after round-trip');
 };
@@ -569,7 +570,7 @@ subtest 'KNOWN GAP: Call.target does not survive round-trip (documented decorati
     $node->set_target('sentinel-mop-method-handle');
     $node->set_stamp('Unknown');   # the wire always sends one
     my $graph  = _base_graph($f, $node);
-    my $loaded = from_json(to_json({ tgt => $graph }));
+    my $loaded = from_json(to_wire({ tgt => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Call' } $loaded->{tgt}->nodes->@*;
     ok(defined $found, 'Call node found after round-trip');
     ok(!defined $found->target,
@@ -581,7 +582,7 @@ subtest 'KNOWN GAP: Return.synthetic does not survive round-trip' => sub {
     my $val = _const($f, '9');
     my $ret = $f->make_cfg('Return', inputs => [undef, $val], synthetic => true);
     my $graph = Chalk::IR::Graph->new(start => $f->make_cfg('Start'), returns => [$ret]);
-    my $loaded = from_json(to_json({ syn => $graph }));
+    my $loaded = from_json(to_wire({ syn => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Return' } $loaded->{syn}->nodes->@*;
     ok(defined $found, 'Return node found after round-trip');
     is($found->synthetic, false,
@@ -594,7 +595,7 @@ subtest 'KNOWN GAP: ListAssign.scope does not survive round-trip' => sub {
     my $init  = _const($f, '1');
     my $node  = $f->make('ListAssign', scope => 'our', inputs => [$names, $init]);
     my $graph = _base_graph($f, $node);
-    my $loaded = from_json(to_json({ la => $graph }));
+    my $loaded = from_json(to_wire({ la => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'ListAssign' } $loaded->{la}->nodes->@*;
     ok(defined $found, 'ListAssign node found after round-trip');
     is($found->scope, 'my',
@@ -611,7 +612,7 @@ subtest 'KNOWN GAP: AnonSub.graph does not survive round-trip' => sub {
     my $node        = $f->make('AnonSub', graph => $inner_graph, inputs => []);
     $node->set_stamp('Unknown');   # the wire always sends one
     my $graph       = _base_graph($f, $node);
-    my $loaded      = from_json(to_json({ an => $graph }));
+    my $loaded      = from_json(to_wire({ an => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'AnonSub' } $loaded->{an}->nodes->@*;
     ok(defined $found, 'AnonSub node found after round-trip');
     ok(!defined $found->graph,

@@ -23,7 +23,7 @@ my $GOOD = {
         { id => 3, op => 'Return',   inputs => [1], control_in => 0, mem_in => 2 },
     ] } },
 };
-sub refused ($w) { return eval { Chalk::IR::Serialize::JSON::from_json( encode_json($w) ); 1 } ? '' : $@ }
+sub refused ($w) { return eval { Chalk::IR::Serialize::JSON::from_json($w); 1 } ? '' : $@ }
 
 is( refused($GOOD), '', 'a wire v2 with no profile loads' );
 for my $p ( [qw(mem eval loop)], ['mem'], [] ) {
@@ -48,7 +48,7 @@ ok( !eval { Chalk::IR::Serialize::WireInvariant->new( profile => ['mem'] ); 1 },
 my $f     = Chalk::IR::NodeFactory->new;
 my $start = $f->make_cfg('Start');
 my $g     = Chalk::IR::Graph->new( start => $start, returns => [ $f->make_cfg( 'Return', inputs => [ $start, $f->make( 'Constant', value => '1', const_type => 'integer' ) ] ) ] );
-my $w     = decode_json( Chalk::IR::Serialize::JSON::to_json( { main => $g } ) );
+my $w     = Chalk::IR::Serialize::JSON::to_wire( { main => $g } );
 ok( !exists $w->{profile}, 'to_json writes no profile' );
 is( $w->{version}, 2, 'and says version 2' );
 

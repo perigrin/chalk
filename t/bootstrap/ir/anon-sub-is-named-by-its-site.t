@@ -4,6 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
+use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Serialize::JSON;
 
 # A NON-CAPTURING anon sub has ONE CV PER SITE, not one per evaluation.
@@ -35,7 +36,7 @@ my $wire = do {
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json($wire);
+my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) );
 
 # The fixture (data/anon-sub-naming.pl) is the COLLISION case:
 #

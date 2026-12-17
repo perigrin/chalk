@@ -4,6 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
+use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Serialize::JSON;
 use Chalk::IR::Analysis;
 use Chalk::IR::Node::Return;
@@ -41,7 +42,7 @@ my $wire = do {
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json($wire);
+my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) );
 
 sub calls_in {
     my ($graph) = @_;

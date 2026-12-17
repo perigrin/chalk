@@ -45,8 +45,7 @@ sub loads_as ($stamp) {
         },
     };
     require JSON::PP;
-    my ($graphs) = Chalk::IR::Serialize::JSON::from_json(
-        JSON::PP->new->canonical->encode($wire));
+    my ($graphs) = Chalk::IR::Serialize::JSON::from_json($wire);
     my ($const) = grep { $_->operation eq 'Constant' }
         $graphs->{'main::probe'}->nodes->@*;
     return $const->stamp;

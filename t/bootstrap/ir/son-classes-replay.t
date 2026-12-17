@@ -49,13 +49,13 @@ my $json = JSON::PP->new->encode({
 });
 
 subtest 'scalar context stays backward-compatible (\%graphs)' => sub {
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($json) );
     is(ref $graphs, 'HASH', 'scalar context returns a hashref of graphs');
     ok(exists $graphs->{'Counter::val'}, 'the method graph is present');
 };
 
 subtest 'list context returns a sealed MOP with the class' => sub {
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($json) );
     my $mop = (values %$graphs)[0]->mop;
     ok(defined $mop, 'got a MOP in list context');
     ok($mop->is_sealed, 'the MOP is sealed');
@@ -66,7 +66,7 @@ subtest 'list context returns a sealed MOP with the class' => sub {
 };
 
 subtest 'the field is declared with its :param attribute' => sub {
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($json) );
     my $mop = (values %$graphs)[0]->mop;
     my $cls = $mop->for_class('Counter');
     my ($field) = $cls->fields;
@@ -78,7 +78,7 @@ subtest 'the field is declared with its :param attribute' => sub {
 };
 
 subtest 'the method is declared with its loaded graph' => sub {
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($json) );
     my $mop = (values %$graphs)[0]->mop;
     my $cls = $mop->for_class('Counter');
     my ($method) = grep { $_->name eq 'val' } $cls->methods;

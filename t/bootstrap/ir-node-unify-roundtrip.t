@@ -7,7 +7,8 @@ use Test::Chalk;
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-use Chalk::IR::Serialize::JSON qw(to_json from_json);
+use Chalk::IR::Serialize::JSON qw(to_wire from_json);
+use Chalk::Test::WireText;
 
 # =============================================================================
 # Fixture: a real effectful graph built through the Chalk IR factory.
@@ -470,7 +471,7 @@ sub equiv {
 }
 
 # =============================================================================
-# POSITIVE: from_json(to_json(g)) equiv g, over the effectful+loop+memory-Phi
+# POSITIVE: from_json(to_wire(g)) equiv g, over the effectful+loop+memory-Phi
 # fixture built above.
 #
 # KNOWN GAP (not fixed here — this issue is test-only, GAP-not-corruption):
@@ -490,8 +491,8 @@ sub equiv {
 # =============================================================================
 {
     my ($graph, $parts) = make_effectful_loop_graph();
-    my $json    = to_json({ corpus_case => $graph });
-    my $loaded  = from_json($json);
+    my $json    = Chalk::Test::WireText->of({ corpus_case => $graph });
+    my $loaded  = from_json(Chalk::Test::WireText->read($json));
     ok(exists $loaded->{corpus_case}, 'round-trip: graph present after from_json');
 
     my ($ok, $reasons) = equiv($graph, $loaded->{corpus_case});
@@ -507,8 +508,8 @@ sub equiv {
 # Helper: build the reference (original) + a fresh round-tripped copy to mutate.
 sub _roundtripped_pair {
     my ($graph, $parts) = make_effectful_loop_graph();
-    my $json   = to_json({ corpus_case => $graph });
-    my $loaded = from_json($json);
+    my $json   = Chalk::Test::WireText->of({ corpus_case => $graph });
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
     return ($graph, $loaded->{corpus_case});
 }
 
@@ -683,10 +684,10 @@ subtest 'head/region wire edge survives round-trip via decode, not re-derivation
         && $parts->{if_node}->region->id eq $parts->{region}->id,
         'fixture sanity: set_region wired If.region -> Region at produce time');
 
-    my $json   = to_json({ if_else_case => $graph });
+    my $json   = Chalk::Test::WireText->of({ if_else_case => $graph });
     like($json, qr/"head"\s*:\s*\d+/, 'to_json emits a head wire key for the Region');
 
-    my $loaded = from_json($json);
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
     my $loaded_graph = $loaded->{if_else_case};
     ok(defined $loaded_graph, 'round-trip: graph present after from_json');
 

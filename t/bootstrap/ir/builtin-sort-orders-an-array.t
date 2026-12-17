@@ -4,6 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
+use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Serialize::JSON;
 use Chalk::Target::LLVM;
 
@@ -33,7 +34,7 @@ for my $name (sort keys %FIXTURE) {
             open my $fh, '<', $FIXTURE{$name} or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Serialize::JSON::from_json($wire);
+        my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) );
         my $prog = $graphs->{'main::__PROGRAM__'} or die 'no program graph', "\n";
         my ($ret) = grep {
             blessed($_) && $_->can('operation') && $_->operation eq 'Return'
@@ -65,7 +66,7 @@ subtest 'the folded comparator reaches the node' => sub {
         open my $fh, '<', $FIXTURE{'sort keys, joined'} or die 'fixture missing', "\n";
         local $/; <$fh>;
     };
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($wire);
+    my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) );
     my $prog = $graphs->{'main::__PROGRAM__'} or die 'no program graph', "\n";
 
     my ($sort) = grep {

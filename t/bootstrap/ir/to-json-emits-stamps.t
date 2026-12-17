@@ -8,7 +8,7 @@ use JSON::PP ();   # no import: its to_json/from_json collide with Chalk's
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-use Chalk::IR::Serialize::JSON qw(to_json from_json);
+use Chalk::IR::Serialize::JSON qw(to_wire from_json);
 
 # `to_json` did not emit a `stamp` field at all -- the string appeared in the
 # whole function's range exactly once, inside an error message. So every type
@@ -40,7 +40,7 @@ sub typed_graph () {
 }
 
 subtest 'a stamp reaches the wire' => sub {
-    my $wire = JSON::PP->new->decode(to_json({ 'main::t' => typed_graph() }));
+    my $wire = to_wire({ 'main::t' => typed_graph() });
     my @nodes = ( $wire->{methods}{'main::t'}{nodes} // [] )->@*;
     ok scalar(@nodes), 'the graph serialized';
 
@@ -58,7 +58,7 @@ subtest 'an unstamped node emits no stamp key' => sub {
     my $ret = $f->make_cfg('Return', inputs => [$c]);
     my $g   = Chalk::IR::Graph->new(start => $c, returns => [$ret]);
 
-    my $wire = JSON::PP->new->decode(to_json({ 'main::u' => $g }));
+    my $wire = to_wire({ 'main::u' => $g });
     my ($cn) = grep { ( $_->{op} // '' ) eq 'Constant' }
         ( $wire->{methods}{'main::u'}{nodes} // [] )->@*;
     ok $cn, 'the Constant is on the wire';
@@ -67,7 +67,7 @@ subtest 'an unstamped node emits no stamp key' => sub {
 
 subtest 'the round trip preserves types' => sub {
     # THE POINT. Serialize a typed graph, load it back, and the types survive.
-    my $reloaded = from_json(to_json({ 'main::t' => typed_graph() }));
+    my $reloaded = from_json(to_wire({ 'main::t' => typed_graph() }));
     my ($add) = grep { $_->operation eq 'Add' }
         $reloaded->{'main::t'}->nodes->@*;
     ok $add, 'the Add survived the round trip';

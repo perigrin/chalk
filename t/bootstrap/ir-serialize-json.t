@@ -7,7 +7,8 @@ use Test::Chalk;
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-use Chalk::IR::Serialize::JSON qw(to_json from_json);
+use Chalk::IR::Serialize::JSON qw(to_wire from_json);
+use Chalk::Test::WireText;
 
 # --- Helpers -----------------------------------------------------------------
 
@@ -25,7 +26,7 @@ sub make_simple_graph {
 
 {
     my $graph = make_simple_graph();
-    my $json  = to_json({ main => $graph });
+    my $json  = Chalk::Test::WireText->of({ main => $graph });
 
     ok(defined $json, 'to_json returns a value');
     like($json, qr/"version"\s*:\s*2/, 'JSON has version 2 (wire v2: memory named by mem_in)');
@@ -43,9 +44,9 @@ sub make_simple_graph {
 
 {
     my $graph = make_simple_graph();
-    my $json  = to_json({ main => $graph });
+    my $json  = Chalk::Test::WireText->of({ main => $graph });
 
-    my $loaded = from_json($json);
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
     ok(ref $loaded eq 'HASH', 'from_json returns a hashref');
     ok(exists $loaded->{main}, 'loaded graphs include "main"');
 
@@ -70,8 +71,8 @@ sub make_simple_graph {
     my $ret   = $f->make_cfg('Return', inputs => [$start, $c]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $json   = to_json({ constants => $graph });
-    my $loaded = from_json($json);
+    my $json   = Chalk::Test::WireText->of({ constants => $graph });
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
     my $g2     = $loaded->{constants};
 
     my ($const) = grep { $_->operation() eq 'Constant' } $g2->nodes()->@*;
@@ -94,8 +95,8 @@ sub make_simple_graph {
     my $ret   = $f->make_cfg('Return', inputs => [$start, $call]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $json   = to_json({ call_test => $graph });
-    my $loaded = from_json($json);
+    my $json   = Chalk::Test::WireText->of({ call_test => $graph });
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
     my $g2     = $loaded->{call_test};
 
     my ($cn) = grep { $_->operation() eq 'Call' } $g2->nodes()->@*;
@@ -117,8 +118,8 @@ sub make_simple_graph {
     my $ret    = $f->make_cfg('Return', inputs => [$start, $phi]);
     my $graph  = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $json   = to_json({ phi_test => $graph });
-    my $loaded = from_json($json);
+    my $json   = Chalk::Test::WireText->of({ phi_test => $graph });
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
     my $g2     = $loaded->{phi_test};
 
     my ($pn) = grep { $_->operation() eq 'Phi' } $g2->nodes()->@*;
@@ -140,8 +141,8 @@ sub make_simple_graph {
     my $ret   = $f->make_cfg('Return', inputs => [$start, $add]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $json1 = to_json({ det => $graph });
-    my $json2 = to_json({ det => $graph });
+    my $json1 = Chalk::Test::WireText->of({ det => $graph });
+    my $json2 = Chalk::Test::WireText->of({ det => $graph });
     is($json1, $json2, 'to_json is deterministic: identical output across calls');
 }
 
@@ -162,8 +163,8 @@ sub make_simple_graph {
     my $ret2   = $f2->make_cfg('Return', inputs => [$start2, $c2]);
     my $graph2 = Chalk::IR::Graph->new(start => $start2, returns => [$ret2]);
 
-    my $json   = to_json({ method_a => $graph1, method_b => $graph2 });
-    my $loaded = from_json($json);
+    my $json   = Chalk::Test::WireText->of({ method_a => $graph1, method_b => $graph2 });
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
 
     ok(exists $loaded->{method_a}, 'method_a loaded');
     ok(exists $loaded->{method_b}, 'method_b loaded');
@@ -199,8 +200,8 @@ sub make_simple_graph {
     $ret->set_mem_in($call); $ret->set_control_in($call);   # (an effect is on the control chain: L14)
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $json   = to_json({ g7 => $graph });
-    my $loaded = from_json($json);
+    my $json   = Chalk::Test::WireText->of({ g7 => $graph });
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
     ok(ref $loaded eq q{HASH}, q{G7 graph round-trips through JSON});
     my $g = $loaded->{g7};
     ok(defined $g, q{g7 graph present});
@@ -243,7 +244,7 @@ sub make_simple_graph {
 {"methods":{"main::corpus_case":{"nodes":[{"cfg":true,"id":0,"inputs":[],"op":"Start"},{"cfg":true,"id":1,"inputs":[0],"op":"Loop"},{"cfg":true,"fields":{"index":1},"id":2,"inputs":[1],"op":"Proj"},{"cfg":true,"id":3,"inputs":[2],"op":"Region"},{"fields":{"const_type":"integer","value":"0"},"id":4,"inputs":[],"op":"Constant","stamp":"Int"},{"fields":{"region":1},"id":5,"inputs":[4,10],"op":"Phi","stamp":"Int"},{"cfg":true,"id":6,"inputs":[5],"op":"Return"},{"cfg":true,"fields":{"index":0},"id":7,"inputs":[1],"op":"Proj"},{"fields":{"const_type":"integer","value":"3"},"id":8,"inputs":[],"op":"Constant","stamp":"Int"},{"fields":{"region":1},"id":9,"inputs":[8,13],"op":"Phi","stamp":"Int"},{"id":10,"inputs":[5,9],"op":"Add","stamp":"Int"},{"id":11,"inputs":[9,4],"control_in":1,"op":"NumGt","stamp":"Boolean"},{"fields":{"const_type":"integer","value":"1"},"id":12,"inputs":[],"op":"Constant","stamp":"Int"},{"id":13,"inputs":[9,12],"op":"Subtract","stamp":"Int"}],"returns":[6],"start":0}},"source":null,"version":2,"writer":"chalk"}
 JSON
 
-    my ($g1) = from_json($loop_json);
+    my ($g1) = from_json(Chalk::Test::WireText->read($loop_json));
     my $graph = $g1->{'main::corpus_case'};
     ok(defined $graph, 'loaded the loop graph');
 
@@ -259,11 +260,11 @@ JSON
         q{the condition's control_in resolved to the Loop});
 
     # to_json must round-trip faithfully, not die.
-    my $json = do { local $@; eval { to_json({ 'main::corpus_case' => $graph }) } };
+    my $json = do { local $@; eval { Chalk::Test::WireText->of({ 'main::corpus_case' => $graph }) } };
     ok(defined $json && $json =~ /\S/,
         'to_json round-trips a loaded loop graph instead of refusing it');
 
-    my $reloaded = from_json($json);
+    my $reloaded = from_json(Chalk::Test::WireText->read($json));
     my $graph2 = $reloaded->{'main::corpus_case'};
     ok(defined $graph2, 're-loading the round-tripped JSON succeeds');
     my $topo2 = Chalk::IR::Serialize::JSON::_all_nodes_topo($graph2);
@@ -275,10 +276,10 @@ JSON
     # A freshly-BUILT graph (control in inputs, no control_in threading) must
     # still round-trip cleanly and NOT trip the guard.
     my $graph = make_simple_graph();
-    my $json  = do { local $@; eval { to_json({ main => $graph }) } };
+    my $json  = do { local $@; eval { Chalk::Test::WireText->of({ main => $graph }) } };
     ok(defined $json && $json =~ /\S/,
         'a freshly-built graph still serializes (guard does not over-fire)');
-    my $loaded = from_json($json);
+    my $loaded = from_json(Chalk::Test::WireText->read($json));
     ok(exists $loaded->{main}, 'and it round-trips');
 }
 
@@ -289,7 +290,7 @@ JSON
     # graph, then corrupt one node's input index to point past the array.
     use JSON::PP ();
     my $graph = make_simple_graph();
-    my $json  = to_json({ main => $graph });
+    my $json  = Chalk::Test::WireText->of({ main => $graph });
     my $data  = JSON::PP->new->decode($json);
     my $nodes = $data->{methods}{main}{nodes};
 
@@ -300,7 +301,7 @@ JSON
     $ret->{inputs} = [ 999 ];   # forward/out-of-range: no such node
     my $bad_json = JSON::PP->new->canonical->encode($data);
 
-    my $err = do { local $@; eval { from_json($bad_json); 1 } ? '' : $@ };
+    my $err = do { local $@; eval { from_json(Chalk::Test::WireText->read($bad_json)); 1 } ? '' : $@ };
     like($err, qr/unresolvable forward input reference/,
         'from_json dies loudly on a forward input reference');
     like($err, qr/Return/,
@@ -325,12 +326,12 @@ JSON
     my $ret   = $f->make_cfg('Return', inputs => [$start, $phi]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $json = do { local $@; eval { to_json({ loopish => $graph }) } // '' };
+    my $json = do { local $@; eval { Chalk::Test::WireText->of({ loopish => $graph }) } // '' };
     # If this graph serializes (a Phi-backedge round-trips), loading must not trip
     # the forward-ref guard.
   SKIP: {
         skip 'loop graph did not serialize in this build', 1 unless $json =~ /\S/;
-        my $err = do { local $@; eval { from_json($json); 1 } ? '' : $@ };
+        my $err = do { local $@; eval { from_json(Chalk::Test::WireText->read($json)); 1 } ? '' : $@ };
         unlike($err, qr/unresolvable forward input reference/,
             'the guard does not fire on a sanctioned loop-Phi backedge');
     }
@@ -448,8 +449,8 @@ subtest 'a loop Phi backedge is never treated as a topo predecessor to visit' =>
     my $g = Chalk::IR::Graph->new(start => $start, returns => [$ret2]);
     $g->merge($_) for ($start, $loop, $init, $phi, $one, $add, $proj, $region_wrap, $ret2);
 
-    my $json = to_json({ main => $g });
-    my $graphs = eval { from_json($json) };
+    my $json = Chalk::Test::WireText->of({ main => $g });
+    my $graphs = eval { from_json(Chalk::Test::WireText->read($json)) };
     ok(!$@, 'round-trips without the forward-input-reference guard firing')
         or diag("from_json died: $@");
 };

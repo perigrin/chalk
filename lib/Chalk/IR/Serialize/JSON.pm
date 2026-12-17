@@ -1,5 +1,5 @@
 # ABOUTME: Serialize/deserialize Chalk::IR::Graph instances to/from JSON.
-# ABOUTME: Provides to_json(\%named_graphs) and from_json($json_string) as exportable subs.
+# ABOUTME: Provides to_wire(\%named_graphs) (the wire as perl data) and from_json($wire) as exportable subs.
 
 package Chalk::IR::Serialize::JSON;
 
@@ -7,9 +7,8 @@ use 5.42.0;
 use utf8;
 use Exporter 'import';
 
-our @EXPORT_OK = qw(to_json from_json);
+our @EXPORT_OK = qw(to_wire from_json);
 
-use JSON::PP ();
 use Chalk::Sereal::Decoder ();
 use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
@@ -162,10 +161,10 @@ sub _extract_fields ($node, $id_remap) {
     }
     if ($op eq 'Phi') {
         # (a memory Phi is flagged: wire v2 says it, nothing infers it)
-        return { region => $id_remap->{ $node->region->id }, ( $node->memory ? ( memory => JSON::PP::true() ) : () ) };
+        return { region => $id_remap->{ $node->region->id }, ( $node->memory ? ( memory => true ) : () ) };
     }
     if ($op eq 'Assign' && $node->record) {
-        return { record => JSON::PP::true() };
+        return { record => true };
     }
     if ($op eq 'Proj') {
         return { index => $node->index };
@@ -449,7 +448,7 @@ sub _serialize_graph ($graph) {
         # THE TYPE AXIS. Emitted here because a graph that loses its types on
         # the way out is not serialized, only sketched.
         #
-        # This was missing entirely: `stamp` appeared nowhere in to_json, so
+        # This was missing entirely: `stamp` appeared nowhere in to_wire, so
         # every type a graph carried was dropped at serialization. The load
         # side has always read the field -- B::SoN sends it -- which is how the
         # asymmetry survived: the wire schema had the key, and only chalk's
@@ -457,7 +456,7 @@ sub _serialize_graph ($graph) {
         # (t/bootstrap/ir/loader-reproduces-the-wire.t): 27 stamps lost across
         # four small programs.
         #
-        # It matters most where there is no B::SoN at all. `to_json` is the
+        # It matters most where there is no B::SoN at all. `to_wire` is the
         # SELF-HOSTING output path, so a serializer that cannot express types
         # means chalk cannot hand a typed graph to anything -- including a
         # future chalk.
@@ -505,7 +504,7 @@ sub _serialize_graph ($graph) {
         # whether it is one.
         $entry{mem_in} = $id_remap{ $node->mem_in->id }
             if $node->can('mem_in') && blessed($node->mem_in) && exists $id_remap{ $node->mem_in->id };
-        $entry{mem_out} = JSON::PP::true() if $node->can('mem_out') && $node->mem_out;
+        $entry{mem_out} = true if $node->can('mem_out') && $node->mem_out;
         # Region.head -> the owning If/Loop, set at produce time (FromOptree's
         # StackSim::merge / _build_single_exit / Loop exit-Region sites; the
         # hand-written frontend's IfStatement/loop actions via set_region).
@@ -535,7 +534,7 @@ sub _serialize_graph ($graph) {
 }
 
 # -----------------------------------------------------------------------
-# to_json(\%named_graphs) — serialize named graphs to a JSON string.
+# to_wire(\%named_graphs) — serialize named graphs to the wire, as perl data.
 # -----------------------------------------------------------------------
 # _memory_free($graph) -> true for a wire graph that touches no memory: no
 # node names a version or is one (mem_in, mem_out, MemStart, a memory Phi),
@@ -554,7 +553,10 @@ sub _memory_free ($g) {
     return true;
 }
 
-sub to_json ($named_graphs) {
+# to_wire(\%named_graphs) -> the wire, as perl data: what from_json takes back.
+# (Chalk writes no text: B::SoN's wire is Sereal, and a caller wanting
+# text encodes this itself.)
+sub to_wire ($named_graphs) {
     my %methods;
     for my $name (sort keys $named_graphs->%*) {
         $methods{$name} = _serialize_graph($named_graphs->{$name});
@@ -569,7 +571,7 @@ sub to_json ($named_graphs) {
         writer  => 'chalk',
     };
 
-    return JSON::PP->new->canonical->pretty->encode($data);
+    return $data;
 }
 
 # -----------------------------------------------------------------------
@@ -590,7 +592,7 @@ sub _deserialize_graph ($method_data) {
         my $op     = $nd->{op};
         my $fields = $nd->{fields} // {};
         # Derived from the op name via %CFG_OPS -- the table that answers this
-        # is defined 355 lines above (and to_json's emit side reads the same
+        # is defined 355 lines above (and to_wire's emit side reads the same
         # table). The wire cfg:true key the emitter still writes is redundant
         # with $op and is ignored here.
         my $is_cfg = exists $CFG_OPS{$op};
@@ -951,7 +953,7 @@ sub _deserialize_graph ($method_data) {
         }
 
         # Produce-time control: decode a genuine control_in wire key, emitted
-        # by to_json for a graph built with control_in set directly (never
+        # by to_wire for a graph built with control_in set directly (never
         # flattened into inputs[0]). Control-aware topo (_all_nodes_topo)
         # guarantees a node's control predecessor is always serialized
         # before it, so the referenced index is always already constructed
@@ -961,7 +963,7 @@ sub _deserialize_graph ($method_data) {
         }
 
         # Produce-time head/region: decode the genuine head wire key, emitted
-        # by to_json for a Region whose owning If/Loop was set at produce
+        # by to_wire for a Region whose owning If/Loop was set at produce
         # time (set_region installs both If.region and Region.head). The
         # owning If/Loop is always a control predecessor of the Region, so
         # control-aware topo guarantees it is already constructed here --
@@ -1369,15 +1371,12 @@ sub _wire_nodes ($m) {
 }
 
 sub from_json ($json_string) {
-    # THE WIRE IS UTF-8 (B::SoN prints its JSON encoded): decoded as such, a
-    # string constant is perl's characters -- not their UTF-8 bytes, which a
-    # program printing "caf\xe9" printed as two bytes for its last.
-    # A SEREAL WIRE (-MO=SoN,sereal) is the same wire, encoded as a Sereal
-    # document: its magic says so, and Chalk's own decoder reads it.
+    # THE WIRE IS SEREAL (-MO=SoN,sereal): its magic says so, and Chalk's own
+    # decoder reads it. JSON is not read: chalk lib loads no outside module.
     # A WIRE ALREADY DECODED (a hash: a caller that decoded it) is taken as it is.
     my $data    = ref $json_string eq 'HASH' ? $json_string
                 : substr( $json_string, 0, 4 ) eq "=\xF3rl" ? Chalk::Sereal::Decoder->new->decode($json_string)
-                : JSON::PP->new->utf8->decode($json_string);
+                : die "GAP: not a wire chalk reads (B::SoN's Sereal wire, or one already decoded)\n";
     # ONE READER, OF WIRE V2 (docs/plans/2026-11-20-wire-v2.md). Wire v1 is
     # gone (stage 6): B::SoN writes v2 only, and a v1 wire, or one that does
     # not say, is refused by name -- its memory was a positional input no
@@ -1395,7 +1394,7 @@ sub from_json ($json_string) {
     # would run from a guess at its start state. Refused in its words.
     die( ( $data->{start_up} =~ s/\n?\z/\n/r ) ) if defined $data->{start_up};
     # EVERY WIRE is held to the memory invariant (L1-L11), each of its graphs,
-    # before any is made -- but one chalk wrote itself (to_json's, its tests'
+    # before any is made -- but one chalk wrote itself (to_wire's, its tests'
     # round trip: `writer: chalk`) whose graphs are PROVABLY MEMORY-FREE: no
     # memory edge, no MemStart or memory Phi, and no node of a kind that reads
     # or writes memory (_memory_free). Such a graph threads no memory (a
@@ -1506,7 +1505,7 @@ sub from_json ($json_string) {
     # reach, so nothing after this can see a store B::SoN left floating.
     my %defined = map { ( $_ => $data->{methods}{$_} ) } grep { !defined $data->{methods}{$_}{module} } keys %ON_WIRE;
     delete $data->{methods}->@{@gone};
-    # (NOT A WIRE CHALK WROTE ITSELF, to_json's: its nodes are not placed by
+    # (NOT A WIRE CHALK WROTE ITSELF, to_wire's: its nodes are not placed by
     # B::SoN's rules. Every other is checked -- `dowarn` or none.)
     Chalk::IR::Serialize::WireCheck->new( methods => $data->{methods}, defined => \%defined )->check
         if $theirs;

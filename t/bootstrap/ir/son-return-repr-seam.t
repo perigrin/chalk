@@ -48,7 +48,7 @@ my $bson_json = JSON::PP->new->encode({
     },
 });
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json($bson_json);
+my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($bson_json) );
 my $g = $graphs->{'main::f'};
 ok(defined $g, 'graph loaded');
 

@@ -8,6 +8,7 @@ use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Pipeline ();
+use JSON::PP ();   # the wire here is written by hand as JSON text
 
 # THE WIRE OF docs/plans/2026-11-20-wire-v2.md, section 3.5, written by hand:
 #
@@ -25,7 +26,7 @@ my $json = do { local (@ARGV, $/) = 't/data/wire-v2-eval-catch-edge.json'; <> };
 # lower($json) -> (ll or undef, why), through T2 alone
 sub lower ($json) {
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
-    my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
+    my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail(JSON::PP->new->utf8->decode($json), $select, program_mode => 1);
     my $u = $units->[0] // {};
     my $ll = !$err && $u->{ok} && ( $u->{path} // '' ) eq 't2' ? $u->{ll} : undef;
     return ($ll, $err // $u->{path_why} // $u->{err});

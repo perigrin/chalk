@@ -50,7 +50,7 @@ my $json = JSON::PP->new->encode({
     },
 });
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($json) );
 my $g = $graphs->{'main::f'};
 my $ret = $g->returns->[0];
 

@@ -51,7 +51,7 @@ sub bad ($change) {
 }
 
 # refused($json) -> the loader's message, or '' where it loaded
-sub refused ($json) { return eval { Chalk::IR::Serialize::JSON::from_json($json); 1 } ? '' : $@ }
+sub refused ($json) { return eval { Chalk::IR::Serialize::JSON::from_json( !ref $json && $json =~ /\A\s*\{/ ? decode_json($json) : $json ); 1 } ? '' : $@ }
 
 is( refused($GOOD), '', 'the good wire loads' );
 
@@ -145,7 +145,7 @@ SKIP: {
         { id => 1, op => 'Constant', inputs => [], fields => { const_type => 'integer', value => '1' }, stamp => 'Int' },
         { id => 2, op => 'Return', inputs => [ 0, 1 ] } ] } } };
     is( refused( $free ), '', 'one that touches no memory is not (a Return with no memory to name)' );
-    my $w = decode_json( Chalk::IR::Serialize::JSON::to_json( {} ) );
+    my $w = Chalk::IR::Serialize::JSON::to_wire( {} );
     is( $w->{writer}, 'chalk', 'to_json says chalk wrote it' );
 }
 

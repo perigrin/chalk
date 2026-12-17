@@ -6,7 +6,8 @@ use 5.42.0;
 use utf8;
 
 use Chalk::Bootstrap::BNF::Target::Perl;
-use Chalk::IR::Serialize::JSON qw(to_json);
+use Chalk::IR::Serialize::JSON qw(to_wire);
+use JSON::PP ();   # the script prints JSON; chalk lib writes none
 use TestPipeline qw(perl_pipeline build_perl_ir_parser);
 
 # -----------------------------------------------------------------------
@@ -81,22 +82,7 @@ for my $sub ($program->top_level_subs()->@*) {
 # Step 4: Serialize and emit JSON
 # -----------------------------------------------------------------------
 
-# Build the output structure manually so we can set 'source'
-my %methods;
-for my $name (sort keys %named_graphs) {
-    # Serialize each graph through the same internal path as to_json,
-    # but we need the per-graph data structure. Use to_json on a
-    # single-method hash, parse back to get the structure.
-    # More efficient: call the internal serializer directly.
-    # For now, use to_json and decode.
-}
-
-# Use to_json but patch in the source field
-my $json = to_json(\%named_graphs);
-
-# Patch source field: replace "source" : null with the actual filename
-use JSON::PP ();
-my $data = JSON::PP->new->decode($json);
+my $data = to_wire(\%named_graphs);
 $data->{source} = $file;
 my $output = JSON::PP->new->canonical->pretty->encode($data);
 
