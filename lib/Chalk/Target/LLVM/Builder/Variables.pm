@@ -154,6 +154,12 @@ sub _own_shared ($b, $pad) {
         && !grep { $_->operation eq 'AnonSub' } +($b->{own_nodes} // [])->@*;
 }
 
+# _makes_cell_of($pad) -> true where a MakeCell of this function captures $pad:
+# the closure's maker owns the variable (location's rule for a scalar).
+sub _makes_cell_of ($b, $pad) {
+    return scalar grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{own_nodes} // [])->@*;
+}
+
 sub location ($b, $pad) {
     # (in a sort comparator, a variable of the sub sorting: its cell, from the env)
     if (blessed($pad) && defined( my $i = ( $b->{cmp_env} // {} )->{ refaddr($pad) } )) {

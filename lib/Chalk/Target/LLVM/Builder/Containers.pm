@@ -673,7 +673,7 @@ sub hash_var ($b, $pad) {
         if $pad->can('file') && $pad->file;
     return $b->{locs}{ '%cell#' . $pad->name } //= $b->captured($pad)
         if $b->{env} && defined( ( $b->{cells} // {} )->{ $pad->name } );
-    out('a hash a closure shares') if $pad->can('shared') && $pad->shared && !$b->_own_shared($pad);
+    out('a hash a closure shares') if $pad->can('shared') && $pad->shared && !$b->_own_shared($pad) && !$b->_makes_cell_of($pad);
     my $key = '%' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
     return $b->{locs}{$key} //= do {
         my $h = Chalk::Target::LLVM::Node::_n(op => 'HNew', type => '%Slot');
@@ -1194,7 +1194,7 @@ sub array_var ($b, $pad) {
         if $pad->can('file') && $pad->file;
     return $b->{locs}{ '@cell#' . $pad->name } //= $b->emit_entry_end(op => 'ADeref', type => '%Array*', inputs => [ $b->captured($pad) ])
         if $b->{env} && defined( ( $b->{cells} // {} )->{ $pad->name } );
-    out('an array a closure shares') if $pad->can('shared') && $pad->shared && !$b->_own_shared($pad);
+    out('an array a closure shares') if $pad->can('shared') && $pad->shared && !$b->_own_shared($pad) && !$b->_makes_cell_of($pad);
     my $key = '@' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
     return $b->{locs}{$key} //= do {
         my $a = Chalk::Target::LLVM::Node::_n(op => 'NewArray', type => '%Array*');
