@@ -24,14 +24,14 @@ package Chalk::Target::LLVM::Builder;
 
 use Chalk::Regex::Graph;   # a constant regex as its own graph
 use Chalk::MOP::Sub;
-require Chalk::IR::Serialize::JSON;
+use Chalk::IR::Serialize::JSON ();
 use Chalk::IR::Graph;   # program_nodes, own_nodes, component: whose nodes are whose
-require Chalk::IR::Analysis;   # integer_intervals, int_is_iv: T1's integer intervals
+use Chalk::IR::Analysis ();   # integer_intervals, int_is_iv: T1's integer intervals
 
 
-require Chalk::Target::LLVM::Node;
-require Chalk::Native;   # the C functor: a call of Chalk::Native::NAME is a call of C's NAME
-require Chalk::Target::LLVM::Printer;   # its %CONVERT: which conversions there are
+use Chalk::Target::LLVM::Node ();
+use Chalk::Native ();   # the C functor: a call of Chalk::Native::NAME is a call of C's NAME
+use Chalk::Target::LLVM::Printer ();   # its %CONVERT: which conversions there are
 
 sub out { die "T2: out of its slices ($_[0])\n" }
 
@@ -419,11 +419,11 @@ sub _all_nodes ($mop, $ret) {
 }
 
 # The builder's methods by concern, each file `package Chalk::Target::LLVM::Builder`.
-require Chalk::Target::LLVM::Builder::Control;
-require Chalk::Target::LLVM::Builder::Values;
-require Chalk::Target::LLVM::Builder::Variables;
-require Chalk::Target::LLVM::Builder::Containers;
-require Chalk::Target::LLVM::Builder::Calls;
-require Chalk::Target::LLVM::Builder::Regex;
+use Chalk::Target::LLVM::Builder::Control ();
+use Chalk::Target::LLVM::Builder::Values ();
+use Chalk::Target::LLVM::Builder::Variables ();
+use Chalk::Target::LLVM::Builder::Containers ();
+use Chalk::Target::LLVM::Builder::Calls ();
+use Chalk::Target::LLVM::Builder::Regex ();
 
 1;

@@ -39,15 +39,15 @@ class Chalk::Target::LLVM::Node {
     }
 }
 
-require Chalk::Target::LLVM::Node::Arrays;
-require Chalk::Target::LLVM::Node::Calls;
-require Chalk::Target::LLVM::Node::Hashes;
-require Chalk::Target::LLVM::Node::Memory;
-require Chalk::Target::LLVM::Node::Mop;
-require Chalk::Target::LLVM::Node::Regex;
-require Chalk::Target::LLVM::Node::Strings;
-require Chalk::Target::LLVM::Node::System;
-require Chalk::Target::LLVM::Node::Tie;
-require Chalk::Target::LLVM::Node::Values;
+use Chalk::Target::LLVM::Node::Arrays ();
+use Chalk::Target::LLVM::Node::Calls ();
+use Chalk::Target::LLVM::Node::Hashes ();
+use Chalk::Target::LLVM::Node::Memory ();
+use Chalk::Target::LLVM::Node::Mop ();
+use Chalk::Target::LLVM::Node::Regex ();
+use Chalk::Target::LLVM::Node::Strings ();
+use Chalk::Target::LLVM::Node::System ();
+use Chalk::Target::LLVM::Node::Tie ();
+use Chalk::Target::LLVM::Node::Values ();
 
 1;

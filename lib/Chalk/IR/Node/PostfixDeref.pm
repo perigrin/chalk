@@ -89,7 +89,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
         return undef;
     }
     sub _may_reshape($arr) {
-        require Chalk::IR::Graph;
+        use Chalk::IR::Graph ();
         my @all = Chalk::IR::Graph::program_nodes($arr);
         my $sym = _my_symbol($arr);
         my @hits = map { $_->inputs->[0] } grep {

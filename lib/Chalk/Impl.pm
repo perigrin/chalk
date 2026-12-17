@@ -79,7 +79,7 @@ sub warnings_may_be_on (@nodes) {
 sub warn_handlers_do_nothing ($root, @nodes) {
     return 0 if %Chalk::IR::Serialize::JSON::FOLLOWED;
     return 0 if @Chalk::IR::Serialize::JSON::PHASE_GRAPHS;
-    require Chalk::IR::Graph;
+    use Chalk::IR::Graph ();
     my @start = grep { $_->operation eq 'Start' } Chalk::IR::Graph::own_nodes($root);
     return 0 unless @start == 1;
     my $start = $start[0];

@@ -1154,7 +1154,7 @@ sub func ($b, $sub, $name, %o) {
     my $self_arg = !$is_method && grep { $_->operation eq 'FieldAccess' } $g->component;
     out("closure $name reads a field of its method's object, as a code value") if $self_arg && $closure;
     out("sub $name reads a field and is no closure of a method") if $self_arg && $name !~ /::__ANON__/;
-    require Chalk::Target::LLVM::Builder::Args;
+    use Chalk::Target::LLVM::Builder::Args ();
     my $an = Chalk::Target::LLVM::Builder::Args->new;
     my @reads = $is_method ? () : eval { $an->_collect_positional_arg_reads($g, $name) };
     # @_ READ AS A LIST (join(@_), "@_", scalar(@_), for (@_)): the sub takes

@@ -163,7 +163,7 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
         # (one a reference to the whole array, or to each element, escapes:
         # B::SoN reads it at its memory versions, through either name)
         return undef if grep { blessed($_) && $_->operation eq 'Ref' && !$_->element_subscript } ( $arr->consumers // [] )->@*;
-        require Chalk::IR::Graph;
+        use Chalk::IR::Graph ();
         my $stores = stores_through( Chalk::IR::Graph::program_nodes($arr) );
         return $stores ? 'a reference to an element of an array B::SoN reads as never written, where a store may go through it' : undef;
     }
@@ -204,8 +204,8 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     # where the element is not one the array is made with. Any other: any
     # change of any array T2 cannot tell from it, a push too.
     sub _reshaped($arr, $index) {
-        require Chalk::IR::Graph;
-        require Chalk::IR::Node::PostfixDeref;
+        use Chalk::IR::Graph ();
+        use Chalk::IR::Node::PostfixDeref ();
         return 1 unless blessed($arr);
         my @all = Chalk::IR::Graph::program_nodes($arr);
         if ( $arr->operation eq 'ArgsSource' ) {

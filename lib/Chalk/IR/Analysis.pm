@@ -2840,7 +2840,7 @@ sub _ctor_arg_reprs ($graphs) {
 # declarative class section, wiring each method to its loaded graph. Parents are
 # declared before children so `superclass =>` can reference the parent's class.
 sub _replay_classes ($classes, $graphs) {
-    require Chalk::MOP;
+    use Chalk::MOP ();
 
     # Field types are inferred onto the raw records before this point (ctor-arg
     # and ADJUST-store passes in from_json), so declare_field below sees them.
