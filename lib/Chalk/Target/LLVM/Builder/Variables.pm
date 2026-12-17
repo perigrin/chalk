@@ -675,8 +675,11 @@ sub _cell_variable ($cell) {
             return $t if $t;
         }
         # Another variable's cell, made just before, is a step too (two captures),
-        # as is a location read, at the memory it reads at.
-        return undef unless $mem->operation =~ /\A(?:Assign|EntryWrite|Call|MakeCell|LexicalAccess)\z/;
+        # as is a location read, at the memory it reads at, and a read through
+        # a reference. A merge of memory (after a choice, a loop) is too, by
+        # its first version: the variable is one by its name on every way.
+        if ( $mem->operation eq 'Phi' && $mem->is_memory_version ) { $mem = $mem->inputs->[0]; next }
+        return undef unless $mem->operation =~ /\A(?:Assign|EntryWrite|Call|MakeCell|LexicalAccess|Subscript)\z/;
         $mem = $mem->mem_in;
     }
     return undef;

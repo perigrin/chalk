@@ -28,6 +28,10 @@ my @same = (
       'closures of one and two parameters, each called through its own variable' ],
     [ q{use v5.36; sub f ($l) { my %by = map { ( $_ => 1 ) } @$l; my $gap = sub ($r, $n, $w) { die "$r $n $w\n" }; my $say = sub ($id) { $by{$id} ? "y$id" : "n$id" }; my $v = sub ($id) { $say->($id) }; my @o = map { $v->($_) } qw(a b); $gap->("L1", 2, "x") if @o > 5; return "@o" } print f([qw(a)]), "\n";},
       'WireInvariant::check\'s shape: a three-parameter $gap beside one-parameter closures' ],
+    # (one passed out -- `$self->_rethrow_edges(..., $gap)` -- is called there
+    # through a parameter, any closure; a closure never passed out is not it)
+    [ q{use v5.36; sub g ($cb) { return $cb->(1, 2, 3) } sub f () { my $three = sub ($p, $q, $r) { $p + $q + $r }; my $one = sub ($x) { $x * 10 }; my $k = sub ($y) { $one->($y) }; return g($three) + $k->(5) } print f(), "\n";},
+      'a closure passed out beside one only ever called through its variable' ],
 );
 
 for my $case (@same) {
