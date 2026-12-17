@@ -1051,6 +1051,44 @@ sub code_ref ($b, $c) {
 # code_call($Call, $code, @args) -> calling a code value: @_ built (lists
 # flattened), its function found (a stop if it is no code), called with its
 # cells, in the call's context.
+# _code_held($code, \@all) -> [ the AnonSubs a code value may be ], or undef:
+# any. A closure itself; or a variable (read, or through its cell) every
+# access of whose name, anywhere, is a store of a closure, a capture, or a
+# call's code -- a copy, a reference, a list assign, a captured write or a
+# parameter may carry another, so is any.
+sub _code_held ($code, $all) {
+    return [$code] if $code->operation eq 'AnonSub';
+    my $c = $code->operation eq 'CellRead' ? $code->inputs->[0] : $code;
+    return undef unless blessed($c);
+    my $n = $c->operation eq 'MakeCell' ? $c->cell_name
+          : $c->operation =~ /\A(?:CellParam|LexicalAccess)\z/ ? $c->name : undef;
+    return undef unless defined $n && $n =~ /\A\$/;
+    my $code_of = sub ($u, $x) { $u->operation eq 'Call' && ( $u->dispatch_kind // '' ) eq 'indirect' && $u->inputs->[0] == $x };
+    my @held;
+    for my $x ( grep { $_->operation =~ /\A(?:LexicalAccess|MakeCell|CellParam|CellRead)\z/ } @$all ) {
+        my $nm = $x->operation eq 'MakeCell' ? $x->cell_name : $x->operation eq 'CellRead' ? undef : $x->name;
+        if ( $x->operation eq 'CellRead' ) {
+            my $s = $x->inputs->[0];
+            next unless blessed($s) && ( ( $s->operation eq 'MakeCell' ? $s->cell_name : $s->can('name') ? $s->name : '' ) // '' ) eq $n;
+        }
+        else { next unless ( $nm // '' ) eq $n }
+        return undef if $x->operation eq 'MakeCell' && $x->captured_written;
+        for my $u ( grep { blessed($_) } ( $x->consumers // [] )->@* ) {
+            next unless grep { blessed($_) && $_ == $x } $u->inputs->@*;   # (its memory version only)
+            # (a cell made on the chain: a Loop's or Region's way in, a memory Phi's version)
+            next if $u->operation =~ /\A(?:Loop|Region)\z/ || $u->operation eq 'Phi' && $u->is_memory_version;
+            next if $code_of->( $u, $x ) || $u->operation =~ /\A(?:MakeCell|AnonSub|CellRead)\z/ && $x->operation ne 'CellRead';
+            if ( $u->operation eq 'Assign' && !defined $u->targets && $u->inputs->[0] == $x
+                    && blessed( $u->inputs->[1] ) && $u->inputs->[1]->operation eq 'AnonSub' ) {
+                push @held, $u->inputs->[1];
+                next;
+            }
+            return undef;
+        }
+    }
+    return @held ? \@held : undef;
+}
+
 sub code_call ($b, $c, $code, @args) {
     # `&$code;` IS CALLED WITH THE CALLER'S OWN @_ (the same array): the
     # caller must take @_ as an array.
@@ -1273,7 +1311,13 @@ sub func ($b, $sub, $name, %o) {
         # maybe -- passing another count than it takes, or a list (a count
         # unknown here), is refused by name; the entry's check (a run-time
         # stop) is for what this cannot see.
-        for my $k (grep { $_->operation eq 'Call' && ( ( $_->dispatch_kind // '' ) eq 'indirect' || ( $_->name // '' ) eq $name ) } _all_nodes( $b->{mop}, $b->{ret} ), $g->component) {
+        my @all = ( _all_nodes( $b->{mop}, $b->{ret} ), $g->component );
+        for my $k (grep { $_->operation eq 'Call' && ( ( $_->dispatch_kind // '' ) eq 'indirect' || ( $_->name // '' ) eq $name ) } @all) {
+            # (one whose code holds other closures only is not this one's)
+            if ( ( $k->dispatch_kind // '' ) eq 'indirect' && blessed( $k->inputs->[0] ) ) {
+                my $held = _code_held( $k->inputs->[0], \@all );
+                next if $held && !grep { ( $_->name // '' ) eq $name } @$held;
+            }
             my @a = grep { blessed($_) } $k->inputs->@*;
             shift @a if ( $k->dispatch_kind // '' ) eq 'indirect';   # (the code)
             out("a call of a code value that may be closure $name, of a count perl checks against its signature")
