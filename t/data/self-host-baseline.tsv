@@ -561,7 +561,7 @@ t/bootstrap/ir/t2-print-to-a-std-handle-and-exit.t	SON	a loop body writes its it
 t/bootstrap/ir/t2-reads-a-v2-wire.t	LOAD	from_json failed: GAP: a followed module's file-level code beyond plain `our` data (Chalk::CodeGen::Harness::LLI: padhv) runs before the main line and is not on the wire -- not yet lowered	202	16.8
 t/bootstrap/ir/t2-ref-of-a-reference.t	SON	a list item perl hands on as an SV (helem) is read when the list is used, after a later item may store it -- not yet lowered	202	5.7
 t/bootstrap/ir/t2-runs-in-the-pipeline.t	LOAD	from_json failed: GAP: a followed module's file-level code beyond plain `our` data (Chalk::CodeGen::Harness::LLI: padhv) runs before the main line and is not on the wire -- not yet lowered	202	155.2
-t/bootstrap/ir/t2-runtime-strings-are-sized.t	SON	s///ge on a subject that is not a plain scalar variable is not yet lowered -- an element, deref or field subject is lost to $_	16	4.7
+t/bootstrap/ir/t2-runtime-strings-are-sized.t	TAP_SAME		16	4.7
 t/bootstrap/ir/t2-scalar-references.t	SON	a consumed ternary arm stores an element and yields a value that is not a constant; the merged value could be read after the store	202	11.1
 t/bootstrap/ir/t2-scalar-uv-form-is-perls.t	SON	a list item perl hands on as an SV (helem) is read when the list is used, after a later item may store it -- not yet lowered	203	12.0
 t/bootstrap/ir/t2-signature-calls.t	SON	a list item perl hands on as an SV (helem) is read when the list is used, after a later item may store it -- not yet lowered	203	9.1
