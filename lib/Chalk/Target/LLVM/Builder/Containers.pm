@@ -203,7 +203,8 @@ sub agg_settle ($b) {
     for my $L (grep { $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( $_->stamp // '' ) =~ /\A(?:Array|Hash)\z/   # static type
                       && !$_->is_pinned && defined $_->symbol } +($b->{own_nodes} // [])->@*) {
         next if $b->{memo}{ refaddr($L) } || $L->stored_whole_into || !$b->agg_home_here($L, $loop);
-        next if grep { !( blessed($_) && ( $b->{memo}{ refaddr($_) } || _of_constants($_) || $b->_refs_made_of_made($_) ) ) } $L->inputs->@*;
+        # (an argument, `my ($t) = @_`'s target, is made at the sub's entry: TypeLibrary::_ancestors)
+        next if grep { !( blessed($_) && ( $b->{memo}{ refaddr($_) } || $b->{args}{ refaddr($_) } || _of_constants($_) || $b->_refs_made_of_made($_) ) ) } $L->inputs->@*;
         local $b->{agg_settling} = 1;
         $b->value($L);
     }
