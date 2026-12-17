@@ -1243,7 +1243,8 @@ sub list_read_array ($b, $c, $for_arg = undef) {
         if blessed($c) && ( $c->operation eq 'Slice'
             || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
             && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
-            && !grep { $_->operation eq 'Call' } @in );
+            # (`values %h` is the hash's own scalars, aliased: under a ?:, an arm of them)
+            && !grep { $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) ne 'values' } @in );
     local $b->{elem_read} = 1;
     return $b->array_of($c);
 }
