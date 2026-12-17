@@ -305,11 +305,13 @@ sub _rests_on_settled ($b, $n, $seen) {
 
 sub _needs_unmade_phi ($b, $n, $seen) {
     return 0 unless blessed($n) && $n->can('operation') && !$seen->{ refaddr($n) }++;
-    return 0 if $b->{memo}{ refaddr($n) } || $n->is_memory_version;
-    return 1 if $n->operation eq 'Phi';
+    return 0 if $b->{memo}{ refaddr($n) };
     # (a node pinned on the chain, not made yet, is made where it stands --
-    # `[pos($s)]` in a loop body: audit 6, U9 ui02)
+    # `[pos($s)]` in a loop body: audit 6, U9 ui02; a read pinned as a
+    # version of its own too: `$x->{k}` in a loop test, WireInvariant L7)
     return 1 if $n->is_pinned;
+    return 0 if $n->is_memory_version;
+    return 1 if $n->operation eq q{Phi};
     return scalar grep { $b->_needs_unmade_phi($_, $seen) } $n->inputs->@*;
 }
 

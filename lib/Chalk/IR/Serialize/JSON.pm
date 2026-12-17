@@ -585,6 +585,7 @@ sub _deserialize_graph ($method_data) {
     my @node_data = $method_data->{nodes}->@*;
 
     my @nodes;  # positional array of created node objects
+    my %placed; # (the nodes a wire record already names)
     my @backedge_patches;  # [phi_position, backedge_index] deferred wirings
     my @loop_back_patches; # [loop_position, back control index] (the `loop` profile)
 
@@ -950,6 +951,11 @@ sub _deserialize_graph ($method_data) {
             $node = $factory->make_unique($op, %args)
                 if defined $nd->{control_in} && blessed($node->control_in)
                 && refaddr($node->control_in) != refaddr($nodes[ $nd->{control_in} ]);
+            # (A PINNED READ AND A PLAIN ONE of one content are two nodes too:
+            # interned, a pinned memory version became the plain read -- no
+            # version -- or the plain read was pinned where it is not made.)
+            $node = $factory->make_unique($op, %args)
+                if $placed{ refaddr($node) } && ( defined $nd->{control_in} || $nd->{mem_out} || $node->is_pinned || $node->is_memory_version );
         }
 
         # Produce-time control: decode a genuine control_in wire key, emitted
@@ -1112,6 +1118,7 @@ sub _deserialize_graph ($method_data) {
             $node->set_has_filehandle(1) if $fields->{has_filehandle};
         }
 
+        $placed{ refaddr($node) } = 1;
         push @nodes, $node;
     }
 
