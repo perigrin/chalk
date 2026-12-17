@@ -1202,6 +1202,14 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
         my ( @sure, @maybe );
         my %by_id = map { ( $_->{id} // '' ) => $_ } _wire_nodes( $methods->{$g} );
         for my $n ( _wire_nodes( $methods->{$g} ) ) {
+            # A REFERENCE TO A NAMED SUB (`\&M::f`) may be called through: it
+            # runs as surely as a call by its name (a refused one refuses).
+            if ( ( $n->{op} // '' ) eq 'Constant' && ( $n->{fields}{const_type} // '' ) eq 'code' && defined( my $q = $n->{fields}{value} ) ) {
+                die "GAP: $q, which the program takes a reference to, is refused in its module: $refused->{$q}\n"
+                    if $sure{$g} && defined $refused->{$q};
+                push @sure, $q;
+                next;
+            }
             next unless ( $n->{op} // '' ) eq 'Call';
             my $f    = $n->{fields} // {};
             my $name = $f->{name} // next;

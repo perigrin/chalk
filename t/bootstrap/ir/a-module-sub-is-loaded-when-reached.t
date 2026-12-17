@@ -47,4 +47,18 @@ ok eval { Chalk::IR::Serialize::JSON::_reachable_methods( \%prog, {}, \%refused 
 ok eval { Chalk::IR::Serialize::JSON::_reachable_methods( \%prog, {}, \%refused ); 1 },
     'a refused sub nothing reaches refuses nothing' or diag $@;
 
+# A REFERENCE TO A NAMED SUB (`\&M::f`, a Constant of const_type code) may be
+# called through: the sub is reached, as a call by name reaches it (chalk's t/
+# fixpoint-folds-the-old-value.t: `\&...::TypeLibrary::join_types`).
+my $code = sub ($n) { { op => 'Constant', fields => { const_type => 'code', value => $n } } };
+%prog = ( 'main::__PROGRAM__' => { nodes => [ $code->('M::reffed') ] },
+          'M::reffed' => { nodes => [], module => 'M' }, 'M::not' => { nodes => [], module => 'M' } );
+%r = map { $_ => 1 } Chalk::IR::Serialize::JSON::_reachable_methods( \%prog, {} );
+ok $r{'M::reffed'}, 'a module sub a code reference names is reached';
+ok !$r{'M::not'},   '... and only that one';
+%prog = ( 'main::__PROGRAM__' => { nodes => [ $code->('M::g') ] } );
+ok !eval { Chalk::IR::Serialize::JSON::_reachable_methods( \%prog, {}, \%refused ); 1 },
+    'a code reference to a refused module sub refuses';
+like $@, qr/M::g.*`goto` transfers control/, '... in the module\'s words';
+
 done_testing;
