@@ -363,7 +363,8 @@ sub list_only ($b, $n, $what, %o) {
         next if $op eq 'Phi' && ( ( eval { $b->phi_type($u) } // '' ) eq '%Array*' );
         next if $op eq 'Assign' && $u->can('targets') && defined $u->targets;
         next if $op eq 'Call' && ( $u->is_sub_call && !( $at0 && ( $u->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ )
-                                   || $u->takes_a_list && !$at0 );
+                                   || $u->takes_a_list && !$at0
+                                   || $u->reorders_list );   # (sort's list, reverse's: every operand)
         out("$what taken as a scalar ($op)");
     }
 }

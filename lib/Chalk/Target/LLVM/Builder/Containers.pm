@@ -1370,6 +1370,9 @@ sub array_of ($b, $n) {
 # through $PostfixDeref: where B::SoN says perl may die there (its site and
 # strict refs), checked as perl's (t2_hderef_whole); elsewhere as it is.
 sub whole_hash ($b, $d, $r) {
+    # (READ HERE, WHOLE: made, in this scope -- one an arm made is settled at
+    # a call after the join, as value() records one; hash_reads_settled)
+    $b->{made}{ refaddr($d) } = 1;
     return $r unless defined $d->line;
     return $b->{memo}{ 'whole:' . refaddr($d) } //= do {
         my $at = $b->deref_at($d);
