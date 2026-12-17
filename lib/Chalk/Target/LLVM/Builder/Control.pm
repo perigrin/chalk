@@ -1064,11 +1064,19 @@ sub if_stmt ($b, $if) {
 sub join_jumps ($b, $ctl) {
     my ($r) = grep { $_->operation eq 'Region' && $b->{jumps}{ refaddr($_) } } ( $ctl->consumers // [] )->@*;
     return undef unless $r;
-    my @preds = ( +(delete $b->{jumps}{ refaddr($r) })->@*, { block => $b->{cur}, ctl => $ctl, end => $ctl, memo => $b->{memo} } );
-    out('an early exit joined where an arm died') if grep { $_->{block}{dead} } @preds;
+    my @preds = ( $b->{jumps}{ refaddr($r) }->@*, { block => $b->{cur}, ctl => $ctl, end => $ctl, memo => $b->{memo} } );
     my @ways = $r->inputs->@*;
-    my @pred_of = map { my $in = $_; ( grep { blessed($in) && refaddr($preds[$_]{end}) == refaddr($in) } 0 .. $#preds )[0] } @ways;
-    out('a merge with a way in no arm reached') if grep { !defined } @pred_of;
+    # (one index per way, undef for a way no arm reached: a list slice of an
+    # empty grep is no element at all, and the ways after it shifted onto the
+    # wrong arms)
+    my @pred_of = map { my $in = $_; my ($k) = grep { blessed($in) && refaddr($preds[$_]{end}) == refaddr($in) } 0 .. $#preds; $k } @ways;
+    # A WAY IN NOT YET REACHED (B::SoN merges every `return` into the sub's
+    # one exit Region: a `return` in a second loop's body reaches it before
+    # that loop's own exit does): this control is one more jump to it, which
+    # its caller records (loop_jump, if_stmt) -- the merge is made at its last.
+    return undef if grep { !defined } @pred_of;
+    delete $b->{jumps}{ refaddr($r) };
+    out('an early exit joined where an arm died') if grep { $_->{block}{dead} } @preds;
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($r)
                       && !$_->memory } ( $r->consumers // [] )->@*;
     my %seen;
