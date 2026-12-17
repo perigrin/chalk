@@ -133,7 +133,8 @@ sub _stood_already ($b, $n) {
 # as a loop or an arm leaves it.
 sub _own_array ($c, $seen) {
     return 0 unless blessed($c);
-    return 1 if $c->operation =~ /\A(?:Ref|ArrayLiteral|ArgsSource)\z/ || $c->is_my_array || $c->is_argv;
+    # (and B::SoN's AliasList: a fresh array of an array's element scalars)
+    return 1 if $c->operation =~ /\A(?:Ref|ArrayLiteral|ArgsSource|AliasList)\z/ || $c->is_my_array || $c->is_argv;
     # (the list a map or grep builds, a pass at a time: the array it appends to)
     return _own_array($c->inputs->[0], $seen) if $c->operation eq 'ListAppend';
     return 0 unless $c->operation eq 'Phi';

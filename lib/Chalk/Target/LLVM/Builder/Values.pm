@@ -101,9 +101,13 @@ sub phi_type ($b, $phi) {
     if ($st =~ /\A(?:Array|List)\z/) {
         return '%Array*' if grep { blessed($_) && $_->operation eq 'ListAppend' } $phi->inputs->@*;
         # A MERGE (not a loop's) OF FRESH ARRAYS: list literals, copies of a deref.
+        # (and of B::SoN's AliasList and the list a grep's loop builds: a ?: of
+        # an array and a grep a foreach walks, each arm's element scalars)
         return '%Array*' if !( blessed( $phi->region ) && $phi->region->operation eq 'Loop' )
             && !grep { !( blessed($_) && ( $_->operation eq 'ArrayLiteral' && ( $_->stamp // '' ) eq 'Array'   # static type
-                                          || $_->operation eq 'PostfixDeref' && $_->is_array_deref && $_->copy ) ) } $phi->inputs->@*;
+                                          || $_->operation eq 'PostfixDeref' && $_->is_array_deref && $_->copy
+                                          || $_->operation eq 'AliasList'
+                                          || $_->operation eq 'Phi' && grep { blessed($_) && $_->operation eq 'ListAppend' } $_->inputs->@* ) ) } $phi->inputs->@*;
         # A `my` ARRAY WHOLE-ASSIGNED IN AN ARM (`@a = sort @a` in one): each
         # way in a fresh array of its own, or the variable itself. Fresh ones
         # only: the join picks one (none is another variable's, which a later

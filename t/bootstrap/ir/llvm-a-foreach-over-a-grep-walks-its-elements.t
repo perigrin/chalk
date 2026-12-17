@@ -27,6 +27,12 @@ for my $src (
       . q{package main; our $r = [ O->new(1), O->new(2), O->new(3) ]; my @o; my $m = 'poke'; }
       . q{for my $x ( grep { 1 } $r->@* ) { $x->$m(); push @o, $x->v } print "@o\n";},
     q{my @a = (1, 2, 3, 4); my $n = 0; sub f { $n++ } for my $x (grep { $_ % 2 } @a) { f(); print $x } print " $n\n";},
+    # (a ?: of the array and a grep -- Chalk::IR::ReferenceFlow's ADJUST)
+    ( map { qq{my \@a = (1, 2, 3); my \@o; my \$c = $_; sub f { \$a[2] = 7 } }
+              . q{for my $x ($c ? @a : grep { $_ > 1 } @a) { f(); push @o, $x } print "@o\n";},
+            qq{my \@a = (1, 2, 3); my \@o; my \$c = $_; sub f { shift \@a } }
+              . q{for my $x ($c ? @a : grep { $_ > 1 } @a) { f(); push @o, $x } print "@o | @a\n";} } 0, 1 ),
+    q{my @a = (1, 2, 3); my @o; my $c = 1; sub f { $a[2] = 7 } f(), push @o, $_ for $c ? @a : grep { $_ > 1 } @a; print "@o\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
