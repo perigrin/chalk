@@ -1327,6 +1327,10 @@ sub grep_places_read_out ($b, @nodes) {
             push @q, grep { blessed($_) && $_->operation =~ /\A(?:Phi|ListAppend)\z/ } $x->inputs->@* if $x->operation eq 'Phi';
         }
         next unless $places;
+        # (A FOREACH WALKING IT -- its count, whether item i is there, item i,
+        # and nothing else: its alias is each element scalar grep handed on,
+        # as perl's is. B::SoN walks it so only where the body may store.)
+        next unless grep { blessed($_) && $_->operation !~ /\A(?:Count|Exists|Subscript|Phi|ListAppend)\z/ } ( $n->consumers // [] )->@*;
         my $have = $b->{memo}{ refaddr($n) } // next;
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $have ]);
