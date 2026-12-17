@@ -1288,6 +1288,8 @@ sub loop ($b, $L) {
         # A value made in the body is the body's: not seen after the loop.
         local $b->{memo} = { $b->{memo}->%* };
         local $b->{stood} = { ( $b->{stood} // {} )->%* };   # (as its memo: see _stood_already)
+        # (so is a memory version it passed: a read at one is not made after the loop)
+        local $b->{passed} = [ $b->{passed}->@* ];
         local $b->{depth} = ( $b->{depth} // 0 ) + 1;
         local $b->{fresh_pass} = { depth => $b->{depth}, made => {}, outer => $b->{fresh_pass} };   # (a pass's own variables: fresh_cell)
         local $b->{lscope} = scope_key($bodyp);

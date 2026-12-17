@@ -351,6 +351,8 @@ sub regex_fn ($b, $pat, $flags, $flavor = undef, %o) {
     my $sub = $b->{rxsub}{$key} = Chalk::MOP::Sub->new(
         name => 'regex', class => undef, graph => Chalk::IR::Serialize::JSON::_deserialize_graph($w),
         params => ['@_'], uses_args => 1 );
+    # (no caller frame: perl's matcher is no sub, nor is the s///e body it calls)
+    local $Chalk::Target::LLVM::Builder::FRAMES = 0;
     return $b->func( $sub, 'regex_' . scalar keys $b->{rxsub}->%* );
 }
 
