@@ -267,6 +267,10 @@ sub hash_value ($b, $v, $op) {
         return $h;
     }
     my $kind = $v->can('kind') ? $v->kind // '' : '';
+    # `delete @h{LIST}` in void context: each key of the list removed in
+    # order (B::SoN's hash_slice, made only where its values go unread)
+    return $b->emit(op => 'HDeleteList', type => 'void', inputs => [ $b->hash_of($in[0]), $b->array_of($in[1]) ])
+        if $op eq 'Delete' && $kind eq 'hash_slice';
     if ($op =~ /\A(?:Subscript|Exists|Delete)\z/ && $kind eq 'hash') {
         # (%INC's value is a path, perl's: only its truth is the program's)
         out( 'a value of %' . $in[0]->symbol . ' read as other than a truth (it is perl\'s, not chalk\'s)' )

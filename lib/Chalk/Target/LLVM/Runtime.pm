@@ -7403,6 +7403,25 @@ done:
   store i64 %n2, i64* %lp
   ret %Slot %v
 }
+; t2_hdelete_list(h, keys): `delete @h{LIST}` in void context -- each key,
+; made first, removed in order (through t2_hdelete: a tied hash too)
+define internal void @t2_hdelete_list(%Slot %h, %Array* %l) {
+entry:
+  %n = call i64 @t2_alen(%Array* %l)
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i2, %body ]
+  %more = icmp slt i64 %i, %n
+  br i1 %more, label %body, label %done
+body:
+  %ks = call %Slot @t2_aget(%Array* %l, i64 %i)
+  %k = call %Str @t2_slot_str(%Slot %ks)
+  %gone = call %Slot @t2_hdelete(%Slot %h, %Str %k)
+  %i2 = add i64 %i, 1
+  br label %loop
+done:
+  ret void
+}
 define internal void @t2_hfroma_d(%Slot %h, %Array* %l) {
 entry:
   %n = call i64 @t2_alen(%Array* %l)

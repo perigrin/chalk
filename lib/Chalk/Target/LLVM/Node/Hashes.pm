@@ -11,6 +11,7 @@ class Chalk::Target::LLVM::Node::HGet :isa(Chalk::Target::LLVM::Node) { method t
 class Chalk::Target::LLVM::Node::HExists :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_hexists') } }
 class Chalk::Target::LLVM::Node::HDelete :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_hdelete') } }
 class Chalk::Target::LLVM::Node::HFromArray :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_hfroma') } }
+class Chalk::Target::LLVM::Node::HDeleteList :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_hdelete_list') } }
 class Chalk::Target::LLVM::Node::HCount :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i64 @t2_hcount') } }
 class Chalk::Target::LLVM::Node::HKeys :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hkeys') } }
 class Chalk::Target::LLVM::Node::HPairs :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hpairs') } }
