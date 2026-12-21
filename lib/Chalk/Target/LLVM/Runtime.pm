@@ -5109,6 +5109,47 @@ body:
 done:
   ret %Array* %r
 }
+; t2_aslice_alias_viv(a, ix) / t2_hslice_alias_viv(h, keys) -> as the two
+; above, each element made to exist first (a slice a foreach, map or grep
+; aliases: perl grows the array, adds the keys)
+define internal %Array* @t2_aslice_alias_viv(%Array* %a, %Array* %ix) {
+entry:
+  %n = call i64 @t2_alen(%Array* %ix)
+  %r = call %Array* @t2_new_args()
+  br label %loop
+loop:
+  %k = phi i64 [ 0, %entry ], [ %k2, %body ]
+  %more = icmp slt i64 %k, %n
+  br i1 %more, label %body, label %done
+body:
+  %is = call %Slot @t2_aget(%Array* %ix, i64 %k)
+  %i = call i64 @t2_slot_i64(%Slot %is)
+  %e = call %Slot @t2_elv_a_viv(%Array* %a, i64 %i)
+  call void @t2_apush_d(%Array* %r, %Slot %e)
+  %k2 = add i64 %k, 1
+  br label %loop
+done:
+  ret %Array* %r
+}
+define internal %Array* @t2_hslice_alias_viv(%Slot %h, %Array* %ks) {
+entry:
+  %n = call i64 @t2_alen(%Array* %ks)
+  %r = call %Array* @t2_new_args()
+  br label %loop
+loop:
+  %k = phi i64 [ 0, %entry ], [ %k2, %body ]
+  %more = icmp slt i64 %k, %n
+  br i1 %more, label %body, label %done
+body:
+  %ksl = call %Slot @t2_aget(%Array* %ks, i64 %k)
+  %key = call %Str @t2_slot_str(%Slot %ksl)
+  %e = call %Slot @t2_elv_h_viv(%Slot %h, %Str %key)
+  call void @t2_apush_d(%Array* %r, %Slot %e)
+  %k2 = add i64 %k, 1
+  br label %loop
+done:
+  ret %Array* %r
+}
 ; t2_hpairs_alias(h, keys) -> a hash flattened as perl\'s list of it is: each
 ; key (a copy) beside an alias of its value
 define internal %Array* @t2_hpairs_alias(%Slot %h, %Array* %ks) {

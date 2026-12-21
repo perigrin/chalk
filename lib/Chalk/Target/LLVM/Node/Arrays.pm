@@ -91,6 +91,8 @@ class Chalk::Target::LLVM::Node::LvAlias :isa(Chalk::Target::LLVM::Node) { metho
 class Chalk::Target::LLVM::Node::ArylenAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_arylen_alias') } }
 class Chalk::Target::LLVM::Node::ASliceAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_aslice_alias') } }
 class Chalk::Target::LLVM::Node::HSliceAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hslice_alias') } }
+class Chalk::Target::LLVM::Node::ASliceAliasViv :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_aslice_alias_viv') } }
+class Chalk::Target::LLVM::Node::HSliceAliasViv :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hslice_alias_viv') } }
 class Chalk::Target::LLVM::Node::HPairsAlias :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_hpairs_alias') } }
 class Chalk::Target::LLVM::Node::AliasBind :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void(q{@t2_alias_bind}) } }
 class Chalk::Target::LLVM::Node::Fresh :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fresh') } }

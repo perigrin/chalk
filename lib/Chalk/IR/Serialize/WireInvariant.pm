@@ -45,7 +45,9 @@ use experimental 'class';
 #       EntryDef, Subscript, FieldAccess, CellRead, or Lvalue: a substr of
 #       three inputs or a $#a of one), used only where perl
 #       binds an alias -- a sub call's input, or an item of an alias list
-#       (an ArrayLiteral of no symbol). `vivify` is a Subscript place's.
+#       (an ArrayLiteral of no symbol). `vivify` is a Subscript place's --
+#       or a Slice's that is no place: a slice a foreach, map or grep
+#       aliases, which makes its elements exist -- a store, a memory version.
 #       (That an alias carried as a value is private is SoN::Verify's V12.)
 #
 # WHAT IT DOES NOT CHECK: that every read names a version. Telling a read
@@ -145,7 +147,11 @@ class Chalk::IR::Serialize::WireInvariant {
         for my $n ( grep { $STORE{ $_->{op} } } @nodes ) {
             $gap->( 'L5', $n, 'is a store and no memory version (mem_out)' ) unless $n->{mem_out};
         }
-        for my $n ( grep { ( $_->{fields} // {} )->{place} || ( $_->{fields} // {} )->{vivify} } @nodes ) {
+        for my $n ( grep { $_->{op} eq 'Slice' && ( $_->{fields} // {} )->{vivify} } @nodes ) {
+            $gap->( 'L10', $n, 'is a vivifying slice and no memory version' )
+                unless defined $n->{mem_in} && $n->{mem_out} && !$n->{fields}{place};
+        }
+        for my $n ( grep { ( $_->{fields} // {} )->{place} || ( $_->{fields} // {} )->{vivify} && $_->{op} ne 'Slice' } @nodes ) {
             my $f = $n->{fields};
             $gap->( 'L10', $n, 'is a place of no access kind' ) unless $n->{op} =~ /\A(?:LexicalAccess|EntryDef|Subscript|FieldAccess|CellRead|Lvalue)\z/;
             # (a magic lvalue: a substr [variable, offset, length] or $#a [array] -- SoN::Verify's V17)

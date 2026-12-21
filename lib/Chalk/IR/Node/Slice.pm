@@ -27,4 +27,13 @@ class Chalk::IR::Node::Slice :isa(Chalk::IR::Node::Aggregate) {
         $index_count = $n;
         return;
     }
+
+    # A SLICE A LOOP ALIASES (B::SoN's vivify): each element it names is
+    # made to exist where it stands -- a store.
+    field $vivify :reader = false;
+
+    method set_vivify($v) {
+        $vivify = $v ? true : false;
+        return;
+    }
 }

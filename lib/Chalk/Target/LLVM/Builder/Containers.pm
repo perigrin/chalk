@@ -895,6 +895,14 @@ sub array_value ($b, $v, $op) {
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
         }
         my $kind = $v->kind // '';
+        # (A VIVIFYING SLICE -- one a loop aliases -- makes each element it
+        # names exist first: perl's binder does)
+        if ( $v->vivify ) {
+            return $b->emit(op => 'HSliceAliasViv', type => '%Array*', inputs => [ $b->hash_of($src), $list ]) if $kind eq 'hash';
+            out("a vivifying slice of kind $kind") unless $kind eq 'array';
+            my $arr = do { local $b->{writing} = 1; $b->array_of($src) };
+            return $b->emit(op => 'ASliceAliasViv', type => '%Array*', inputs => [ $arr, $list ]);
+        }
         return $b->emit(op => 'HSlice', type => '%Array*', inputs => [ $b->hash_of($src), $list ]) if $kind eq 'hash';
         # (a key/value slice -- B::SoN's re-read of a hash flattened, its keys
         # taken where it was pushed: each key, then its value now)
