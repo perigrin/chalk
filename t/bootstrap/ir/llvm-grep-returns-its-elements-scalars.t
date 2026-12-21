@@ -50,19 +50,19 @@ for my $src (
     q{my @a=(1,2,3); my @b = grep { $_++ > 1 } @a; $b[0] = 99; print "@a|@b\n";},
     q{my @a=(1,2); my @b=grep { $_ *= 2; 1 } @a; $b[0]=0; print "@a|@b\n";},
     q{my @a=(1,2); my @b = grep { $_ *= 3; 1 } @a; $a[0]=7; print "@a|@b\n";},
+    # (a list of subs' results stored into through $_: leavesub's copies, one
+    # array the store and the kept places reach -- ke186, sub_copies)
+    q{sub f { return (' ab', ' cd') } my @o = grep { s/^\s+//; 1 } f(); print "[@o]\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
 }
 
 # Refused by another name, never a wrong answer: a chop of an element
-# (B::SoN), the result read by a closure (T2), a call's list (T2).
+# (B::SoN), the result read by a closure (T2).
 for my $src (
     q{my @a=("ab","cd"); my @g = grep { chop } @a; print "@a|@g\n";},
     q{my @a=(1,2); my @g = grep { $_ .= "y"; 1 } @a; my $f = sub { "@g" }; print $f->(), "\n";},
-    # (a call's list stored into through $_: the store and the list reach
-    # different cells -- ke186)
-    q{sub f { return (' ab', ' cd') } my @o = grep { s/^\s+//; 1 } f(); print "[@o]\n";},
     # (a list of `my` scalars whose block writes $_: B::SoN)
     q{my ($x, $y) = (1, 2); my @o = grep { $_ .= "!"; 1 } ($x, $y); print "$x $y @o\n";},
     q{sub g { $_[0] .= "!" } my ($x, $y) = (1, 2); my @o = grep { g($_); 1 } ($x, $y); print "$x $y @o\n";},

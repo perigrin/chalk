@@ -847,6 +847,8 @@ sub array_value ($b, $v, $op) {
         return $b->scalar_ref($v, $t) if _scalar_ref_of($t);
         # \%h: a named hash IS its reference here (a %Slot of tag 5), one hash, two names.
         return $b->value($t) if blessed($t) && ( $t->is_named_hash || $t->is_package_aggregate && $t->sigil eq '%' ) && ( $v->stamp // '' ) eq 'HashRef';   # static type
+        # (\%h of a signature's slurpy hash: its copy made at entry, args_rest's)
+        return $b->hash_of($t) if blessed($t) && $t->operation eq 'Parameter' && ( $t->stamp // '' ) eq 'Hash' && ( $v->stamp // '' ) eq 'HashRef';   # static type
         out('a reference to a glob read other than by ref (its address and slots are the stash\'s)')
             if blessed($t) && $t->operation eq 'Constant' && ( $t->const_type // '' ) eq 'glob';
         out('a reference to what is not an array') unless blessed($t)
@@ -931,8 +933,9 @@ sub array_value ($b, $v, $op) {
             # kf306; a store into the list itself reaches the call's own
             # (element_place), no one cell grep can keep: refused -- ke186)
             my $call_list = _stored_through_aliases($c) && grep { blessed($_) && $_->operation eq 'Call' } $c->inputs->@*;
+            # (of subs' results only, the store reaches the cells kept: element_place)
             out('a grep keeping the places of a list holding what a call returns, its block storing into the list (the store and the list reach different cells)')
-                if $call_list && grep {
+                if $call_list && !$b->sub_copies($c) && grep {
                     my $e = $_;
                     blessed($e) && $e->operation eq 'Subscript'
                         && grep { blessed($_) && $_->operation eq 'Assign' && refaddr( $_->inputs->[0] ) == refaddr($e) } ( $e->consumers // [] )->@*
@@ -1249,6 +1252,14 @@ sub list_read_array ($b, $c, $for_arg = undef) {
     return $b->array_of($c);
 }
 
+# sub_copies($list) -> true for a list written out of only what non-lvalue
+# subs return: leavesub's copies, never read-only, one array read and stored.
+sub sub_copies ($b, $l) {
+    blessed($l) && $l->operation eq 'ArrayLiteral' && $l->inputs->@*
+        && !grep { !( blessed($_) && $_->operation eq 'Call' && $_->is_sub_call
+                      && do { my @t = $b->call_targets($_); @t && !grep { $_->can('lvalue') && $_->lvalue } @t } ) } $l->inputs->@*;
+}
+
 # array_of($n) -> the %Array* a T1 node names (an ArrayLiteral, a deref of one).
 sub array_of ($b, $n) {
     $b->not_died_here($n);
@@ -1344,7 +1355,10 @@ sub array_of ($b, $n) {
         # there stops, loudly, where perl dies under strict refs or reads
         # nothing without: never a stand-in)
         # (READ WHOLE WHERE B::SoN SAYS PERL MAY DIE: perl's die, or empty)
-        out('an array through an element read whole') unless $b->{writing} || $b->{elem_read} || $b->{whole_stop} || $whole;
+        # (KNOWN DEFINED HERE -- past `$x // return`, the If on Not(Defined($x)) --
+        # no array is made in it: one that is no array stops, as perl dies)
+        out('an array through an element read whole') unless $b->{writing} || $b->{elem_read} || $b->{whole_stop} || $whole
+            || grep { $_->operation eq 'Defined' && ( $b->{rx_ok} // {} )->{ refaddr($_) } } grep { blessed($_) } ( $n->consumers // [] )->@*;
         my $w = $b->{writing} || $b->{whole_stop};
         local $b->{elem_read} = 0;
         local $b->{whole_stop} = 0;
@@ -1560,14 +1574,18 @@ sub element_place ($b, $c, $i, $kind, @site) {
     my $hash = !$anon && blessed($arr) && ( $arr->operation eq 'HashLiteral' && defined $arr->symbol
         || $arr->is_named_hash || $arr->is_package_aggregate && ( $arr->sigil // '' ) eq '%'
         || $arr->operation eq 'PostfixDeref' && ( $arr->sigil // '' ) eq '%' && !$arr->copy );
-    my $a   = $anon ? do { local $b->{alias_strict} = 1; $b->alias_list($arr) }
+    # (A LIST OF WHAT SUBS RETURNED holds leavesub's copies: never read-only,
+    # and a store reaches the cells a read and grep's kept places do -- list_read_array)
+    my $copies = $anon && $b->sub_copies($arr);
+    my $a   = $copies ? $b->list_read_array($arr, 1)
+        : $anon ? do { local $b->{alias_strict} = 1; $b->alias_list($arr) }
         : $hash ? do { my $h = $b->hash_of($arr); $b->emit(op => 'HPairsAlias', type => '%Array*', inputs => [ $h, $b->emit(op => 'HKeys', type => '%Array*', inputs => [$h]) ]) }
         : $b->array_of($arr);
     my ($at) = grep { blessed($_) && $_->can('line') && defined $_->line } @site;
     # A STORE INTO @_ (or a list's aliases) is the caller's: a literal there is read-only, and
     # perl dies -- its message, caught, names where (no site from B::SoN for
     # this store: refused where an eval may catch it).
-    my $into_args = blessed($arr) && $arr->operation eq 'ArgsSource' || $anon;
+    my $into_args = blessed($arr) && $arr->operation eq 'ArgsSource' || $anon && !$copies;
     out('a store into @_ of no site, in a program with an eval') if $into_args && !$at && $b->{has_eval};
     return sub ($val) {
         $b->hash_reads_settled('an element store');   # it may be an array read through another name

@@ -95,6 +95,10 @@ sub _through_ref ($b, $n, $seen = undef) {
     }
     return 0 unless blessed($c);
     # (A LIST'S ELEMENT OR COUNT -- foreach over `sort keys %m` -- reads no reference)
+    # (but a list made of reads through one -- `for (ref $r ? $r->%* : $r->@*)` -- reads as they do, not
+    # hoisted ahead of a guard: reads_before's only -- through_lists)
+    return scalar grep { blessed($_) && !$_->is_memory_version && $b->_through_ref($_, $seen //= {}) } $c->inputs->@*
+        if $b->{through_lists} && !$derefs && $op ne 'PostfixDeref' && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && !( $seen //= {} )->{ refaddr($c) }++;
     return 0 if !$derefs && $op ne 'PostfixDeref' && _is_list($c) && $c->operation ne 'Phi';
     # (A FRESH {...} is a hash reference: its keys, values, a copy of it never stop)
     return 0 if $op eq 'PostfixDeref' && ( $n->sigil // '' ) eq '%' && $c->operation eq 'HashLiteral' && ( $c->stamp // '' ) eq 'HashRef';   # static type
@@ -282,7 +286,7 @@ sub reads_before ($b, $version, $only = undef) {
         next if $b->{memo}{ refaddr($r) } || !$b->_rests_on_settled($r, {});
         $b->{arm_settled}{ refaddr($r) } = 1;
     }
-    do { local $b->{snapshot} = refaddr($_); $b->value($_) } for grep { !$_->is_pinned && !$b->{past_eval}{ refaddr($_) } && !$b->{building}{ refaddr($_) } && !$b->_needs_unmade_phi($_, {}) && !$b->_through_ref($_)
+    do { local $b->{snapshot} = refaddr($_); $b->value($_) } for grep { !$_->is_pinned && !$b->{past_eval}{ refaddr($_) } && !$b->{building}{ refaddr($_) } && !$b->_needs_unmade_phi($_, {}) && !do { local $b->{through_lists} = 1; $b->_through_ref($_) }
                              && !$b->{arm_settled}{ refaddr($_) } && ( !$only || $only->($_) )
                              # (a variable made anew each pass, read before its `my`: none -- B::SoN's store target;
                              # read after it, this pass, it is made here as any read: a call

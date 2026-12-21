@@ -23,10 +23,14 @@ sub tap ($src) {
 my @same = (
     [ q{sub walk { my ($m) = @_; my $ns = $m->{nodes}; my $c = ""; for my $n ($ns->@*) { $c .= $n } return $c } print walk({ nodes => ["a", "b"] }), "\n";}, 'an array there: its elements' ],
     [ q{sub walk { my ($m) = @_; my $ns = $m->{nodes}; my $c = 0; for my $n ($ns->@*) { $c++ } return $c . ref($ns) . exists $m->{nodes} } print walk({}), "\n";}, 'undef there: $ns a new array, the element untouched' ],
+    # (`// return`: $ns is defined past it, so no new array is made -- the _may_reach shape)
+    [ q{sub walk { my ($m) = @_; my $ns = $m->{nodes} // return 9; my $c = 0; for my $n (ref $ns eq "HASH" ? values $ns->%* : $ns->@*) { $c++ } return $c } print walk({ nodes => { a => 1, b => 2 } }), walk({ nodes => [1] }), walk({}), "\n";}, 'defined past `// return`, in an arm of a ?:' ],
+    # (its element read again past a call: the list taken once, not made again of the state there)
+    [ q{sub f { my ($n, $k) = @_; $n->{$k} } sub walk { my ($m) = @_; my $ns = $m->{nodes} // return 9; for my $n (ref $ns eq "HASH" ? values $ns->%* : $ns->@*) { return 1 if (f($n, "op") // "") eq "Call"; next unless $n->{op} eq "x"; } return 0 } print walk({ nodes => { a => {op=>"Call"}, b => {op=>"x"} } }), walk({ nodes => [{op=>"y"}] }), walk({}), "\n";}, 'its element read again past a call' ],
 );
-# (in an arm of a ?: -- the _may_reach shape -- no Proj to make the new one on: refused for now)
-my @not_wrong = (
-    [ q{sub walk { my ($m) = @_; my $ns = $m->{nodes} // return 9; my $c = 0; for my $n (ref $ns eq "HASH" ? values $ns->%* : $ns->@*) { $c++ } return $c } print walk({ nodes => { a => 1, b => 2 } }), walk({ nodes => [1] }), walk({}), "\n";}, 'the _may_reach shape' ],
+# (a string there: perl dies under strict refs; chalk stops, by name)
+my @stops = (
+    [ q{use strict; sub walk { my ($m) = @_; my $ns = $m->{nodes} // return 9; my $c = 0; for my $n (ref $ns eq "HASH" ? values $ns->%* : $ns->@*) { $c++ } return $c } print walk({ nodes => 7 }), "\n";}, 'a string there' ],
 );
 
 for my $case (@same) {
@@ -35,10 +39,10 @@ for my $case (@same) {
     is $r->{verdict}, 'SAME', $name or diag $r->{why} // explain $r;
 }
 
-for my $case (@not_wrong) {
+for my $case (@stops) {
     my ( $src, $name ) = @$case;
     my $r = tap("$src\n");
-    like $r->{verdict}, qr/\A(?:SAME|REFUSED)\z/, $name or diag $r->{why} // explain $r;
+    ok $r->{verdict} eq 'REFUSED' || $r->{perl}{exit} && $r->{llvm}{exit} && ( $r->{llvm}{err} // '' ) =~ /refused at run time/, "$name: a loud stop where perl dies" or diag explain $r;
 }
 
 done_testing;

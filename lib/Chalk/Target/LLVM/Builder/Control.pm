@@ -920,6 +920,7 @@ sub if_stmt ($b, $if) {
             if ( $left{0} && $left{1} ) { $b->{cur} = $b->new_block('left'); $b->{cur}{dead} = 1; $b->{cur}{term} = ['unreachable']; return undef }
             if ( $left{0} || $left{1} ) {
                 my $go = $left{0} ? 1 : 0;
+                $b->{rx_ok} = _rx_arm( $b->{rx_ok}, $if->inputs->[1], $go );   # (what held there holds on)
                 $b->{cur}  = $vals{$go}{block};
                 $b->{memo} = $vals{$go}{memo};
                 $b->{passed} = $vals{$go}{passed};
@@ -937,6 +938,7 @@ sub if_stmt ($b, $if) {
         # from the other.
         if ( my ($died) = grep { $vals{$_}{block}{dead} && !$far{$_}->@* } 0, 1 ) {
             my $go = 1 - $died;
+            $b->{rx_ok} = _rx_arm( $b->{rx_ok}, $if->inputs->[1], $go );
             out('an if both of whose arms die') if $vals{$go}{block}{dead};
             $b->{cur}  = $vals{$go}{block};
             $b->{memo} = $vals{$go}{memo};
@@ -948,6 +950,7 @@ sub if_stmt ($b, $if) {
         my $r = $far{$jump}[0];
         push $b->{jumps}{ refaddr($r) }->@*, { $vals{$jump}->%*, end => $end{$jump} };
         my $go = 1 - $jump;
+        $b->{rx_ok} = _rx_arm( $b->{rx_ok}, $if->inputs->[1], $go );
         $b->{cur}  = $vals{$go}{block};
         $b->{memo} = $vals{$go}{memo};
         $b->{passed} = $vals{$go}{passed};

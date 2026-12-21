@@ -733,7 +733,8 @@ sub arg_alias ($b, $n) {
         return $b->emit(op => 'SRef', type => '%Slot', inputs => [ $b->scalar_addr($n) ]);
     }
     # (a foreach alias read, B::SoN's ${ \ $a[i] }: the element)
-    $n = $n->alias_element if $op eq 'PostfixDeref' && $n->alias_element;
+    my $foreach = $op eq 'PostfixDeref' && $n->alias_element;
+    $n = $n->alias_element if $foreach;
     # A READ THROUGH AN ELEMENT REFERENCE T2 MAKES -- a foreach alias's,
     # `${ exists $a[i] ? \$a[i] : undef }`, or B::SoN's guard of it again
     # around the read -- is the element: its cell, the reference itself.
@@ -762,7 +763,11 @@ sub arg_alias ($b, $n) {
         # one undef there stops, perl's call makes one; else read as an
         # element is, through undef undef)
         my $arr = blessed($c) && ( $c->operation eq 'Slice'
-                || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array' ) ? $b->list_read_array($c, 1)   # static type
+                || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array' ) ? do {
+                # (a foreach's list, taken once -- see _value -- where the sub writes no @_)
+                my $key = 'foreach-list:' . refaddr($c);
+                $foreach && $b->{memo}{$key} && !$b->may_write_args ? $b->{memo}{$key}
+                    : do { my $l = $b->list_read_array($c, 1); $b->{memo}{$key} //= $l if $foreach && !$b->may_write_args; $l } }   # static type
             : do { local $b->{ $b->may_write_args ? 'writing' : 'elem_read' } = 1; $b->array_of($c) };
         return $b->emit(op => ( $n->can('vivify') && $n->vivify ? 'ElvAViv' : 'ElvA' ), type => '%Slot', inputs => [ $arr, $ix ]);
     }
@@ -1467,6 +1472,12 @@ sub func ($b, $sub, $name, %o) {
         for my $p (grep { $_->operation eq 'Parameter' && ( $_->index // -1 ) == $margs{slurpy} } $g->component) {
             $b->{memo}{ refaddr($p) } = $b->args_rest($argsarr, $p->index + 1, $p->can('sigil') ? $p->sigil // '@' : '@');
         }
+    }
+    # A METHOD'S $self A CLOSURE CAPTURES lives in a cell (pad_slot): the
+    # invocant, stored there at entry (B::SoN's methstart writes no Assign).
+    if ( $is_method && grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq '$self' } $g->component ) {
+        my ($s) = grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq 'self' && $_->is_location } $g->component;
+        $b->emit(op => 'Store', type => 'void', inputs => [ $b->{self}, $b->location($s) ]) if $s;
     }
     if ($slurpy || $optional || $sigclosure) {
         # A SIGNATURE'S ARITY: at least its positional parameters (perl dies

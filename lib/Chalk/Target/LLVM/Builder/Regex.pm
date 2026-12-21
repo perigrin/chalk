@@ -432,6 +432,8 @@ sub _pattern_parts ($n) {
 
 # _rx_arm(\%ok, $cond, $arm) -> the matches known to have succeeded in arm
 # $arm (0 the true one) of a branch on $cond: a match, or not a match.
+# (and the `defined` tests known true there: `$x // return` is If(Not(Defined($x))),
+# $x defined on the way that goes on)
 sub _rx_arm ($ok, $cond, $arm) {
     my %ok = +($ok // {})->%*;
     if ( blessed($cond) && $cond->operation =~ /\A(?:RegexMatch|Match)\z/ ) { $ok{ refaddr($cond) } = 1 if $arm == 0 }
@@ -440,6 +442,10 @@ sub _rx_arm ($ok, $cond, $arm) {
         %ok = _rx_arm( _rx_arm( \%ok, $cond->inputs->[0], $arm ), $cond->inputs->[1], $arm )->%*;
     }
     elsif ( blessed($cond) && $cond->operation eq 'Not' && blessed( $cond->inputs->[0] ) && $cond->inputs->[0]->operation =~ /\A(?:RegexMatch|Match)\z/ ) {
+        $ok{ refaddr( $cond->inputs->[0] ) } = 1 if $arm == 1;
+    }
+    elsif ( blessed($cond) && $cond->operation eq 'Defined' ) { $ok{ refaddr($cond) } = 1 if $arm == 0 }
+    elsif ( blessed($cond) && $cond->operation eq 'Not' && blessed( $cond->inputs->[0] ) && $cond->inputs->[0]->operation eq 'Defined' ) {
         $ok{ refaddr( $cond->inputs->[0] ) } = 1 if $arm == 1;
     }
     return \%ok;

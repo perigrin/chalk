@@ -709,7 +709,9 @@ sub _value ($b, $v) {
     # A FOREACH ALIAS READ (B::SoN's ${ \ $_[i] }, a guard of its existence
     # around it): the deref of a reference to an element is that element.
     if ( $op eq 'PostfixDeref' && ( my $el = $v->alias_element ) ) {
-        my $arr = $b->list_read_array( $el->inputs->[0] );
+        # (the list is taken once: each later read -- past a call, of `$c ?
+        # $h->%* : $a->@*` -- is of the same list, not of the state there)
+        my $arr = $b->{memo}{ 'foreach-list:' . refaddr( $el->inputs->[0] ) } //= $b->list_read_array( $el->inputs->[0] );
         return $b->as( $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->as( $b->value( $el->inputs->[1] ), 'i64' ) ]), $ty );
     }
     if ($op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '$') {
