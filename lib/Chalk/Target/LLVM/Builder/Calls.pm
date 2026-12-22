@@ -857,6 +857,15 @@ sub _folded ($n) {
 # a list written out, a choice of lists, a slice. A list made here (a map's,
 # a sort's, a call's) is copied: perl's own may be aliases (grep, sort), so
 # it is refused where a sub writes @_.
+# _map_list($n) -> true for a map's list -- its loop's merge of () and map's
+# ListAppends: copies, perl's map handing on copies of what its block gives
+# (grep hands on the items themselves).
+sub _map_list ($n) {
+    return blessed($n) && $n->operation eq 'Phi' && blessed( $n->region ) && $n->region->operation eq 'Loop'
+        && !grep { !( blessed($_) && ( $_->operation eq 'ArrayLiteral' && !$_->inputs->@* && !defined $_->symbol
+                                       || $_->operation eq 'ListAppend' && ( ( $_->can('collector') ? $_->collector : undef ) // '' ) eq 'map' ) ) } $n->inputs->@*;
+}
+
 sub alias_list ($b, $n) {
     my $op = $n->operation;
     out('an array B::SoN reads at no version, aliased where it may be written')
@@ -930,12 +939,7 @@ sub alias_list ($b, $n) {
         my @t = $b->call_targets($n);
         return $b->array_of($n) if @t && !grep { $_->can('lvalue') && $_->lvalue } @t;
     }
-    # (A MAP'S LIST -- its loop's merge of () and map's ListAppends -- is of
-    # copies: perl's map hands on copies of what its block gives, where
-    # grep hands on the items themselves)
-    return $b->array_of($n) if $op eq 'Phi' && blessed( $n->region ) && $n->region->operation eq 'Loop'
-        && !grep { !( blessed($_) && ( $_->operation eq 'ArrayLiteral' && !$_->inputs->@* && !defined $_->symbol
-                                       || $_->operation eq 'ListAppend' && ( ( $_->can('collector') ? $_->collector : undef ) // '' ) eq 'map' ) ) } $n->inputs->@*;
+    return $b->array_of($n) if _map_list($n);
     out('a list perl may alias (' . $op . ') passed where a sub writes @_') if $b->may_write_args;
     return $b->array_of($n);
 }

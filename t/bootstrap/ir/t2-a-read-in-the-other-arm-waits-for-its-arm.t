@@ -74,4 +74,8 @@ is $r->{verdict}, 'SAME', 'a call in one arm, a deref waiting for the other' or 
 $r = tap(q{use v5.36; sub g ($x) { $x + 1 } my %h = (a => 1, b => 2); for my $t ( map { $h{$_} } sort keys %h ) { $t = g($t) while $t < 5; print $t } print " $h{a} $h{b}\n";});
 is $r->{verdict}, 'SAME', 'a foreach storing through a map\'s copies' or diag $r->{why} // explain $r;
 
+# (and in a program with an eval: a copy is never read-only, the store never dies)
+$r = tap(q{use v5.36; sub g ($x) { $x + 1 } my $e = eval { 1 }; my %h = (a => 1, b => 2); for my $t ( map { $h{$_} } sort keys %h ) { $t = g($t) while $t < 5; print $t } print " $h{a} $h{b} $e\n";});
+is $r->{verdict}, 'SAME', 'a foreach storing through a map\'s copies, with an eval' or diag $r->{why} // explain $r;
+
 done_testing;

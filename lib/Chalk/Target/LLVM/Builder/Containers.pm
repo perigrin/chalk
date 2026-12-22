@@ -1597,7 +1597,9 @@ sub element_place ($b, $c, $i, $kind, @site) {
     # A STORE INTO @_ (or a list's aliases) is the caller's: a literal there is read-only, and
     # perl dies -- its message, caught, names where (no site from B::SoN for
     # this store: refused where an eval may catch it).
-    my $into_args = blessed($arr) && $arr->operation eq 'ArgsSource' || $anon && !$copies;
+    # (a list of what maps gave: copies, none read-only -- _map_list)
+    my $into_args = blessed($arr) && $arr->operation eq 'ArgsSource'
+        || $anon && !$copies && !( blessed($arr) && $arr->operation eq 'ArrayLiteral' && $arr->inputs->@* && !grep { !_map_list($_) } $arr->inputs->@* );
     out('a store into @_ of no site, in a program with an eval') if $into_args && !$at && $b->{has_eval};
     return sub ($val) {
         $b->hash_reads_settled('an element store');   # it may be an array read through another name
