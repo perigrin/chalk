@@ -1333,9 +1333,9 @@ sub func ($b, $sub, $name, %o) {
         $cmin = $slurpy ? scalar @positional - $opt : $all - $opt;
         $cmax = $slurpy ? undef : $all;
         # PERL DIES ON ANOTHER ARITY: a call of a code value -- this closure,
-        # maybe -- passing another count than it takes, or a list (a count
-        # unknown here), is refused by name; the entry's check (a run-time
-        # stop) is for what this cannot see.
+        # maybe -- passing another count than it takes is refused by name; a
+        # list (a count unknown here) is left to the entry's check, a run-time
+        # stop where perl would die.
         my @all = ( _all_nodes( $b->{mop}, $b->{ret} ), $g->component );
         # PINNED: this closure is only ever stored in variables _code_held
         # knows -- never copied or passed out -- so a code value of any
@@ -1354,7 +1354,7 @@ sub func ($b, $sub, $name, %o) {
             my @a = grep { blessed($_) } $k->inputs->@*;
             shift @a if ( $k->dispatch_kind // '' ) eq 'indirect';   # (the code)
             out("a call of a code value that may be closure $name, of a count perl checks against its signature")
-                if grep { _is_list($_) } @a or @a < $cmin or defined $cmax && @a > $cmax;
+                if !grep( { _is_list($_) } @a ) && ( @a < $cmin || defined $cmax && @a > $cmax );
         }
         $list = 1;
     }
