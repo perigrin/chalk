@@ -249,11 +249,13 @@ sub walk ($b, $ctl) {
                 $full = $b->emit(op => 'DieHook', type => '%Str', inputs => [$full])
                     if $b->special_containers->{'%SIG'};
                 $b->emit(op => 'SetErr', type => 'void', inputs => [$full]);
+                $b->topic_put_back($f);
                 $b->{cur}{term} = [ 'br', $b->eval_catch($f) ];
             }
             elsif ($b->{has_eval} && $b->{in_func}) {
                 # AN EVAL MAY BE OPEN UP THE CALLS: caught there (the dying flag
                 # unwinds every caller), else perl's exit.
+                $b->topic_put_back;
                 $b->emit(op => 'DieUnwind', type => 'void', inputs => [$full]);
                 $b->{cur}{term} = [ 'retval', $b->emit(op => 'Undef', type => '%Slot') ];
             }
@@ -672,9 +674,11 @@ sub dies_of_a_value ($b, $s) {
     if ( my $f = ( $b->{evals} // [] )->[-1] ) {
         out('a die of another eval than the one open here') if defined $s->eval_id && $s->eval_id ne ( $f->{region}->eval_id // '' );
         $b->emit(op => 'SetErrSlot', type => 'void', inputs => [$v]);
+        $b->topic_put_back($f);
         $b->{cur}{term} = [ 'br', $b->eval_catch($f) ];
     }
     elsif ( $b->{has_eval} && $b->{in_func} ) {
+        $b->topic_put_back;
         $b->emit(op => 'DieUnwindSlot', type => 'void', inputs => [$v]);
         $b->{cur}{term} = [ 'retval', $b->emit(op => 'Undef', type => '%Slot') ];
     }
@@ -1236,6 +1240,7 @@ sub loop ($b, $L) {
     # put back at the exit.
     my $save = $b->alias_saves($L);
     local $b->{alias_restore} = $save ? 1 : $b->{alias_restore};
+    local $b->{alias_open} = $save ? [ ( $b->{alias_open} // [] )->@*, { save => $save, evals => scalar( ( $b->{evals} // [] )->@* ) } ] : $b->{alias_open};
     # A LIST THE LOOP WALKS (map's and grep's over a slice or a range: its
     # count each pass, its elements by index) is made once, before it, as
     # perl makes the list before it walks it.
@@ -1457,9 +1462,24 @@ sub reads_topic ($b) {
         my @all = _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
         my @top = grep { $_->is_package_scalar && ( $_->symbol // '' ) eq '_' } @all;
         my $reads = grep { my $t = $_; grep { blessed($_) && $_->operation ne 'EntryWrite' } ( $t->consumers // [] )->@* } @top;
-        out('a $_ aliased where the program reads $_, in a program with an eval') if $reads && $b->{has_eval};
         $reads ? 1 : 0;
     };
+}
+
+# topic_saves_left($f) -> A DIE LEAVING A LOOP THAT ALIASES $_ -- to the open
+# eval $f's catch outside it, or (no $f) out of this function: the loops'
+# saves it leaves, outermost first. An eval opened inside the loop catches
+# it there.
+sub topic_saves_left ($b, $f = undef) {
+    my $open = $f ? scalar( $b->{evals}->@* ) : 0;   # ($f is the innermost eval)
+    return grep { $_->{evals} >= $open } ( $b->{alias_open} // [] )->@*;
+}
+
+# topic_put_back($f): what $_ held before the outermost loop the die leaves,
+# stored back here -- perl's savestack puts it back as the die unwinds.
+sub topic_put_back ($b, $f = undef) {
+    my ($out) = $b->topic_saves_left($f) or return;
+    $b->emit(op => 'GStore', type => 'void', inputs => [ $out->{save} ], attr => { global => $b->global_named( $b->topic_alias ? 'my::0topic' : 'main::_' ) });
 }
 
 # topic_alias -> $_ IS AN ALIAS: the program aliases $_ (a foreach, a map)

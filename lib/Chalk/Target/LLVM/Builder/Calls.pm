@@ -36,6 +36,13 @@ sub after_call ($b) {
         $up->{term} = [ 'retval', $b->emit(op => 'Undef', type => '%Slot') ];
         $up;
     };
+    # (leaving a loop aliasing $_: what it held put back on the way)
+    if ( $b->topic_saves_left($f) ) {
+        my $back = $b->new_block('topic_back');
+        $b->topic_put_back($f);
+        $back->{term} = [ 'br', $go ];
+        $go = $back;
+    }
     my $cont = $b->new_block('cont');
     $here->{term} = [ 'condbr', $d, $go, $cont ];
     $b->{cur} = $cont;
@@ -1435,6 +1442,7 @@ sub func ($b, $sub, $name, %o) {
     local $b->{eval_opened} = {};
     local $b->{stmt};   # (the caller's statement is the caller's: exc_block)
     local $b->{in_func} = 1;
+    local $b->{alias_open} = [];   # (the caller's $_ saves are the caller's: topic_put_back)
     local $b->{alias_strict};   # (the @_ a caller is building is not this sub's)
     local $b->{alias_writes};
     # A FORMAT's sub (B::SoN's __FORMAT__:<handle>), which `write` calls.
