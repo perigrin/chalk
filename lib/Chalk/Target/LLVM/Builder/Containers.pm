@@ -1301,7 +1301,7 @@ sub array_of ($b, $n) {
     return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->regex_list($n) ])
         if blessed($n) && $n->operation =~ /\A(?:RegexMatch|Match)\z/;
     # A SLURPY ARRAY PARAMETER: its copy, made at the sub's entry (args_rest).
-    return $b->{memo}{ refaddr($n) } if blessed($n) && $n->operation eq 'Parameter' && $b->{memo}{ refaddr($n) };
+    return $b->{memo}{ refaddr($n) } if blessed($n) && $n->operation eq 'Parameter' && $b->{memo}{ refaddr($n) } && $b->{memo}{ refaddr($n) }->type eq '%Array*';   # (a scalar one, `sub ($r)`: its reference, below)
     # `\(@a)`: a list of a reference to each element (t2_aelem_refs).
     if (blessed($n) && $n->operation eq 'Ref' && $n->each && $n->is_element_ref) {
         if ( my $why = $n->element_ref_unsound ) { out($why) }

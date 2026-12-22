@@ -44,4 +44,22 @@ for my $l ([1], [1, 2], [1, 2, 3]) {
 EOP
 isnt $r->{verdict}, 'DIFFERS', 'too few or too many: stopped, never a wrong answer' or diag explain $r;
 
+# A CLOSURE T2 CANNOT PIN (passed out, or stored in an array literal)
+# and a call of a code value T2 cannot trace with another count: the call may be the closure's, so its entry
+# checks the count -- no refusal where perl would run. (FOUND SELF-HOSTING
+# t/bootstrap/ir/loader-checks-a-place.t: `[ 'what', sub ($n) { ... } ]`
+# beside WireInvariant's three-argument `$gap->(...)`.)
+$r = tap(<<'EOP');
+use v5.36;
+sub apply3 ($f) { $f->(1, 2, 3) }
+my $add3 = sub ($a, $b, $c) { $a + $b + $c };
+print apply3($add3), "\n";
+for my $case ([ "x", sub ($n) { $n * 2 } ]) { my ($w, $f) = @$case; print $w, $f->(5), "\n" }
+EOP
+is $r->{verdict}, 'SAME', 'an unpinned closure beside a call of another count' or diag $r->{why} // explain $r;
+
+# NEVER WRONG: the call does reach a closure of another count -- perl dies.
+$r = tap(q{use v5.36; sub apply3 ($f) { $f->(1, 2, 3) } print apply3(sub ($n) { $n }), "\n";});
+ok( $r->{verdict} eq 'REFUSED' || ( $r->{llvm}{err} // '' ) =~ /stopped \(chalk, T2\)|refused at run time/, 'a call of the wrong count reaching it: refused or stopped, loudly' ) or diag explain $r;
+
 done_testing;

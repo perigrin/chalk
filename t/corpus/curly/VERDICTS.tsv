@@ -23,7 +23,7 @@ gcd	LOUD	/usr/bin/lli: lli: /tmp/EVzxgMt9br/p.ll:8305:3: error: instruction forw
 hanoi	REFUSED	GAP: T2: out of its slices (a range taken as a scalar (Call))
 huffman	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across a call)
 inventory	REFUSED	GAP: T2: out of its slices (a read through a reference waiting across an eval)
-iterators	REFUSED	GAP: T2: out of its slices (a call of a code value that may be closure main::__PROGRAM__::__ANON__:73:22, of a count perl checks against its signature)
+iterators	REFUSED	GAP: T2: out of its slices (a closure of no sub)
 life	REFUSED	load: from_json failed: GAP: main::show, which the program calls, is refused in its module: GAP: a foreach over an unproven list (a bare-declared array, or a deref it
 linkedlist	REFUSED	GAP: T2: out of its slices (a read through a reference an arm made, read again past a call or a store)
 luhn	REFUSED	GAP: T2: out of its slices (a range taken as a scalar (Call))

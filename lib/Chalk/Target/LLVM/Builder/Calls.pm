@@ -1351,30 +1351,10 @@ sub func ($b, $sub, $name, %o) {
         my $opt = defined $decl->{mandatory} ? $decl->{optional} // 0 : scalar @defaulted;
         $cmin = $slurpy ? scalar @positional - $opt : $all - $opt;
         $cmax = $slurpy ? undef : $all;
-        # PERL DIES ON ANOTHER ARITY: a call of a code value -- this closure,
-        # maybe -- passing another count than it takes is refused by name; a
-        # list (a count unknown here) is left to the entry's check, a run-time
-        # stop where perl would die.
-        my @all = ( _all_nodes( $b->{mop}, $b->{ret} ), $g->component );
-        # PINNED: this closure is only ever stored in variables _code_held
-        # knows -- never copied or passed out -- so a code value of any
-        # closure (a parameter, a copy) is not it.
-        my @anon = grep { $_->operation eq 'AnonSub' && ( $_->name // '' ) eq $name } @all;
-        my $pinned = @anon && !grep { my $x = $_; grep {
-            grep( { blessed($_) && $_ == $x } $_->inputs->@* )
-            && !( $_->operation eq 'Assign' && !defined $_->targets && $_->inputs->[1] == $x && _code_held( $_->inputs->[0], \@all ) )
-        } grep { blessed($_) } ( $x->consumers // [] )->@* } @anon;
-        for my $k (grep { $_->operation eq 'Call' && ( ( $_->dispatch_kind // '' ) eq 'indirect' || ( $_->name // '' ) eq $name ) } @all) {
-            # (one whose code holds other closures only is not this one's)
-            if ( ( $k->dispatch_kind // '' ) eq 'indirect' && blessed( $k->inputs->[0] ) ) {
-                my $held = _code_held( $k->inputs->[0], \@all );
-                next if $held ? !grep { ( $_->name // '' ) eq $name } @$held : $pinned;
-            }
-            my @a = grep { blessed($_) } $k->inputs->@*;
-            shift @a if ( $k->dispatch_kind // '' ) eq 'indirect';   # (the code)
-            out("a call of a code value that may be closure $name, of a count perl checks against its signature")
-                if !grep( { _is_list($_) } @a ) && ( @a < $cmin || defined $cmax && @a > $cmax );
-        }
+        # PERL DIES ON ANOTHER ARITY: a call of a code value that reaches this
+        # closure with another count -- a list's or not -- is the entry's
+        # check, a run-time stop where perl would die (which call reaches it
+        # is not known here: a refusal by count refused programs that ran).
         $list = 1;
     }
     out("closure $name reads \@_ other than T2 takes it") if $closure && !$list;

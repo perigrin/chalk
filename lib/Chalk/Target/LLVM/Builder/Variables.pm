@@ -297,13 +297,23 @@ sub fresh_cell ($b, $pad, $key) {
     out('a variable made anew each pass first reached outside a loop\'s body') unless $pass;
     # (made by an enclosing loop's pass: an inner loop refers to that one --
     # its own pass made a cell nothing stored, ",,," for "1,1,2,2")
-    my $made = 0;
+    # (MADE IN AN ARM -- after `next if ...`, in an if's block -- each use must
+    # be in that arm too: a pass that skipped it holds an older pass's cell.
+    # The arms it was made in are remembered, by identity, and a use outside
+    # them refused: `my $x = 1 if $c; ... \$x`)
+    my $arms = $b->{arms} // [];
+    my $made;
     for ( my $p = $pass; $p && !$made; $p = $p->{outer} ) { $made = $p->{made}{$key} }
-    unless ($made) {
-        out('a variable made anew each pass first reached in an arm or an inner loop') unless ( $b->{depth} // 0 ) == $pass->{depth};
+    if ($made) {
+        out('a variable made anew each pass, made in an arm, used outside it')
+            if @$made > @$arms || grep { refaddr( $made->[$_] ) != refaddr( $arms->[$_] ) } 0 .. $#$made;
+    }
+    else {
+        out('a variable made anew each pass first reached in an inner loop')
+            unless ( $b->{depth} // 0 ) - $pass->{depth} == @$arms - $pass->{arms};
         my $cell = $b->emit(op => 'NewCell', type => '%Slot*', attr => { name => $pad->name });
         $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'SRef', type => '%Slot', inputs => [$cell]), $holder ]);
-        $pass->{made}{$key} = 1;
+        $pass->{made}{$key} = [@$arms];
     }
     return $b->emit(op => 'SCell', type => '%Slot*', inputs => [ $b->emit(op => 'Load', type => '%Slot', inputs => [$holder]) ]);
 }
