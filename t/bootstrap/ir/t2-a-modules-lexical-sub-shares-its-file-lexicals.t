@@ -68,6 +68,15 @@ class LexSubMod {
 }
 1;
 EOF
+    # (WireReads.pm's check: closures calling `_f`, which perl captures, unread)
+    [ <<'EOF', 'a closure in a method calling a lexical sub' ],
+use v5.42; use experimental 'class';
+class LexSubMod {
+    my sub _f($n) { return $n * 2 }
+    method m($y) { my $k = 1; my $g = sub ($x) { _f($x) + $k }; return $g->($y) . ',' . $g->( $y + 1 ) }
+}
+1;
+EOF
 );
 for my $case (@same) {
     my ( $mod, $name ) = @$case;

@@ -622,7 +622,11 @@ sub _value ($b, $v) {
         my ($pad, $ver) = ( $v->inputs->[0], $v->mem_in );
         my $at = blessed($ver) ? $b->{at}{ refaddr($ver) } : undef;
         my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{depth};
-        out('an aggregate captured in a loop body or an arm') if $depth;
+        # (its storage is made at the entry, one a call: wrong only for one a
+        # loop renews each pass -- B::SoN's fresh_each_pass. Where its version
+        # is not placed yet -- a loop's merge, the cell first asked for in a
+        # later loop -- the depth is where it is used, not made: WireReads' %cons)
+        out('an aggregate captured in a loop body or an arm') if $depth && ( $at || $v->fresh_each_pass );
         my $key = 'cell' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
         return $b->{locs}{$key} //= do {
             my $agg = $pad->sigil eq '@' ? $b->array_var($pad) : $b->hash_var($pad);
@@ -636,6 +640,13 @@ sub _value ($b, $v) {
         # THE CELL IS THE VARIABLE'S OWN STORAGE (the maker reads and writes it
         # as the closure does). A variable a loop renews, captured in it, is a
         # new one each pass: not this (one storage per call).
+        # (A LEXICAL SUB perl captures, `&_f`, that no closure reads -- each
+        # calls it directly, as a named sub: a cell that holds nothing)
+        my $nm = $v->can('cell_name') ? $v->cell_name // '' : '';
+        if ( !_cell_variable($v) && $nm =~ /\A&/
+            && !grep { $_->operation eq 'CellParam' && ( $_->name // '' ) eq $nm } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ) ) {
+            return $b->emit_entry_end(op => 'HeapCell', type => '%Slot*', attr => { name => $nm });
+        }
         my $var = _cell_variable($v) // out('a captured variable that is not one kept in memory');
         # WHERE THE CELL IS MADE, not where it is first used: the aggregate
         # arm's rule. A closure made at the top and called in an arm or a
