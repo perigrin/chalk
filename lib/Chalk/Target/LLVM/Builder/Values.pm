@@ -119,6 +119,10 @@ sub phi_type ($b, $phi) {
             ( $b->{phi_store}{ refaddr($phi) } ) = values %pad;
             return '%Array*';
         }
+        # A MERGE OF SCALARS B::SoN STAMPED A LIST: each way one value -- a
+        # call perl made in scalar context (a list-giving sub's count), a
+        # negation (`$place->($n) && !$g->(...)`, WireReads.pm)
+        return '%Slot' unless grep { !blessed($_) || _is_list($_) && !( $_->operation eq 'Call' && _scalar_call($_) ) } $phi->inputs->@*;
         out("a phi stamped $st");
     }
     return $b->number_phi_type( $phi, $st ) if $st eq 'Int' || $st eq 'Num';
