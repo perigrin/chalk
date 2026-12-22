@@ -1323,8 +1323,9 @@ sub builtin_value ($b, $v, $ty) {
     out("a $name of a list") if _is_list( $a[0] );
     # lock: perl's without threads is a no-op, its value its argument.
     return $b->as( $b->value( $a[0] ), $ty ) if $v->does_nothing_unthreaded;
-    # chr, ord: of a byte -- perl's are of a character, the same while no string goes past ASCII.
-    out("a $name where a string goes past ASCII") if $b->past_ascii;
+    # chr, ord: of a byte -- perl's are of a character, the same: every T2
+    # string's characters are at most 0xFF, one byte each (a constant past it
+    # refused, chr past it a stop).
     return $b->as( $b->emit(op => 'Chr', type => '%Str', inputs => [ $b->as( $b->value( $a[0] ), '%Slot' ) ]), $ty ) if $kind eq 'character';
     return $b->as( $b->emit(op => 'Ord', type => 'i64', inputs => [ $b->as( $b->value( $a[0] ), '%Str' ) ]), $ty );
 }
