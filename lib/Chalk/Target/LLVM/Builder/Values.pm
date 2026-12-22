@@ -544,6 +544,8 @@ sub _value ($b, $v) {
         return $b->emit(op => 'Bless', type => '%Slot', inputs => [ $o, $b->const_str( $v->class_name ) ]);
     }
     if ( $v->operation eq 'AliasList' ) {
+        # (a sort's, a reverse's, `values`: array_of copies what perl hands on as aliases)
+        out('an alias list of what a call hands on') if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call';
         my $a = $b->emit(op => 'NewArgs', type => '%Array*');
         $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $a, do { local $b->{writing} = 1; $b->array_of( $v->inputs->[0] ) } ]);
         return $a;

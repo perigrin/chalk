@@ -1,0 +1,22 @@
+# ABOUTME: B::SoN's AliasList of what sort, reverse or values hands on is those scalars: T2, which
+# ABOUTME: makes a copy of such a list, refuses it by name and never walks the copy.
+use 5.42.0;
+use lib 'lib', 't/lib';
+use Test::Chalk;
+use Chalk::Test::Temp;
+
+my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
+plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
+use Chalk::CodeGen::Harness::TapDiff ();
+
+for my $loop ( 'sort { $a <=> $b } $h->@*', 'reverse 0, $h->@*' ) {
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
+    print $fh "use v5.36; sub f (\$h, \$k) { my \$o = ''; for my \$c ($loop) { \$k->(\$h); \$o .= \"\$c,\" } \$o }\n"
+        . 'print f( [ 5, 6 ], sub ($h) { $_ += 10 for $h->@* } ), "\n";' . "\n";
+    close $fh;
+    my $r = Chalk::CodeGen::Harness::TapDiff->compare($pl);
+    is $r->{verdict}, 'REFUSED', "not walked as a copy: $loop";
+    like $r->{why}, qr/an alias list of what a call hands on/, '... by name';
+}
+
+done_testing;
