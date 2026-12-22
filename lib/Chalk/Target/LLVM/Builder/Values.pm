@@ -103,11 +103,25 @@ sub phi_type ($b, $phi) {
         # A MERGE (not a loop's) OF FRESH ARRAYS: list literals, copies of a deref.
         # (and of B::SoN's AliasList and the list a grep's loop builds: a ?: of
         # an array and a grep a foreach walks, each arm's element scalars)
-        return '%Array*' if !( blessed( $phi->region ) && $phi->region->operation eq 'Loop' )
-            && !grep { !( blessed($_) && ( $_->operation eq 'ArrayLiteral' && ( $_->stamp // '' ) eq 'Array'   # static type
-                                          || $_->operation eq 'PostfixDeref' && $_->is_array_deref && $_->copy
-                                          || $_->operation eq 'AliasList'
-                                          || $_->operation eq 'Phi' && grep { blessed($_) && $_->operation eq 'ListAppend' } $_->inputs->@* ) ) } $phi->inputs->@*;
+        # (and a call in list context -- its list a fresh array, ret's copy --
+        # or a merge, not a loop's, of such: `$a ? $t->($n) : $b ? @$in : ()`,
+        # WireReads.pm)
+        my ( $merge, $fresh );
+        $fresh = sub ($n, $d) {
+            blessed($n) && ( $n->operation eq 'ArrayLiteral' && ( $n->stamp // '' ) eq 'Array'   # static type
+                || $n->operation eq 'PostfixDeref' && $n->is_array_deref && $n->copy
+                || $n->operation eq 'AliasList'
+                || $n->operation eq 'Call' && $n->is_sub_call && ( ( $n->can('want') ? $n->want : undef ) // '' ) eq 'list'
+                || $n->operation eq 'Phi' && grep( { blessed($_) && $_->operation eq 'ListAppend' } $n->inputs->@* )
+                || $n->operation eq 'Phi' && !$n->memory && $d < 4 && $merge->( $n, $d + 1 )
+                || $n->operation eq 'TernaryExpr' && $d < 4 && !grep( { !$fresh->( $_, $d + 1 ) } $n->inputs->@[ 1, 2 ] )
+                # (one scalar -- `( $in->[0] )` -- a list of one: as_list's new array)
+                || !_is_list($n) && $b->type_of($n) ne '%Array*' );
+        };
+        $merge = sub ($p, $d) { !( blessed( $p->region ) && $p->region->operation eq 'Loop' ) && !grep { !$fresh->( $_, $d ) } $p->inputs->@* };
+        my $ok = ( grep { blessed($_) && _is_list($_) } $phi->inputs->@* ) && $merge->( $phi, 0 );
+        undef $_ for $merge, $fresh;   # (closures holding each other: freed)
+        return '%Array*' if $ok;
         # A `my` ARRAY WHOLE-ASSIGNED IN AN ARM (`@a = sort @a` in one): each
         # way in a fresh array of its own, or the variable itself. Fresh ones
         # only: the join picks one (none is another variable's, which a later
