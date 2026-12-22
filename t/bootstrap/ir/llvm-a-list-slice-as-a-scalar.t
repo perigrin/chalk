@@ -27,7 +27,7 @@ for my $case (
     [ q{sub l { return (7, 8, 9) } my $x = (l())[1]; print "$x\n";}, 'SAME', 'a sub\'s list' ],
     [ q{sub e { return () } my $x = (e())[0]; print defined $x ? "d\n" : "u\n";}, 'SAME', 'an empty list: undef' ],
     [ q{sub f :prototype($$) { print "$_[0] $_[1]\n" } f(("a", 2)[0], "b");}, 'SAME', 'a $ prototype\'s argument' ],
-    [ q{my @x = ("a", "b", "c")[1]; print "@x\n";}, 'REFUSED', 'in a list: refused' ],
+    [ q{my @x = ("a", "b", "c")[1]; print "@x\n";}, 'SAME', 'in a list (t2-a-list-slice-in-a-list.t)' ],
 ) {
     my ( $src, $want, $what ) = @$case;
     my ( $v, $why ) = verdict($src)->@*;

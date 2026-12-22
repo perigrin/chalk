@@ -158,6 +158,7 @@ sub _is_list ($n) {
     # A CALL IN LIST CONTEXT: its result is a list (of one value, maybe). Its
     # use decides, not its stamp (a call stamped List is a scalar's in `my $n =`).
     return _list_use($n) if $n->operation eq 'Call' && $n->is_sub_call;
+    return 0 if _unpacks_one_float($n);
     return 1 if ( $n->stamp // '' ) =~ /\A(?:List|Array|Hash)\z/; # static type
     return 1 if $n->operation eq 'Call' && $n->gives_a_list;
     # A MATCH IN LIST CONTEXT (B::SoN stamps it Boolean): by what takes it.
@@ -170,6 +171,14 @@ sub _is_list ($n) {
     return 1 if $Chalk::Target::LLVM::Builder::LIST_FIELD{ refaddr($n) };
     return 1 if _refs_each_item($n);
     return 0;
+}
+
+# _unpacks_one_float($n) -> an unpack of a constant `d<` or `f<`: one value,
+# in a list or not (a string too short, where they differ, a stop).
+sub _unpacks_one_float ($n) {
+    return 0 unless $n->operation eq 'Call' && $n->can('builtin_kind') && ( $n->builtin_kind // '' ) eq 'unpacked';
+    my ($t) = grep { blessed($_) } $n->inputs->@*;
+    return blessed($t) && $t->operation eq 'Constant' && ( $t->value // '' ) =~ /\A[df]<\z/ ? 1 : 0;
 }
 
 # _refs_each_item($Ref) -> `\(c ? ($x, $y) : ())`: perl's reference of a list

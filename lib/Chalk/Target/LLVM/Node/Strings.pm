@@ -20,6 +20,13 @@ class Chalk::Target::LLVM::Node::Index :isa(Chalk::Target::LLVM::Node) { method 
 class Chalk::Target::LLVM::Node::Chr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_chr') } }
 class Chalk::Target::LLVM::Node::PackC :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_pack_c') } }
 class Chalk::Target::LLVM::Node::Ord :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i64 @t2_ord') } }
+# utf8::decode of @_'s one alias, in place: perl's true or false (msg: where, for a read-only one's die).
+class Chalk::Target::LLVM::Node::Utf8Decode :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my %a = $self->attr->%*;
+        return $self->name . ' = call %Slot @t2_utf8_decode(' . $self->_args($self->inputs->@*) . ', ' . $self->_cstr($a{msg}, $a{id}) . ')';
+    }
+}
 class Chalk::Target::LLVM::Node::StrRev :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_strrev') } }
 class Chalk::Target::LLVM::Node::Repeat :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_repeat') } }
 class Chalk::Target::LLVM::Node::Fmt :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_fmt') } }
@@ -36,6 +43,9 @@ class Chalk::Target::LLVM::Node::ChompN :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = call i64 @t2_chomp_n(' . $self->_args($self->inputs->@*) . ', i1 ' . ( $self->attr->{chop} ? 1 : 0 ) . ')' }
 }
 class Chalk::Target::LLVM::Node::ChopChar :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_chop_char') } }
+class Chalk::Target::LLVM::Node::UnpackFloat :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { $self->name . ' = call double @t2_unpack_float(%Str ' . $self->inputs->[0]->name . ', i64 ' . $self->attr->{w} . ')' }
+}
 class Chalk::Target::LLVM::Node::UnpackC :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = call %Array* @t2_unpack_c(%Str ' . $self->inputs->[0]->name . ', i64 ' . $self->attr->{n} . ')' }
 }

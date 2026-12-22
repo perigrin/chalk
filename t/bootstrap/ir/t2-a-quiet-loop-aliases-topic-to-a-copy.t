@@ -47,4 +47,11 @@ isnt $r->{verdict}, 'DIFFERS', 'a sub the body calls writes $_' or diag explain 
 $r = tap(q{use v5.36; my @a = (1, 2); my $o = ''; $_ = 'x' for my @z = (0); for my $c (0, 1) { for ( $c ? @a : () ) { $a[1] = 7; $o .= $_ } } print "$o @a\n";});
 isnt $r->{verdict}, 'DIFFERS', 'the body stores into the element by its name' or diag explain $r;
 
+# A RANGE'S COUNTER, `for (1 .. $n)`, is no variable: $_ a fresh copy of it
+# each pass, written or not, in a program that writes $_ elsewhere, and a sub it calls shifts @_.
+$r = tap(q{sub w { $_ = "x" } sub g { my $v = shift; return $v } for (1 .. 3) { print g($_) . $_ } print "\n"; my $n = 2; for (1 .. $n) { print $_ + 1 } print "\n";});
+is $r->{verdict}, 'SAME', 'a range\'s counter, read: $_ its copy' or diag $r->{why} // explain $r;
+$r = tap(q{sub w { $_ = "x" } sub g { my $v = shift; return $v } for (1 .. 3) { $_ *= 2; print g($_) . $_ } print "\n";});
+is $r->{verdict}, 'SAME', 'a range\'s counter, written: $_ its copy' or diag $r->{why} // explain $r;
+
 done_testing;

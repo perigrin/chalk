@@ -347,6 +347,9 @@ class Chalk::IR::Node::Call :isa(Chalk::IR::Value) {
     # BuiltinTable's column, else 0 (a call of a sub: 0).
     method _fact($column) { return $self->is_builtin && Chalk::Grammar::Perl::BuiltinTable::fact( $name, $column ) ? 1 : 0 }
 
+    # decodes_utf8 -> a call of utf8::decode (a sub of perl's own, no builtin op).
+    method decodes_utf8() { return Chalk::Grammar::Perl::BuiltinTable::fact( $name, 'decodes_utf8' ) ? 1 : 0 }
+
     # makes_a_string -> a builtin that returns a string makes one.
     method makes_a_string() { return $self->returns_string }
 }

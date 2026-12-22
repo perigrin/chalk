@@ -356,8 +356,12 @@ sub walk ($b, $ctl) {
                     }
                     $hit;
                 };
-                if ( $b->topic_alias && $b->{loopx} && $elem_of && !$named_item
-                     && $b->topic_quiet( $b->{loopx}{loop}, $src->kind // 'array' ) ) {
+                # (A RANGE'S COUNTER -- `for (1 .. $n)`, the loop's own phi:
+                # perl's $_ is a fresh temporary of it each pass, no variable's)
+                my $counter = blessed($src) && $src->operation eq 'Phi' && $b->{loopx} && blessed( $src->region )
+                    && blessed( $b->{loopx}{loop} ) && refaddr( $src->region ) == refaddr( $b->{loopx}{loop} );
+                if ( $b->topic_alias && ( $counter || $b->{loopx} && $elem_of && !$named_item
+                     && $b->topic_quiet( $b->{loopx}{loop}, $src->kind // 'array' ) ) ) {
                     my $raw = $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as( $b->value($src), '%Slot' ) ]);
                     $b->emit(op => 'GStore', type => 'void', inputs => [$raw], attr => { global => $b->global_named('my::0topic') });
                 }

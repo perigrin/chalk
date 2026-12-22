@@ -74,10 +74,10 @@ for my $case (
     is($got->[2], $want->[2], "$name: perl's exit code");
 }
 
-# WHERE T2 REFUSES THE PROGRAM for something else (here a list slice), it is
+# WHERE T2 REFUSES THE PROGRAM for something else (here a vec), it is
 # refused by T2's own reason -- never lowered some other way.
 {
-    my ($pl, $u, $err) = lower(q{my $i = 0; eval q{$i = 1}; my @a = (1, 2, 3)[1, 2]; print "@a $i\n";});
+    my ($pl, $u, $err) = lower(q{my $i = 0; eval q{$i = 1}; my $v = vec("a", 0, 8); print "$v $i\n";});
     my $why = $err // ( $u && !$u->{ok} ? $u->{err} : undef );
     like($why // 'lowered', qr/\AGAP: T2: out of its slices \(/, "a string eval where T2 refuses the program is refused by T2's reason");
 }

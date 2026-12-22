@@ -258,6 +258,11 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # reference to it.
         current_sub => { runcv => 1 },
 
+        # ITS ARGUMENT'S UTF-8 OCTETS MADE ITS CHARACTERS, in place; false
+        # where they are not UTF-8 (perlfunc's utf8::decode: no op, a sub of
+        # perl's own, called by its name).
+        decodes_utf8 => { 'utf8::decode' => 1 },
+
         # WITHOUT THREADS IT DOES NOTHING (perlfunc's lock: "a no-op on
         # systems without threads"); its value is its operand.
         unthreaded_noop => { lock => 1 },

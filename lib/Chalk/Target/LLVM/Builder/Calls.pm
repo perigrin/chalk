@@ -200,6 +200,18 @@ sub call ($b, $c) {
         out( 'a call of ' . $c->name . ' with ' . @args . ' arguments (its C signature takes ' . $sig->{args}->@* . ')' ) unless @args == $sig->{args}->@*;
         return $b->emit_call(op => 'NativeCall', type => '%Slot', attr => { %$sig }, inputs => [ map { $b->as( $b->value( $args[$_] ), $sig->{args}[$_] =~ /\A(?:%Slot|i8\*)\z/ ? '%Slot' : 'i64' ) } 0 .. $#args ]);
     }
+    # utf8::decode: its argument (an alias, @_'s), well-formed UTF-8, tagged
+    # utf8 in place -- a coercion, its bytes unchanged (t2_utf8_decode); one
+    # tagged utf8 already, a null op (owner, 2026-12-22: the tag is trusted).
+    if ( $c->can('decodes_utf8') && $c->decodes_utf8 ) {
+        my @args = grep { blessed($_) } $c->inputs->@*;
+        out('a utf8::decode of other than one scalar') unless @args == 1 && !_is_list( $args[0] );
+        my $arr = do { local $b->{arg_call} = $c; local $b->{alias_writes} = 1; $b->args_array(@args) };
+        $b->hash_reads_settled('a utf8::decode');
+        my $msg = ' at ' . ( $c->can('file') ? $c->file // '-' : '-' ) . ' line ' . ( $c->can('line') ? $c->line // 0 : 0 ) . ".\n";
+        $b->{strs}{$msg} //= scalar keys $b->{strs}->%*;
+        return $b->emit(op => 'Utf8Decode', type => '%Slot', inputs => [$arr], attr => { msg => $msg, id => $b->{strs}{$msg} });
+    }
     my $sub = $c->target;
     out( $c->name . ' is XS: there is no Perl source to compile' ) if $c->can('xs') && $c->xs;
     # A SUB A GLOB IS GIVEN AT RUN TIME (and no other, here): found in its
@@ -905,6 +917,13 @@ sub alias_list ($b, $n) {
         $tend->{term} = [ 'br', $jb ];
         $eend->{term} = [ 'br', $jb ];
         return $b->emit(op => 'Phi', type => '%Array*', inputs => [ $tv, $ev ], attr => { from => [ $tend, $eend ] });
+    }
+    # A LIST SLICE, `(LIST)[...]`: a copy of each item it names. perl's are
+    # aliases (of sort's and grep's items, the array's own): refused where
+    # they may be written.
+    if ( $op eq 'Slice' && defined $n->index_count ) {
+        out('a list slice aliased where it may be written') if $b->may_write_args;
+        return $b->value($n);
     }
     # A SLICE: an alias of each element it names (`g($_) for @n[1 .. 2]`).
     if ($op eq 'Slice') {

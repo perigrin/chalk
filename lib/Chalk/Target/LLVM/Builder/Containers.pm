@@ -868,12 +868,21 @@ sub array_value ($b, $v, $op) {
     # not this copy.
     # A LIST SLICE IN SCALAR CONTEXT, `(LIST)[i, j]`: the element at its
     # last index -- from the end where it is negative, undef past either end.
-    # In a list (where an empty LIST gives none) it is not T2's.
+    # IN A LIST, the element at each index (its indices a list or not), undef
+    # past either end -- none at all of an empty LIST (t2_lslice).
     if ( $op eq 'Slice' && defined $v->index_count ) {
-        out('a list slice in a list') unless $b->type_of($v) eq '%Slot';
         my $nix = $v->index_count;
         my @all = grep { blessed($_) } @in;
         out('a list slice of no index') unless $nix >= 1 && @all >= $nix;
+        if ( $b->type_of($v) ne '%Slot' ) {
+            my ( $ix, $list ) = map { $b->emit(op => 'NewArray', type => '%Array*') } 1, 2;
+            for my $e ( ( map { [ $ix, $_ ] } @all[ 0 .. $nix - 1 ] ), ( map { [ $list, $_ ] } @all[ $nix .. $#all ] ) ) {
+                my ( $to, $x ) = @$e;
+                if ( _is_list($x) ) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $to, $b->array_of($x) ]) }
+                else { $b->emit(op => 'APush', type => 'void', inputs => [ $to, $b->as( $b->value($x), '%Slot' ) ]) }
+            }
+            return $b->emit(op => 'LSlice', type => '%Array*', inputs => [ $list, $ix ]);
+        }
         out('a list slice indexed by a list') if grep { _is_list($_) } @all[ 0 .. $nix - 1 ];
         my $list = $b->emit(op => 'NewArray', type => '%Array*');
         for my $e (@all[ $nix .. $#all ]) {
@@ -1059,6 +1068,12 @@ sub array_value ($b, $v, $op) {
         # string's bytes, each a number. Another template, or scalar context
         # (its first value alone), is not T2's; nor a string past ASCII (perl's
         # C is of characters, T2's strings are bytes).
+        # unpack OF ONE LITTLE-ENDIAN FLOAT (`d<`, `f<`): its one value, in a
+        # scalar or a list alike (a string too short, where the two differ, a
+        # stop -- t2_unpack_float).
+        if ( $kind eq 'unpacked' && Chalk::Target::LLVM::Builder::_unpacks_one_float($v) && ( grep { blessed($_) } @in ) == 2 && $in[0]->value =~ /\A([df])<\z/ ) {
+            return $b->emit(op => 'UnpackFloat', type => 'double', inputs => [ $b->as( $b->value( $in[1] ), '%Str' ) ], attr => { w => $1 eq 'd' ? 8 : 4 });
+        }
         if ($kind eq 'unpacked') {
             $b->list_only($v, 'an unpack');
             my @a = grep { blessed($_) } @in;

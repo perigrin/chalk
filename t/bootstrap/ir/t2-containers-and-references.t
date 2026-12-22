@@ -42,7 +42,7 @@ refused	my @a = (1, 2, 3); for (@a[0, 1]) { $_ = 0 } print "@a\n";
 same	my @a = (1, 2, 3); for my $e (@a[0, 1]) { print $e } print "\n";
 same	my $r = [1, 2, 3]; my @x = @{$r}[0, 2]; print "@x\n";
 same	my @x = (1 .. 3, 7); print "@x\n";
-refused	my $s = join ",", (1 .. 4)[1, 2]; print "$s\n";
+same	my $s = join ",", (1 .. 4)[1, 2]; print "$s\n";
 same	my $h = {a => 1}; my %p = %$h; $h->{a} = 2; print $p{a}, $h->{a}, "\n";
 same	my $h = {a => 1, b => 2}; my %p = %$h; print join(",", map { "$_=$p{$_}" } sort keys %p), "\n";
 same	my $h; my %p = %$h; print scalar(keys %p), "\n";

@@ -1570,10 +1570,12 @@ sub print_to_handle ($b, $p) {
     return blessed($fh) && $fh->operation eq 'LexicalAccess' ? 1 : 0;
 }
 
-# past_ascii -> a string constant of the program goes past ASCII (T2's
-# strings are bytes; perl's past ASCII are characters).
+# past_ascii -> a string constant of the program goes past ASCII, or it
+# decodes UTF-8 (T2's strings are bytes; perl's past ASCII are characters,
+# a decoded one's by Unicode's rules).
 sub past_ascii ($b) {
-    return $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }
+    return $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/
+                                              || $_->operation eq 'Call' && $_->decodes_utf8 }
         _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
 }
 
@@ -1671,7 +1673,7 @@ sub as ($b, $n, $ty) {
     # arm's own. Refused (a node's consumers need not list every use, so
     # list_only cannot be all of the guard).
     out('a list taken as a scalar (' . $n->op . ')')
-        if $n->type eq '%Array*' && ( $n->op =~ /\A(?:ASlice|HSlice|ARange|UnpackC|Glob)\z/ || $n->op eq 'Phi' && $n->attr->{list_choice} );
+        if $n->type eq '%Array*' && ( $n->op =~ /\A(?:ASlice|HSlice|LSlice|ARange|UnpackC|Glob)\z/ || $n->op eq 'Phi' && $n->attr->{list_choice} );
     $n = $b->emit(op => 'ALen', type => 'i64', inputs => [$n]) if $n->type eq '%Array*';
     return $n if $n->type eq $ty;
     out("a conversion " . $n->type . " -> $ty") unless exists $Chalk::Target::LLVM::Printer::CONVERT{ $n->type . '>' . $ty };

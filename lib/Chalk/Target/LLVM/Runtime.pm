@@ -80,11 +80,11 @@ method reached($program) {
     return join "\n", map { $_->[1] } grep { !defined $_->[0] || $keep{ $_->[0] } } @entities;
 }
 
-# The runtime a slice-1 module calls: %Str is { i8*, i64 }; %Slot is a tag
+# The runtime a slice-1 module calls: %Str is { i8*, i64, i8 } (its bytes, their count, its encoding: 0 bytes, 1 utf8); %Slot is a tag
 # (0 undef, 1 Int -- an IV, 2 Num -- an NV, 3 Str, 4 a UV past IV_MAX; 5 and
 # up references and the runtime's own) and an i64 payload (an IV's or a UV's
 # bits, a Num's bits, a Str's heap pointer). Numbers print as perl prints them: %.15g, Inf, -Inf, NaN.
-sub prelude { return '%Str = type { i8*, i64 }
+sub prelude { return '%Str = type { i8*, i64, i8 }
 %Slot = type { i8, i64 }
 ; A SCALAR CONTAINER: its slot and its metaobject (null: a plain scalar);
 ; defined before any constant sizes it
@@ -107,7 +107,254 @@ declare i64 @write(i32, i8*, i64)
 define internal %Str @t2_str(i8* %p, i64 %n) {
   %a = insertvalue %Str undef, i8* %p, 0
   %b = insertvalue %Str %a, i64 %n, 1
-  ret %Str %b
+  %c = insertvalue %Str %b, i8 0, 2
+  ret %Str %c
+}
+; t2_str_utf8(p, n): a string of n bytes of UTF-8, tagged utf8 (its characters).
+define internal %Str @t2_str_utf8(i8* %p, i64 %n) {
+  %a = insertvalue %Str undef, i8* %p, 0
+  %b = insertvalue %Str %a, i64 %n, 1
+  %c = insertvalue %Str %b, i8 1, 2
+  ret %Str %c
+}
+; t2_downgrade(s): a utf8-tagged string as bytes, each character 0-0xFF its
+; byte (a coercion: the tag is trusted, its bytes well-formed); a character
+; past 0xFF a stop. A bytes-tagged string is itself.
+@msg_wide = private unnamed_addr constant [65 x i8] c"a character past 0xFF where T2 takes bytes: stopped (chalk, T2)\0A\00"
+define internal %Str @t2_downgrade(%Str %s) {
+entry:
+  %tag = extractvalue %Str %s, 2
+  %isb = icmp ne i8 %tag, 1
+  br i1 %isb, label %same, label %conv
+same:
+  ret %Str %s
+conv:
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  %n1 = add i64 %n, 1
+  %buf = call i8* @malloc(i64 %n1)
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %conv ], [ %inext, %cont ]
+  %o = phi i64 [ 0, %conv ], [ %onext, %cont ]
+  %done = icmp uge i64 %i, %n
+  br i1 %done, label %fin, label %body
+body:
+  %bp = getelementptr i8, i8* %p, i64 %i
+  %b = load i8, i8* %bp
+  %hi = icmp uge i8 %b, 128
+  br i1 %hi, label %multi, label %one
+one:
+  %op1 = getelementptr i8, i8* %buf, i64 %o
+  store i8 %b, i8* %op1
+  %i1 = add i64 %i, 1
+  br label %cont
+multi:
+  %lead = and i8 %b, 254
+  %two = icmp eq i8 %lead, 194
+  br i1 %two, label %pair, label %wide
+wide:
+  call void @t2_stop(i8* getelementptr ([65 x i8], [65 x i8]* @msg_wide, i64 0, i64 0), i64 64)
+  unreachable
+pair:
+  %ci = add i64 %i, 1
+  %cp = getelementptr i8, i8* %p, i64 %ci
+  %c = load i8, i8* %cp
+  %hb = and i8 %b, 3
+  %hs = shl i8 %hb, 6
+  %lb = and i8 %c, 63
+  %v = or i8 %hs, %lb
+  %op2 = getelementptr i8, i8* %buf, i64 %o
+  store i8 %v, i8* %op2
+  %i2 = add i64 %i, 2
+  br label %cont
+cont:
+  %inext = phi i64 [ %i1, %one ], [ %i2, %pair ]
+  %onext = add i64 %o, 1
+  br label %loop
+fin:
+  %ep = getelementptr i8, i8* %buf, i64 %o
+  store i8 0, i8* %ep
+  %r = call %Str @t2_str(i8* %buf, i64 %o)
+  ret %Str %r
+}
+; t2_unpack_float(s, w) -> unpack \'d<\' (w 8) or \'f<\' (w 4) of s: its first w
+; bytes, least significant first. A string shorter is a stop (perl: undef, or
+; an empty list -- which, T2 does not ask).
+@msg_unpk = private unnamed_addr constant [71 x i8] c"an unpack of a string too short for its template: stopped (chalk, T2)\0A\00"
+define internal double @t2_unpack_float(%Str %s0, i64 %w) {
+entry:
+  %s = call %Str @t2_downgrade(%Str %s0)
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  %short = icmp ult i64 %n, %w
+  br i1 %short, label %stop, label %loop
+stop:
+  call void @t2_stop(i8* getelementptr ([71 x i8], [71 x i8]* @msg_unpk, i64 0, i64 0), i64 70)
+  unreachable
+loop:
+  %i = phi i64 [ 0, %entry ], [ %in, %body ]
+  %acc = phi i64 [ 0, %entry ], [ %accn, %body ]
+  %more = icmp ult i64 %i, %w
+  br i1 %more, label %body, label %done
+body:
+  %bp = getelementptr i8, i8* %p, i64 %i
+  %b = load i8, i8* %bp
+  %bz = zext i8 %b to i64
+  %sh = mul i64 %i, 8
+  %bs = shl i64 %bz, %sh
+  %accn = or i64 %acc, %bs
+  %in = add i64 %i, 1
+  br label %loop
+done:
+  %is8 = icmp eq i64 %w, 8
+  br i1 %is8, label %d, label %f
+d:
+  %dv = bitcast i64 %acc to double
+  ret double %dv
+f:
+  %a32 = trunc i64 %acc to i32
+  %fv = bitcast i32 %a32 to float
+  %fd = fpext float %fv to double
+  ret double %fd
+}
+; t2_utf8_check(p, n) -> 0 all ASCII, 1 well-formed UTF-8 past ASCII, 2 not
+; UTF-8, 3 a sequence T2 does not check (perl\'s extended forms, a lead byte
+; 0xF8 or past). perl\'s is_utf8_string: no overlong form; surrogates and
+; code points past 0x10FFFF (to 0x1FFFFF) are taken.
+define internal i8 @t2_utf8_check(i8* %p, i64 %n) {
+entry:
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %ia, %ascii ], [ %is, %seqdone ]
+  %high = phi i8 [ 0, %entry ], [ %high, %ascii ], [ 1, %seqdone ]
+  %done = icmp uge i64 %i, %n
+  br i1 %done, label %ok, label %body
+ok:
+  ret i8 %high
+body:
+  %bp = getelementptr i8, i8* %p, i64 %i
+  %b = load i8, i8* %bp
+  %asc = icmp ult i8 %b, 128
+  br i1 %asc, label %ascii, label %t2
+ascii:
+  %ia = add i64 %i, 1
+  br label %loop
+t2:
+  %l2 = icmp uge i8 %b, 194
+  %l2e = icmp ult i8 %b, 224
+  %is2 = and i1 %l2, %l2e
+  br i1 %is2, label %conts, label %t3
+t3:
+  %l3 = icmp uge i8 %b, 224
+  %l3e = icmp ult i8 %b, 240
+  %is3 = and i1 %l3, %l3e
+  br i1 %is3, label %conts, label %t4
+t4:
+  %l4 = icmp uge i8 %b, 240
+  %l4e = icmp ult i8 %b, 248
+  %is4 = and i1 %l4, %l4e
+  br i1 %is4, label %conts, label %t5
+t5:
+  %ext = icmp uge i8 %b, 248
+  br i1 %ext, label %unchecked, label %bad
+unchecked:
+  ret i8 3
+bad:
+  ret i8 2
+conts:
+  %k = phi i64 [ 1, %t2 ], [ 2, %t3 ], [ 3, %t4 ]
+  %fe0 = icmp eq i8 %b, 224
+  %ff0 = icmp eq i8 %b, 240
+  %floor0 = select i1 %fe0, i8 160, i8 128
+  %floor = select i1 %ff0, i8 144, i8 %floor0
+  %end = add i64 %i, %k
+  %room = icmp ult i64 %end, %n
+  br i1 %room, label %cloop, label %bad
+cloop:
+  %j = phi i64 [ 1, %conts ], [ %jn, %cnext ]
+  %cpos = add i64 %i, %j
+  %cp = getelementptr i8, i8* %p, i64 %cpos
+  %c = load i8, i8* %cp
+  %first = icmp eq i64 %j, 1
+  %lo = select i1 %first, i8 %floor, i8 128
+  %gelo = icmp uge i8 %c, %lo
+  %lebf = icmp ule i8 %c, 191
+  %cok = and i1 %gelo, %lebf
+  br i1 %cok, label %cnext, label %bad
+cnext:
+  %jn = add i64 %j, 1
+  %more = icmp ule i64 %jn, %k
+  br i1 %more, label %cloop, label %seqdone
+seqdone:
+  %is = add i64 %end, 1
+  br label %loop
+}
+; t2_utf8_seen: a decode has made a utf8 string past ASCII. From then on a
+; string past ASCII handed to the system (a file name, a command) is a stop:
+; perl would hand it a flagged string\'s UTF-8, T2\'s may be its bytes.
+@t2_utf8_seen = internal global i1 0
+@msg_os8 = private unnamed_addr constant [90 x i8] c"a STR past ASCII to the system, in a program that has decoded UTF-8: stopped (chalk, T2)\0A\00"
+define internal void @t2_os_check(%Str %s) {
+entry:
+  %seen = load i1, i1* @t2_utf8_seen
+  br i1 %seen, label %scan, label %fine
+scan:
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  %k = call i8 @t2_utf8_check(i8* %p, i64 %n)
+  %asc = icmp eq i8 %k, 0
+  br i1 %asc, label %fine, label %stop
+stop:
+  call void @t2_stop(i8* getelementptr ([90 x i8], [90 x i8]* @msg_os8, i64 0, i64 0), i64 89)
+  unreachable
+fine:
+  ret void
+}
+; t2_utf8_decode(@_, at) -> perl\'s true or false: utf8::decode of @_\'s one
+; alias, in place. Its bytes, well-formed UTF-8 past ASCII, are tagged utf8
+; (the same bytes: a coercion); all ASCII, or tagged utf8 already (owner: a
+; null op, the tag trusted), nothing; not UTF-8, false.
+@msg_u8x = private unnamed_addr constant [96 x i8] c"utf8::decode of a UTF-8 form T2 does not check (a lead byte 0xF8 or past): stopped (chalk, T2)\0A\00"
+define internal %Slot @t2_utf8_decode(%Array* %a, i8* %m, i64 %mn) {
+entry:
+  %s = call %Slot @t2_aget(%Array* %a, i64 0)
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %boxed, label %plain
+boxed:
+  %v = extractvalue %Slot %s, 1
+  %pp = inttoptr i64 %v to %Str*
+  %raw = load %Str, %Str* %pp
+  %tag = extractvalue %Str %raw, 2
+  %isu = icmp eq i8 %tag, 1
+  br i1 %isu, label %yes, label %check
+plain:
+  %ps = call %Str @t2_slot_str(%Slot %s)
+  br label %check
+check:
+  %str = phi %Str [ %raw, %boxed ], [ %ps, %plain ]
+  %p = extractvalue %Str %str, 0
+  %n = extractvalue %Str %str, 1
+  %k = call i8 @t2_utf8_check(i8* %p, i64 %n)
+  switch i8 %k, label %unchecked [ i8 0, label %yes
+                                   i8 1, label %set
+                                   i8 2, label %no ]
+set:
+  %u = call %Str @t2_str_utf8(i8* %p, i64 %n)
+  %ub = call %Slot @t2_box_str(%Str %u)
+  call void @t2_aset(%Array* %a, i64 0, %Slot %ub, i8* %m, i64 %mn)
+  store i1 1, i1* @t2_utf8_seen
+  br label %yes
+yes:
+  %ty = call %Slot @t2_bool(i1 1)
+  ret %Slot %ty
+no:
+  %tn = call %Slot @t2_bool(i1 0)
+  ret %Slot %tn
+unchecked:
+  call void @t2_stop(i8* getelementptr ([96 x i8], [96 x i8]* @msg_u8x, i64 0, i64 0), i64 95)
+  unreachable
 }
 define internal void @t2_print(%Str %s) {
   %p = extractvalue %Str %s, 0
@@ -811,7 +1058,19 @@ declare i8* @opendir(i8*)
 declare i32 @closedir(i8*)
 declare i32 @access(i8*, i32)
 declare i32 @chdir(i8*)
+; t2_cstr_raw(s): its bytes NUL-terminated, no check (a format for snprintf).
+define internal i8* @t2_cstr_raw(%Str %s) {
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  %n1 = add i64 %n, 1
+  %c = call i8* @malloc(i64 %n1)
+  call i8* @memmove(i8* %c, i8* %p, i64 %n)
+  %e = getelementptr i8, i8* %c, i64 %n
+  store i8 0, i8* %e
+  ret i8* %c
+}
 define internal i8* @t2_cstr(%Str %s) {
+  call void @t2_os_check(%Str %s)
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 1
@@ -980,7 +1239,7 @@ define internal %Slot @t2_box_num(double %v) {
   ret %Slot %s
 }
 define internal %Slot @t2_box_str(%Str %v) {
-  %m = call i8* @malloc(i64 16)
+  %m = call i8* @malloc(i64 24)
   %p = bitcast i8* %m to %Str*
   store %Str %v, %Str* %p
   %i = ptrtoint %Str* %p to i64
@@ -1654,7 +1913,9 @@ num:
 str:
   %p = inttoptr i64 %v to %Str*
   %ss = load %Str, %Str* %p
-  ret %Str %ss
+  ; (a utf8 string where T2 takes bytes: downgraded -- t2_downgrade)
+  %ssd = call %Str @t2_downgrade(%Str %ss)
+  ret %Str %ssd
 undef:
   %e = call %Str @t2_str(i8* null, i64 0)
   ret %Str %e
@@ -7512,6 +7773,18 @@ done:
 ; t2_aslice(a, ix) -> a new list of a\'s elements at the indices ix holds, in
 ; their order: from the end where negative, undef outside the array -- perl\'s
 ; aslice read (it makes no element).
+; t2_lslice(l, ix): a list slice in a list -- t2_aslice\'s elements of l, or of
+; an empty l none at all.
+define internal %Array* @t2_lslice(%Array* %l, %Array* %ix) {
+  %n = call i64 @t2_alen(%Array* %l)
+  %e = icmp eq i64 %n, 0
+  br i1 %e, label %none, label %some
+none:
+  ret %Array* %l
+some:
+  %r = call %Array* @t2_aslice(%Array* %l, %Array* %ix)
+  ret %Array* %r
+}
 define internal %Array* @t2_aslice(%Array* %a, %Array* %ix) {
 entry:
   %n = call i64 @t2_alen(%Array* %ix)
@@ -7658,6 +7931,7 @@ declare i64 @fread(i8*, i64, i64, i8*)
 @lit_popen_r = private unnamed_addr constant [2 x i8] c"r\00"
 define internal %Str @t2_qx(%Str %cmd) {
 entry:
+  call void @t2_os_check(%Str %cmd)
   %p = extractvalue %Str %cmd, 0
   %l = extractvalue %Str %cmd, 1
   %sz = add i64 %l, 1
@@ -8323,7 +8597,7 @@ no:
 ; string) or "%<flags>*c" (kind 3, a character).
 define internal %Str @t2_fmt(%Str %spec, i64 %kind, i64 %w, i64 %p, %Slot %v) {
 entry:
-  %sp = call i8* @t2_cstr(%Str %spec)
+  %sp = call i8* @t2_cstr_raw(%Str %spec)
   %w32 = trunc i64 %w to i32
   %p32 = trunc i64 %p to i32
   switch i64 %kind, label %int [ i64 1, label %num
@@ -8349,7 +8623,7 @@ num:
   ret %Str %rd
 str:
   %s = call %Str @t2_slot_str(%Slot %v)
-  %cs = call i8* @t2_cstr(%Str %s)
+  %cs = call i8* @t2_cstr_raw(%Str %s)
   %ns = call i32 (i8*, i64, i8*, ...) @snprintf(i8* null, i64 0, i8* %sp, i32 %w32, i32 %p32, i8* %cs)
   %ns64 = sext i32 %ns to i64
   %ns1 = add i64 %ns64, 1
