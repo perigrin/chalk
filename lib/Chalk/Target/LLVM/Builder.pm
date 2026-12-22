@@ -359,6 +359,8 @@ sub list_only ($b, $n, $what, %o) {
         next if $op eq 'Slice' && !grep { $_ == $u->inputs->$#* } @pos;   # its indices
         next if $op eq 'ListAppend' && !$at0;
         next if $op eq 'TernaryExpr' && !$at0;   # an arm: the choice's own use decides
+        # (a sub's one value, a slice: made in its caller's context -- ctx_way)
+        next if $op eq 'Return' && $n->operation eq 'Slice' && $u->inputs->@* == 1;
         # (a way into a merge of arrays: the merge is an array, its own use decides)
         next if $op eq 'Phi' && ( ( eval { $b->phi_type($u) } // '' ) eq '%Array*' );
         next if $op eq 'Assign' && $u->can('targets') && defined $u->targets;

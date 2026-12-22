@@ -1543,7 +1543,7 @@ sub func ($b, $sub, $name, %o) {
         && !$ret->inputs->[0]->memory && blessed( $ret->inputs->[0]->region ) && $ret->inputs->[0]->region->operation eq 'Region'
         && ( grep { defined _caller_way($_) } $ret->inputs->[0]->inputs->@* ) ? $ret->inputs->[0] : undef;
     # A SUB'S ONE VALUE MADE IN ITS CALLER'S CONTEXT (`sub w { caller() }`): the same, one way.
-    my $ctxone = !$tail && !$rphi && $ret->inputs->@* == 1 && ( _caller_way( $ret->inputs->[0] ) // '' ) eq 'builtin'
+    my $ctxone = !$tail && !$rphi && $ret->inputs->@* == 1 && ( _caller_way( $ret->inputs->[0] ) // '' ) =~ /\A(?:builtin|slice)\z/
         ? $ret->inputs->[0] : undef;
     # A CHOICE OF SUCH A WAY AND ANOTHER (`if ($x) { }` its last statement:
     # B::SoN's And of $x and `()`): each made so, the one chosen returned.
@@ -1751,6 +1751,8 @@ sub _caller_way ($w, $seen = undef) {
         return ( grep { blessed($_) } $w->inputs->@* ) ? 'items' : 'empty';
     }
     return 'match' if $op =~ /\A(?:RegexMatch|Match)\z/;
+    # (a slice: its elements, or its last element's scalar)
+    return 'slice' if $op eq 'Slice';
     return undef unless $op eq 'Call' && ( ( $w->can('want') ? $w->want : undef ) // '' ) eq 'caller';
     return ( $w->dispatch_kind // '' ) eq 'builtin' ? 'builtin' : 'call';
 }
@@ -1779,6 +1781,12 @@ sub ctx_way ($b, $want, $w) {
     }
     # (a merge within: its own ways were made so, ret_phi)
     return $b->as( $b->value($w), '%Slot' ) if $kind eq 'merge';
+    if ($kind eq 'slice') {
+        # (its last element: index -1 of the copy, undef where it is empty)
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
+        return $sel->( $copy, $b->emit(op => 'AGet', type => '%Slot', inputs => [ $copy, $b->emit(op => 'Const', type => 'i64', attr => { value => -1 }) ]) );
+    }
     if ($kind eq 'match') {
         out('a /g match in its caller\'s context') if ( $w->flags // '' ) =~ /g/;
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
