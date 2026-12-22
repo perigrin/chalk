@@ -317,6 +317,9 @@ class Chalk::IR::Node::Call :isa(Chalk::IR::Value) {
     # ends_program -> true for exit: the program ends, nothing after it runs.
     method ends_program() { return $self->_fact('exits') }
 
+    # is_current_sub -> true for runcv (__SUB__): the sub now running.
+    method is_current_sub() { return $self->_fact('current_sub') }
+
     # does_nothing_unthreaded -> true for lock: without threads a no-op, its
     # value its operand.
     method does_nothing_unthreaded() { return $self->_fact('unthreaded_noop') }

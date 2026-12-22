@@ -616,7 +616,7 @@ sub _value ($b, $v) {
     # __SUB__ (runcv) IN A CLOSURE: its own code value, over its own cells
     # (%env) -- a new one, so only where nothing sees its identity: the code
     # of a call, its one use (`__SUB__->(...)`).
-    if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin' && ( $v->name // '' ) eq 'runcv') {
+    if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin' && $v->is_current_sub) {
         my $fn = $b->{this_fn};
         out('__SUB__ outside a closure') unless $fn && $fn->{closure} && $b->{env} && !$fn->{self_arg};
         out('__SUB__ used other than as the code of a call')

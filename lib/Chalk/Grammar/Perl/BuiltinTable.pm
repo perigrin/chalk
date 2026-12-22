@@ -254,6 +254,10 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # given): nothing after it runs.
         exits => { exit => 1 },
 
+        # THE SUB NOW RUNNING (perlfunc's __SUB__, B::SoN's runcv): a
+        # reference to it.
+        current_sub => { runcv => 1 },
+
         # WITHOUT THREADS IT DOES NOTHING (perlfunc's lock: "a no-op on
         # systems without threads"); its value is its operand.
         unthreaded_noop => { lock => 1 },
