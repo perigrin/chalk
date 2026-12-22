@@ -35,6 +35,7 @@ my @never_wrong = (
     # (FOUND SELF-HOSTING, WireReads.pm: `grep { defined && !ref } ( C ? $targets->($_) : D ? @$in : () )`)
     [ q{use v5.36; my $targets = sub ($n) { ($n->{a}, $n->{b}) }; my %by = (1 => 1, 2 => 2); my @nodes = ({ op => "Assign", a => 1, b => 2 }, { op => "Call", inputs => [2, [3]] }, { op => "X" }); my $c = grep { my ($op, $in) = ($_->{op}, $_->{inputs} // []); grep { $by{$_} } grep { defined && !ref } ( $op eq "Assign" ? $targets->($_) : $op eq "Call" ? @$in : () ) } @nodes; say $c;}, 'a grep over a ?: nested in a ?:, its arms lists' ],
     [ q{use v5.36; my @a = (1, 2); my $x = 5; my $k = 1; $_ .= "!" for ( $k ? ($x, @a) : () ); say "$x @a";}, 'a store through a list arm\'s items: each its place' ],
+    [ q{use v5.36; sub targets ($n) { ($n->{a}, $n->{b}) } my %by = (1 => 1); my @nodes = ({ op => 'Assign', a => 1, b => 2 }, { op => 'Call', inputs => [2, [3]] }); my $c = grep { my ( $op, $in ) = ( $_->{op}, $_->{inputs} // [] ); grep { $_ = 0 } grep { defined && !ref } ( $op eq 'Assign' ? targets($_) : $op eq 'Call' ? @$in : () ) } @nodes; say "$c $nodes[1]{inputs}[0]";}, 'a grep block storing what a ?: of a call and an array hands on' ],
     [ q{use v5.36; my $r = [1, 2]; my $k = 1; my @a = (0); for my $x ($k ? $r->@* : $a[0]) { push $r->@*, 9 if @$r < 4; $x .= "!" } say "@$r";}, 'a body pushing onto the array' ],
     [ q{use v5.36; my $r = [1, 2]; my $k = 0; my @a = (0); for my $x ($k ? $r->@* : $a[0]) { push @a, 9; $x .= "!" } say "@a";}, 'a body pushing onto the element arm\'s array' ],
 );
