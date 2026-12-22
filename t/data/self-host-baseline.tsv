@@ -440,7 +440,7 @@ t/bootstrap/ir/scalar-field-narrows-from-ctor.t	LOAD	from_json failed: GAP: a fo
 t/bootstrap/ir/scalar-has-a-truth-value.t	TAP_SAME		140	132.0
 t/bootstrap/ir/scalar-is-refinable.t	TAP_SAME		140	6.2
 t/bootstrap/ir/shortcircuit-over-a-tagged-cell.t	LOAD	from_json failed: GAP: a followed module's file-level code beyond plain `our` data (Chalk::CodeGen::Harness::LLI: padhv) runs before the main line and is not on the wire -- not yet lowered	201	151.4
-t/bootstrap/ir/sigil-symbol-composition.t	LOAD	from_json failed: GAP: a followed module's file-level code beyond plain `our` data (Chalk::IR::Node: padsv_store) runs before the main line and is not on the wire -- not yet lowered	20	8.4
+t/bootstrap/ir/sigil-symbol-composition.t	TAP_SAME		20	8.4
 t/bootstrap/ir/slot-tag-coercion.t	LOAD	from_json failed: GAP: a followed module's file-level code beyond plain `our` data (Chalk::CodeGen::Harness::LLI: padhv) runs before the main line and is not on the wire -- not yet lowered	193	145.2
 t/bootstrap/ir/son-aggregate-repr.t	SON	a call's argument perl hands on as an SV (entersub) is read when the callee reads @_, after the call or a later argument may store it (a callee reading @_ after a store: JSON::PP::encode) -- not yet lowered	159	100.0
 t/bootstrap/ir/son-classes-replay.t	SON	a call's argument perl hands on as an SV (entersub) is read when the callee reads @_, after the call or a later argument may store it (a callee reading @_ after a store: JSON::PP::encode) -- not yet lowered	159	99.9
