@@ -27,9 +27,14 @@ my @same = (
     [ q{use v5.36; my @c; my $k = 1; my @s = grep { 1 } $k ? $c[4] : (); say scalar(@c), " ", scalar(@s);}, 'a grep makes the element of the arm taken' ],
     [ q{use v5.36; my $r = [undef]; my $k = 1; my @t = grep { 1 } $k ? $r->[0]->@* : (); say ref $r->[0];}, 'a grep vivifies the deref of the arm taken' ],
     [ q{use v5.36; my $r = [undef]; my $k = 0; my @t = grep { 1 } $k ? $r->[0]->@* : (); say defined $r->[0] ? "d" : "u";}, 'the arm not taken vivifies nothing' ],
+    [ q{use v5.36; my @a = (1, 2); my $k = 0; my $j = 0; $_ .= "!" for ( $k ? (9) : $j ? () : @a ); say "@a";}, 'a store through the alias of a nested ?:\'s array arm' ],
 );
 # (a body that also reshapes the array: perl's list is the one made at entry -- refused by name, or right)
 my @never_wrong = (
+
+    # (FOUND SELF-HOSTING, WireReads.pm: `grep { defined && !ref } ( C ? $targets->($_) : D ? @$in : () )`)
+    [ q{use v5.36; my $targets = sub ($n) { ($n->{a}, $n->{b}) }; my %by = (1 => 1, 2 => 2); my @nodes = ({ op => "Assign", a => 1, b => 2 }, { op => "Call", inputs => [2, [3]] }, { op => "X" }); my $c = grep { my ($op, $in) = ($_->{op}, $_->{inputs} // []); grep { $by{$_} } grep { defined && !ref } ( $op eq "Assign" ? $targets->($_) : $op eq "Call" ? @$in : () ) } @nodes; say $c;}, 'a grep over a ?: nested in a ?:, its arms lists' ],
+    [ q{use v5.36; my @a = (1, 2); my $x = 5; my $k = 1; $_ .= "!" for ( $k ? ($x, @a) : () ); say "$x @a";}, 'a store through a list arm\'s items: each its place' ],
     [ q{use v5.36; my $r = [1, 2]; my $k = 1; my @a = (0); for my $x ($k ? $r->@* : $a[0]) { push $r->@*, 9 if @$r < 4; $x .= "!" } say "@$r";}, 'a body pushing onto the array' ],
     [ q{use v5.36; my $r = [1, 2]; my $k = 0; my @a = (0); for my $x ($k ? $r->@* : $a[0]) { push @a, 9; $x .= "!" } say "@a";}, 'a body pushing onto the element arm\'s array' ],
 );
