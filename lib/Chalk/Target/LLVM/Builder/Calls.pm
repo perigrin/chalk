@@ -161,7 +161,10 @@ sub plain_anon ($b, $c) {
     # (A FILE LEXICAL it reads -- `my @a; my sub t { scalar @a }` -- is no
     # capture: one variable for the program, reached as a named sub reaches it)
     return 0 if grep { $_->operation eq 'CellParam'
-        || $_->operation eq 'LexicalAccess' && !( $_->can('file') && $_->file ) && ( $_->shared || !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) } $t->graph->component;
+        || $_->operation eq 'LexicalAccess' && !( $_->can('file') && $_->file )
+           # (an outer aggregate of no version of its own: a scalar it captures is
+           # a CellParam -- `my ( $op, $f ) = (...)`'s are its own, WireReads.pm)
+           && ( $_->shared || ( $_->sigil // '' ) =~ /\A[\@%]\z/ && !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) } $t->graph->component;
     return 0 if grep { $_->operation eq 'AnonSub' && ( $_->name // '' ) eq $c->name } +($b->{own_nodes} // [])->@*;
     out('a closure called directly and as a code value') if ( $b->{funcs}{ refaddr($t) } // {} )->{closure};
     return 1;

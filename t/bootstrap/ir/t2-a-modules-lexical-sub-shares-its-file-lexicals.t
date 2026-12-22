@@ -53,6 +53,21 @@ class LexSubMod {
 }
 1;
 EOF
+    # (WireReads.pm's target_class: `my ( $op, $f ) = ( ... )`, its own mys)
+    [ <<'EOF', 'a lexical sub with list-assigned mys of its own' ],
+use v5.42; use experimental 'class';
+class LexSubMod {
+    my sub _f($n) { return $n->{fields} // {} }
+    my sub pair($t) {
+        return 'skip' unless $t;
+        my ( $op, $f ) = ( $t->{op}, _f($t) );
+        return 'element' if $op eq 'Subscript';
+        return $op . ( $f->{k} // '-' );
+    }
+    method m($y) { my %c = map { ( pair($_) => 1 ) } ( { op => 'Subscript' }, { op => 'X', fields => { k => $y } }, undef ); return join ',', sort keys %c }
+}
+1;
+EOF
 );
 for my $case (@same) {
     my ( $mod, $name ) = @$case;
