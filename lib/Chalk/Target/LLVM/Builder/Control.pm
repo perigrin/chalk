@@ -904,6 +904,7 @@ sub if_stmt ($b, $if) {
         local $b->{passed} = [ $b->{passed}->@* ];
         local $b->{depth} = ( $b->{depth} // 0 ) + 1;
         local $b->{scope_in} = [ 'arm', $outer_memo ];   # (see agg_made_here)
+        local $b->{arms} = [ ( $b->{arms} // [] )->@*, [ $proj{$i}, $proj{ 1 - $i } ] ];   # (see other_arm)
         local $b->{rx_ok} = _rx_arm( $b->{rx_ok}, $if->inputs->[1], $i );
         $end{$i} = $b->walk($proj{$i});
         # The arm's memo is kept: its phi inputs are read from it (a call made

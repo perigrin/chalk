@@ -19,6 +19,55 @@ sub deref_at ($b, $v) {
     return { msg => $msg, id => $b->{strs}{$msg}, pk => $pk, pkid => $b->{strs}{$pk} };
 }
 
+
+# _ctl_reach($ctl) -> { refaddr => 1 } of the control $ctl goes on to (as
+# Region::reached_by walks it): the Regions it feeds, what they head, the
+# arms of an If or a Loop it comes to.
+sub _ctl_reach ($ctl) {
+    my (%seen, @q);
+    @q = ($ctl);
+    while (defined(my $n = shift @q)) {
+        next if $seen{ refaddr($n) }++;
+        push @q, grep { blessed($_) && ( $_->operation eq 'Region'
+                        || ( $_->can('control_in') && blessed($_->control_in) && refaddr($_->control_in) == refaddr($n) )
+                        || $_->operation eq 'Proj' && $n->operation =~ /\A(?:If|Loop)\z/ && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($n) ) }
+            ( $n->consumers // [] )->@*;
+    }
+    return \%seen;
+}
+
+# other_arm($read) -> true for a value every use of which is in the other arm
+# of an if this one is walked in: a phi's way in from there, something pinned
+# there, or a value only those use. Perl reads it only on that path: a call in
+# this arm does not make it (it waits, made in its own arm or not at all).
+sub other_arm ($b, $v) {
+    for my $pair ( reverse( ( $b->{arms} // [] )->@* ) ) {
+        my $away = $pair->[2] //= do {
+            my ( $here, $there ) = ( _ctl_reach( $pair->[0] ), _ctl_reach( $pair->[1] ) );
+            +{ map { ( $_ => 1 ) } grep { !$here->{$_} } keys %$there };
+        };
+        my %memo;
+        my $in_away;
+        $in_away = sub ($x, $d) {
+            return $memo{ refaddr($x) } //= do {
+                my @c = grep { blessed($_) } ( $x->consumers // [] )->@*;
+                @c && $d < 12 && !grep {
+                    my $c = $_;
+                    !(    $c->operation eq 'Phi' && !$c->memory && blessed( $c->region )
+                          && !grep( { blessed( $c->inputs->[$_] ) && refaddr( $c->inputs->[$_] ) == refaddr($x)
+                                      && !( blessed( $c->region->inputs->[$_] ) && $away->{ refaddr( $c->region->inputs->[$_] ) } ) } 0 .. $c->inputs->$#* )
+                       || $c->can('control_in') && blessed( $c->control_in ) && $away->{ refaddr( $c->control_in ) }
+                       || $c->operation ne 'Phi' && !$c->is_memory_version && $in_away->( $c, $d + 1 ) )
+                } @c;
+            } ? 1 : 0;
+        };
+        my $yes = $in_away->( $v, 0 );
+        undef $in_away;
+        return 1 if $yes;
+    }
+    return 0;
+}
+
 # ($only: of the reads waiting, only those it says yes to -- a bless
 # replaces what a reference is blessed into and nothing else, so only the
 # class reads waiting are made before it.)
@@ -35,6 +84,8 @@ sub hash_reads_settled ($b, $what, $only = undef) {
         # again after, refused where it is: value.)
         $b->{arm_settled}{$_} = 1 for grep { $b->{made}{$_} } map { refaddr($_) } @waiting;
         @waiting = grep { !$b->{made}{ refaddr($_) } } @waiting;
+        # (ONE OF THE OTHER ARM: perl reads it there, not on this path)
+        @waiting = grep { !( $_->flows_into_choice && $b->other_arm($_) ) } @waiting;
         next unless @waiting;
         # MADE HERE WHERE NOTHING RAN BETWEEN: the read's version is the
         # statement just before this one, in this block, and the read is under

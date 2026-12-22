@@ -930,6 +930,12 @@ sub alias_list ($b, $n) {
         my @t = $b->call_targets($n);
         return $b->array_of($n) if @t && !grep { $_->can('lvalue') && $_->lvalue } @t;
     }
+    # (A MAP'S LIST -- its loop's merge of () and map's ListAppends -- is of
+    # copies: perl's map hands on copies of what its block gives, where
+    # grep hands on the items themselves)
+    return $b->array_of($n) if $op eq 'Phi' && blessed( $n->region ) && $n->region->operation eq 'Loop'
+        && !grep { !( blessed($_) && ( $_->operation eq 'ArrayLiteral' && !$_->inputs->@* && !defined $_->symbol
+                                       || $_->operation eq 'ListAppend' && ( ( $_->can('collector') ? $_->collector : undef ) // '' ) eq 'map' ) ) } $n->inputs->@*;
     out('a list perl may alias (' . $op . ') passed where a sub writes @_') if $b->may_write_args;
     return $b->array_of($n);
 }
