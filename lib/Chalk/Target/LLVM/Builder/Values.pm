@@ -613,6 +613,18 @@ sub _value ($b, $v) {
     return $b->fh_handle($v) if $b->opened_fh($v);
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'direct') { return $b->call($v) }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method)\z/) { return $b->method_call($v) }
+    # __SUB__ (runcv) IN A CLOSURE: its own code value, over its own cells
+    # (%env) -- a new one, so only where nothing sees its identity: the code
+    # of a call, its one use (`__SUB__->(...)`).
+    if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin' && ( $v->name // '' ) eq 'runcv') {
+        my $fn = $b->{this_fn};
+        out('__SUB__ outside a closure') unless $fn && $fn->{closure} && $b->{env} && !$fn->{self_arg};
+        out('__SUB__ used other than as the code of a call')
+            if grep { blessed($_) && !( $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'indirect' && refaddr( $_->inputs->[0] // 0 ) == refaddr($v)
+                                         && !grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@[ 1 .. $_->inputs->$#* ] ) }
+                ( $v->consumers // [] )->@*;
+        return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [ $b->{env} ], attr => { fn => $fn->{name} });
+    }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'indirect') {
         my ($code, @args) = $v->inputs->@*;
         return $b->code_call($v, $b->as($b->value($code), '%Slot'), @args);

@@ -1437,6 +1437,7 @@ sub func ($b, $sub, $name, %o) {
     # (a closure of a method reading its fields: the object it is handed)
     if ($self_arg) { $b->{self} = Chalk::Target::LLVM::Node::_n(op => 'Arg', type => '%Slot', attr => { index => -1 }); $b->{self}->set_name('%self') }
     local $b->{func_name} = $name;
+    local $b->{this_fn} = $fn;   # (__SUB__: its code value)
     local $b->{cells} = $closure ? $o{cells} : undef;
     local $b->{env} = $closure ? do { my $e = Chalk::Target::LLVM::Node::_n(op => 'Arg', type => '%Slot**', attr => { index => 1 }); $e->set_name('%env'); $e } : undef;
     local $b->{own_nodes} = [ $g->component ];
