@@ -51,9 +51,9 @@ for my $case (
 my $err = do { local $@; local $ENV{S} = "\xc3\xa9t"; eval { through_llvm(q{my $s = $ENV{S} // "x"; print uc($s), "\n";}) }; $@ };
 like($err, qr/lli exited 255/, 'a byte past ASCII, read at run time, is refused there');
 
-# A CONSTANT past ASCII is refused at compile time: chalk's strings are
-# bytes, and its declared size counted the wrong unit (lli rejected it).
-$err = do { local $@; eval { through_llvm(q{my $s = $ENV{S} // "\x{e9}t"; print length($s), "\n";}) }; $@ };
-like($err, qr/GAP: T2: out of its slices \(\Qa length where a string goes past ASCII\E\)/, 'a constant past ASCII is refused by name');
+# A CONSTANT past ASCII (below 0x100): one byte a character in T2's strings,
+# so its length is perl's (refused by name before, its size counted wrong).
+my $len = eval { through_llvm(q{my $s = $ENV{S} // "\x{e9}t"; print length($s), "\n";}) };
+is($len, "2\n", "a constant past ASCII: perl's length") or diag $@;
 
 done_testing;
