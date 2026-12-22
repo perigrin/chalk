@@ -806,11 +806,10 @@ sub _value ($b, $v) {
         return $b->emit(op => 'StrCase', type => '%Str', inputs => [ $b->as($b->value($a[0]), '%Str'), $m ]);
     }
     if ($op eq 'Length') {
-        # perl's length counts characters; T2's strings are bytes -- the same
-        # only while no string constant goes past ASCII.
-        $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }
-            _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
-        out('a length where a string goes past ASCII') if $b->{past_ascii};
+        # perl's length counts characters; T2's strings are bytes, a string
+        # constant's one a character (each below 0x100, the Printer's
+        # byte_length; a wider one refused) -- and a qx's undecoded bytes are
+        # perl's characters too: the same count.
         my $in0 = $v->inputs->[0];
         # LENGTH OF AN ARRAY is its count (the IR's Length of an Array/ArrayRef).
         return $b->as($b->emit(op => 'ALen', type => 'i64', inputs => [ $b->array_of($in0) ]), $ty)
