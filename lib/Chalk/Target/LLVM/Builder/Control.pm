@@ -341,7 +341,27 @@ sub walk ($b, $ctl) {
                 # (B::SoN's reference to the element, guarded or not: the element)
                 $src = $src->inputs->[1] if blessed($src) && $src->operation eq 'TernaryExpr' && blessed( $src->inputs->[1] ) && $src->inputs->[1]->operation eq 'Ref';
                 $src = $src->inputs->[0] if blessed($src) && $src->operation eq 'Ref';
-                if ($b->topic_alias) {
+                # (A QUIET LOOP -- its body, and all it calls, writes no $_
+                # and stores into no element: topic_quiet -- $_ is a fresh
+                # cell of a copy, which reads as perl's alias would)
+                # (an element whose list holds no variable by its name --
+                # `for ($x)`'s $x, stored by its name, is no element store)
+                my $elem_of = blessed($src) && $src->operation eq 'Subscript' ? $src->inputs->[0] : undef;
+                my $named_item = do {
+                    my ( @q, %seen, $hit ) = ($elem_of);
+                    while ( defined( my $x = shift @q ) ) {
+                        next unless blessed($x) && !$seen{ refaddr($x) }++;
+                        if ( $x->operation =~ /\A(?:Phi|TernaryExpr)\z/ || $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) { push @q, $x->inputs->@* }
+                        elsif ( $x->operation eq 'LexicalAccess' && ( $x->sigil // '$' ) eq '$' || $x->can('is_package_scalar') && $x->is_package_scalar ) { $hit = 1 }
+                    }
+                    $hit;
+                };
+                if ( $b->topic_alias && $b->{loopx} && $elem_of && !$named_item
+                     && $b->topic_quiet( $b->{loopx}{loop}, $src->kind // 'array' ) ) {
+                    my $raw = $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as( $b->value($src), '%Slot' ) ]);
+                    $b->emit(op => 'GStore', type => 'void', inputs => [$raw], attr => { global => $b->global_named('my::0topic') });
+                }
+                elsif ($b->topic_alias) {
                     # (ALIASED: what $_ is now, as @_ holds an argument -- an
                     # element alias, a variable's cell, a literal read-only,
                     # a temporary's fresh cell; one perl aliases and T2
@@ -1291,7 +1311,7 @@ sub loop ($b, $L) {
     my $head_end = $b->{cur};
     my $body = $b->new_block('body');
     my ($region) = grep { $_->operation eq 'Region' } ( $exitp->consumers // [] )->@*;
-    my $lx = { exit => $region // $exitp, exits => [], latches => [], outer => $b->{loopx}, restores => $save ? 1 : 0 };
+    my $lx = { exit => $region // $exitp, exits => [], latches => [], outer => $b->{loopx}, restores => $save ? 1 : 0, loop => $L };
     my $head_memo = { $b->{memo}->%* };
     {
         # A value made in the body is the body's: not seen after the loop.
@@ -1524,6 +1544,57 @@ sub topic_alias ($b) {
     };
 }
 
+
+# topic_quiet($Loop) -> true where nothing the loop's body runs writes $_ or
+# stores into an element of its item's kind ($kind: array or hash -- a
+# hash store, a vivified `$n->{l}`, is no array element's): its own memory versions (back from its memory
+# phi's back edge) and every sub they may call, transitively. There a copy
+# of the element is what perl's alias would read: $_ aliases a fresh cell of
+# it. (A callee T2 cannot tell, or a magic lvalue anywhere: not quiet.)
+sub topic_quiet ($b, $L, $kind) {
+    return 0 unless blessed($L) && $L->operation eq 'Loop';
+    return $b->{topic_quiet}{ refaddr($L) }{$kind} //= do {
+        my ($mphi) = grep { $_->operation eq 'Phi' && $_->memory && blessed( $_->region ) && refaddr( $_->region ) == refaddr($L) } ( $L->consumers // [] )->@*;
+        my (%seen, @mine);
+        my @q = $mphi ? grep { blessed($_) } $mphi->inputs->@[ 1 .. $mphi->inputs->$#* ] : ();
+        while (defined( my $x = shift @q )) {
+            next if $seen{ refaddr($x) }++ || refaddr($x) == refaddr($mphi);
+            push @mine, $x;
+            push @q, $x->operation eq 'Phi' ? grep( { blessed($_) } $x->inputs->@* ) : grep( { blessed($_) } $x->memory_operand );
+        }
+        my %callee_seen;
+        my $all = [ _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ) ];
+        my $stirs;
+        $stirs = sub ($x) {
+            my $op = $x->operation;
+            my $in0 = $x->inputs->[0];
+            return 1 if $op eq 'EntryWrite' && blessed($in0) && ( $in0->symbol // '' ) eq '_' && $in0->is_package_scalar;
+            return 1 if $op =~ /\A(?:RegexSubst|Transliterate|Chomp)\z/ && blessed($in0) && ( $in0->can('symbol') ? $in0->symbol // '' : '' ) eq '_';
+            my $el = $op =~ /\A(?:Assign|Delete|ElemRestore)\z/ && blessed($in0) && $in0->operation =~ /\A(?:Subscript|Slice)\z/ ? $in0 : undef;
+            return 1 if $el ? ( $el->kind // 'array' ) eq $kind : $op =~ /\A(?:Delete|ElemRestore)\z/;
+            return 1 if $op eq 'Call' && $x->mutates_array && $kind eq 'array';
+            if ( $op eq 'Call' && ( $x->dispatch_kind // '' ) ne 'builtin' ) {
+                my @t;
+                if ( ( $x->dispatch_kind // '' ) eq 'indirect' ) {   # (a closure's: the subs _code_held knows it may be)
+                    my $held = blessed( $x->inputs->[0] ) ? _code_held( $x->inputs->[0], $all ) : undef;
+                    return 1 unless $held && @$held;
+                    for my $a (@$held) { my $s = $a->sub; return 1 unless blessed($s) && $s->can('graph') && $s->graph; push @t, $s }
+                }
+                else { @t = $b->call_targets($x) or return 1 }
+                for my $t (@t) {
+                    next if $callee_seen{ refaddr($t) }++;
+                    return 1 if grep { $stirs->($_) } $t->graph->component;
+                }
+            }
+            return 0;
+        };
+        my $quiet = $mphi && !( grep { $_->operation eq 'Lvalue' } @$all )
+            && !grep { $stirs->($_) } @mine;
+        undef $stirs;
+        $quiet ? 1 : 0;
+    };
+}
+
 # topic_written -> the program stores into $_ by its name (topic_alias).
 sub topic_written ($b) { $b->topic_alias; return $b->{topic_written} }
 
@@ -1590,7 +1661,7 @@ sub loop_breaks ($b, $L) {
     my @mphis = $L->memory_phis;
     $b->reads_before($_) for @mphis;
     push $b->{passed}->@*, @mphis;
-    my $lx = { exit => $R, exits => [], latches => [], outer => $b->{loopx} };
+    my $lx = { exit => $R, exits => [], latches => [], outer => $b->{loopx}, loop => $L };
     my $outer_memo = $b->{memo};
     my ($head_memo, $returns);
     {
