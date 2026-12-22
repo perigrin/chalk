@@ -1535,7 +1535,9 @@ sub from_json ($json_string) {
     }
     # ...and its class's record of it: a module's class keeps its shape, and
     # the name stays in its stash, unloaded (can() asks by name).
-    my %gone = map { $_ => 1 } @gone;
+    # (and a sub B::SoN refused that no running graph may call: never run,
+    # only asked of by can() -- not lowered)
+    my %gone = map { $_ => 1 } @gone, grep { !$REFUSED_CALLED{$_} } keys %REFUSED;
     for my $cd ( values +($data->{classes} // {})->%* ) {
         for my $kind (qw(subs methods)) {
             my $h = $cd->{$kind} or next;

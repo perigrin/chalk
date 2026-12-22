@@ -5,7 +5,7 @@ use 5.42.0;
 use utf8;
 use Chalk::Regex::Pattern;
 
-# parse($pattern, $flags) -> { tree => NODE, ngroups => N, flags => {i m s x} }
+# parse($pattern, $flags) -> { tree => NODE, ngroups => N, flags => {i m s x u} }
 #
 # The graph builder's reader (Chalk::Regex::Graph); G6's flat atoms
 # (Chalk::Regex::Pattern::compile) are not its. A NODE is one of
@@ -14,16 +14,17 @@ use Chalk::Regex::Pattern;
 #   { t => 'alt',    alts  => [NODE...] }                 a|b|c, tried in order
 #   { t => 'group',  cap => K|undef, body => NODE }        (...) / (?:...)
 #   { t => 'quant',  min, max (undef: no bound), greedy => 0|1, body => NODE }
-#   { t => 'set',    ranges => [[lo,hi]...], neg => 0|1, ascii => 0|1 }
+#   { t => 'set',    ranges => [[lo,hi]...], neg => 0|1, ascii => 0|1, uni => 0|1, hi => [[lo,hi]...] }
 #                    one character in (or not in) the ranges; ascii: its
-#                    meaning past ASCII is Unicode's (\d \w \s, /i, posix)
+#                    meaning past ASCII is Unicode's (/i, posix); uni: so is
+#                    a \d \w \s's, whose part in 0x80..0xFF (/u) is hi
 #   { t => 'assert', kind => bol|eol|mbol|meol|A|z|Z|b|B|G }
 #   { t => 'look',   ahead => 0|1, neg => 0|1, body => NODE, width => W (behind) }
 #   { t => 'rlit',   k => K }      the Kth literal known only at run time (\Q$x\E):
 #                    the character chr($RLIT + K) in the pattern stands for it
 #   { t => 'code',   n => N }      the Nth `(?{ ... })` block: zero-width
 #
-# Flags: i m s x (u is dropped -- see `ascii`); g c o r e are the OP's, not
+# Flags: i m s x, and u (unicode_strings: \d \w \s past ASCII by Unicode's rules); g c o r e are the OP's, not
 # the pattern's, and pass through untouched. Anything else dies GAP: never a
 # silent wrong match.
 
@@ -32,6 +33,13 @@ my %SHORT = (
     w => [ [ 48, 57 ], [ 65, 90 ], [ 97, 122 ], [ 95, 95 ] ],
     s => [ [ 9, 13 ], [ 32, 32 ] ],
 );
+# PAST ASCII, IN A STRING OF BYTES (0..255), under /u: the Latin-1 characters
+# Unicode puts in each (perl 5.44's own answer, byte by byte); under /d, none.
+my %LATIN1 = (
+    d => [],
+    w => [ [ 0xAA, 0xAA ], [ 0xB5, 0xB5 ], [ 0xBA, 0xBA ], [ 0xC0, 0xD6 ], [ 0xD8, 0xF6 ], [ 0xF8, 0xFF ] ],
+    s => [ [ 0x85, 0x85 ], [ 0xA0, 0xA0 ] ],
+);
 my %POSIX = (
     alpha => [ [ 65, 90 ], [ 97, 122 ] ], digit => [ [ 48, 57 ] ], alnum => [ [ 48, 57 ], [ 65, 90 ], [ 97, 122 ] ],
     space => [ [ 9, 13 ], [ 32, 32 ] ], upper => [ [ 65, 90 ] ], lower => [ [ 97, 122 ] ],
@@ -39,6 +47,9 @@ my %POSIX = (
     xdigit => [ [ 48, 57 ], [ 65, 70 ], [ 97, 102 ] ], blank => [ [ 9, 9 ], [ 32, 32 ] ],
     cntrl => [ [ 0, 31 ], [ 127, 127 ] ], print => [ [ 32, 126 ] ], graph => [ [ 33, 126 ] ], ascii => [ [ 0, 127 ] ],
 );
+
+# word_set($u) -> \w's set, for \b: its Latin-1 part (hi) under /u.
+sub word_set ($u) { return { t => 'set', ranges => $SHORT{w}, hi => $u ? $LATIN1{w} : [], neg => 0 } }
 
 our $RLIT = 0xFDD0;    # (a noncharacter: never a pattern's own)
 sub parse ( $pattern, $flags = '' ) {
@@ -49,7 +60,7 @@ sub parse ( $pattern, $flags = '' ) {
     my $st = { c => [ split //, $pattern ], i => 0, p => $pattern, f => \%f, ng => 0, nc => 0 };
     my $tree = _alt($st);
     die "GAP: unbalanced ')' in regex pattern '$pattern'\n" if $st->{i} <= $st->{c}->$#*;
-    return { tree => $tree, ngroups => $st->{ng}, ncode => $st->{nc}, flags => { map { ( $_ => $f{$_} // 0 ) } qw(i m s x) } };
+    return { tree => $tree, ngroups => $st->{ng}, ncode => $st->{nc}, flags => { map { ( $_ => $f{$_} // 0 ) } qw(i m s x u) } };
 }
 
 sub _peek ( $st, $k = 0 ) { return $st->{c}[ $st->{i} + $k ] }
@@ -140,7 +151,7 @@ sub _atom ($st) {
     if ( $c eq '$' )  { return { t => 'assert', kind => $f->{m} ? 'meol' : 'eol' } }
     if ( $c eq '\\' ) {
         my $e = _peek($st) // die "regex pattern '$st->{p}' ends with a bare backslash\n";
-        if ( $e =~ /\A[dwsDWS]\z/ ) { $st->{i}++; return { t => 'set', ranges => $SHORT{ lc $e }, neg => $e =~ /[DWS]/ ? 1 : 0, ascii => 1 } }
+        if ( $e =~ /\A[dwsDWS]\z/ ) { $st->{i}++; return { t => 'set', ranges => $SHORT{ lc $e }, ( $f->{u} ? ( hi => $LATIN1{ lc $e } ) : () ), neg => $e =~ /[DWS]/ ? 1 : 0, uni => 1 } }
         if ( $e =~ /\A[AzZbBG]\z/ ) { $st->{i}++; return { t => 'assert', kind => $e } }
         if ( $e =~ /\A[1-9gk]\z/ )  { _gap( $st, 'a backreference' ) }
         if ( $e =~ /\A[hHvVRXKpPNC]\z/ ) { _gap( $st, "the escape \\$e" ) }
@@ -196,7 +207,7 @@ sub _fold ($r) {
 }
 
 sub _class ($st) {
-    my ( @r, $ascii );
+    my ( @r, $ascii, $uni, @hi );
     my $neg = 0;
     if ( ( _peek($st) // '' ) eq '^' ) { $neg = 1; $st->{i}++ }
     my $first = 1;
@@ -218,7 +229,7 @@ sub _class ($st) {
         if ( $c eq '\\' ) {
             $st->{i}++;
             my $e = _peek($st) // die "regex class in '$st->{p}' ends with a bare backslash\n";
-            if ( $e =~ /\A[dws]\z/ ) { push @r, $SHORT{$e}->@*; $ascii = 1; $st->{i}++; next }
+            if ( $e =~ /\A[dws]\z/ ) { push @r, $SHORT{$e}->@*; push @hi, $LATIN1{$e}->@* if $st->{f}{u}; $uni = 1; $st->{i}++; next }
             _gap( $st, "\\$e inside [...]" ) if $e =~ /\A[DWShHvVpPNRXbBAzZG1-9]\z/;
             $lo = _escape($st);
         }
@@ -237,7 +248,7 @@ sub _class ($st) {
     }
     $st->{i}++;    # the ]
     if ( $st->{f}{i} ) { @r = +(_fold( \@r ))->@*; $ascii = 1 }
-    return { t => 'set', ranges => \@r, neg => $neg, ( $ascii ? ( ascii => 1 ) : () ) };
+    return { t => 'set', ranges => \@r, neg => $neg, ( $ascii ? ( ascii => 1 ) : () ), ( $uni ? ( uni => 1, hi => \@hi ) : () ) };
 }
 
 # _width(NODE) -> the characters it always matches, or undef if it varies.

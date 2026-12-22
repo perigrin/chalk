@@ -91,8 +91,11 @@ is $r->{verdict}, 'SAME', '/u with an ASCII subject: as perl' or diag $r->{why} 
 {
     local $ENV{S} = "caf\xe9";
     $r = tap(qq{use v5.36;\nmy \$s = \$ENV{S} // "cafe";\nprint \$s =~ /\\w\$/ ? "y" : "n", "\\n";\n});
-    is $r->{llvm}{exit}, 255, '\\w against a character past ASCII: stopped' or diag explain $r;
-    like $r->{llvm}{err}, qr/past ASCII/, '... saying why';
+    # (a program whose strings are all bytes: the byte is its Latin-1 character, by Unicode's rules)
+    is $r->{verdict}, 'SAME', '\\w against a byte past ASCII: as perl' or diag $r->{why} // explain $r;
+    # (one that decodes UTF-8: a character past ASCII by Unicode's rules, stopped)
+    $r = tap(qq{use v5.36;\nmy \$s = \$ENV{S} // "cafe"; utf8::decode(\$s);\nprint \$s =~ /\\w\$/ ? "y" : "n", "\\n";\n});
+    like $r->{llvm}{err}, qr/past ASCII/, '\\w against a character past ASCII in a decoding program: stopped, saying why' or diag explain $r;
     $r = tap(qq{use v5.36;\nmy \$s = \$ENV{S} // "cafe";\nprint \$s =~ /f.\$/ ? "y" : "n", "\\n";\n});
     is $r->{verdict}, 'SAME', '. against it: as perl' or diag $r->{why} // explain $r;
 }

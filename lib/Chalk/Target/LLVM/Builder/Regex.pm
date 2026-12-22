@@ -346,7 +346,10 @@ sub regex_fn ($b, $pat, $flags, $flavor = undef, %o) {
     $flavor //= 'scalar';
     my $key = join "\0", $flavor, $flags, $pat, map { ( $_, $o{$_} ) } sort keys %o;
     return $b->func( $b->{rxsub}{$key}, 'regex' ) if $b->{rxsub}{$key};
-    my $w = eval { Chalk::Regex::Graph::matcher( $pat, $flags, $flavor, %o ) };
+    # (a program whose strings are all bytes -- no string constant past ASCII,
+    # no utf8::decode: each character is a byte, \w \s \d \b past ASCII its
+    # Latin-1 one's, not stopped)
+    my $w = eval { Chalk::Regex::Graph::matcher( $pat, $flags, $flavor, %o, bytes => $b->past_ascii ? 0 : 1 ) };
     out( 'a regex: ' . ( $@ =~ s/\A(?:GAP: )?//r =~ s/\n.*//sr ) ) unless $w;
     my $sub = $b->{rxsub}{$key} = Chalk::MOP::Sub->new(
         name => 'regex', class => undef, graph => Chalk::IR::Serialize::JSON::_deserialize_graph($w),

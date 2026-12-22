@@ -75,7 +75,8 @@ method _matcher ( $pattern, $flags, $flavor = 'scalar', %o ) {
     my $p = Chalk::Regex::Parse::parse( $pattern, $flags );
     die "Chalk::Regex::Graph: no flavor $flavor" unless $flavor =~ /\A(?:scalar|gscalar|list|all|subst|split)\z/;
     %state = ( n => [], const => {}, var => {}, stamp => {}, uniq => 0, prog => [], looks => [], nslots => 2 + 2 * $p->{ngroups} );
-    $state{ascii} = _any_ascii( $p->{tree} );
+    $state{ascii} = _any_ascii( $p->{tree}, $o{bytes} );
+    $state{u}     = $p->{flags}{u};
     $state{ng}    = $p->{ngroups};
     # A CODE BLOCK RUNS AS OFTEN AS PERL'S OPTIMIZER TRIES A START THAT REACHES IT:
     # in an all-literal pattern that is once, on the hit (perl finds the whole
@@ -167,9 +168,12 @@ sub _tr_chars ($spec) {
     return @out;
 }
 
-sub _any_ascii ($n) {
-    return 1 if $n->{ascii} || ( $n->{t} eq 'assert' && $n->{kind} =~ /\A[bB]\z/ );
-    return scalar grep { _any_ascii($_) } ( +($n->{items} // [])->@*, +($n->{alts} // [])->@*, $n->{body} // () );
+# _any_ascii($node, $bytes) -> a set or assertion here means what perl's
+# Unicode rules say past ASCII, which T2 does not have: /i, posix -- and
+# \d \w \s \b unless every string is bytes (then theirs in 0x80..0xFF: hi).
+sub _any_ascii ( $n, $bytes = 0 ) {
+    return 1 if $n->{ascii} || !$bytes && ( $n->{uni} || $n->{t} eq 'assert' && $n->{kind} =~ /\A[bB]\z/ );
+    return scalar grep { _any_ascii( $_, $bytes ) } ( +($n->{items} // [])->@*, +($n->{alts} // [])->@*, $n->{body} // () );
 }
 
 # --- the program -------------------------------------------------------------
@@ -795,6 +799,11 @@ method in_set ( $s, $c ) {
           : $self->and_( $self->op2( 'StrGe', $c, $self->str_( chr $lo ) ), $self->op2( 'StrLe', $c, $self->str_( chr( $hi > 127 ? 127 : $hi ) ) ) )
     } grep { $_->[0] <= 127 } $s->{ranges}->@*;
     die "GAP: a character class past ASCII is not lowered as a graph\n" if grep { $_->[0] > 127 || ( $_->[1] > 127 && $_->[1] != 0x10FFFF ) } $s->{ranges}->@*;
+    # (A \d \w \s's PART IN 0x80..0xFF -- a byte past ASCII, under /u -- by its ord)
+    if ( my @hi = ( $s->{hi} // [] )->@* ) {
+        my $o = $self->node( 'Call', in => [$c], f => { dispatch_kind => 'builtin', name => 'ord', param_names => [] }, stamp => 'Int' );
+        push @in, map { $self->and_( $self->op2( 'NumGe', $o, $self->int_( $_->[0] ) ), $self->op2( 'NumLe', $o, $self->int_( $_->[1] ) ) ) } @hi;
+    }
     my $x = @in ? $self->or_(@in) : $self->op2( 'NumLt', $self->int_(1), $self->int_(0) );
     # (a range reaching 0x10FFFF -- `.` under /s -- takes every character past ASCII too)
     $x = $self->or_( $x, $self->op2( 'StrGt', $c, $self->str_("\x7f") ) ) if grep { $_->[1] == 0x10FFFF } $s->{ranges}->@*;
@@ -806,7 +815,7 @@ method in_set ( $s, $c ) {
 method is_word ( $i ) {
     $self->set( w => $self->int_(0) );
     $self->if_( $self->and_( $self->op2( 'NumGe', $i, $self->int_(0) ), $self->lt_( $i, $state{len} ) ),
-        sub { $self->if_( $self->in_set( { ranges => [ [ 48, 57 ], [ 65, 90 ], [ 97, 122 ], [ 95, 95 ] ], neg => 0 }, $self->char($i) ), sub { $self->set( w => $self->int_(1) ) } ) } );
+        sub { $self->if_( $self->in_set( Chalk::Regex::Parse::word_set( $state{u} ), $self->char($i) ), sub { $self->set( w => $self->int_(1) ) } ) } );
     my $w = $self->get('w');
     delete $state{var}{w};
     return $w;

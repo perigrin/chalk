@@ -44,7 +44,7 @@ t/bootstrap/ir/field-default-carries-the-field-type.t	LOAD	from_json failed: GAP
 t/bootstrap/ir/fixpoint-folds-the-old-value.t	TAP_SAME		16	8.0
 t/bootstrap/ir/graph-bidirectional-traversal.t	LOAD	from_json failed: GAP: a followed module's file-level code beyond plain `our` data (Chalk::IR::Node: padsv_store) runs before the main line and is not on the wire -- not yet lowered	135	97.5
 t/bootstrap/ir/graph-merge-is-authority.t	LOAD	from_json failed: GAP: a followed module's file-level code beyond plain `our` data (Chalk::IR::Node: padsv_store) runs before the main line and is not on the wire -- not yet lowered	135	87.5
-t/bootstrap/ir/graph-no-body-stmts.t	T2	T2: out of its slices (sub Chalk::IR::Graph::component has no Return)	16	8.6
+t/bootstrap/ir/graph-no-body-stmts.t	TAP_SAME		16	8.6
 t/bootstrap/ir/graph-nodes-iterative.t	LOAD	from_json failed: GAP: Chalk::IR::NodeFactory::make, which the program calls, is refused in its module: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it (a callee not known here) -- not yet lowered	135	84.7
 t/bootstrap/ir/is-narrowed-guards.t	LOAD	from_json failed: GAP: Chalk::IR::Node::BinOp's ADJUST block 0 is refused (GAP: entersub carries OPpDEREF for an :lvalue sub, whose value it vivifies, which is not yet lowered), so no object of it is built as perl builds it -- not yet lowered	152	107.2
 t/bootstrap/ir/list-return-two-readings-survive-the-loader.t	LOAD	from_json failed: GAP: a followed module's file-level code beyond plain `our` data (Chalk::IR::Node: padsv_store) runs before the main line and is not on the wire -- not yet lowered	159	104.7
