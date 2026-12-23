@@ -35,6 +35,8 @@ for my $case (
     [ qq{use v5.42; use experimental "class";\nclass K { field \$x :param; }\neval { K->new };\nprint "[\$@]";\n}, 'a required :param missing' ],
     [ qq{use v5.42; use experimental "class";\nclass Base { field \$id :param; }\nclass K :isa(Base) { field \$x :param = 1; }\neval { K->new(x => 2) };\nprint "[\$@]";\n}, "a parent's required :param missing" ],
     [ qq{use v5.42; use experimental "class";\nclass K { field \$x :param = 1; }\neval { K->new(y => 2) };\nprint "[\$@]";\n}, 'a param no field takes' ],
+    [ qq{use v5.42; use experimental "class";\nclass Pa { field \$id :param; }\nclass Ki :isa(Pa) { field \$y :param; }\nclass Gk :isa(Ki) { }\nsub mk (\$h) {\n    return Gk->new(%\$h);\n}\nfor my \$h ( { y => 1 }, { id => 1 }, { id => 1, y => 2, z => 3 } ) { eval { mk(\$h) }; print "[\$@]" }\n}, "two parents up: named for the class the field is of, at the line of the new" ],
+    [ qq{use v5.42; use experimental "class";\nclass Pa { field \$x = 1; ADJUST { print "A ", \$self->who, "\\n" } method who { "a" } }\nclass Ki :isa(Pa) { field \$y = 7; ADJUST { print "B\\n" } method who { defined \$y ? "b\$y" : "unset" } }\nKi->new;\n}, "a parent's ADJUST runs with a subclass's fields set" ],
     [ qq{use v5.42; use experimental "class";\nclass K { field \$x :param = 1; method x { \$x } }\nprint K->new(x => 7)->x, K->new->x, "\\n";\n}, 'no death: a param given, then its default' ],
 ) {
     my ($src, $name) = @$case;

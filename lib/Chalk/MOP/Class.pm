@@ -70,6 +70,12 @@ class Chalk::MOP::Class {
     field $constructor = undef;
     method constructor() { return $constructor }
     method declare_constructor($sub) { $self->_assert_unsealed('declare_constructor'); $constructor = $sub }
+    # ITS FIELD SETUP (B::SoN's `init_fields`, K::__INITFIELDS: perl's
+    # initfields), which its constructor calls and a subclass's setup calls
+    # first: a Chalk::MOP::Sub that reads @_.
+    field $field_setup = undef;
+    method field_setup() { return $field_setup }
+    method declare_field_setup($sub) { $self->_assert_unsealed('declare_field_setup'); $field_setup = $sub }
     method declare_overload($key, $method_name) {
         $self->_assert_unsealed('declare_overload');
         $overloads{$key} = $method_name;
@@ -204,10 +210,10 @@ class Chalk::MOP::Class {
     # construct_instance($visitor): perl's construction protocol, at compile
     # time, for every call of new at once (which params a call gives is known
     # only when it runs) -- the same as SoN::MOP::Class's. The class chain
-    # from the root (:isa); for each class, each field by fieldix, then its
-    # ADJUST blocks; last, the check that no other param was given. The
-    # visitor builds each step and says each refusal (refuse($why), which
-    # does not return).
+    # from the root (:isa): every field of it set (initialize_fields), then
+    # each class's ADJUST blocks; last, the check that no other param was
+    # given. The visitor builds each step and says each refusal
+    # (refuse($why), which does not return).
     # (docs/plans/2026-12-16-construction-protocol-in-the-mop.md)
     method construct_instance($visitor) {
         # (plain forms: the bootstrap's Perl target reads postfix `for`,
@@ -221,17 +227,8 @@ class Chalk::MOP::Class {
             my $p = $k->parent_name;
             $k = defined $p && length $p ? $mop->for_class($p) // $visitor->refuse("an :isa of a class not here ($p)") : undef;
         }
+        $visitor->init_fields($self);
         for my $cls (@chain) {
-            my @byix;
-            for my $x ($cls->fields) { $byix[ $x->fieldix ] = $x }
-            for my $f (grep { defined($_) } @byix) {
-                $visitor->refuse('a field default the producer does not model (' . $cls->name . ' ' . $f->name . ')') if $f->default_unmodeled;
-                my $param = defined $f->param_name;
-                if    ($param && $f->has_default) { $visitor->field_param_or_init($f) }
-                elsif ($param)                    { $visitor->field_param_or_die($f) }
-                elsif ($f->has_default)           { $visitor->field_init($f) }
-                else                              { $visitor->field_empty($f) }
-            }
             my $i = 0;
             for my $blk ($cls->adjust_blocks) {
                 $visitor->adjust($blk, $i);
@@ -239,6 +236,27 @@ class Chalk::MOP::Class {
             }
         }
         $visitor->no_other_params;
+        return;
+    }
+
+    # initialize_fields($visitor): perl's initfields, one a class: its
+    # parent's fields set by the parent's own, then each of its fields by
+    # fieldix.
+    method initialize_fields($visitor) {
+        my $p = $self->parent_name;
+        if (defined $p && length $p) {
+            $visitor->init_fields($mop->for_class($p) // $visitor->refuse("an :isa of a class not here ($p)"));
+        }
+        my @byix;
+        for my $x (@fields) { $byix[ $x->fieldix ] = $x }
+        for my $f (grep { defined($_) } @byix) {
+            $visitor->refuse('a field default the producer does not model (' . $name . ' ' . $f->name . ')') if $f->default_unmodeled;
+            my $param = defined $f->param_name;
+            if    ($param && $f->has_default) { $visitor->field_param_or_init($f) }
+            elsif ($param)                    { $visitor->field_param_or_die($f) }
+            elsif ($f->has_default)           { $visitor->field_init($f) }
+            else                              { $visitor->field_empty($f) }
+        }
         return;
     }
 

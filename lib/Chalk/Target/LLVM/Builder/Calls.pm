@@ -115,9 +115,12 @@ sub args_rest ($b, $arr, $k, $sg) {
 
 # list_args_assign($Assign): `my (...) = @_` on the chain in the list
 # convention: each target, and each read of one after it, is @_'s element
-# now -- made here, before a shift after it.
+# now -- made here, before a shift after it. (A read there of a variable it
+# does not assign is that variable's own.)
 sub list_args_assign ($b, $s) {
-    for my $r ( $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ], grep { blessed($_) && $_->operation eq 'LexicalAccess' } ( $s->consumers // [] )->@* ) {
+    my @t = $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ];
+    my %target = map { ( ( $_->sigil // '' ) . $_->symbol => 1 ) } grep { blessed($_) && $_->operation eq 'LexicalAccess' } @t;
+    for my $r ( @t, grep { blessed($_) && $_->operation eq 'LexicalAccess' && $target{ ( $_->sigil // '' ) . $_->symbol } } ( $s->consumers // [] )->@* ) {
         $b->{memo}{ refaddr($r) } //= $b->args_elem($s, $r);
     }
     for my $t (grep { blessed($_) && $_->operation eq 'LexicalAccess' && $_->is_location } $s->inputs->@[ 0 .. $s->inputs->$#* - 1 ]) {
@@ -1440,6 +1443,8 @@ sub func ($b, $sub, $name, %o) {
     local $b->{fresh_pass};
     local $b->{memo} = {};
     local $b->{made} = {};
+    local $b->{lvals} = {};       # (a variable of this name in another sub is another)
+    local $b->{args_vals} = {};
     local $b->{args} = $is_method ? { map { ( $_ => $argn[ $margs{$_} ] ) } grep { $_ ne 'np' && $_ ne 'slurpy' } keys %margs }
                                   : { ( map { ( refaddr( $reads[$_] ) => $argn[$_] ) } 0 .. $#reads ), ( map { ( refaddr( $_->[0] ) => $argn[ $_->[1] ] ) } @also ) };
     local $b->{self} = $is_method ? $argn[0] : undef;   # a field's object

@@ -410,7 +410,7 @@ sub _all_nodes ($mop, $ret) {
     # (A CONSTRUCTOR'S, and each field default's it calls: K::new, from the
     # wire -- a caller in it is the program's.)
     for my $cls ( $mop ? $mop->classes : () ) {
-        push @n, $cls->constructor->graph->component if $cls->constructor && $cls->constructor->graph;
+        push @n, $_->graph->component for grep { defined && $_->graph } $cls->constructor, $cls->field_setup;
         push @n, $_->graph->component for grep { $_->graph } grep { defined } map { $_->initializer } $cls->fields;
     }
     # (A PHASE BLOCK'S too: its method calls, its derefs, are the program's.)

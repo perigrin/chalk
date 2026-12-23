@@ -57,6 +57,16 @@ loads any sub; the Builder has no construction code.
   3. then each of the class's ADJUST blocks: `$visitor->adjust($block, $i)`;
   4. last, `$visitor->no_other_params` (perl's "Unrecognised parameters").
 
+**Amended 2026-12-23 (approved): one field setup a class, as perl's
+`initfields`.** `K::new` calls `K::__INITFIELDS(object, params, file, line)`,
+which calls its parent's first and then does step 2 for K's own fields
+(`Class->initialize_fields($visitor)`; the class record's `init_fields` names
+it). Each field's setup is one graph, where every subclass's `new` had a copy.
+Step 3 comes after the whole of step 2: every field of the chain is set, then
+each class's ADJUST blocks run from the root -- a parent's ADJUST sees a
+subclass's fields. FILE and LINE are where `new` was called, for a missing
+param's death.
+
 ### The producer's visitor: the construction graph
 
 B::SoN's visitor builds `K::new` with its NodeFactory, as perl runs `new`:

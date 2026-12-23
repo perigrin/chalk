@@ -1898,6 +1898,15 @@ sub _attach_call_targets ($graphs, $mop) {
                 next;
             }
 
+            # A CLASS'S FIELD SETUP, called by its constructor or a
+            # subclass's setup.
+            if ( $cname =~ /\A(.+)::__INITFIELDS\z/ && $graphs->{$cname} ) {
+                my $pc = $mop->for_class($1);
+                $node->set_target( $pc && $pc->field_setup
+                    // die "GAP: direct call to '$cname', which is no class's field setup\n" );
+                next;
+            }
+
             # A FIELD'S DEFAULT OR AN ADJUST BLOCK, called by its class's
             # constructor: the metaobject whose graph it is (a method of no
             # parameters, the object first).
@@ -3074,6 +3083,13 @@ sub _replay_classes ($classes, $graphs) {
             my $cg = $graphs->{$ck}
                 or die "GAP: class '$name' names constructor '$ck', which is not in the loaded graph set.";
             $cls->declare_constructor( Chalk::MOP::Sub->new(name => 'new', class => $cls, graph => $cg,
+                params => ['@_'], uses_args => true) );
+        }
+        # ITS FIELD SETUP (K::__INITFIELDS): a sub of @_, the object first.
+        if ( defined( my $ik = $cd->{init_fields} ) ) {
+            my $ig = $graphs->{$ik}
+                or die "GAP: class '$name' names field setup '$ik', which is not in the loaded graph set.";
+            $cls->declare_field_setup( Chalk::MOP::Sub->new(name => '__INITFIELDS', class => $cls, graph => $ig,
                 params => ['@_'], uses_args => true) );
         }
         # A followed module's subs the program never reaches: names only.
