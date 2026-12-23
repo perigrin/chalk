@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # A sub returning a list has TWO readings, and which one the caller gets is
 # decided by the CALLER's context -- the callee is compiled once and cannot
@@ -40,7 +40,7 @@ my $wire = do {
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
 
 sub returns_of {
     my ($graph) = @_;

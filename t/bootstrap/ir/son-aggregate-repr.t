@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # `my @a = (1,2,3); $a[1]` loads as ArrayLiteral(Int,Int,Int) -> Subscript.
 # The backend needs a repr on the container (ArrayRef) and the element read
@@ -47,7 +47,7 @@ my $json = JSON::PP->new->encode({
     },
 });
 
-my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
+my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
 my $g = $graphs->{'main::f'};
 
 my %by_op;
@@ -110,7 +110,7 @@ subtest 'a Subscript over an ArrayRef of ArrayRefs reads an ArrayRef element' =>
             },
         },
     });
-    my $ng = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($nested) )->{'main::f'};
+    my $ng = Chalk::IR::Loader->load( JSON::PP->new->decode($nested) )->{'main::f'};
     my ($sub) = grep { $_->operation eq 'Subscript' } $ng->nodes->@*;
     ok(defined $sub, 'has a Subscript');
     is($sub->stamp, 'Array',
@@ -151,7 +151,7 @@ subtest 'an OOB inner index in a nested deref reads a Slot (not the element type
             },
         },
     });
-    my $og = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($oob) )->{'main::f'};
+    my $og = Chalk::IR::Loader->load( JSON::PP->new->decode($oob) )->{'main::f'};
     my @subs = grep { $_->operation eq 'Subscript' } $og->nodes->@*;
     my ($outer) = grep {
         my $c = $_->inputs->[0];
@@ -162,7 +162,7 @@ subtest 'an OOB inner index in a nested deref reads a Slot (not the element type
     # `Undef`, NOT `Slot`, and the loader says why in its own words: "the
     # honest type for a statically-missing read is `Undef` ... When the OOB
     # path records that instead, this filter stops firing on its own"
-    # (Serialize/JSON.pm, on the guard that drops a non-lattice `Slot` before
+    # (Loader.pm, on the guard that drops a non-lattice `Slot` before
     # it reaches the wire).
     #
     # `Slot` is a machine ENCODING, not a lattice type -- it is what `Scalar`

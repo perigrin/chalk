@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::IR::Analysis ();
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
@@ -30,7 +30,7 @@ sub load ($src) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
-    return scalar eval { Chalk::IR::Serialize::JSON->from_json($json) };
+    return scalar eval { Chalk::IR::Loader->load($json) };
 }
 
 sub subscript_reprs ($graphs) {

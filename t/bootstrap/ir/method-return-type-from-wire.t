@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # _stamp_method_call_reprs used to rebuild class::method -> return_repr purely
 # by walking each method graph to its Return, ignoring the wire. For plain subs
@@ -58,7 +58,7 @@ sub wire_with_method_return_type ($claimed) {
 subtest 'the wire agreeing with the graph loads cleanly' => sub {
     my $json = wire_with_method_return_type('Int');
     my $graphs;
-    ok lives { $graphs = Chalk::IR::Serialize::JSON->from_json($json) },
+    ok lives { $graphs = Chalk::IR::Loader->load($json) },
         'loads without dying' or note $@;
     ok $graphs && $graphs->{'P::m'}, 'the method graph is present';
 };
@@ -67,7 +67,7 @@ subtest 'Unknown on the wire defers to the loader' => sub {
     # The producer says Unknown when it cannot tell. That is not a
     # disagreement -- the loader has the whole program and may do better.
     my $json = wire_with_method_return_type('Unknown');
-    ok lives { Chalk::IR::Serialize::JSON->from_json($json) },
+    ok lives { Chalk::IR::Loader->load($json) },
         'Unknown does not trip the assertion';
 };
 
@@ -75,7 +75,7 @@ subtest 'a wire with NO type at all still loads' => sub {
     # Back-compat: a producer predating the sibling map emits no
     # method_return_types key. The loader must fall back to the graph walk.
     my $json = wire_with_method_return_type(undef);
-    ok lives { Chalk::IR::Serialize::JSON->from_json($json) },
+    ok lives { Chalk::IR::Loader->load($json) },
         'an absent method_return_types map is tolerated';
 };
 
@@ -89,7 +89,7 @@ subtest 'a wire with NO type at all still loads' => sub {
 subtest 'a wire SUPERTYPE is refined by the graph, not refused' => sub {
     my $json = wire_with_method_return_type('Str');
     my $graphs;
-    ok lives { $graphs = Chalk::IR::Serialize::JSON->from_json($json) },
+    ok lives { $graphs = Chalk::IR::Loader->load($json) },
         'a wire Str over an Int-returning body loads' or note $@;
     ok $graphs && $graphs->{'P::m'}, 'the method graph is present';
 };
@@ -104,7 +104,7 @@ subtest 'a genuine DISAGREEMENT is refused, loudly' => sub {
     # preferred its own derivation and the wire's claim went unread -- so a
     # producer bug of exactly this shape was undetectable.
     my $json = wire_with_method_return_type('Code');
-    my $err = dies { Chalk::IR::Serialize::JSON->from_json($json) };
+    my $err = dies { Chalk::IR::Loader->load($json) };
 
     ok $err, 'a disagreement dies rather than picking silently';
     like $err, qr/\bP::m\b/,     'the message names the method';

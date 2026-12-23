@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Sereal::Decoder;
 
 # `%LOWERABLE_STAMP` deliberately drops `List`: it is a real TYPE and an
@@ -43,7 +43,7 @@ sub load ($src) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
-    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
+    my $graphs = Chalk::IR::Loader->load($json);
     return $graphs->{'main::__PROGRAM__'};
 }
 

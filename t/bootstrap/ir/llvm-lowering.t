@@ -151,7 +151,7 @@ ok(Chalk::Target::LLVM->can('lower'),
     $cn->set_stamp('Num');
     my $ci = $f->make('Constant', value => '3', const_type => 'integer');
     $ci->set_stamp('Int');
-    # The repr-join (Serialize::JSON) widens Add(Num, Int) -> Num.
+    # The repr-join (Chalk::IR::Loader) widens Add(Num, Int) -> Num.
     my $add = $f->make('Add', inputs => [$cn, $ci]);
     $add->set_stamp('Num');
     my $ret = print_and_return($f, $add);

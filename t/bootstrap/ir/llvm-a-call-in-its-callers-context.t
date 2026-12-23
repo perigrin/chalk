@@ -44,7 +44,7 @@ sub perl_says ($pl, $env) {
 
 
 # `return g()` takes f's caller's context, which the producer cannot know:
-# f's Return has one (list) face. f's scalar copy (Serialize::JSON
+# f's Return has one (list) face. f's scalar copy (Chalk::IR::Loader
 # CONTEXT_COPY) makes that call in scalar context, where g's Return has a
 # scalar face -- a comma list's last element.
 for my $case (

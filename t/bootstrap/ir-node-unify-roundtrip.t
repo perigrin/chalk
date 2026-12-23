@@ -1,5 +1,5 @@
 # ABOUTME: Round-trip guardrail over an effectful graph (sequenced statement
-# ABOUTME: effects + loop memory-Phi): asserts to_json/from_json is a lossless inverse.
+# ABOUTME: effects + loop memory-Phi): asserts to_wire/load is a lossless inverse.
 use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
@@ -7,7 +7,7 @@ use Test::Chalk;
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Test::WireText;
 
 # =============================================================================
@@ -33,9 +33,9 @@ use Chalk::Test::WireText;
 # NOTE ON SHAPE: control is threaded via GENUINE inputs[0] edges here (the
 # same shape the real B::SoN producer emits: Print.inputs=[control,value],
 # element-store Assign.inputs=[control,target,value]) rather than via
-# Node::set_control_in(). set_control_in() is a from_json LOADER-ONLY
+# Node::set_control_in(). set_control_in() is a load LOADER-ONLY
 # reconstruction (grep confirms it is called nowhere in lib/ except
-# Serialize/JSON.pm and the CFG nodes' own late-binding setters) -- a
+# Loader.pm and the CFG nodes' own late-binding setters) -- a
 # freshly-built graph threads control through inputs, and to_json's node
 # walk (Graph::nodes / _all_nodes_topo) only follows inputs()/consumers(),
 # never control_in. A fixture built via set_control_in alone would leave its
@@ -97,15 +97,15 @@ sub make_effectful_loop_graph {
     $i_phi->set_backedge($i_next);
 
     # loop condition: $i < 3. Attaching this via set_control_in (mirroring
-    # from_json's loop_control demotion) trips to_json's own GAP-not-
+    # load's loop_control demotion) trips to_json's own GAP-not-
     # corruption guard (019f29ed-974a) UNLESS the condition is also captured
     # as a genuine input somewhere -- that guard's contract (per its comment
-    # in Serialize/JSON.pm) is "a freshly-built graph... or its condition
+    # in Loader.pm) is "a freshly-built graph... or its condition
     # captured as an input... round-trips". So thread the condition as a
     # real input on the exit Region (harmless extra input; keeps it
     # reachable via Graph::nodes' inputs walk) rather than via control_in,
     # which real Chalk-native construction never uses anyway (control_in is
-    # a from_json loader-only reconstruction; see the note above
+    # a load loader-only reconstruction; see the note above
     # make_effectful_loop_graph).
     my $three = $f->make('Constant', value => '3', const_type => 'integer');
     my $cond  = $f->make('NumLt', inputs => [$i_phi, $three]);
@@ -236,10 +236,10 @@ sub assert_fixture_shape {
 # _value_inputs($node) — this node's inputs() list with the leading CONTROL
 # input stripped, when that input is the node's own control predecessor.
 #
-# Chalk's contract (per Serialize/JSON.pm's own commentary) is that control
+# Chalk's contract (per Loader.pm's own commentary) is that control
 # threading and value/data threading are DISTINCT concerns: a freshly-built
 # graph carries control as a genuine inputs[0] edge on a statement-effect
-# node (Print/Call/Assign/Return), while a from_json-LOADED graph demotes
+# node (Print/Call/Assign/Return), while a load-LOADED graph demotes
 # that same edge to the control_in decoration and drops it from inputs().
 # Both representations are semantically the SAME graph -- the round-trip is
 # expected to convert one into the other -- so the node-identity key must
@@ -471,19 +471,19 @@ sub equiv {
 }
 
 # =============================================================================
-# POSITIVE: from_json(to_wire(g)) equiv g, over the effectful+loop+memory-Phi
+# POSITIVE: load(to_wire(g)) equiv g, over the effectful+loop+memory-Phi
 # fixture built above.
 #
 # KNOWN GAP (not fixed here — this issue is test-only, GAP-not-corruption):
 # Chalk::IR::NodeFactory::make's Phi branch only registers consumers from a
-# `values =>` argument, but Chalk::IR::Serialize::JSON::_deserialize_graph
+# `values =>` argument, but Chalk::IR::Loader::_deserialize_graph
 # calls make('Phi', %args) with `inputs =>` (never `values =>`), so every
-# from_json-reconstructed Phi's non-backedge input (the loop-entry/init
+# load-reconstructed Phi's non-backedge input (the loop-entry/init
 # value) is missing its back-registration as that input's consumer — the
 # backedge input alone is repaired separately, via the explicit
 # set_backedge() patch in _deserialize_graph, which does call add_consumer.
 # This is reproducible on a minimal single-Phi graph with no memory
-# involved, so it is a general property of the from_json boundary, not an
+# involved, so it is a general property of the load boundary, not an
 # artifact of this fixture's size. equiv()'s consumer bidirectional-
 # consistency check (step 4) is precisely the oracle built to catch this
 # class of seam, and it does: this subtest is expected to FAIL on current
@@ -492,8 +492,8 @@ sub equiv {
 {
     my ($graph, $parts) = make_effectful_loop_graph();
     my $json    = Chalk::Test::WireText->of({ corpus_case => $graph });
-    my $loaded  = Chalk::IR::Serialize::JSON->from_json(Chalk::Test::WireText->read($json));
-    ok(exists $loaded->{corpus_case}, 'round-trip: graph present after from_json');
+    my $loaded  = Chalk::IR::Loader->load(Chalk::Test::WireText->read($json));
+    ok(exists $loaded->{corpus_case}, 'round-trip: graph present after load');
 
     my ($ok, $reasons) = equiv($graph, $loaded->{corpus_case});
     ok($ok, 'round-trip is a lossless inverse over the effectful graph (equiv holds)')
@@ -509,7 +509,7 @@ sub equiv {
 sub _roundtripped_pair {
     my ($graph, $parts) = make_effectful_loop_graph();
     my $json   = Chalk::Test::WireText->of({ corpus_case => $graph });
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::Test::WireText->read($json));
+    my $loaded = Chalk::IR::Loader->load(Chalk::Test::WireText->read($json));
     return ($graph, $loaded->{corpus_case});
 }
 
@@ -641,13 +641,13 @@ subtest 'negative: input edge whose target lacks back-registration -> equiv reje
 };
 
 # =============================================================================
-# head/region wire edge: Region.head/If.region must survive to_json/from_json
+# head/region wire edge: Region.head/If.region must survive to_wire/load
 # as a DECODED wire reference, not a load-time re-derivation. The loader's
 # control_in-chain reconstruction walk (the one that used to live in
 # _deserialize_graph, keyed off `next if $node->head`) has been deleted --
 # this subtest is only green because set_region() at produce time (here,
 # and in FromOptree/Actions.pm) causes to_json to emit a `head` wire key that
-# from_json decodes directly onto the freshly-built If/Region pair.
+# load decodes directly onto the freshly-built If/Region pair.
 # =============================================================================
 sub make_if_else_graph {
     my $f     = Chalk::IR::NodeFactory->new();
@@ -687,9 +687,9 @@ subtest 'head/region wire edge survives round-trip via decode, not re-derivation
     my $json   = Chalk::Test::WireText->of({ if_else_case => $graph });
     like($json, qr/"head"\s*:\s*\d+/, 'to_json emits a head wire key for the Region');
 
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::Test::WireText->read($json));
+    my $loaded = Chalk::IR::Loader->load(Chalk::Test::WireText->read($json));
     my $loaded_graph = $loaded->{if_else_case};
-    ok(defined $loaded_graph, 'round-trip: graph present after from_json');
+    ok(defined $loaded_graph, 'round-trip: graph present after load');
 
     my ($loaded_region) = grep { blessed($_) && $_->operation eq 'Region' }
         $loaded_graph->nodes->@*;

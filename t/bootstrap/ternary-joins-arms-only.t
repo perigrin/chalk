@@ -6,11 +6,11 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis;
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::IR::NodeFactory ();
 
 # `$c ? $a : $b` NEVER evaluates to `$c`. But the propagation pass collects ALL
-# of a node's inputs (Serialize/JSON.pm:1537) and a TernaryExpr's inputs are
+# of a node's inputs (Loader.pm:1537) and a TernaryExpr's inputs are
 # (cond, then, else) -- documented producer-side as "inputs[1]=true,
 # inputs[2]=false" (FromOptree.pm:4154). So the Boolean condition enters the join,
 # and since Boolean is off the Int<:Num<:Str chain no candidate dominates:

@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Serialize::
+# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Loader::
 # WireInvariant::check's `$gap` capturing `$name`): the cell's variable is
 # found walking back from where the cell is made to its store; the walk
 # stopped at a memory Phi (the merge after `ref $ns eq 'HASH' ? values

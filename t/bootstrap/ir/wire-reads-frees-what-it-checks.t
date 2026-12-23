@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Scalar::Util qw(weaken);
-use Chalk::IR::Serialize::WireReads;
+use Chalk::IR::Loader::WireReads;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
@@ -26,7 +26,7 @@ for my $json (@wires) {
     my $w = Chalk::Sereal::Decoder->new->decode($json);
     my @nodes = map { ( $_->{nodes} // [] )->@* } values( ( $w->{methods} // {} )->%* );
     for my $g ( sort keys( ( $w->{methods} // {} )->%* ) ) {
-        eval { Chalk::IR::Serialize::WireReads->new->check( $g, $w->{methods}{$g} ); 1 };
+        eval { Chalk::IR::Loader::WireReads->new->check( $g, $w->{methods}{$g} ); 1 };
     }
     my @weak = @nodes;
     weaken $_ for @weak;

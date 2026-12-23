@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::IR::Analysis;
 
 # THE DISTINCTION. Nine sites in the loader ask "has this node already been
@@ -13,7 +13,7 @@ use Chalk::IR::Analysis;
 # spell that question `defined $node->stamp`.
 #
 # That spelling is only correct while `Unknown` CANNOT REACH THE FIELD. Today
-# it cannot: the wire-stamp seed at Serialize/JSON.pm:548 gates on
+# it cannot: the wire-stamp seed at Loader.pm:548 gates on
 # %LOWERABLE_STAMP, which lists six committed types and drops everything else
 # -- including `Unknown`, which is precisely how the producer says "I could not
 # type this".
@@ -66,7 +66,7 @@ subtest 'the predicate is what the nine guards actually call' => sub {
     # is the regression this sweeps for.
     for my $path (qw(
         lib/Chalk/IR/Analysis.pm
-        lib/Chalk/IR/Serialize/JSON.pm
+        lib/Chalk/IR/Loader.pm
     )) {
         open my $fh, '<', $path or die "cannot read $path: $!";
         my @stale;

@@ -36,7 +36,7 @@ sub through_llvm ($src) {
 }
 
 # THIRTEEN OPS B::SoN EMITS WERE UNKNOWN TO THE LOADER, and every program using
-# one died in from_json before the backend could say what it lacked (119 pvm
+# one died in load before the backend could say what it lacked (119 pvm
 # corpus cases, perl5-son's tools/corpus-llvm-roundtrip.pl). Each loads now;
 # what the backend cannot lower yet it refuses by name.
 my @cases = (

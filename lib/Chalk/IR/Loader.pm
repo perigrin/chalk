@@ -1,23 +1,23 @@
-# ABOUTME: Serialize/deserialize Chalk::IR::Graph instances to/from JSON.
-# ABOUTME: Class methods: to_wire(\%named_graphs), the wire as perl data, and from_json($wire), its graphs.
+# ABOUTME: The loader: inflates B::SoN's wire (Sereal, or already decoded) into Chalk::IR::Graphs.
+# ABOUTME: Class methods: to_wire(\%named_graphs), the wire as perl data, and load($wire), its graphs.
 
 use 5.42.0;
 use utf8;
 use experimental 'class';
 
-class Chalk::IR::Serialize::JSON;
+class Chalk::IR::Loader;
 
 use Chalk::Sereal::Decoder ();
 use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
-use Chalk::IR::Analysis;   # from_json still runs it; see the note at its call
+use Chalk::IR::Analysis;   # load still runs it; see the note at its call
 use Chalk::IR::Node::Coerce;   # _insert_str_coercions builds these directly
 use Chalk::Grammar::Perl::TypeLibrary;   # is_subtype: the join lattice
 use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
-use Chalk::IR::Serialize::WireReads;   # L12-L14, what a node reads
-use Chalk::IR::Serialize::WireCheck;   # what the wire cannot order, refused
-use Chalk::IR::Serialize::WireInvariant; # a v2 wire's memory edges, checked
-use Chalk::IR::Serialize::WireAliases;   # L11: an alias carried as a value is private
+use Chalk::IR::Loader::WireReads;   # L12-L14, what a node reads
+use Chalk::IR::Loader::WireCheck;   # what the wire cannot order, refused
+use Chalk::IR::Loader::WireInvariant; # a v2 wire's memory edges, checked
+use Chalk::IR::Loader::WireAliases;   # L11: an alias carried as a value is private
 
 # CFG node operations — these carry control tokens and are never hash-consed.
 my %CFG_OPS = map { $_ => 1 } qw(Start Return Unwind If Proj Region Loop Exc);
@@ -487,7 +487,7 @@ sub _serialize_graph ($graph) {
             $entry{stamp} = $node->stamp;
         }
         # Produce-time control: emit the control_in edge as its own wire key
-        # so from_json can decode it back onto control_in directly, instead
+        # so load can decode it back onto control_in directly, instead
         # of the old convention of flattening control into inputs[0] plus a
         # transitional producer-side marker table. _all_nodes_topo's control-
         # aware walk (membership fixpoint + control_in-as-predecessor
@@ -551,7 +551,7 @@ sub _memory_free ($g) {
     return true;
 }
 
-# to_wire(\%named_graphs) -> the wire, as perl data: what from_json takes back.
+# to_wire(\%named_graphs) -> the wire, as perl data: what load takes back.
 # (Chalk writes no text: B::SoN's wire is Sereal, and a caller wanting
 # text encodes this itself.)
 sub to_wire ($class, $named_graphs) {
@@ -565,7 +565,7 @@ sub to_wire ($class, $named_graphs) {
         source  => undef,
         methods => \%methods,
         # (chalk's own: its graphs thread no memory, and the loader holds
-        # every other wire to the invariant -- from_json)
+        # every other wire to the invariant -- load)
         writer  => 'chalk',
     };
 
@@ -1181,7 +1181,7 @@ our ( %RUN, %ON_WIRE, %REFUSED, %REFUSED_CALLED, %CALLED );   # %CALLED: names a
 our %PURE_PRAGMA = map { $_ => 1 } qw(strict.pm warnings.pm utf8.pm feature.pm);
 
 # _reachable_methods(\%methods) -> the names of the graphs the program may run.
-# from_json loads only these: what is never run is neither compiled nor read.
+# load loads only these: what is never run is neither compiled nor read.
 # Dies when one runs a module sub B::SoN refused (`refused`), in its words.
 # Its own graphs all may; a followed module's sub (marked `module` on the wire)
 # only once a graph that may run calls it -- by its name, or (a method call,
@@ -1276,7 +1276,7 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
     return keys %seen;
 }
 
-# from_json($json_string) — deserialize JSON to named Chalk::IR::Graph instances.
+# load($wire) — inflate a wire into named Chalk::IR::Graph instances.
 # -----------------------------------------------------------------------
 # _stash_changes($data) -> what in the program may change %main:: while it
 # runs (a reason), or undef. A key read of the stash is lowered from what
@@ -1314,7 +1314,7 @@ sub _stash_changes ($data) {
                 $mod =~ s{/}{::}g;
                 $k = join('/', split /::/, $k) . '.pm' unless $k =~ /\.pm\z/;
                 return 'a require of what is not known to be loaded'
-                    unless $PURE_PRAGMA{$k} || $Chalk::IR::Serialize::JSON::USED_MODULES{$mod};
+                    unless $PURE_PRAGMA{$k} || $Chalk::IR::Loader::USED_MODULES{$mod};
             }
             return 'an import the program does not define'
                 if $name =~ /\A(?:import|unimport)\z/ && ( $f->{dispatch_kind} // '' ) ne 'builtin'
@@ -1384,12 +1384,12 @@ sub _wire_nodes ($m) {
     return ref $ns eq 'HASH' ? values %$ns : @$ns;
 }
 
-sub from_json ($class, $json_string) {
+sub load ($class, $wire) {
     # THE WIRE IS SEREAL (-MO=SoN,sereal): its magic says so, and Chalk's own
     # decoder reads it. JSON is not read: chalk lib loads no outside module.
     # A WIRE ALREADY DECODED (a hash: a caller that decoded it) is taken as it is.
-    my $data    = ref $json_string eq 'HASH' ? $json_string
-                : substr( $json_string, 0, 4 ) eq "=\xF3rl" ? Chalk::Sereal::Decoder->new->decode($json_string)
+    my $data    = ref $wire eq 'HASH' ? $wire
+                : substr( $wire, 0, 4 ) eq "=\xF3rl" ? Chalk::Sereal::Decoder->new->decode($wire)
                 : die "GAP: not a wire chalk reads (B::SoN's Sereal wire, or one already decoded)\n";
     # ONE READER, OF WIRE V2 (docs/plans/2026-11-20-wire-v2.md). Wire v1 is
     # gone (stage 6): B::SoN writes v2 only, and a v1 wire, or one that does
@@ -1419,11 +1419,11 @@ sub from_json ($class, $json_string) {
     my $theirs = ( $data->{writer} // '' ) ne 'chalk'
         || grep { !_memory_free($_) } values( ( $data->{methods} // {} )->%* ), ( $data->{phase_blocks} // [] )->@*;
     if ($theirs) {
-        my $inv = Chalk::IR::Serialize::WireInvariant->new;
+        my $inv = Chalk::IR::Loader::WireInvariant->new;
         $inv->check( $_, $data->{methods}{$_} ) for sort keys +( $data->{methods} // {} )->%*;
         $inv->check( 'a ' . ( $_->{phase} // 'phase' ) . ' block', $_ ) for ( $data->{phase_blocks} // [] )->@*;
         # (L11, across the graphs: an alias carried as a value is private)
-        Chalk::IR::Serialize::WireAliases->new->check( $data->{methods} );
+        Chalk::IR::Loader::WireAliases->new->check( $data->{methods} );
     }
     # The text after __DATA__ / __END__, which DATA reads (absent: none).
     our $DATA_SECTION = $data->{data_section};
@@ -1521,14 +1521,14 @@ sub from_json ($class, $json_string) {
     delete $data->{methods}->@{@gone};
     # (NOT A WIRE CHALK WROTE ITSELF, to_wire's: its nodes are not placed by
     # B::SoN's rules. Every other is checked -- `dowarn` or none.)
-    Chalk::IR::Serialize::WireCheck->new( methods => $data->{methods}, defined => \%defined )->check
+    Chalk::IR::Loader::WireCheck->new( methods => $data->{methods}, defined => \%defined )->check
         if $theirs;
     # (L12-L14, what a node reads -- a record binds `my` variables, a read of
     # changeable state names a version, an effect is on the chain -- on the
     # graphs the program may run: a followed module's sub it never reaches,
     # List::Util::_Pair::key's, is not lowered, whatever it reads)
     if ($theirs) {
-        my $reads = Chalk::IR::Serialize::WireReads->new;
+        my $reads = Chalk::IR::Loader::WireReads->new;
         $reads->check( $_, $data->{methods}{$_} ) for sort keys $data->{methods}->%*;
     }
     # ...and its class's record of it: a module's class keeps its shape, and
@@ -1622,7 +1622,7 @@ sub from_json ($class, $json_string) {
     # the split was a file boundary rather than a real one. The bodies have now
     # moved too, the dependency points one way, and `use` at the top is enough.
     #
-    # STILL TO DO, and this is the actual boundary: from_json should not call
+    # STILL TO DO, and this is the actual boundary: load should not call
     # this at all. The loader's job is to reproduce the graph the frontend
     # serialized -- typing it is T1's. The call stays only so the ~40 existing
     # callers keep working during the transition; measured by

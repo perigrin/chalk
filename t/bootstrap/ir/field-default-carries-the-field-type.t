@@ -7,7 +7,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # A field default rides on the wire as its OWN graph (`Bag::__DEFAULT_0`),
 # whose Return value is the default expression. The producer stamps that value
@@ -50,7 +50,7 @@ sub load_program ($body) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,$PKG_EXCLUDE $tmp 2>/dev/null);
     return unless $json =~ /\S/;
-    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
+    my $graphs = Chalk::IR::Loader->load($json);
     my $mop = %$graphs ? $graphs->{ (sort keys %$graphs)[0] }->mop : undef;
     return ($graphs, $mop);
 }

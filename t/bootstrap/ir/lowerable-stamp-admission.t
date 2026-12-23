@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # %LOWERABLE_STAMP filters the wire stamps that reach the representation field.
 # Because `stamp` and `representation` are ONE FIELD under the transitional
@@ -45,7 +45,7 @@ sub loads_as ($stamp) {
         },
     };
     require JSON::PP;
-    my ($graphs) = Chalk::IR::Serialize::JSON->from_json($wire);
+    my ($graphs) = Chalk::IR::Loader->load($wire);
     my ($const) = grep { $_->operation eq 'Constant' }
         $graphs->{'main::probe'}->nodes->@*;
     return $const->stamp;
@@ -92,7 +92,7 @@ subtest 'Unknown is carried as a type but is never lowerable' => sub {
     is loads_as('Unknown'), 'Unknown',
         'Unknown reaches the field -- it is a lattice member, not an absence';
 
-    ok !Chalk::IR::Serialize::JSON::is_lowerable_stamp('Unknown'),
+    ok !Chalk::IR::Loader::is_lowerable_stamp('Unknown'),
         'and is NOT claimed lowerable';
 };
 

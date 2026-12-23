@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # A control-flow body (and/or, if with a merge) loads as
 # If -> Proj,Proj -> Region -> Phi, and Return(Region, value). Two loader jobs:
@@ -33,7 +33,7 @@ my $json = JSON::PP->new->encode({
                   fields => { index => 0 } },
                 { id => 4, op => 'Proj',   cfg => JSON::PP::true, inputs => [2],
                   fields => { index => 1 } },
-                # `head` is a produce-time wire key (Serialize/JSON.pm ~499); the loader
+                # `head` is a produce-time wire key (Loader.pm ~499); the loader
                 # does not derive it from the Proj inputs. Node 2 is the owning If.
                 { id => 5, op => q{Region}, cfg => JSON::PP::true,
                   inputs => [3, 4], head => 2 },
@@ -50,7 +50,7 @@ my $json = JSON::PP->new->encode({
     },
 });
 
-my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
+my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
 my $g = $graphs->{'main::f'};
 my $ret = $g->returns->[0];
 

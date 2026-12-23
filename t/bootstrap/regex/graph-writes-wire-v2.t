@@ -6,7 +6,7 @@ use lib "t/lib";
 use Test::Chalk;
 use lib 'lib';
 use Chalk::Regex::Graph;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # WHY (docs/plans/2026-11-20-wire-v2.md, stage 6). The loader reads wire v2
 # only once v1 is deleted; a regex's graph was written in v1's shape and made
@@ -42,7 +42,7 @@ for my $c (@graphs) {
     is_deeply( [ grep { !( $_->{fields} // {} )->{record} } grep { $_->{op} eq 'Assign' && !defined $_->{control_in} } @n ], [],
         "$name: an Assign off the chain is a record" );
     is_deeply( [ grep { ( $_->{fields} // {} )->{memory_input} } @n ], [], "$name: no v1 memory_input" );
-    ok( lives { Chalk::IR::Serialize::JSON::_deserialize_graph($g) }, "$name: loads as it is" ) or note $@;
+    ok( lives { Chalk::IR::Loader::_deserialize_graph($g) }, "$name: loads as it is" ) or note $@;
 }
 
 done_testing;

@@ -68,7 +68,7 @@ class Chalk::IR::Transform::TypeInference {
 
     # _infer($graph) -> void. The inference body.
     #
-    # THE SEQUENCE MOVED HERE FROM THE LOADER (step 4). `from_json` now returns
+    # THE SEQUENCE MOVED HERE FROM THE LOADER (step 4). `load` now returns
     # decoded graphs and nothing else; typing them is T1's job, which is what
     # the split means.
     #

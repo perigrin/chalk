@@ -203,7 +203,7 @@ accepts("out('x') unless \$c // out('a/b');", "// in a modifier, single-quoted '
 
 # ============================================================================
 # §4b A statement modifier after a comma expression: `A, B if C;` is
-# `(A, B) if C` (perl -MO=Deparse). IR/Serialize/JSON.pm has one whose
+# `(A, B) if C` (perl -MO=Deparse). IR/Loader.pm has one whose
 # operands hold `//` and strings. The grammar already took these (the
 # modifier attaches to SimpleStatement, after an ExpressionList); pinned.
 # ============================================================================

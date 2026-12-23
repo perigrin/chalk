@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # perl5-son lowers `map`/`grep` with a block into a counted loop whose
 # accumulator is a loop Phi; each iteration's contribution is a ListAppend
@@ -52,8 +52,8 @@ sub load_one ($name, @extra) {
         methods => { 'main::f' => graph_with_listappend(@extra) },
     });
     my $graphs;
-    my $ok = eval { $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) ); 1 };
-    ok($ok, "$name: from_json succeeds") or diag($@);
+    my $ok = eval { $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) ); 1 };
+    ok($ok, "$name: load succeeds") or diag($@);
     return $graphs;
 }
 
@@ -125,7 +125,7 @@ sub listappend_of ($graphs) {
             ],
         } },
     });
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
+    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
     my @las = grep { $_->operation() eq 'ListAppend' } $graphs->{'main::f'}->nodes()->@*;
     is(scalar @las, 2, 'two content-identical appends stay two distinct nodes');
     isnt($las[0]->id(), $las[1]->id(), 'the two appends have distinct ids');

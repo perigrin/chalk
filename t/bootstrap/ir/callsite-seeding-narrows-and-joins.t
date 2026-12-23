@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # TWO QUESTIONS, TWO OPERATORS, asked at one site in
 # _seed_direct_call_arg_reprs:
@@ -44,7 +44,7 @@ for my $fixture (sort keys %case) {
                 or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
         my $g = $graphs->{ $c->{graph} } or die "no $c->{graph}", "\n";
 
         # The positional argument read: a builtin `shift` over ArgsSource.
@@ -66,7 +66,7 @@ subtest 'the narrowed case reaches the Call result' => sub {
             or die "fixture missing: $!", "\n";
         local $/; <$fh>;
     };
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
     my $driver = $graphs->{'main::__PROGRAM__'} or die 'no driver', "\n";
 
     my ($call) = grep {

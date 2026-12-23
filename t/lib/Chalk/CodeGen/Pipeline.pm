@@ -3,7 +3,7 @@
 use 5.42.0;
 use experimental 'class';
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::Target::LLVM ();
 
 class Chalk::CodeGen::Pipeline;
@@ -59,15 +59,15 @@ method _run_once ($json, $select, %opts) {
     my $graphs;
     my $load_error;
     try {
-        $graphs = Chalk::IR::Serialize::JSON->from_json($json);
+        $graphs = Chalk::IR::Loader->load($json);
     }
     catch ($e) {
-        $load_error = "from_json failed: $e";
+        $load_error = "load failed: $e";
     }
     # A FAILED load and a load that succeeded with an empty graph set are
     # different outcomes and must not collapse into one. Only the failure
     # nulls the $graphs slot; an empty-but-real set is returned as itself, so
-    # a caller checking `defined $graphs` learns whether from_json ran.
+    # a caller checking `defined $graphs` learns whether load ran.
     return ([], undef, undef, $load_error) if defined $load_error;
     return ([], $graphs, undef, undef) unless $graphs && $graphs->%*;
 

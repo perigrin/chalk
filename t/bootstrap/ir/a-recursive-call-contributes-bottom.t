@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::IR::Analysis;
 use Chalk::Grammar::Perl::TypeLibrary;
 

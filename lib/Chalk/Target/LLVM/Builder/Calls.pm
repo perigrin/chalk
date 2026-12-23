@@ -550,7 +550,7 @@ sub method_call ($b, $c) {
     my $dyn = ( $c->dispatch_kind // '' ) eq 'dynamic_method' ? ( splice @args, 1, 1 ) : undef;
     out('a method named at run time by a list') if $dyn && _is_list($dyn);
     out('a method named at run time in a program that uses parent or base (inheritance the loader drops)')
-        if $dyn && ( $Chalk::IR::Serialize::JSON::USED_MODULES{parent} || $Chalk::IR::Serialize::JSON::USED_MODULES{base} );
+        if $dyn && ( $Chalk::IR::Loader::USED_MODULES{parent} || $Chalk::IR::Loader::USED_MODULES{base} );
     out('a method call with no invocant') unless @args && blessed($args[0]);
     out('a method call on a list') if _is_list($args[0]);
     # @_, the invocant and the arguments, aliased.
@@ -1192,7 +1192,7 @@ sub func ($b, $sub, $name, %o) {
     # truth in a scalar.
     my $mret = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation =~ /\A(?:RegexMatch|Match)\z/
         ? $ret->inputs->[0] : undef;
-    # A LIST-CONTEXT COPY OF A SUB (Serialize::JSON's CONTEXT_COPY: its
+    # A LIST-CONTEXT COPY OF A SUB (Chalk::IR::Loader's CONTEXT_COPY: its
     # caller's-context eval made a list one) returning a list: only a call in
     # list context runs it, and its value is that list.
     my $ctxlist = ( $sub->can('context') ? $sub->context // '' : '' ) eq 'list'
@@ -1890,7 +1890,7 @@ sub opened_fh ($b, $v) {
 # sub returned, a copy) -- a print or close of what is no handle dies.
 sub fh_handle ($b, $fh) {
     if ( blessed($fh) && $fh->operation eq 'Constant' && ( $fh->const_type // '' ) eq 'glob' && ( $fh->value // '' ) =~ /\A(?:main::)?DATA\z/ ) {
-        my $text = $Chalk::IR::Serialize::JSON::DATA_SECTION // out('DATA in a program with no __DATA__ or __END__ text');
+        my $text = $Chalk::IR::Loader::DATA_SECTION // out('DATA in a program with no __DATA__ or __END__ text');
         return $b->emit(op => 'FhData', type => '%Slot', inputs => [ $b->const_str($text) ]);
     }
     return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->fh_cell($fh) ]) if $b->opened_fh($fh) || !( blessed($fh) && $fh->operation eq q{LexicalAccess} );

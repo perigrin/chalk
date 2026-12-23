@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Target::LLVM;
 
 # `join` had no lowering arm at all -- it fell through lower_value's dispatch
@@ -32,7 +32,7 @@ my $wire = do {
     open my $fh, '<', $FIXTURE or die "fixture missing: $!", "\n";
     local $/; <$fh>;
 };
-my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
 
 sub return_of {
     my ($g) = @_;
@@ -75,7 +75,7 @@ subtest 'a non-static list argument still GAPs' => sub {
     # %LOWERABLE_STAMP is a whitelist of stamps the backend can lower, and
     # List is excluded by name ("a stamp outside it -- Scalar, List, DualVar,
     # a ref type -- leaves the representation unset so _require_repr reports
-    # an honest GAP instead of mislowering", Serialize/JSON.pm:26).
+    # an honest GAP instead of mislowering", Loader.pm:26).
     #
     # So the argument's LOWERABILITY cannot come from its repr. It comes from
     # its ARITY, which is a structural fact about the node that produces it.
@@ -92,7 +92,7 @@ subtest 'a non-static list argument still GAPs' => sub {
     # The old spelling passed only because two different facts shared one
     # field. Asking `is_lowerable_stamp` says what this test means.
     is($list_arg->stamp, 'List', 'the list argument carries the TYPE List');
-    ok(!Chalk::IR::Serialize::JSON::is_lowerable_stamp($list_arg->stamp),
+    ok(!Chalk::IR::Loader::is_lowerable_stamp($list_arg->stamp),
         'and List has NO machine encoding -- it is not a lowerable stamp');
 };
 

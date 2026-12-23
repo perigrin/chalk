@@ -6,7 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Scalar::Util qw(refaddr);
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # B::SoN reads `$n->{inputs}` three times at one memory version in WireInvariant's
 # check: twice as plain reads, once pinned on the chain as a version of its own
@@ -31,7 +31,7 @@ sub wire (@order) {
 }
 
 for my $order ( [qw(plain pinned)], [qw(pinned plain)] ) {
-    my $g = Chalk::IR::Serialize::JSON::_deserialize_graph( wire(@$order) );
+    my $g = Chalk::IR::Loader::_deserialize_graph( wire(@$order) );
     my ($ret) = $g->returns->@*;
     my ( $a, $b ) = $ret->inputs->[1]->inputs->@*;
     my ($pinned) = grep { $_->is_pinned } $a, $b;

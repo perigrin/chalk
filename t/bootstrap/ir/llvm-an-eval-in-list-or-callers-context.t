@@ -46,7 +46,7 @@ sub perl_says ($pl, $env) {
 for my $case (
     [ q{sub w { return eval { die "x\n" if $_[0]; 5 } } my $s = w(1); my $t = w(0);
         print defined $s ? "d" : "u", " $t\n";}, "the caller's context is a scalar" ],
-    # A list-context call runs its sub's list copy (Serialize::JSON
+    # A list-context call runs its sub's list copy (Chalk::IR::Loader
     # CONTEXT_COPY), whose eval's value is a list: empty on a die.
     [ q{sub w { return eval { die "x\n" if $_[0]; 5 } } my @r = w(1); my $s = w(1);
         print scalar(@r), " ", defined $s ? "d" : "u", " ", w(0), "\n";}, 'pvm 091' ],

@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Test::WireText;
 use Chalk::Target::LLVM::Lower;
 use Chalk::IR::Analysis;
@@ -38,7 +38,7 @@ use Chalk::IR::Analysis;
 # designed toward and not built, so `Int` answers `i64` unconditionally until
 # intervals exist.
 
-my $LOAD = sub ($w) { Chalk::IR::Serialize::JSON->from_json( Chalk::Test::WireText->read($w) ) };
+my $LOAD = sub ($w) { Chalk::IR::Loader->load( Chalk::Test::WireText->read($w) ) };
 
 # A program whose every node is decidable without intervals: an Int-stamped
 # constant, an Int add, and a Str constant.
@@ -77,7 +77,7 @@ sub stamps_of ($graphs) {
 }
 
 # THE PRE-T2 VOCABULARY IS NO LONGER OBSERVABLE THROUGH THE LOADER, and that
-# is the wiring working rather than a gap in coverage. `from_json` now runs
+# is the wiring working rather than a gap in coverage. `load` now runs
 # T1 and then T2, so every graph it hands back is already past the boundary --
 # there is no "before" to sample from that entry point.
 #

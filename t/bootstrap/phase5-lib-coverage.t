@@ -1,5 +1,5 @@
 # ABOUTME: Phase-5 self-hosting coverage: measures how much real chalk lib/ code
-# ABOUTME: lowers through B::SoN -> from_json -> LLVM, so progress is measured not guessed.
+# ABOUTME: lowers through B::SoN -> load -> LLVM, so progress is measured not guessed.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -66,7 +66,7 @@ for my $file (@files) {
 my $sum = Chalk::CodeGen::Harness::Phase5LibCoverage->aggregate(\@results);
 
 diag('');
-diag('=== Phase-5 lib/ self-hosting coverage (B::SoN -> from_json -> LLVM) ===');
+diag('=== Phase-5 lib/ self-hosting coverage (B::SoN -> load -> LLVM) ===');
 diag(sprintf('  files measured: %d', $sum->{files}));
 for my $st (sort keys $sum->{by_stage}->%*) {
     diag(sprintf('    stage %-10s %d', $st, $sum->{by_stage}{$st}));

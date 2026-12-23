@@ -25,13 +25,13 @@ use Chalk::Grammar::Perl::TypeLibrary;
 # B1: its way out is a rethrow edge (Exc, restores, Unwind marked rethrow),
 # held by the loader's invariant (WireInvariant L7).
 #
-#   Chalk::IR::Serialize::WireCheck->new( methods => \%wire_graphs, defined => \%every_graph )->check;
+#   Chalk::IR::Loader::WireCheck->new( methods => \%wire_graphs, defined => \%every_graph )->check;
 #
 # `methods` is the wire's graphs the program may run (name => { nodes => [...] });
 # `defined` holds every sub the program's own file defines, run or not (not a
 # module's it loads: Config's DESTROY is of an object no program here makes).
 # check() returns nothing, or dies "GAP: ...\n" at the first rule broken.
-class Chalk::IR::Serialize::WireCheck {
+class Chalk::IR::Loader::WireCheck {
     field $methods :param;
     field $defined :param = {};    # every sub the program's own file defines (run or not): name => wire graph
     field %index;    # graph name => { by => { id => node }, cons => { id => [[consumer, slot], ...] } }

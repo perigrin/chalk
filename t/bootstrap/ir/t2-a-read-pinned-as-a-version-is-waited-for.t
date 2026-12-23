@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Serialize::
+# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Loader::
 # WireInvariant::check, L7): a read resting on `$x->{control_in}` -- pinned on
 # the chain in the loop's test, a memory version of its own -- was taken as
 # made, and made at the call after the loop, before the loop's Phi: refused

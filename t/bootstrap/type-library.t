@@ -738,7 +738,7 @@ subtest 'operand_repr_for_ir_op DECLINES rather than guessing' => sub {
 
     # Print is absent BY DESIGN. The builtin is variadic over List because perl
     # flattens a LIST into it; the NODE's Str-only contract is a different
-    # claim, stated on the node in Serialize/JSON.pm. Conflating them would
+    # claim, stated on the node in Loader.pm. Conflating them would
     # reject `print @a`, which is a legal program.
     is($f->('Print', 0), undef,
         'Print declines -- the builtin is variadic List, the node contract is separate');

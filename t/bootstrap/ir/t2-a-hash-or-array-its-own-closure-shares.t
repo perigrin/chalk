@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Serialize::
+# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Loader::
 # WireInvariant: `my %by = ...; my $say = sub ($id) { $by{$id} ... }`):
 # hash_var refused "a hash a closure shares" in the sub that makes the
 # closure, though the closure's MakeCell there makes it this sub's own.

@@ -60,7 +60,7 @@ only counts the case as `gate-green` when **all three** hold:
    - **perl oracle**: the program run under perl 5.42; its stdout is the
      expected output (a case's `stdout:` line declares it).
    - **lli**: the case source goes through B::SoN (`-MO=SoN,json`), the JSON IR
-     is loaded (`Chalk::IR::Serialize::JSON::from_json`), lowered
+     is loaded (`Chalk::IR::Loader::load`), lowered
      (`Chalk::Target::LLVM->lower`), and the `.ll` is run under `lli`. Its
      stdout must equal the oracle's.
 2. **shape** — a rooted-subset check (`shape_subset_check`). Every node

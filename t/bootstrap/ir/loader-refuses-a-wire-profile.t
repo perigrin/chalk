@@ -4,8 +4,8 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
-use Chalk::IR::Serialize::JSON;
-use Chalk::IR::Serialize::WireInvariant;
+use Chalk::IR::Loader;
+use Chalk::IR::Loader::WireInvariant;
 use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
 
@@ -23,7 +23,7 @@ my $GOOD = {
         { id => 3, op => 'Return',   inputs => [1], control_in => 0, mem_in => 2 },
     ] } },
 };
-sub refused ($w) { return eval { Chalk::IR::Serialize::JSON->from_json($w); 1 } ? '' : $@ }
+sub refused ($w) { return eval { Chalk::IR::Loader->load($w); 1 } ? '' : $@ }
 
 is( refused($GOOD), '', 'a wire v2 with no profile loads' );
 for my $p ( [qw(mem eval loop)], ['mem'], [] ) {
@@ -42,13 +42,13 @@ push $catch->{methods}{'main::__PROGRAM__'}{nodes}->@*, { id => 5, op => 'Region
 like( refused($catch), qr/\AGAP: wire invariant L7: .*Region#5 has a way in \(Start#0\) no Exc leads to/,
     'L7 with no profile: a catch Region no Exc leads to' );
 
-ok( !eval { Chalk::IR::Serialize::WireInvariant->new( profile => ['mem'] ); 1 }, 'WireInvariant takes no profile' );
+ok( !eval { Chalk::IR::Loader::WireInvariant->new( profile => ['mem'] ); 1 }, 'WireInvariant takes no profile' );
 
 # CHALK'S OWN WRITER writes none either.
 my $f     = Chalk::IR::NodeFactory->new;
 my $start = $f->make_cfg('Start');
 my $g     = Chalk::IR::Graph->new( start => $start, returns => [ $f->make_cfg( 'Return', inputs => [ $start, $f->make( 'Constant', value => '1', const_type => 'integer' ) ] ) ] );
-my $w     = Chalk::IR::Serialize::JSON->to_wire( { main => $g } );
+my $w     = Chalk::IR::Loader->to_wire( { main => $g } );
 ok( !exists $w->{profile}, 'to_json writes no profile' );
 is( $w->{version}, 2, 'and says version 2' );
 

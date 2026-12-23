@@ -20,7 +20,7 @@ sub verdict ($src) {
 }
 
 use Chalk::CodeGen::Harness::Producer ();
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 
 # floated($src, $is) -> why the loader refuses $src's wire once the node $is
@@ -39,7 +39,7 @@ sub floated ( $src, $is ) {
         $m->{control_in} = $before if defined $m->{control_in} && $m->{control_in} == $n->{id};
         $m->{inputs} = [ map { defined $_ && !ref $_ && $_ == $n->{id} ? $before : $_ } $m->{inputs}->@* ] if $m->{op} =~ /\A(?:Region|If|Loop)\z/;
     }
-    eval { Chalk::IR::Serialize::JSON->from_json( $wire ) };
+    eval { Chalk::IR::Loader->load( $wire ) };
     return $@ // '';
 }
 my $list_assign = sub ($n) { $n->{op} eq 'Assign' && defined $n->{fields}{targets} };

@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -53,9 +53,9 @@ subtest 'a wire with NO classes key still loads when it has a sub call' => sub {
     delete $data->{classes};
     my $stripped = $data;
 
-    my $graphs = eval { Chalk::IR::Serialize::JSON->from_json($stripped) };
+    my $graphs = eval { Chalk::IR::Loader->load($stripped) };
     my $err = $@;
-    ok(!$err, 'from_json does not die')
+    ok(!$err, 'load does not die')
         or diag("died: $err");
     ok(defined $graphs && keys %$graphs, 'and returns graphs')
         if !$err;

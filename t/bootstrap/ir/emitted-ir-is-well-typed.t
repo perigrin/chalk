@@ -6,7 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Target::LLVM;
 
 my $PERL    = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
@@ -97,7 +97,7 @@ sub emit_ll {
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=C $ptmp 2>/dev/null);
     return (undef, 'producer emitted no JSON') unless $json =~ /\S/;
 
-    my $graphs = eval { Chalk::IR::Serialize::JSON->from_json($json) };
+    my $graphs = eval { Chalk::IR::Loader->load($json) };
     return (undef, "loader failed: $@") unless $graphs;
     my $mop = (values %$graphs)[0]->mop;
 

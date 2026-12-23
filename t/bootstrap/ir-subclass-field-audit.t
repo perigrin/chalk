@@ -8,7 +8,7 @@ use Test::Chalk;
 use File::Basename qw(basename);
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Test::WireText;
 
 # =============================================================================
@@ -277,7 +277,7 @@ $SPEC{VarDecl} = sub ($f) {
 };
 
 # --- Known-gap ops: constructible via NodeFactory, but the field this audit
-#     checks does NOT survive to_json/from_json today. Each is filed as a
+#     checks does NOT survive to_wire/load today. Each is filed as a
 #     %KNOWN_GAP entry (accessor => description) rather than silently
 #     omitted, per the issue's directive: a real mis-round-trip found by
 #     this audit is either fixed (if it's a minimal serializer field-handling
@@ -288,7 +288,7 @@ $SPEC{VarDecl} = sub ($f) {
 # both fields are required, no-default :param, so _deserialize_graph's
 # generic %args (missing from_repr/to_repr, since _extract_fields had no
 # Coerce entry) made the constructor DIE on any graph containing a Coerce
-# node). Fixed directly in Serialize/JSON.pm's _extract_fields/
+# node). Fixed directly in Loader.pm's _extract_fields/
 # _deserialize_graph (mirrors the existing per-op field dispatch pattern),
 # so this is now a normal (non-gap) round-trip assertion.
 $SPEC{Coerce} = sub ($f) {
@@ -380,7 +380,7 @@ $SPEC{Transliterate} = sub ($f) {
 };
 
 my %CFG_SPECIAL = map { $_ => 1 } qw(Start If Loop Region);
-# ANSWERED AT LOAD: from_json runs Analysis, whose _answer_sub_defined
+# ANSWERED AT LOAD: load runs Analysis, whose _answer_sub_defined
 # replaces every SubDefined by its answer, so none survives a load to be
 # found. Its fields are exercised by t/bootstrap/ir/t2-defined-sub-asked-where-it-runs.t.
 my %ANSWERED_AT_LOAD = map { $_ => 1 } qw(SubDefined);
@@ -433,8 +433,8 @@ for my $op (sort keys %SPEC) {
         }
 
         my $json   = Chalk::Test::WireText->of({ $op => $graph });
-        my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::Test::WireText->read($json));
-        ok(exists $loaded->{$op}, "round-trip: $op graph present after from_json") or return;
+        my $loaded = Chalk::IR::Loader->load(Chalk::Test::WireText->read($json));
+        ok(exists $loaded->{$op}, "round-trip: $op graph present after load") or return;
 
         my ($found) = grep { blessed($_) && $_->operation eq $op } $loaded->{$op}->nodes->@*;
         ok(defined $found, "round-trip: $op node found in reloaded graph") or return;
@@ -475,7 +475,7 @@ subtest 'round-trip: Start' => sub {
     my $ret   = $f->make_cfg('Return', inputs => [$start, $val]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::IR::Serialize::JSON->to_wire({ Start => $graph }));
+    my $loaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ Start => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Start' } $loaded->{Start}->nodes->@*;
     ok(defined $found, 'Start node found after round-trip');
 };
@@ -493,7 +493,7 @@ subtest 'round-trip: If' => sub {
     my $ret = $f->make_cfg('Return', inputs => [$region, $val]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::IR::Serialize::JSON->to_wire({ If => $graph }));
+    my $loaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ If => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'If' } $loaded->{If}->nodes->@*;
     ok(defined $found, 'If node found after round-trip');
 };
@@ -515,7 +515,7 @@ subtest 'round-trip: Loop' => sub {
     my $ret = $f->make_cfg('Return', inputs => [$region, $val]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::IR::Serialize::JSON->to_wire({ Loop => $graph }));
+    my $loaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ Loop => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Loop' } $loaded->{Loop}->nodes->@*;
     ok(defined $found, 'Loop node found after round-trip');
     my $back = $found ? $found->inputs->[1] : undef;
@@ -536,13 +536,13 @@ subtest 'round-trip: Region' => sub {
     my $ret = $f->make_cfg('Return', inputs => [$region, $val]);
     my $graph = Chalk::IR::Graph->new(start => $start, returns => [$ret]);
 
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::IR::Serialize::JSON->to_wire({ Region => $graph }));
+    my $loaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ Region => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Region' } $loaded->{Region}->nodes->@*;
     ok(defined $found, 'Region node found after round-trip');
 };
 
 # =============================================================================
-# KNOWN GAPS: fields that do NOT survive to_json/from_json today. Each is
+# KNOWN GAPS: fields that do NOT survive to_wire/load today. Each is
 # asserted here as a documented characterization (not a silent skip) so a
 # future fix that starts preserving one of these is visible as a test
 # needing an update, not a test that stays green either way.
@@ -552,7 +552,7 @@ subtest 'round-trip: Region' => sub {
 # and Call.paren_form were found here too. Coerce was worse than a silent-loss
 # gap -- a crash on any Coerce-bearing graph -- and paren_form is genuinely
 # part of Call's content_hash (not a decoration), so both were fixed directly
-# in Serialize/JSON.pm's field dispatch tables; see the Call/Coerce %SPEC
+# in Loader.pm's field dispatch tables; see the Call/Coerce %SPEC
 # entries above, which now assert normal preservation instead of loss.)
 # =============================================================================
 
@@ -560,7 +560,7 @@ subtest 'KNOWN GAP: Call.target does not survive round-trip (documented decorati
     # target (Call.pm) is explicitly excluded from content_hash and documented
     # as a late-binding decoration applied by a post-pass after the MOP has
     # every class's methods registered -- unlike resolved_graph (also a
-    # decoration), it has no from_json re-derivation path, so it is genuinely
+    # decoration), it has no load re-derivation path, so it is genuinely
     # lost on round-trip. This is by design (the decoration is re-applied by
     # a later pass over the loaded graph, not carried through JSON), not a
     # bug to fix here.
@@ -570,7 +570,7 @@ subtest 'KNOWN GAP: Call.target does not survive round-trip (documented decorati
     $node->set_target('sentinel-mop-method-handle');
     $node->set_stamp('Unknown');   # the wire always sends one
     my $graph  = _base_graph($f, $node);
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::IR::Serialize::JSON->to_wire({ tgt => $graph }));
+    my $loaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ tgt => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Call' } $loaded->{tgt}->nodes->@*;
     ok(defined $found, 'Call node found after round-trip');
     ok(!defined $found->target,
@@ -582,7 +582,7 @@ subtest 'KNOWN GAP: Return.synthetic does not survive round-trip' => sub {
     my $val = _const($f, '9');
     my $ret = $f->make_cfg('Return', inputs => [undef, $val], synthetic => true);
     my $graph = Chalk::IR::Graph->new(start => $f->make_cfg('Start'), returns => [$ret]);
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::IR::Serialize::JSON->to_wire({ syn => $graph }));
+    my $loaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ syn => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Return' } $loaded->{syn}->nodes->@*;
     ok(defined $found, 'Return node found after round-trip');
     is($found->synthetic, false,
@@ -595,7 +595,7 @@ subtest 'KNOWN GAP: ListAssign.scope does not survive round-trip' => sub {
     my $init  = _const($f, '1');
     my $node  = $f->make('ListAssign', scope => 'our', inputs => [$names, $init]);
     my $graph = _base_graph($f, $node);
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::IR::Serialize::JSON->to_wire({ la => $graph }));
+    my $loaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ la => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'ListAssign' } $loaded->{la}->nodes->@*;
     ok(defined $found, 'ListAssign node found after round-trip');
     is($found->scope, 'my',
@@ -612,7 +612,7 @@ subtest 'KNOWN GAP: AnonSub.graph does not survive round-trip' => sub {
     my $node        = $f->make('AnonSub', graph => $inner_graph, inputs => []);
     $node->set_stamp('Unknown');   # the wire always sends one
     my $graph       = _base_graph($f, $node);
-    my $loaded      = Chalk::IR::Serialize::JSON->from_json(Chalk::IR::Serialize::JSON->to_wire({ an => $graph }));
+    my $loaded      = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ an => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'AnonSub' } $loaded->{an}->nodes->@*;
     ok(defined $found, 'AnonSub node found after round-trip');
     ok(!defined $found->graph,

@@ -1,14 +1,14 @@
-# ABOUTME: Tests the 4c-2 MOP replay: from_json consumes a B::SoN classes section.
+# ABOUTME: Tests the 4c-2 MOP replay: load consumes a B::SoN classes section.
 # ABOUTME: A declarative classes JSON section is replayed via declare_*/seal into a sealed MOP.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # B::SoN emits a `classes` section alongside the per-method graphs (4c-1a).
-# from_json replays it through Chalk::MOP declare_class/field/method + seal,
+# load replays it through Chalk::MOP declare_class/field/method + seal,
 # returning ($graphs, $mop) in list context (scalar context stays \%graphs for
 # the existing callers).
 
@@ -49,13 +49,13 @@ my $json = JSON::PP->new->encode({
 });
 
 subtest 'scalar context stays backward-compatible (\%graphs)' => sub {
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
+    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
     is(ref $graphs, 'HASH', 'scalar context returns a hashref of graphs');
     ok(exists $graphs->{'Counter::val'}, 'the method graph is present');
 };
 
 subtest 'list context returns a sealed MOP with the class' => sub {
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
+    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
     my $mop = (values %$graphs)[0]->mop;
     ok(defined $mop, 'got a MOP in list context');
     ok($mop->is_sealed, 'the MOP is sealed');
@@ -66,7 +66,7 @@ subtest 'list context returns a sealed MOP with the class' => sub {
 };
 
 subtest 'the field is declared with its :param attribute' => sub {
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
+    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
     my $mop = (values %$graphs)[0]->mop;
     my $cls = $mop->for_class('Counter');
     my ($field) = $cls->fields;
@@ -78,7 +78,7 @@ subtest 'the field is declared with its :param attribute' => sub {
 };
 
 subtest 'the method is declared with its loaded graph' => sub {
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
+    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
     my $mop = (values %$graphs)[0]->mop;
     my $cls = $mop->for_class('Counter');
     my ($method) = grep { $_->name eq 'val' } $cls->methods;

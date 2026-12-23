@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (lib/Chalk/IR/Serialize/WireReads.pm: `next if
+# FOUND SELF-HOSTING (lib/Chalk/IR/Loader/WireReads.pm: `next if
 # $place->($n) && !$sub_call->( $op, $f )`, $place a closure giving a grep).
 
 my sub tap ($prog) {

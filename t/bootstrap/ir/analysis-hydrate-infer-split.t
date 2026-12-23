@@ -6,7 +6,7 @@ use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
 use Chalk::IR::Analysis ();
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -43,7 +43,7 @@ sub decoded () {
     my $data = Chalk::Sereal::Decoder->new->decode($json);
     my %graphs;
     for my $name (sort keys $data->{methods}->%*) {
-        $graphs{$name} = Chalk::IR::Serialize::JSON::_deserialize_graph(
+        $graphs{$name} = Chalk::IR::Loader::_deserialize_graph(
             $data->{methods}{$name});
     }
     return (\%graphs, $data->{classes});

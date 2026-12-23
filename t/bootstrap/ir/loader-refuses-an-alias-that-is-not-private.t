@@ -5,12 +5,12 @@ use lib 'lib', 't/lib';
 use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # WHY (third final audit, risk 5). SoN::Verify's two alias rules caught nine
 # wrong wires, and the loader did not run them: chalk compiled all nine
 # (ya49 `113` for perl's `123`). Ported into the loader as L11
-# (Chalk::IR::Serialize::WireAliases); this holds the port to the verifier's
+# (Chalk::IR::Loader::WireAliases); this holds the port to the verifier's
 # answer, wire by wire.
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
@@ -26,7 +26,7 @@ sub wire ($src) {
     close $o;
     return scalar qx($^X -I$SON -MO=-q,SoN,sereal $f 2>/dev/null);
 }
-sub refused ($json) { return eval { Chalk::IR::Serialize::JSON->from_json($json); 1 } ? '' : $@ }
+sub refused ($json) { return eval { Chalk::IR::Loader->load($json); 1 } ? '' : $@ }
 sub v12 ($json) { return scalar grep { $_->{rule} eq 'alias-not-private' } SoN::Verify::verify( Chalk::Sereal::Decoder->new->decode($json) )->{violations}->@* }
 
 # (the audit's y probes the verifier flags: five wrong, the rest right by luck)

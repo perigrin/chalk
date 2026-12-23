@@ -6,7 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # B::SoN serializes a Return as inputs=[control, value] (control token first) and
 # carries type info as a `stamp` field. Chalk's contract is different: Return
@@ -48,7 +48,7 @@ my $bson_json = JSON::PP->new->encode({
     },
 });
 
-my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($bson_json) );
+my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($bson_json) );
 my $g = $graphs->{'main::f'};
 ok(defined $g, 'graph loaded');
 

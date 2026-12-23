@@ -6,7 +6,7 @@ use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::Target::LLVM;
 use Chalk::CodeGen::Pipeline;
 

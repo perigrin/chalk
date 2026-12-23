@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # WHY: `_ctor_arg_reprs` used `$map{...} //= $repr` -- first writer wins -- over
 # a `sort keys %$graphs` walk. So for
@@ -37,7 +37,7 @@ for my $fixture (sort keys %expect) {
             open my $fh, '<', $path or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
         my ($any)  = values $graphs->%*;
         my $mop    = $any->mop or die 'no mop', "\n";
 
@@ -59,7 +59,7 @@ subtest 'the two orderings agree' => sub {
             open my $fh, '<', "t/bootstrap/ir/data/$fixture.json" or next;
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
         my ($any)  = values $graphs->%*;
         my $mop    = $any->mop or next;
         my ($holder) = grep { $_->name eq 'Holder' } $mop->classes;

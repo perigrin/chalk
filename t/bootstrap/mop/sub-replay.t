@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -15,7 +15,7 @@ plan skip_all => "perl5-son not found at $SON"  unless -f "$SON/B/SoN.pm";
 my $dir = Chalk::Test::Temp->dir;
 
 # Compile $src through the producer, then load it the way the backend does.
-# Returns the sealed MOP (from_json's second return value).
+# Returns the sealed MOP (load's second return value).
 sub mop_for ($src, $name, %opt) {
     my $file = "$dir/$name.pl";
     open my $fh, '>', $file or die "open $file: $!";
@@ -24,7 +24,7 @@ sub mop_for ($src, $name, %opt) {
     my $filter = $opt{no_filter} ? '' : ',package=main';
     my $json = qx{$PERL -I$SON -MO=SoN,sereal$filter $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
+    my $graphs = Chalk::IR::Loader->load($json);
     my $mop = (values %$graphs)[0]->mop;
     return $mop;
 }

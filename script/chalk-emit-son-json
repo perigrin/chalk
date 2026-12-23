@@ -1,12 +1,12 @@
 #!/usr/bin/env perl
 # ABOUTME: CLI tool that parses a Perl .pm file through Chalk and emits SoN-compatible JSON.
-# ABOUTME: Extracts per-method/sub graphs from the IR and serializes via Chalk::IR::Serialize::JSON.
+# ABOUTME: Extracts per-method/sub graphs from the IR and serializes via Chalk::IR::Loader.
 
 use 5.42.0;
 use utf8;
 
 use Chalk::Bootstrap::BNF::Target::Perl;
-use Chalk::IR::Serialize::JSON qw(to_wire);
+use Chalk::IR::Loader qw(to_wire);
 use JSON::PP ();   # the script prints JSON; chalk lib writes none
 use TestPipeline qw(perl_pipeline build_perl_ir_parser);
 

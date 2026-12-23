@@ -24,7 +24,7 @@ package Chalk::Target::LLVM::Builder;
 
 use Chalk::Regex::Graph;   # a constant regex as its own graph
 use Chalk::MOP::Sub;
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::IR::Graph;   # program_nodes, own_nodes, component: whose nodes are whose
 use Chalk::IR::Analysis ();   # integer_intervals, int_is_iv: T1's integer intervals
 
@@ -107,7 +107,7 @@ sub build ($b, $ret) {
     # sub's are): a BEGIN runs first, in order, at the program's start; an END
     # is registered with atexit(3), which runs them last defined first at every
     # way out -- the main line's end, an exit, a die. Another phase is not T2's.
-    for my $ph ( grep { blessed( $_->[1] ) } @Chalk::IR::Serialize::JSON::PHASE_GRAPHS ) {
+    for my $ph ( grep { blessed( $_->[1] ) } @Chalk::IR::Loader::PHASE_GRAPHS ) {
         my ( $kind, $g ) = @$ph;
         out("a $kind block") unless $kind =~ /\A(?:BEGIN|END)\z/;
         # A BEGIN TOUCHING A MAIN-LINE LEXICAL ran at compile time, before the
@@ -418,7 +418,7 @@ sub _all_nodes ($mop, $ret) {
     }
     # (A PHASE BLOCK'S too: its method calls, its derefs, are the program's.)
     push @n, Chalk::IR::Graph::program_nodes( $_->[1]->returns->[0] )
-        for grep { blessed( $_->[1] ) } @Chalk::IR::Serialize::JSON::PHASE_GRAPHS;
+        for grep { blessed( $_->[1] ) } @Chalk::IR::Loader::PHASE_GRAPHS;
     # (AN ANON SUB'S BODY too, which no direct call may reach: called through a
     # code value its `print $_` went uncounted, and a foreach's alias of $_ was
     # lowered as a no-op -- `[][]` for perl's `[1][2]`, audit 16, class B.)

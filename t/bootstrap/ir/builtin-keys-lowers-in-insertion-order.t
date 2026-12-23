@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Target::LLVM;
 
 # PERL'S KEY ORDER IS NOT DETERMINISTIC. Measured, three runs of the same
@@ -35,7 +35,7 @@ my $wire = do {
     open my $fh, '<', $FIXTURE or die "fixture missing: $!", "\n";
     local $/; <$fh>;
 };
-my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
 
 # THE TWO CONTEXTS ARE DIFFERENT LOWERINGS, and the producer states which is
 # which from the callsite's own OPf_WANT -- want=2 stamps the Call Int, want=3
@@ -58,7 +58,7 @@ for my $ctx (sort keys %FIXTURE) {
             open my $fh, '<', $FIXTURE{$ctx} or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
         my $prog = $graphs->{'main::__PROGRAM__'} or die 'no program graph', "\n";
         my ($ret) = grep {
             blessed($_) && $_->can('operation') && $_->operation eq 'Return'
@@ -92,7 +92,7 @@ subtest 'the two contexts are stamped differently' => sub {
             open my $fh, '<', $FIXTURE{$ctx} or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
         my $prog = $graphs->{'main::__PROGRAM__'} or next;
         my ($keys) = grep {
             blessed($_) && $_->can('operation') && $_->operation eq 'Call'

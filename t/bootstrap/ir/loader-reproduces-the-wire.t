@@ -8,7 +8,7 @@ use JSON::PP ();   # no import: its to_json/from_json collide with Chalk's (to_j
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Test::WireText;
 
 # THE LOADER'S CONTRACT, stated as a test rather than a comment:
@@ -19,7 +19,7 @@ use Chalk::Test::WireText;
 # Round-tripping IS that definition, not a proxy for it. Decode the wire,
 # re-encode the result, compare. A difference means the loader did something
 # other than reproduce -- and today it does: it runs 17 inference passes
-# (Chalk::IR::Analysis, invoked from from_json at Serialize/JSON.pm:900), so
+# (Chalk::IR::Analysis, invoked from load at Loader.pm:900), so
 # the re-encoded graph carries stamps the wire never sent.
 #
 # NOTE THE DIRECTION. t/bootstrap/ir-node-unify-roundtrip.t already tests
@@ -122,7 +122,7 @@ for my $name (sort keys %programs) {
         my $wire = wire_for($programs{$name});
         die "producer emitted no JSON for $name", "\n" unless $wire;
 
-        my $graphs = Chalk::IR::Serialize::JSON->from_json($wire);
+        my $graphs = Chalk::IR::Loader->load($wire);
         # NOT `ok $graphs`: an empty hashref is truthy, so that assertion held
         # even when nothing loaded. Same for `ok $reencoded` -- Chalk::Test::WireText->of({})
         # returns 60 truthy bytes. Assert the content, not the reference.

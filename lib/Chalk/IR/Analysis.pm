@@ -15,7 +15,7 @@ use Chalk::IR::Node;   # stamp reads gate on isa Chalk::IR::Node
 use Chalk::MOP::Sub;   # an anonymous callee's metaobject, from its graph
 use Chalk::IR::Transform::UnreadPhis;
 
-# NOTE: no `use Chalk::IR::Serialize::JSON` here, and none is needed. The passes
+# NOTE: no `use Chalk::IR::Loader` here, and none is needed. The passes
 # below used to live in that module and were called back into it from here,
 # which made the two modules mutually dependent -- a load cycle that only a
 # runtime `require` at the call site could break. Moving the bodies here
@@ -26,12 +26,12 @@ use Chalk::IR::Transform::UnreadPhis;
 # WHY THIS IS A SEPARATE MODULE
 #
 # These passes were previously called from inside
-# Chalk::IR::Serialize::JSON::from_json. They are not deserialization: every
+# Chalk::IR::Loader::load. They are not deserialization: every
 # one of them takes GRAPHS (plus class metadata or the MOP) and none touches
 # the JSON. An earlier audit described the arrangement as "an
 # iterate-to-fixpoint dataflow analysis smeared across a deserializer".
 #
-# Extracting them makes the phase boundary explicit: from_json decodes, this
+# Extracting them makes the phase boundary explicit: load decodes, this
 # runs the analysis. The move was verified to be safe before it was attempted:
 # no pass mutates the decoded JSON, there is no file-scoped mutable state, and
 # nothing reads $data in an order-dependent way. See
@@ -235,7 +235,7 @@ my %_NODE_OPERAND_REPR = (Print => 'Str');
 # t/bootstrap/ir/data/, `_coercion_exists` is called with `Int` and nothing
 # else -- `Slot` never appears as a source, because nothing in lib/ stamps it
 # and the wire never carries it (the loader drops a Slot stamp on sight, see
-# Serialize/JSON.pm). So removing it changes no behaviour; it removes a claim
+# Loader.pm). So removing it changes no behaviour; it removes a claim
 # that a repr can be a coercion SOURCE at the type layer.
 #
 # Pinned by t/bootstrap/ir/no-repr-names-at-t1.t, which fails if a
@@ -899,7 +899,7 @@ sub infer ($class, $graphs) {
     return $graphs unless defined $mop;
 
     # Attach each resolved direct Call's callee METAOBJECT as soon as the
-    # MOP exists. This used to run at the very end of from_json, on the
+    # MOP exists. This used to run at the very end of load, on the
     # belief that the repr fixpoint below needed to precede it -- measured
     # wrong: _replay_classes seals the MOP ~30 lines BEFORE the direct-call
     # fixpoint, so the metaobject is available to it.
@@ -986,7 +986,7 @@ sub infer ($class, $graphs) {
         _stamp_method_call_reprs(\%graphs, $mop);
     }
 
-    # A PER-CONTEXT COPY'S RETURNED CALL (Serialize::JSON CONTEXT_COPY) is
+    # A PER-CONTEXT COPY'S RETURNED CALL (Chalk::IR::Loader CONTEXT_COPY) is
     # left untyped by the loader so it is typed here from its callee's face
     # for its context -- the copies only, so no other graph's typing moves.
     my %copies = map { $_ => $graphs{$_} } grep { /\@(?:list|scalar)\z/ } keys %graphs;
@@ -1198,7 +1198,7 @@ sub run ($class, $graphs, $classes = undef) {
 #
 # WHY THIS IS CHECKED HERE rather than in Chalk::IR::Value's ADJUST (which is
 # how the PRODUCER enforces the same rule, perl5-son SoN::IR::Value): chalk's
-# loader constructs every node first (Serialize/JSON.pm:158) and assigns types
+# loader constructs every node first (Loader.pm:158) and assigns types
 # afterwards (:181 and the passes above). An ADJUST would fire on every node
 # before any pass had a chance to type it. The producer can use ADJUST because
 # it builds a node only once it knows the value; chalk cannot.
@@ -1415,11 +1415,11 @@ our %TIED;
 sub _answer_sub_defined ($graphs) {
     my $factory = Chalk::IR::NodeFactory->new();
     no warnings 'once';
-    my $run = \%Chalk::IR::Serialize::JSON::RUN;
-    my $refused = \%Chalk::IR::Serialize::JSON::REFUSED;
-    my $called = \%Chalk::IR::Serialize::JSON::REFUSED_CALLED;
-    my $wire = \%Chalk::IR::Serialize::JSON::ON_WIRE;
-    my $called_name = \%Chalk::IR::Serialize::JSON::CALLED;
+    my $run = \%Chalk::IR::Loader::RUN;
+    my $refused = \%Chalk::IR::Loader::REFUSED;
+    my $called = \%Chalk::IR::Loader::REFUSED_CALLED;
+    my $wire = \%Chalk::IR::Loader::ON_WIRE;
+    my $called_name = \%Chalk::IR::Loader::CALLED;
     for my $g (values %$graphs) {
         my @nodes = _all_graph_nodes($g);
         for my $q (grep { $_->operation eq 'SubDefined' } @nodes) {
@@ -1932,10 +1932,10 @@ sub _attach_call_targets ($graphs, $mop) {
             }
 
             if ($sub) {
-                # A CALL OF A SUB WITH A COPY FOR ITS CONTEXT (Serialize::JSON's
+                # A CALL OF A SUB WITH A COPY FOR ITS CONTEXT (Chalk::IR::Loader's
                 # CONTEXT_COPY) runs that copy.
                 my $want = $node->can('want') ? $node->want // '' : '';
-                my $copy = ( $Chalk::IR::Serialize::JSON::CONTEXT_COPY{ $node->name // '' } // {} )->{$want};
+                my $copy = ( $Chalk::IR::Loader::CONTEXT_COPY{ $node->name // '' } // {} )->{$want};
                 if (defined $copy && $graphs->{$copy}) {
                     $sub = $anon{$copy} //= Chalk::MOP::Sub->new(
                         name => $sub->name, class => $cls, graph => $graphs->{$copy},
@@ -1945,7 +1945,7 @@ sub _attach_call_targets ($graphs, $mop) {
                     # The call is this site's alone: a list-context one is typed
                     # as the list it is.
                     $node->set_stamp('List')
-                        if $want eq 'list' && $Chalk::IR::Serialize::JSON::CONTEXT_COPY_EVAL{$copy};
+                        if $want eq 'list' && $Chalk::IR::Loader::CONTEXT_COPY_EVAL{$copy};
                 }
                 $node->set_target($sub);
                 next;
@@ -2852,7 +2852,7 @@ sub _replay_classes ($classes, $graphs) {
     use Chalk::MOP ();
 
     # Field types are inferred onto the raw records before this point (ctor-arg
-    # and ADJUST-store passes in from_json), so declare_field below sees them.
+    # and ADJUST-store passes in load), so declare_field below sees them.
 
     my $mop = Chalk::MOP->new;
 
@@ -3101,12 +3101,12 @@ sub _replay_classes ($classes, $graphs) {
 
     $mop->seal;
 
-    # FieldAccess reprs are stamped by from_json's pre-seal pass (before
+    # FieldAccess reprs are stamped by load's pre-seal pass (before
     # _replay_classes is called), and _mop->seal / class replay does not create
     # new FieldAccess nodes or re-type fields, so a tail re-stamp here is
     # redundant (idempotent) -- removed in the 019f4625 cleanup pass. The
     # universal repr pass (_seed_and_propagate_reprs) and method-Call stamping
-    # run afterward in from_json as before.
+    # run afterward in load as before.
 
     return $mop;
 }

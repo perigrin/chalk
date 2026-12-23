@@ -1103,7 +1103,7 @@ sub _value ($b, $v) {
         # INHERITANCE `use parent` / `use base` SETS UP is in a use the loader
         # drops: the run-time MOP has no such parent ("n" for perl's "y").
         out('an isa in a program that uses parent or base (inheritance the loader drops)')
-            if $Chalk::IR::Serialize::JSON::USED_MODULES{parent} || $Chalk::IR::Serialize::JSON::USED_MODULES{base};
+            if $Chalk::IR::Loader::USED_MODULES{parent} || $Chalk::IR::Loader::USED_MODULES{base};
         return $b->as( $b->emit(op => 'IsaOp', type => 'i1', inputs => [ $b->as( $b->value($o), '%Slot' ), $b->as( $b->value($c), '%Str' ) ]), $ty );
     }
     # `A xor B`: their truths differ.
@@ -1150,7 +1150,7 @@ sub path_value ($b, $v, $ty) {
         # reads %INC.
         out( 'a require of ' . $f->value . ', not compiled in' )
             unless Chalk::Impl::is_built_in( $f->value )
-                || $Chalk::IR::Serialize::JSON::FOLLOWED{ $f->value } || $Chalk::IR::Serialize::JSON::FOLLOWED{$mod};
+                || $Chalk::IR::Loader::FOLLOWED{ $f->value } || $Chalk::IR::Loader::FOLLOWED{$mod};
         $b->impl_call( '%INC', 'enter', $b->as( $b->const_str( Chalk::Impl::inc_key( $f->value ) ), '%Slot' ) )
             if $b->special_containers->{'%INC'};
         return $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => 1 }), $ty );
@@ -1171,7 +1171,7 @@ sub number_value ($b, $v, $ty) {
         my $s = $b->as( $b->value( $a[0] ), '%Str' );
         out("a $name where a string goes past ASCII") if $b->past_ascii;
         return $b->as( $b->emit(op => 'HexOct', type => '%Slot', inputs => [$s],
-            attr => { oct => $v->numeral_base == 8, warn => $Chalk::IR::Serialize::JSON::USED_MODULES{warnings} ? 1 : 0 }), $ty );
+            attr => { oct => $v->numeral_base == 8, warn => $Chalk::IR::Loader::USED_MODULES{warnings} ? 1 : 0 }), $ty );
     }
     my $x = @a ? $b->as( $b->value( $a[0] ), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot');
     return $b->as( $b->emit(op => $node, type => '%Slot', inputs => [$x]), $ty );
@@ -1212,7 +1212,7 @@ sub substr_value ($b, $v, $ty) {
 sub special_scalar ($b, $v) {
     my $k = $v->special_scalar;
     if ($k eq 'warnings_switch') {
-        my $on = ( $Chalk::IR::Serialize::JSON::DOWARN // {} )->{on} ? 1 : 0;
+        my $on = ( $Chalk::IR::Loader::DOWARN // {} )->{on} ? 1 : 0;
         return $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => $on }), '%Slot' );
     }
     return $b->as( $b->const_str($^O), '%Slot' ) if $k eq 'os_name';
@@ -1306,8 +1306,8 @@ sub builtin_value ($b, $v, $ty) {
         my $r = $a[0];
         my $c = blessed($r) && $r->operation eq 'Ref' ? $r->inputs->[0] : undef;
         out('a prototype of other than \&name') unless @a == 1 && blessed($c) && $c->operation eq 'Constant' && ( $c->const_type // '' ) eq 'code';
-        out('a prototype of a sub the program does not define') unless exists $Chalk::IR::Serialize::JSON::PROTOTYPES{ $c->value // '' };
-        my $p = $Chalk::IR::Serialize::JSON::PROTOTYPES{ $c->value };
+        out('a prototype of a sub the program does not define') unless exists $Chalk::IR::Loader::PROTOTYPES{ $c->value // '' };
+        my $p = $Chalk::IR::Loader::PROTOTYPES{ $c->value };
         return $b->as( defined $p ? $b->as( $b->const_str($p), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot'), $ty );
     }
     if ($kind eq 'packed') {

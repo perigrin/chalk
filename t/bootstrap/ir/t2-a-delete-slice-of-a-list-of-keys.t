@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (Chalk::IR::Serialize::JSON::from_json:
+# FOUND SELF-HOSTING (Chalk::IR::Loader::load:
 # `delete $data->{methods}->@{@gone}` and `delete @$h{@out}`).
 
 sub tap ($src) {
@@ -22,7 +22,7 @@ sub tap ($src) {
 
 my @same = (
     [ q{use v5.36; my %h = (a => 1, b => 2, c => 3); my @k = grep { $_ ne "b" } sort keys %h; delete @h{@k}; say join ",", map { "$_=$h{$_}" } sort keys %h;}, 'an array of keys' ],
-    [ q{use v5.36; my $d = { m => { a => 1, b => 2, c => 3 } }; my @gone = grep { $_ ne "b" } keys $d->{m}->%*; delete $d->{m}->@{@gone}; say join ",", sort keys $d->{m}->%*;}, 'through a reference, the shape of from_json' ],
+    [ q{use v5.36; my $d = { m => { a => 1, b => 2, c => 3 } }; my @gone = grep { $_ ne "b" } keys $d->{m}->%*; delete $d->{m}->@{@gone}; say join ",", sort keys $d->{m}->%*;}, 'through a reference, the shape of load' ],
     [ q{use v5.36; my %h = (a => 1); my @k; delete @h{@k}; say scalar keys %h;}, 'no keys' ],
     [ q{use v5.36; my %h = (a => 1, b => 2); my @k = grep { 1 } qw(a a z); delete @h{@k}; say join ",", sort keys %h;}, 'a key twice, and one not there' ],
 );

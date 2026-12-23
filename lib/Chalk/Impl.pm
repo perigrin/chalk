@@ -46,20 +46,20 @@ sub is_built_in ($name) { return $BUILT_IN{ inc_key($name) } ? 1 : 0 }
 # $root is the main program's Return.
 sub perl_may_warn ($root, @nodes) {
     my $why = warnings_may_be_on(@nodes) // return undef;
-    return undef if $Chalk::IR::Serialize::JSON::DOWARN && warn_handlers_do_nothing($root, @nodes);
+    return undef if $Chalk::IR::Loader::DOWARN && warn_handlers_do_nothing($root, @nodes);
     return $why;
 }
 
 # warnings_may_be_on(@nodes) -> why perl's own warnings may be on somewhere in
 # the program (see perl_may_warn), or undef: whether or not a handler takes them.
 sub warnings_may_be_on (@nodes) {
-    my $sw = $Chalk::IR::Serialize::JSON::DOWARN
+    my $sw = $Chalk::IR::Loader::DOWARN
         // return "the wire does not say perl's warning switches (-w, -W, -X)";
     return undef if $sw->{all_off};
     return $sw->{all_on} ? '-W'
-        : $Chalk::IR::Serialize::JSON::USED_MODULES{warnings} ? 'use warnings'
-        : ( grep { $_ >= 5.035 } keys %Chalk::IR::Serialize::JSON::USED_VERSIONS ) ? 'a use VERSION of 5.35 or later'
-        : %Chalk::IR::Serialize::JSON::FOLLOWED ? 'a module compiled in'
+        : $Chalk::IR::Loader::USED_MODULES{warnings} ? 'use warnings'
+        : ( grep { $_ >= 5.035 } keys %Chalk::IR::Loader::USED_VERSIONS ) ? 'a use VERSION of 5.35 or later'
+        : %Chalk::IR::Loader::FOLLOWED ? 'a module compiled in'
         : $sw->{on} ? '-w or $^W'
         : ( grep { $_->operation eq 'EntryDef' && ( $_->symbol // '' ) eq "\cW" } @nodes ) ? '$^W'
         : undef;
@@ -77,8 +77,8 @@ sub warnings_may_be_on (@nodes) {
 # compiled in that may set one where the wire does not show) is no proof:
 # false.
 sub warn_handlers_do_nothing ($root, @nodes) {
-    return 0 if %Chalk::IR::Serialize::JSON::FOLLOWED;
-    return 0 if @Chalk::IR::Serialize::JSON::PHASE_GRAPHS;
+    return 0 if %Chalk::IR::Loader::FOLLOWED;
+    return 0 if @Chalk::IR::Loader::PHASE_GRAPHS;
     use Chalk::IR::Graph ();
     my @start = grep { $_->operation eq 'Start' } Chalk::IR::Graph::own_nodes($root);
     return 0 unless @start == 1;

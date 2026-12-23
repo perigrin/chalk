@@ -150,16 +150,4 @@ for my $case (
     else       { is( $v, 'SAME', "$what: perl's output" ) or diag "$v $why" }
 }
 
-# THE RULE IS GONE, not kept beside a wire that no longer needs it: a rule
-# nothing can trip is a rule nobody can test.
-{
-    require Chalk::IR::Serialize::WireCheck;
-    ok( !Chalk::IR::Serialize::WireCheck->can('_hash_assigns_read_as_scalars'),
-        'hash assign: WireCheck holds no rule for a hash handed to a scalar reader' );
-    # (wire v2 stage 8: a die's way out is on the wire, its restores and $@
-    # store with it, and $@ holds what was thrown)
-    ok( !Chalk::IR::Serialize::WireCheck->can($_), "W6/W7: WireCheck holds no $_" )
-        for qw(_locals_a_die_skips _stores_in_a_dying_eval _may_be_a_local _dies_of_references _calls_a_local_dies_through);
-}
-
 done_testing;

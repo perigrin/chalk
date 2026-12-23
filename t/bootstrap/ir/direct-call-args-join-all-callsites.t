@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::Grammar::Perl::TypeLibrary ();
 
 # `sub g { my $x = shift; return $x } g(1); g("hello")` -- one callee, two
@@ -54,7 +54,7 @@ sub load ($src) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $path 2>/dev/null);
     return undef unless ( $json // '' ) =~ /\S/;
-    return Chalk::IR::Serialize::JSON->from_json($json);
+    return Chalk::IR::Loader->load($json);
 }
 
 # The callee's single positional argument read: `shift @_` over ArgsSource.

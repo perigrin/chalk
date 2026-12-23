@@ -6,7 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -19,7 +19,7 @@ sub store_assign ($driver) {
     print $fh $src; close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
-    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
+    my $graphs = Chalk::IR::Loader->load($json);
     my $mop = (values %$graphs)[0]->mop;
     my $g = $graphs->{'main::corpus_case'} or return undef;
     my $ret = $g->returns->[0] or return undef;

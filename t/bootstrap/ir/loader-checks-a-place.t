@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use Chalk::IR::Serialize::WireInvariant;
+use Chalk::IR::Loader::WireInvariant;
 
 # good() -> a graph passing `our $x` to `main::f` as its place, and listing it
 # in a foreach's alias list with an element `$a[2]` perl's alias makes exist
@@ -20,7 +20,7 @@ sub good () {
         { id => 8, op => 'Return', inputs => [], control_in => 7, mem_in => 7 },
     ] };
 }
-sub refused ($g) { return eval { Chalk::IR::Serialize::WireInvariant->new->check( 'main::__PROGRAM__', $g ); 1 } ? '' : $@ }
+sub refused ($g) { return eval { Chalk::IR::Loader::WireInvariant->new->check( 'main::__PROGRAM__', $g ); 1 } ? '' : $@ }
 
 is( refused( good() ), '', 'a place passed to a call and listed in an alias list: loads' );
 

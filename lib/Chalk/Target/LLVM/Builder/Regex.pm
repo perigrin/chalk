@@ -41,7 +41,7 @@ sub regex_result ($b, $m) {
     # run once, its value -- a qr value -- matched as a match against it is
     # (a string there is a pattern built at run time: a stop, t2_qr_match).
     if ( $m->operation eq 'RegexMatch' && @code == 1 && $flags eq '' && ( $pat // '' ) =~ /\A\(\?\?\{.*\}\)\z/s ) {
-        my $g = $Chalk::IR::Serialize::JSON::CODE_GRAPHS{ $m->code_bodies->[0] };
+        my $g = $Chalk::IR::Loader::CODE_GRAPHS{ $m->code_bodies->[0] };
         out('a postponed subexpression whose body does more than read')
             if grep { $_->operation !~ /\A(?:Start|MemStart|Return|Constant|LexicalAccess|CellParam|CellRead|EntryDef)\z/ } $g->component;
         out('a postponed subexpression whose match is read in list context') if _is_list($m);
@@ -72,7 +72,7 @@ sub regex_result ($b, $m) {
 sub code_bodies ($b, $m) {
     my @names = $m->can('code_bodies') && $m->code_bodies ? $m->code_bodies->@* : ();
     return map {
-        my $g = $Chalk::IR::Serialize::JSON::CODE_GRAPHS{$_} // out('a regex code block whose body B::SoN did not give');
+        my $g = $Chalk::IR::Loader::CODE_GRAPHS{$_} // out('a regex code block whose body B::SoN did not give');
         my $sub = $b->{rxcode}{$_} //= Chalk::MOP::Sub->new( name => $_, class => undef, graph => $g, params => ['@_'], uses_args => 1 );
         $b->emit(op => 'CodeOfFn', type => '%Slot', attr => { fn => $b->func( $sub, 'rxcode_' . scalar keys $b->{rxcode}->%* )->{name} });
     } @names;
@@ -170,7 +170,7 @@ sub regex_subst ($b, $s) {
     # s///ge: ITS BODY CALLED PER MATCH by the subst graph (percall), which
     # stores the match's $& $1.. where the body's captures read them.
     if ( $s->can('replacement_body') && defined( my $body = $s->replacement_body ) ) {
-        my $g = $Chalk::IR::Serialize::JSON::CODE_GRAPHS{$body} // out('an s///e replacement whose body B::SoN did not give');
+        my $g = $Chalk::IR::Loader::CODE_GRAPHS{$body} // out('an s///e replacement whose body B::SoN did not give');
         out('an s///e replacement holding an s///e (its matches would overwrite the captures it reads)')
             if grep { $_->operation eq 'RegexSubst' && $_->can('replacement_body') && defined $_->replacement_body }
                $g->component;
@@ -269,7 +269,7 @@ sub translit ($b, $t) {
     my $sub = $b->{rxsub}{$key} //= do {
         my $w = eval { Chalk::Regex::Graph::translit( $t->from // '', $t->to // '', ( $t->flags // '' ) =~ s/r//gr ) };
         out( 'a tr: ' . ( $@ =~ s/\A(?:GAP: )?//r =~ s/\n.*//sr ) ) unless $w;
-        Chalk::MOP::Sub->new( name => 'tr', class => undef, graph => Chalk::IR::Serialize::JSON::_deserialize_graph($w), params => ['@_'], uses_args => 1 );
+        Chalk::MOP::Sub->new( name => 'tr', class => undef, graph => Chalk::IR::Loader::_deserialize_graph($w), params => ['@_'], uses_args => 1 );
     };
     my $fn = $b->func( $sub, 'tr_' . scalar keys $b->{rxsub}->%* );
     return $b->{fn}{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $b->as( $b->value( $t->inputs->[0] ), '%Slot' ) ], attr => { fn => $fn->{name} });
@@ -352,7 +352,7 @@ sub regex_fn ($b, $pat, $flags, $flavor = undef, %o) {
     my $w = eval { Chalk::Regex::Graph::matcher( $pat, $flags, $flavor, %o, bytes => $b->past_ascii ? 0 : 1 ) };
     out( 'a regex: ' . ( $@ =~ s/\A(?:GAP: )?//r =~ s/\n.*//sr ) ) unless $w;
     my $sub = $b->{rxsub}{$key} = Chalk::MOP::Sub->new(
-        name => 'regex', class => undef, graph => Chalk::IR::Serialize::JSON::_deserialize_graph($w),
+        name => 'regex', class => undef, graph => Chalk::IR::Loader::_deserialize_graph($w),
         params => ['@_'], uses_args => 1 );
     # (no caller frame: perl's matcher is no sub, nor is the s///e body it calls)
     local $Chalk::Target::LLVM::Builder::FRAMES = 0;

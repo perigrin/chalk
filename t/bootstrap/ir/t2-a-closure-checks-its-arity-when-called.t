@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (lib/Chalk/IR/Serialize/WireReads.pm, check's
+# FOUND SELF-HOSTING (lib/Chalk/IR/Loader/WireReads.pm, check's
 # $is_place_use: `__SUB__->(@$_)` over pairs, a count T2 cannot see).
 
 my sub tap ($prog) {

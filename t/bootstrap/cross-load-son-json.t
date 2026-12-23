@@ -7,9 +7,9 @@ use lib 'lib', 't/lib';
 use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 
-# Chalk::IR::Serialize::JSON exports from_json, but JSON::PP also exports a
+# Chalk::IR::Loader has a load; it once exported from_json, and JSON::PP also exports a
 # from_json() function. Import via explicit package name to avoid the conflict.
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 my $perl    = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $son_lib = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -33,7 +33,7 @@ sub _run_son_json {
 }
 
 # Helper: filter a full B::SoN JSON blob to contain only named methods, then
-# deserialize via Chalk::IR::Serialize::JSON::from_json.
+# deserialize via Chalk::IR::Loader::load.
 # Returns the Chalk graph hashref, or undef on any error.
 #
 # Filtering is necessary because B::SoN serializes every loaded module.
@@ -59,7 +59,7 @@ sub _load_named_methods {
     };
 
     my $filtered_json = $filtered;
-    my $result = eval { Chalk::IR::Serialize::JSON->from_json($filtered_json) };
+    my $result = eval { Chalk::IR::Loader->load($filtered_json) };
     return undef if $@;
     return $result;
 }
@@ -78,7 +78,7 @@ sub _load_named_methods {
         skip 'no B::SoN JSON produced', 5 unless defined $json;
 
         my $loaded = _load_named_methods($json, 'main::foo');
-        ok(defined $loaded, 'Test 1: from_json loaded main::foo without error');
+        ok(defined $loaded, 'Test 1: load loaded main::foo without error');
         ok(exists $loaded->{'main::foo'}, 'Test 1: main::foo exists in loaded graphs');
 
         my $g    = $loaded->{'main::foo'};
@@ -127,7 +127,7 @@ sub _load_named_methods {
             skip 'main::bar not in B::SoN output', 2 unless $bar_exists;
 
             my $loaded = _load_named_methods($json, 'main::bar');
-            ok(defined $loaded, 'Test 2: from_json loaded main::bar without error');
+            ok(defined $loaded, 'Test 2: load loaded main::bar without error');
 
             my $g = $loaded->{'main::bar'};
             my ($const) = grep {
@@ -154,7 +154,7 @@ sub _load_named_methods {
         skip 'no B::SoN JSON produced', 3 unless defined $json;
 
         my $loaded = _load_named_methods($json, 'main::baz');
-        ok(defined $loaded, 'Test 3: from_json loaded main::baz without error');
+        ok(defined $loaded, 'Test 3: load loaded main::baz without error');
         ok(exists $loaded->{'main::baz'}, 'Test 3: main::baz exists in loaded graphs');
 
         my $g    = $loaded->{'main::baz'};
@@ -177,7 +177,7 @@ sub _load_named_methods {
         skip 'no B::SoN JSON produced', 3 unless defined $json;
 
         my $loaded = _load_named_methods($json, 'main::boom');
-        ok(defined $loaded, 'Test 4: from_json loaded main::boom without error');
+        ok(defined $loaded, 'Test 4: load loaded main::boom without error');
         ok(exists $loaded->{'main::boom'}, 'Test 4: main::boom exists in loaded graphs');
 
         my $g    = $loaded->{'main::boom'};
@@ -200,7 +200,7 @@ sub _load_named_methods {
         skip 'no B::SoN JSON produced', 3 unless defined $json;
 
         my $loaded = _load_named_methods($json, 'main::make_ref');
-        ok(defined $loaded, 'Test 5: from_json loaded main::make_ref without error');
+        ok(defined $loaded, 'Test 5: load loaded main::make_ref without error');
         ok(exists $loaded->{'main::make_ref'},
             'Test 5: main::make_ref exists in loaded graphs');
 
@@ -234,7 +234,7 @@ sub _load_named_methods {
             skip 'no Length node produced by B::SoN', 2 unless defined $length_method;
 
             my $loaded = _load_named_methods($json, $length_method);
-            ok(defined $loaded, 'Test 6: from_json loaded length-bearing method');
+            ok(defined $loaded, 'Test 6: load loaded length-bearing method');
 
           SKIP: {
                 skip 'load failed', 1 unless defined $loaded;
@@ -273,7 +273,7 @@ sub _load_named_methods {
             skip 'no Slice node produced by B::SoN', 2 unless defined $slice_method;
 
             my $loaded = _load_named_methods($json, $slice_method);
-            ok(defined $loaded, 'Test 7: from_json loaded slice-bearing method');
+            ok(defined $loaded, 'Test 7: load loaded slice-bearing method');
 
           SKIP: {
                 skip 'load failed', 1 unless defined $loaded;

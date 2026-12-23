@@ -27,7 +27,7 @@ class Chalk::MOP::Sub {
     # `params` above lists the named ones only.
     field $signature   :param :reader = undef;
     # The calling context this metaobject's graph is a copy for ('list'), or
-    # undef for the sub's own graph (Serialize::JSON's CONTEXT_COPY).
+    # undef for the sub's own graph (Chalk::IR::Loader's CONTEXT_COPY).
     field $context     :param :reader = undef;
     # ITS BODY, opaque to the MOP: the compiler hands it the graph it built
     # (the MOP is the bottom layer -- it never makes or reads one).

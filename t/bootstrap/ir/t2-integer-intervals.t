@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 use Chalk::CodeGen::Pipeline ();
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::IR::Analysis ();
 use Chalk::IR::Graph ();
 
@@ -23,7 +23,7 @@ sub wire ($src) {
 
 # graph($src) -> the program's nodes, T1 having run (the analysis is its last pass).
 sub nodes ($src) {
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( wire($src) );
+    my $graphs = Chalk::IR::Loader->load( wire($src) );
     return Chalk::IR::Graph::program_nodes( $graphs->{'main::__PROGRAM__'}->returns->[0] );
 }
 

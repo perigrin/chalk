@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Test::WireText;
 
 # A CAPTURE IS NOT A VALUE ON AN EDGE. Measured against perl 5.42.0 by the
@@ -32,11 +32,11 @@ use Chalk::Test::WireText;
 # are two distinct arrays, so hash-consing them made one malloc that two
 # 'distinct' refs silently aliased").
 
-# from_json DIES on a bad document rather than
+# load DIES on a bad document rather than
 # returning an error, so wrap it: a refusal must fail this test loudly, not
 # abort the file before any assertion runs.
 sub load ($json) {
-    my $g = eval { Chalk::IR::Serialize::JSON->from_json( Chalk::Test::WireText->read($json) ) };
+    my $g = eval { Chalk::IR::Loader->load( Chalk::Test::WireText->read($json) ) };
     return ($g, $@);
 }
 

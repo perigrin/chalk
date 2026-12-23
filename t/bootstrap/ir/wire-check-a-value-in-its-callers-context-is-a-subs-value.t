@@ -3,14 +3,14 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use Chalk::IR::Serialize::WireCheck;
+use Chalk::IR::Loader::WireCheck;
 
 # producer docs/research/2026-12-05-list-assign-targets-and-the-caller-s-context.md,
 # part 2 (its V15): a node of `want: caller` is a sub's value, reaching its
 # Return only through merges (value Phis) and choices. Chalk makes it by the
 # context its caller set; read by anything else it would be made in no context.
 sub check (%methods) {
-    my $ok = eval { Chalk::IR::Serialize::WireCheck->new( methods => \%methods )->check; 1 };
+    my $ok = eval { Chalk::IR::Loader::WireCheck->new( methods => \%methods )->check; 1 };
     return $ok ? 'ok' : $@;
 }
 my $call = { id => 2, op => 'Call', inputs => [], fields => { dispatch_kind => 'builtin', name => 'keys', want => 'caller' } };

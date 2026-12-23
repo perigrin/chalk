@@ -33,7 +33,7 @@ number (honest-number discipline): gate-green stays full-tri-fold only.
 
 A framework-free `.t` file already prints TAP, which is a machine-checkable
 oracle. Mode-1 wraps the file body in `sub __main__` (`MainWrap.pm`), compiles it
-B::SoN → from_json → LLVM → lli, strips the compiler epilogue tag
+B::SoN → load → LLVM → lli, strips the compiler epilogue tag
 (`EpilogueStrip.pm`, robust known-epilogue compare — NOT a pattern strip), and
 asserts lli stdout == perl stdout (full multi-line TAP).
 

@@ -25,10 +25,10 @@ use experimental 'class';
 # callees', closed over the wire. A call of no sub known here (a code value)
 # is not checked, as V12 does not.
 #
-#   Chalk::IR::Serialize::WireAliases->new->check($methods);
+#   Chalk::IR::Loader::WireAliases->new->check($methods);
 #
 # check() returns nothing, or dies "GAP: wire invariant L11: GRAPH: ...\n".
-class Chalk::IR::Serialize::WireAliases {
+class Chalk::IR::Loader::WireAliases {
     my sub _f($n) { return $n->{fields} // {} }
     my sub sub_call($n) { return $n->{op} eq 'Call' && ( _f($n)->{dispatch_kind} // '' ) ne 'builtin' }
 

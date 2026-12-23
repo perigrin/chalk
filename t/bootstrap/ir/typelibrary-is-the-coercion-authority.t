@@ -10,7 +10,7 @@ use Chalk::Grammar::Perl::TypeLibrary;
 use Chalk::IR::Graph;
 use Chalk::IR::Analysis;
 use Chalk::IR::NodeFactory;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # The accessor under test. Called by name because it is a package sub, not a
 # method -- TypeLibrary is a library of functions over static tables.
@@ -30,7 +30,7 @@ sub observed ($op, $pos) {
 #
 # Position is the operand's index in BOTH the signature and the node's inputs
 # array, because those agree: control is carried on its own control_in wire
-# key, NOT flattened into inputs[0]. Serialize/JSON.pm:292-299 calls that
+# key, NOT flattened into inputs[0]. Loader.pm:292-299 calls that
 # flattening "the old convention", and the producer emits `Concat(%lhs, %rhs)`
 # -- two operands, no control slot (t/corpus/mdtest/strings.md:99).
 #
@@ -126,7 +126,7 @@ subtest 'Print declines -- variadic Any is not a coercion target' => sub {
     # The Print NODE's Str-only contract is a different claim from `print`'s
     # source signature, which is Any BY DESIGN because perl flattens a list
     # into it. The node contract is carried separately (%_NODE_OPERAND_REPR in
-    # Serialize/JSON.pm), not by this accessor.
+    # Loader.pm), not by this accessor.
     is want('Print', 0), undef, 'Print logical position 0 has no opinion here';
     is want('Print', 1), undef, 'Print logical position 1 has no opinion here';
 };

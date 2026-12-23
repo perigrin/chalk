@@ -46,8 +46,8 @@ sub through_llvm ($pl) {
     # (B::SoN stamped the array's Ref ScalarRef on the wire until its
     # `placement` typed a `my @a` by its sigil; the loader's stamp is the
     # one asserted, whichever the wire says.)
-    require Chalk::IR::Serialize::JSON;
-    my $g = Chalk::IR::Serialize::JSON->from_json($json)->{'main::__PROGRAM__'};
+    require Chalk::IR::Loader;
+    my $g = Chalk::IR::Loader->load($json)->{'main::__PROGRAM__'};
     my @refs = grep { $_->operation eq 'Ref' } $g->nodes->@*;
     is( join(' ', sort map { $_->stamp } @refs ), 'ArrayRef HashRef', 'a ref to an array or hash tested for truth is stamped by its sigil' );
 }

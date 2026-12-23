@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Serialize::
+# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Loader::
 # WireInvariant::check's `sort { ... } ref $ns eq 'HASH' ? values $ns->%* :
 # $ns->@*`): list_only refused "a choice of lists taken as a scalar (Call)".
 # A builtin's first operand may be a scalar (push's array, join's

@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (lib/Chalk/IR/Serialize/WireReads.pm: `my $targets =
+# FOUND SELF-HOSTING (lib/Chalk/IR/Loader/WireReads.pm: `my $targets =
 # sub ($n) { ( $n->{inputs} // [] )->@[ 0 .. ... ] }`).
 
 my sub tap ($prog) {

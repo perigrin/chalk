@@ -12,7 +12,7 @@
 use v5.42.0;
 use lib 'lib';
 use Chalk::Sereal::Decoder;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Target::LLVM::Lower;
 
 my $SON = $ENV{PERL5_SON_LIB} // die "set PERL5_SON_LIB to B::SoN's lib\n";
@@ -30,7 +30,7 @@ for my $class (@classes) {
     ( my $file = "lib/$class.pm" ) =~ s{::}{/}g;
     my $bytes = qx($^X -I$SON -Ilib -MO=-q,SoN,sereal,package=$class $file 2>/dev/null);
     die "$class: B::SoN gave no wire for $file\n" unless $? == 0 && length $bytes;
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( Chalk::Sereal::Decoder->new->decode($bytes) );
+    my $graphs = Chalk::IR::Loader->load( Chalk::Sereal::Decoder->new->decode($bytes) );
     my $mop = ( map { $graphs->{$_}->mop } sort keys %$graphs )[0];
     my $ll = Chalk::Target::LLVM::Lower->lower_library( mop => $mop, class => $class, roots => [ @PROTOCOL, ( $ROOTS{$class} // [] )->@* ] );
     unless ( defined $ll ) {

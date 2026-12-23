@@ -65,7 +65,7 @@ for my $case (
 ) {
     my ($src, $why) = @$case;
     like try_llvm($src), qr/\AREFUSED lower: GAP: /, "refused: " . ( $src =~ s/\n/ /gr );
-    like $Chalk::IR::Serialize::JSON::STASH_CHANGES // '', $why, "...and the loader says why";
+    like $Chalk::IR::Loader::STASH_CHANGES // '', $why, "...and the loader says why";
 }
 
 # A STASH VALUE READ AS OTHER THAN A TRUTH (a glob, printed) is refused by T2,

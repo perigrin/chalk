@@ -7,7 +7,7 @@ use JSON::PP;
 use Chalk::Test::Temp;
 
 use Chalk::IR::NodeFactory;
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # A statement-modifier merge (`$x = 7 if $c`) and a plain ternary (`$c ? 7 : 9`)
 # both put the raw guard value in TernaryExpr inputs[0]. Perl truthiness allows
@@ -80,7 +80,7 @@ sub run_ternary ($cond_value) {
             },
         },
     });
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
+    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
     my $ret = $graphs->{'main::f'}->returns->[0];
     my $f = Chalk::IR::NodeFactory->new;
     my $ll = eval { Chalk::Target::LLVM->lower(print_returned_value($f, $ret), program_mode => 1) };

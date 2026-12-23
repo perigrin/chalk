@@ -525,8 +525,8 @@ sub special_startup ($b) {
         if ( defined( my $pkg = $n->metaobject_package ) ) {
             # (the symbols are the compile's: a program that may change its stash
             # while it runs -- the loader says how -- would read them stale)
-            out("a stash where the program may change it at run time ($Chalk::IR::Serialize::JSON::STASH_CHANGES)")
-                if defined $Chalk::IR::Serialize::JSON::STASH_CHANGES;
+            out("a stash where the program may change it at run time ($Chalk::IR::Loader::STASH_CHANGES)")
+                if defined $Chalk::IR::Loader::STASH_CHANGES;
             my %arg = ( name => $b->as( $b->const_str($pkg), '%Slot' ), mop => $b->emit(op => 'Undef', type => '%Slot') );
             $o = $b->runtime_new( $class, %arg );
             my $desc = $b->{mop}->for_class($pkg);
@@ -637,15 +637,15 @@ sub impl_call ($b, $key, $m, @args) {
 # time, each B::SoN followed (and what those loaded in turn). Whole where the
 # program loads only modules that load no other (perl's %INC starts empty).
 sub inc_registry ($b) {
-    my %used = map { ( Chalk::Impl::inc_key($_) => 1 ) } keys %Chalk::IR::Serialize::JSON::USED_MODULES;
+    my %used = map { ( Chalk::Impl::inc_key($_) => 1 ) } keys %Chalk::IR::Loader::USED_MODULES;
     my @req = map {
         my ($f) = grep { blessed($_) && $_->operation eq 'Constant' } $_->inputs->@*;
         $f ? $f->value // '' : '';
     } grep { $_->operation eq 'Call' && $_->loads_a_file } _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
     my $late = grep { !Chalk::Impl::is_built_in($_) } @req;
     my %k = %used;
-    unless ($late) { $k{ Chalk::Impl::inc_key($_) } = 1 for keys %Chalk::IR::Serialize::JSON::FOLLOWED }
-    my $whole = !%Chalk::IR::Serialize::JSON::FOLLOWED && !grep { !Chalk::Impl::loads_no_other($_) } keys %used, @req;
+    unless ($late) { $k{ Chalk::Impl::inc_key($_) } = 1 for keys %Chalk::IR::Loader::FOLLOWED }
+    my $whole = !%Chalk::IR::Loader::FOLLOWED && !grep { !Chalk::Impl::loads_no_other($_) } keys %used, @req;
     return ( $whole ? 1 : 0, sort keys %k );
 }
 

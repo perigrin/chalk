@@ -13,7 +13,7 @@ my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found" unless -f "$SON/B/SoN.pm";
 plan skip_all => "perl 5.44 not found" unless -x $PERL;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # B::SoN says which Impl class describes each container (perl5-son
 # t/wire-a-container-names-its-metaclass.t). Which variables are special is a
@@ -30,7 +30,7 @@ sub entrydef_class ( $program, $sigil, $symbol, $rewrite = undef ) {
     if ( defined $rewrite ) {
         $_->{fields}{metaclass} = $rewrite for grep { $is->($_) } map { ( $_->{nodes} // [] )->@* } values $wire->{methods}->%*;
     }
-    my $graphs = Chalk::IR::Serialize::JSON->from_json( $wire );
+    my $graphs = Chalk::IR::Loader->load( $wire );
     my ($e) = grep { $_->operation eq 'EntryDef' && $_->sigil eq $sigil && $_->symbol eq $symbol } map { $_->nodes->@* } values %$graphs;
     return $e ? $e->metaobject_class // 'plain' : 'no EntryDef';
 }

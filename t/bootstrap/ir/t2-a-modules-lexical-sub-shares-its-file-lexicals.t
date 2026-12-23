@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (lib/Chalk/IR/Serialize/WireReads.pm: `my sub on_chain`
+# FOUND SELF-HOSTING (lib/Chalk/IR/Loader/WireReads.pm: `my sub on_chain`
 # reading `my %ORDERED_READ`, inside the class block).
 
 my $dir = Chalk::Test::Temp->dir;

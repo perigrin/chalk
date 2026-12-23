@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 use Scalar::Util qw(blessed refaddr);
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::IR::Transform::UnreadPhis;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -15,7 +15,7 @@ sub graphs ($src) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
-    return Chalk::IR::Serialize::JSON->from_json($json);
+    return Chalk::IR::Loader->load($json);
 }
 # value_phis($graph) -> the value Phis its Regions and Loops say merge there
 sub value_phis ($g) {

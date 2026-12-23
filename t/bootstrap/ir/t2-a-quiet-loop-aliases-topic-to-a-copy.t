@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (lib/Chalk/IR/Serialize/WireReads.pm, check's
+# FOUND SELF-HOSTING (lib/Chalk/IR/Loader/WireReads.pm, check's
 # $stores_beyond_own: a grep over `( $op eq 'Assign' ? $targets->($_) : $op
 # eq 'Call' ? @$in : () )`, in a program that writes $_ elsewhere).
 

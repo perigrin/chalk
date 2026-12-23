@@ -300,7 +300,7 @@ This bidirectional traversal is what gives `nodes()` its completeness guarantee 
 
 **Per-parse correctness.** The membership filter is load-bearing because hash consing is per-factory but a node may be reachable from multiple factories. The Bootstrap singleton's process-wide cache (now retired) made this concrete: shared constants like `Start` accumulated consumers from every parse. With per-parse factory ownership (see `mop.md`) the filter still matters — losing Earley alternatives produce orphan nodes that share a factory with surviving alternatives, and only the survivors' nodes belong in the result.
 
-The `Chalk::IR::Serialize::JSON` module uses a refined version of this traversal (`_all_nodes_topo`) that also ensures `Region` nodes referenced by `Phi.region` appear before their `Phi` nodes, since `Phi.region` is not an `inputs` edge.
+The `Chalk::IR::Loader` module uses a refined version of this traversal (`_all_nodes_topo`) that also ensures `Region` nodes referenced by `Phi.region` appear before their `Phi` nodes, since `Phi.region` is not an `inputs` edge.
 
 ---
 
@@ -498,7 +498,7 @@ GAPs (git-zhi `019eb073`).
 
 ## JSON Serialization
 
-`Chalk::IR::Serialize::JSON` provides `to_json(\%named_graphs)` and `from_json($json_string)` for serializing and deserializing named sets of `Chalk::IR::Graph` objects. The serialized format is compatible with the `perl5-son` B::SoN JSON schema.
+`Chalk::IR::Loader` provides `to_wire(\%named_graphs)` and `load($json_string)` for serializing and deserializing named sets of `Chalk::IR::Graph` objects. The serialized format is compatible with the `perl5-son` B::SoN JSON schema.
 
 ### Schema
 
@@ -559,7 +559,7 @@ The base `Graph.nodes()` traversal follows `inputs` edges plus cache-filtered `c
 
 ### Field Handling Differences from perl5-son
 
-Chalk's `RegexMatch` and `RegexSubst` nodes carry `pattern` and `flags` as node-level fields (not as input edges). The perl5-son schema also includes these fields, so they serialize and deserialize correctly. However, the `from_json` deserializer silently drops unrecognized fields for known operation types, which allows Chalk to load graphs produced by perl5-son that include fields not yet implemented on the Chalk side. Unknown operation types cause `NodeFactory` to raise a fatal error.
+Chalk's `RegexMatch` and `RegexSubst` nodes carry `pattern` and `flags` as node-level fields (not as input edges). The perl5-son schema also includes these fields, so they serialize and deserialize correctly. However, the `load` deserializer silently drops unrecognized fields for known operation types, which allows Chalk to load graphs produced by perl5-son that include fields not yet implemented on the Chalk side. Unknown operation types cause `NodeFactory` to raise a fatal error.
 
 ---
 
@@ -575,7 +575,7 @@ As of the most recent alignment milestone, perl5-son defines 70 operation types 
 
 The cross-load test suite (`t/cross-load/`) validates that:
 
-1. Every operation type emitted by `B::SoN` into a JSON document is recognized by Chalk's `from_json` deserializer.
+1. Every operation type emitted by `B::SoN` into a JSON document is recognized by Chalk's `load` deserializer.
 2. Every `Chalk::IR::Graph` produced by Chalk's parser can be serialized to JSON and deserialized back to an equivalent graph (round-trip identity within the same process).
 
 25 tests in the cross-load suite confirm that B::SoN JSON documents load into Chalk IR with zero unsupported operation types.

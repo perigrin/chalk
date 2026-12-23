@@ -6,7 +6,7 @@ use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -15,7 +15,7 @@ plan skip_all => "perl 5.44 not found" unless -x $PERL;
 
 # Each graph, as its nodes' operations and input counts in walk order.
 sub shape ($wire) {
-    my $graphs = Chalk::IR::Serialize::JSON->from_json($wire);
+    my $graphs = Chalk::IR::Loader->load($wire);
     return { map {
         my $g = $graphs->{$_};
         ( $_ => [ map { $_->operation . ':' . scalar $_->inputs->@* } $g->nodes->@* ] )

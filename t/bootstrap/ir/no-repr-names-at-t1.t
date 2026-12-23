@@ -61,7 +61,7 @@ subtest 'no T1 source names a representation' => sub {
     # is T2 and is deliberately excluded -- naming `Slot` is its job.
     my @t1 = qw(
         lib/Chalk/IR/Analysis.pm
-        lib/Chalk/IR/Serialize/JSON.pm
+        lib/Chalk/IR/Loader.pm
         lib/Chalk/Grammar/Perl/TypeLibrary.pm
         lib/Chalk/Bootstrap/Optimizer/DefinedOrFold.pm
         lib/Chalk/Bootstrap/Semiring/FilterComposite.pm

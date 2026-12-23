@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # %LOWERABLE_STAMP answers ONE question: can the backend lower this stamp?
 # It was written when Scalar had no machine encoding, so Scalar was excluded
@@ -16,7 +16,7 @@ use Chalk::IR::Serialize::JSON ();
 # answer, not an answer, and admitting it would let a node claim a machine
 # encoding it does not have.
 
-my $is_lowerable = \&Chalk::IR::Serialize::JSON::is_lowerable_stamp;
+my $is_lowerable = \&Chalk::IR::Loader::is_lowerable_stamp;
 
 subtest 'Scalar is lowerable' => sub {
     ok($is_lowerable->('Scalar'), 'Scalar is admitted to the representation field');

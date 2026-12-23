@@ -38,7 +38,7 @@ my $LOST_ALLOWED = 17;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::IR::Analysis ();
 use Chalk::IR::Graph ();
 use Chalk::CodeGen::Harness::T2Case ();
@@ -92,7 +92,7 @@ sub wire ($src) {
 sub answers ($src) {
     my $json = wire($src);
     return 'NOJSON' unless $json =~ /\S/;
-    my $graphs = eval { Chalk::IR::Serialize::JSON->from_json($json) } or return 'LOADFAIL';
+    my $graphs = eval { Chalk::IR::Loader->load($json) } or return 'LOADFAIL';
     # (a node's id is structural -- two nodes may share one -- so a node is
     # named by its graph, its id and which of that id it is in the walk)
     my ( %seen, %out, %nth );

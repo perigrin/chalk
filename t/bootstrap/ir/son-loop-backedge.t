@@ -9,7 +9,7 @@ Chalk::CodeGen::Harness::LLI->lli;
 use JSON::PP;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 
 # A while loop's header Phi consumes its backedge value (Add/Subtract) and the
 # backedge value consumes the Phi -- a genuine data cycle, so ANY serialization
@@ -76,7 +76,7 @@ my $json = {
     },
 };
 
-my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
+my $graphs = Chalk::IR::Loader->load($json);
 my $g = $graphs->{'main::__PROGRAM__'};
 my $ret = $g->returns->[0];
 

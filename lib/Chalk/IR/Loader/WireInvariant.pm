@@ -58,10 +58,10 @@ use experimental 'class';
 # Every rule holds on every wire: the parts of v2 a wire once listed in its
 # `profile` (mem; eval: L7; loop: L8) are all of v2 since stage 10.
 #
-#   Chalk::IR::Serialize::WireInvariant->new->check($name, $graph);
+#   Chalk::IR::Loader::WireInvariant->new->check($name, $graph);
 #
 # check() returns nothing, or dies "GAP: wire invariant Ln: GRAPH: ...\n".
-class Chalk::IR::Serialize::WireInvariant {
+class Chalk::IR::Loader::WireInvariant {
     my %SUB_CALL = map { $_ => 1 } qw(direct method dynamic_method indirect);
     my %STORE    = map { $_ => 1 } qw(EntryWrite CellWrite Delete ElemRestore MakeCell);
 

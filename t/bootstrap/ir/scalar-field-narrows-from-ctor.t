@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # WHY: `_infer_param_field_types` skipped any field with `defined $f->{type}`.
 # The producer used to send NO type for an untyped :param field; it now sends
@@ -21,7 +21,7 @@ my $wire = do {
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
 
 subtest 'a Scalar :param field narrows to its constructor argument' => sub {
     my $g = $graphs->{'main::__PROGRAM__'} or die 'no driver graph';

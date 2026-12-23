@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # WHY (third final audit, N9). The wire starts the main line from a followed
 # module's package data as it stood at CHECK; a module's file lexicals, its
@@ -23,7 +23,7 @@ sub refused ($src) {
     print $o $src;
     close $o;
     my $json = qx($^X -I$SON -MO=-q,SoN,sereal $f 2>/dev/null);
-    return eval { Chalk::IR::Serialize::JSON->from_json($json); 1 } ? '' : $@;
+    return eval { Chalk::IR::Loader->load($json); 1 } ? '' : $@;
 }
 
 like( refused('INIT { print "i" } print "r\n";'), qr/\AGAP: an INIT block of the program runs before the main line/, 'an INIT block: refused in B::SoN\'s words' );

@@ -7,7 +7,7 @@ use Test::Chalk;
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 use Chalk::Test::WireText;
 
 # =============================================================================
@@ -23,7 +23,7 @@ use Chalk::Test::WireText;
 #
 # A naive wire encoding (control_in emitted as a plain positional index) puts
 # inc's index on Return's node entry BEFORE inc's own node entry has been
-# array-order deserialized -- from_json builds nodes strictly in array order,
+# array-order deserialized -- load builds nodes strictly in array order,
 # so the reference resolves to undef, inc is dropped, and the increment never
 # runs (a silent miscompile: $c->val reads the pre-call value).
 #
@@ -100,8 +100,8 @@ sub make_forward_control_ref_graph {
 
     # THE KEY ASSERTION: round-trip, and inc must be reachable + resolved
     # (not undef) from the loaded graph.
-    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::Test::WireText->read($json));
-    ok(exists $loaded->{corpus_case}, 'round-trip: graph present after from_json');
+    my $loaded = Chalk::IR::Loader->load(Chalk::Test::WireText->read($json));
+    ok(exists $loaded->{corpus_case}, 'round-trip: graph present after load');
     my $loaded_graph = $loaded->{corpus_case};
 
     my ($loaded_ret) = grep { blessed($_) && $_->operation eq 'Return' }

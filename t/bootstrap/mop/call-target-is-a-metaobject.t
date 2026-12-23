@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -21,7 +21,7 @@ sub load ($src, $name) {
     close $fh;
     my $json = qx{$PERL -I$SON -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return Chalk::IR::Serialize::JSON->from_json($json);
+    return Chalk::IR::Loader->load($json);
 }
 
 # Find the direct Call to $callee in the entry graph.
@@ -135,7 +135,7 @@ PERL
     ok length $json, 'producer emitted JSON' or return;
 
     my $err = '';
-    eval { Chalk::IR::Serialize::JSON->from_json($json); 1 } or $err = $@ // '';
+    eval { Chalk::IR::Loader->load($json); 1 } or $err = $@ // '';
     like $err, qr/^GAP:/, 'refuses loudly rather than mislabelling the callee';
     like $err, qr/which IS in the MOP, but no sub/,
         'and names the real cause -- the class is known, the sub is not'

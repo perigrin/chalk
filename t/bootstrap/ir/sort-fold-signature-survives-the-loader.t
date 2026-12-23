@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # perl FOLDS the standard comparators into flags on the sort op, so the block
 # is gone by the time the producer sees it and there is nothing to drop. What
@@ -42,7 +42,7 @@ for my $fixture (sort keys %expect) {
                 or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
         my $driver = $graphs->{'main::__PROGRAM__'} or die 'no driver', "\n";
 
         my ($sort) = grep {

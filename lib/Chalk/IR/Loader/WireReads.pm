@@ -32,10 +32,10 @@ use Chalk::Grammar::Perl::BuiltinTable;
 #
 # WHAT A BUILTIN DOES is BuiltinTable's effect_* columns (B::SoN's EffectTable).
 #
-#   Chalk::IR::Serialize::WireReads->new->check($name, $graph);
+#   Chalk::IR::Loader::WireReads->new->check($name, $graph);
 #
 # check() returns nothing, or dies "GAP: wire invariant Ln: GRAPH: ...\n".
-class Chalk::IR::Serialize::WireReads {
+class Chalk::IR::Loader::WireReads {
     my sub _f($n) { return $n->{fields} // {} }
     my sub fact( $name, $col ) { return Chalk::Grammar::Perl::BuiltinTable::fact( $name, $col ) }
 

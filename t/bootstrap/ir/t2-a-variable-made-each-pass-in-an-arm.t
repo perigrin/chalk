@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (lib/Chalk/IR/Serialize/WireInvariant.pm's check, for
+# FOUND SELF-HOSTING (lib/Chalk/IR/Loader/WireInvariant.pm's check, for
 # t/bootstrap/ir/loader-checks-a-place.t: `next if $seen{$id}++; my $x =
 # $by{$id} or next; ... $memphi->($x)` -- B::SoN puts the rest of the body
 # after `next if` in an arm).

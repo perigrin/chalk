@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Serialize::JSON;
+use Chalk::IR::Loader;
 
 # WHY (fifth final audit, section 3). 17 of its 2576 probes broke a verifier
 # rule, and the loader let all but one through: it held L1-L11 and not V6
@@ -13,7 +13,7 @@ use Chalk::IR::Serialize::JSON;
 # variables only) or V2b (an effect is on the control chain). Ten of them
 # printed a wrong answer (vf217, vq111-vq116 `substr($t,0,1)` of a package
 # `$t` read before a call stores it; vo41-vo43 a record of package targets).
-# Ported into the loader (Chalk::IR::Serialize::WireReads); this holds the
+# Ported into the loader (Chalk::IR::Loader::WireReads); this holds the
 # port to the verifier's answer, wire by wire. (Over every probe and every
 # chalk module the two agree too: t/bootstrap/ir/wire-verify.t.)
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -32,7 +32,7 @@ sub wire ($src) {
     die "B::SoN wrote no wire for: $src\n" unless $w =~ /\S/;
     return $w;
 }
-sub refused ($json) { return eval { Chalk::IR::Serialize::JSON->from_json($json); 1 } ? '' : $@ }
+sub refused ($json) { return eval { Chalk::IR::Loader->load($json); 1 } ? '' : $@ }
 sub rules ($json) { my %r = map { ( $_->{rule} =~ s/:.*//r => 1 ) } SoN::Verify::verify( ref $json ? $json : Chalk::Sereal::Decoder->new->decode($json) )->{violations}->@*; return join ' ', sort keys %r }
 
 # (the audit's v/unverified probes, by the rule the verifier names; vk59's

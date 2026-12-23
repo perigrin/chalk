@@ -113,7 +113,7 @@ defined and is called from **nowhere in `lib/`** (audit §4, static grep and
 independent dynamic re-run: 0 of 14 loaded nodes on a real graph carry a
 stamp). The loader instead reads the wire's `stamp` key only to *derive a
 representation* from it where the name happens to overlap
-(`lib/Chalk/IR/Serialize/JSON.pm:548-549`), then discards the type. So the
+(`lib/Chalk/IR/Loader.pm:548-549`), then discards the type. So the
 chalk-typed graph — "an IR before lowering, carrying Chalk types" — does not
 exist today as a live object; it exists only transiently, as wire JSON,
 inside the deserializer. `Chalk::IR::Value` is empty scaffolding
@@ -168,7 +168,7 @@ between an existing def and a use), never mutate an existing def's meaning.
 ### Where representation is set today, and why that is backwards
 
 `set_representation` has 19 real call sites in `lib/` (audit §2): **18 are in
-the loader**, `lib/Chalk/IR/Serialize/JSON.pm` (a spread of named functions:
+the loader**, `lib/Chalk/IR/Loader.pm` (a spread of named functions:
 `_seed_direct_call_arg_reprs`, `_stamp_field_access_reprs`,
 `_stamp_method_call_reprs`, `_insert_str_coercions`,
 `_narrow_unknown_coercions`, `_resolve_direct_calls`, plus an inline site),
@@ -296,7 +296,7 @@ type, which is not recorded anywhere the cell itself can be asked about
 Because no cell records what its payload IS, **the type of a loaded value is
 recovered, not carried** — the loader walks back to the container's literal
 initializers and takes the join of their types
-(`_element_repr`, `IR/Serialize/JSON.pm:1673`). This works only while the
+(`_element_repr`, `IR/Loader.pm:1673`). This works only while the
 container is a compile-time literal with all its initializers visible in the
 graph. It has no model of *stores*: `my @a=(1,2,3); $a[1]="x";` is a
 correctly-refused GAP today (`Context.pm:1996`), not a miscompile, but the
@@ -533,7 +533,7 @@ materialises one at all. The lattice describes the program; the target type
 describes a compilation choice about it. This is the cleanest instance of the
 rule that **representation is just the type of the lowering target** — and the
 reason `Slot` sitting in the stamp field today (the OOB path,
-`IR/Serialize/JSON.pm:1459`) is a genuine corruption of the type axis rather
+`IR/Loader.pm:1459`) is a genuine corruption of the type axis rather
 than a harmless naming overlap.
 
 **The concrete first case where the split pays.** `$a[9]` on a three-element

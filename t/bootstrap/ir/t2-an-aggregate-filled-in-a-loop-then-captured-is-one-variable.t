@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (lib/Chalk/IR/Serialize/WireReads.pm's check: `my
+# FOUND SELF-HOSTING (lib/Chalk/IR/Loader/WireReads.pm's check: `my
 # %cons; for my $n (@nodes) { push $cons{...}->@*, ... }`, then closures
 # reading %cons).
 

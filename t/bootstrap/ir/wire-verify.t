@@ -33,7 +33,7 @@ my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/SoN/Verify.pm";
 unshift @INC, $SON;
 require SoN::Verify;
-use Chalk::IR::Serialize::WireReads;
+use Chalk::IR::Loader::WireReads;
 
 # A VIOLATION HELD, by file, graph and rule, each with why it is
 # not fixed yet. One that no longer occurs is printed: take it out.
@@ -193,7 +193,7 @@ for my $f ( @lib, @probes ) {
     # audit, section 3)
     my %flagged = map { ( $_->{graph} => 1 ) } grep { $_->{rule} =~ /\A(?:record|read-unversioned|effect-floating)/ } @v;
     for my $g ( sort keys +( $w->{methods} // {} )->%* ) {
-        my $refused = eval { Chalk::IR::Serialize::WireReads->new->check( $g, $w->{methods}{$g} ); 1 } ? '' : $@;
+        my $refused = eval { Chalk::IR::Loader::WireReads->new->check( $g, $w->{methods}{$g} ); 1 } ? '' : $@;
         push @disagree, "$f: $g: " . ( $refused ? "the loader refuses what the verifier passes: $refused" : 'the verifier names a read or record rule the loader lets through' )
             if !!$refused != !!$flagged{$g};
     }

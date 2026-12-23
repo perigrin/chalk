@@ -14,7 +14,7 @@ my $LLI  = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found"  unless -f "$SON/B/SoN.pm";
 plan skip_all => "perl 5.44 not found"  unless -x $PERL;
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::Target::LLVM ();
 use Chalk::IR::NodeFactory ();
 
@@ -25,7 +25,7 @@ sub lower_and_run ($body) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return ('err', 'no JSON') unless $json =~ /\S/;
-    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
+    my $graphs = Chalk::IR::Loader->load($json);
     my $mop = (values %$graphs)[0]->mop;
     my $g = $graphs->{'main::corpus_case'} or return ('err', 'no graph');
     my $ll = eval {

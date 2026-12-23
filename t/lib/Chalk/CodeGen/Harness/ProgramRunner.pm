@@ -10,7 +10,7 @@ use Chalk::Test::Temp;
 use JSON::PP;
 use Chalk::Sereal::Decoder ();
 
-use Chalk::IR::Serialize::JSON ();
+use Chalk::IR::Loader ();
 use Chalk::IR::Graph::TypedInvariant;
 use Chalk::Target::LLVM ();
 use Chalk::CodeGen::Pipeline;

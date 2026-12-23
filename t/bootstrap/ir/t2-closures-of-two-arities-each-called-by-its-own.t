@@ -11,7 +11,7 @@ use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 
-# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Serialize::
+# FOUND SELF-HOSTING (loader-checks-a-place.t, Chalk::IR::Loader::
 # WireInvariant::check: `$gap` takes three, `$say` and `$memphi` one):
 # code_call refused "a call of a code value that may be closure ..., of a
 # count perl checks against its signature" for every call of another
