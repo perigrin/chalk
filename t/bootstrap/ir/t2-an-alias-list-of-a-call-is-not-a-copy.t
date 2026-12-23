@@ -19,4 +19,15 @@ for my $loop ( 'sort { $a <=> $b } $h->@*', 'reverse 0, $h->@*' ) {
     like $r->{why}, qr/an alias list of what a call hands on/, '... by name';
 }
 
+# (keys makes new scalars: a list of them sorted or reversed is theirs alone,
+# and a copy is no other -- corpus/curly's dijkstra)
+for my $list ( 'sort keys %g', 'sort { $b cmp $a } keys %g', 'reverse sort keys %g' ) {
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
+    print $fh "use v5.42; my %g = (b => 2, a => 1); sub f (\$g, \$s) { my %d = %\$g; return ( \\%d, 1 ) }\n"
+        . "for my \$s ($list) { my (\$d) = f( \\%g, \$s ); print \"\$s\$d->{a}\\n\" } print join(',', sort keys %g), \"\\n\";\n";
+    close $fh;
+    my $r = Chalk::CodeGen::Harness::TapDiff->compare($pl);
+    is $r->{verdict}, 'SAME', "walked: $list" or diag $r->{why};
+}
+
 done_testing;

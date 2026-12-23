@@ -551,7 +551,7 @@ sub _value ($b, $v) {
     }
     if ( $v->operation eq 'AliasList' ) {
         # (a sort's, a reverse's, `values`: array_of copies what perl hands on as aliases)
-        out('an alias list of what a call hands on') if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call';
+        out('an alias list of what a call hands on') if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call' && !$v->is_of_new_scalars;
         # (a slice's: the elements it names, aliased)
         return do { local $b->{fn}{alias_strict} = 1; $b->alias_list( $v->inputs->[0] ) } if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Slice';
         my $a = $b->emit(op => 'NewArgs', type => '%Array*');
