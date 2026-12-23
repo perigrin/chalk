@@ -5,6 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Serialize::JSON;
+use Chalk::Test::WireText;
 use Chalk::Target::LLVM::Lower;
 use Chalk::IR::Analysis;
 
@@ -37,7 +38,7 @@ use Chalk::IR::Analysis;
 # designed toward and not built, so `Int` answers `i64` unconditionally until
 # intervals exist.
 
-my $LOAD = sub ($w) { Chalk::IR::Serialize::JSON->from_json($w) };
+my $LOAD = sub ($w) { Chalk::IR::Serialize::JSON->from_json( Chalk::Test::WireText->read($w) ) };
 
 # A program whose every node is decidable without intervals: an Int-stamped
 # constant, an Int add, and a Str constant.
