@@ -68,6 +68,12 @@ class Chalk::Target::LLVM::Node::ALen :isa(Chalk::Target::LLVM::Node) { method t
 class Chalk::Target::LLVM::Node::AGet :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_aget') } }
 class Chalk::Target::LLVM::Node::AShift :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_ashift') } }
 class Chalk::Target::LLVM::Node::APop :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_apop') } }
+class Chalk::Target::LLVM::Node::ASplice :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my %a = $self->attr->%*;
+        return $self->name . ' = call %Array* @t2_asplice(' . $self->_args($self->inputs->@*) . ', i1 ' . ( $a{to_end} ? 1 : 0 ) . ', ' . $self->_cstr($a{msg}, $a{id}) . ')';
+    }
+}
 class Chalk::Target::LLVM::Node::AExists :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_aexists') } }
 class Chalk::Target::LLVM::Node::ASlice :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_aslice') } }
 class Chalk::Target::LLVM::Node::LSlice :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_lslice') } }

@@ -180,7 +180,7 @@ sub walk ($b, $ctl) {
             push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
-        # A CHANGE TO AN ARRAY (push, unshift, shift, pop; a splice is not T2's).
+        # A CHANGE TO AN ARRAY (push, unshift, shift, pop, splice).
         elsif ($op eq 'Call' && $s->mutates_array) {
             $b->array_stmt($s);
             push $b->{fn}{passed}->@*, $s;

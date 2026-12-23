@@ -438,6 +438,10 @@ sub type_of ($b, $v) {
     # a reference to it): its slots and its address are the stash's.
     out('a glob read other than as a string, or a reference to it other than by ref (its slots are the stash\'s)')
         if _glob_name($v) || _glob_of($v);
+    # A LIST ASSIGNMENT read as a scalar is the count of the list assigned
+    # (list_assign makes it); returned, it is by its caller's context: not T2's.
+    return 'i64' if $op eq 'Assign' && defined $v->targets
+        && !grep { blessed($_) && $_->operation eq 'Return' && grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@* } ( $v->consumers // [] )->@*;
     my $st = $v->stamp // ''; # static type
     return '%Slot' if $st =~ /\AMaybe\[/;
     return '%Slot' if $st eq 'GlobRef';   # a handle: a %Slot of tag 11   # T or undef: a %Slot

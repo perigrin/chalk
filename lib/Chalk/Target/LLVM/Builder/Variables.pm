@@ -620,7 +620,7 @@ sub list_assign ($b, $s) {
     }
     # (its value in scalar context: the count of the list assigned)
     $b->{fn}{memo}{ refaddr($s) } = $b->emit(op => 'ALen', type => 'i64', inputs => [$list])
-        if grep { !( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' ) && $_->operation ne 'Constant' } @t;
+        if $b->_value_read($s) || grep { !( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' ) && $_->operation ne 'Constant' } @t;
     # EVERY PLACE BEFORE ANY STORE, as perl: the list is made, then each
     # target's place (its index or key, its container), then the stores, left
     # to right -- `($a[0], $a[$a[0]]) = ...` reads the second index before the

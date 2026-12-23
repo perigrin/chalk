@@ -49,6 +49,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # B::SoN's stamp does not say so. Not every list-returning builtin is
         # listed -- the ones a backend asks about are.
         each    => { list_in_list => 1 },
+        splice  => { list_in_list => 1 },
 
         # A LIST IN LIST CONTEXT, for a builtin TypeLibrary has no signature
         # for (its signatures say List for keys, values, each, sort, splice,
@@ -229,7 +230,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
             chr => 'character', ord => 'code_point', time => 'epoch_seconds', reverse => 'reversed',
             sprintf => 'formatted', printf => 'prints_formatted', prtf => 'prints_formatted', lock => 'operand', prototype => 'prototype_of', pack => 'packed',
             formline => 'format_line',
-            shift => 'takes_first', pop => 'takes_last', push => 'adds_last', unshift => 'adds_first',
+            shift => 'takes_first', pop => 'takes_last', push => 'adds_last', unshift => 'adds_first', splice => 'spliced',
             set_arylen => 'sets_last_index',
             sort => 'sorted',
             open => 'opens', close => 'closes', eof => 'at_end', readline => 'reads_lines',

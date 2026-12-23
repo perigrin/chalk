@@ -1098,6 +1098,26 @@ sub array_value ($b, $v, $op) {
             out('a glob pattern with a brace (perl keeps its alternatives in order)') if $lit->operation eq 'Constant' && ( $lit->value // '' ) =~ /\{/;
             return $b->emit(op => 'Glob', type => '%Array*', inputs => [ $b->as($b->value($a[0]), '%Str') ]);
         }
+        # splice ARRAY, OFFSET, LENGTH, LIST: the elements removed, a list. In
+        # scalar context it is the last of them: not T2's (the wire names no
+        # context, so its use decides).
+        if ($kind eq 'spliced') {
+            $b->list_only($v, 'a splice');
+            my ($arr, $off, $len, @new) = @in;
+            out('a list as the offset or length of a splice') if grep { blessed($_) && _is_list($_) } $off, $len;
+            my $a = $b->array_of($arr);
+            my ($o, $n) = map { blessed($_) ? $b->as($b->value($_), 'i64') : $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) } $off, $len;
+            # (what it puts in, read before the array changes: `splice @a, 1, 1, @a`)
+            my $msg = "chalk: refused at run time: a splice before the start of an array\n";   # (perl dies, naming a line the wire does not give)
+            $b->{strs}{$msg} //= scalar keys $b->{strs}->%*;
+            my $l = $b->emit(op => 'NewArray', type => '%Array*');
+            for my $e (@new) {
+                if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $l, $b->array_of($e) ]) }
+                else { $b->emit(op => 'APush', type => 'void', inputs => [ $l, $b->as($b->value($e), '%Slot') ]) }
+            }
+            return $b->emit(op => 'ASplice', type => '%Array*', inputs => [ $a, $o, $n, $l ],
+                attr => { to_end => !blessed($len), msg => $msg, id => $b->{strs}{$msg} });
+        }
         if ( ( $v->builtin_family // '' ) eq 'array' ) {
             return $b->emit(op => $kind eq 'takes_first' ? 'AShift' : 'APop', type => '%Slot', inputs => [ $b->array_of($in[0]) ]);
         }

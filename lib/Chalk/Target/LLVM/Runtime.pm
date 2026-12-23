@@ -2270,6 +2270,101 @@ shift:
 undef:
   ret %Slot zeroinitializer
 }
+; t2_asplice(a, off, len, new, to_end, at) -> the elements removed, a list of
+; their values; new\'s put where they were. A negative offset or length counts
+; from the end; past the start perl dies: stopped, by the name at says.
+; What follows is moved as it lies, its scalars with it, as shift does: the
+; new ones are pushed, as the array\'s kind makes them, then turned into place.
+define internal %Array* @t2_asplice(%Array* %a, i64 %off, i64 %len, %Array* %new, i1 %to_end, i8* %at, i64 %atn) {
+entry:
+  %fn = call i8* @t2_vt(%Array* %a, i64 5)
+  %own = icmp eq i8* %fn, bitcast (%Slot (%Array*)* @t2_ashift_d to i8*)
+  br i1 %own, label %plain, label %tied
+tied:
+  call void @t2_stop(i8* getelementptr ([59 x i8], [59 x i8]* @msg_splicetied, i64 0, i64 0), i64 58)
+  unreachable
+plain:
+  %n = call i64 @t2_alen(%Array* %a)
+  %neg = icmp slt i64 %off, 0
+  %fromend = add i64 %off, %n
+  %o1 = select i1 %neg, i64 %fromend, i64 %off
+  %before = icmp slt i64 %o1, 0
+  br i1 %before, label %dies, label %inside
+dies:
+  call void @t2_stop(i8* %at, i64 %atn)
+  unreachable
+inside:
+  %past = icmp sgt i64 %o1, %n
+  %o = select i1 %past, i64 %n, i64 %o1
+  %room = sub i64 %n, %o
+  %lneg = icmp slt i64 %len, 0
+  %lend = add i64 %room, %len
+  %l1 = select i1 %lneg, i64 %lend, i64 %len
+  %l1neg = icmp slt i64 %l1, 0
+  %l2 = select i1 %l1neg, i64 0, i64 %l1
+  %over = icmp sgt i64 %l2, %room
+  %all = or i1 %over, %to_end
+  %l = select i1 %all, i64 %room, i64 %l2
+  %out = call %Array* @t2_new_array()
+  br label %take
+take:
+  %i = phi i64 [ 0, %inside ], [ %i1, %one ]
+  %more = icmp slt i64 %i, %l
+  br i1 %more, label %one, label %taken
+one:
+  %at_i = add i64 %o, %i
+  %v = call %Slot @t2_aget(%Array* %a, i64 %at_i)
+  call void @t2_apush_d(%Array* %out, %Slot %v)
+  %i1 = add i64 %i, 1
+  br label %take
+taken:
+  %tail = sub i64 %room, %l
+  %tb = mul i64 %tail, 16
+  %ep = getelementptr %Array, %Array* %a, i32 0, i32 2
+  %e0 = load %Slot*, %Slot** %ep
+  %from = add i64 %o, %l
+  %gp = getelementptr %Slot, %Slot* %e0, i64 %o
+  %fp = getelementptr %Slot, %Slot* %e0, i64 %from
+  %gb = bitcast %Slot* %gp to i8*
+  %fb = bitcast %Slot* %fp to i8*
+  call i8* @memmove(i8* %gb, i8* %fb, i64 %tb)
+  %left = sub i64 %n, %l
+  %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
+  store i64 %left, i64* %lp
+  %k = call i64 @t2_alen(%Array* %new)
+  br label %put
+put:
+  %j = phi i64 [ 0, %taken ], [ %j1, %push ]
+  %jm = icmp slt i64 %j, %k
+  br i1 %jm, label %push, label %turn
+push:
+  %nv = call %Slot @t2_aget(%Array* %new, i64 %j)
+  call void @t2_apush(%Array* %a, %Slot %nv)
+  %j1 = add i64 %j, 1
+  br label %put
+turn:
+  %none = icmp eq i64 %k, 0
+  %last = icmp eq i64 %tail, 0
+  %still = or i1 %none, %last
+  br i1 %still, label %done, label %rot
+rot:
+  %kb = mul i64 %k, 16
+  %e1 = load %Slot*, %Slot** %ep
+  %np = getelementptr %Slot, %Slot* %e1, i64 %left
+  %nb = bitcast %Slot* %np to i8*
+  %tmp = call i8* @malloc(i64 %kb)
+  call i8* @memcpy(i8* %tmp, i8* %nb, i64 %kb)
+  %hp = getelementptr %Slot, %Slot* %e1, i64 %o
+  %hb = bitcast %Slot* %hp to i8*
+  %ok = add i64 %o, %k
+  %tp = getelementptr %Slot, %Slot* %e1, i64 %ok
+  %tpb = bitcast %Slot* %tp to i8*
+  call i8* @memmove(i8* %tpb, i8* %hb, i64 %tb)
+  call i8* @memcpy(i8* %hb, i8* %tmp, i64 %kb)
+  br label %done
+done:
+  ret %Array* %out
+}
 define internal %Str @t2_join(%Str %sep, %Array* %a) {
 entry:
   %n = call i64 @t2_alen(%Array* %a)
@@ -2377,6 +2472,7 @@ declare i32 @memcmp(i8*, i8*, i64)
 @lit_glob = private unnamed_addr constant [5 x i8] c"GLOB\00"
 @lit_scalar = private unnamed_addr constant [7 x i8] c"SCALAR\00"
 @msg_notanarray = private unnamed_addr constant [78 x i8] c"chalk: refused at run time: an array element read through no ARRAY reference\0A\00"
+@msg_splicetied = private unnamed_addr constant [59 x i8] c"chalk: refused at run time: a splice of an array of a tie\0A\00"
 @msg_refstr = private unnamed_addr constant [62 x i8] c"chalk: refused at run time: a reference read as a str or num\0A\00"
 define internal void @t2_stop(i8* %m, i64 %n) {
   %w = call i64 @write(i32 2, i8* %m, i64 %n)
