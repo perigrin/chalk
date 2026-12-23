@@ -87,11 +87,11 @@ for my $src (
     is($got, perl_says($pl // write_pl($src), {}), "a code value's call beside an exit of one value: perl's answer") or diag $@;
 }
 
-# Perl dies on a call of another arity than the signature: refused by name.
+# Perl dies on a call of another arity than the signature, in its own words.
 {
     my $src = 'use v5.38; my $w; $w = sub ($n) { return $n <= 0 ? 0 : $w->($n - 1, 1) }; print $w->(3), "\n";';
     eval { through_llvm($src, {}) };
-    like($@, qr/GAP: .*signature/, 'a call of another arity than the signature: refused');
+    like($@, qr/Too many arguments for subroutine 'main::__ANON__' \(got 2; expected 1\) at /, 'a call of another arity than the signature: perl\'s die');
 }
 
 done_testing;

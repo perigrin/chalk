@@ -1140,18 +1140,35 @@ sub _code_held ($code, $all) {
 }
 
 sub code_call ($b, $c, $code, @args) {
+    my $at = $b->const_str( ' at ' . ( $c->can('file') ? $c->file // '-' : '-' ) . ' line ' . ( $c->can('line') ? $c->line // 0 : 0 ) . ".\n" );
     # `&$code;` IS CALLED WITH THE CALLER'S OWN @_ (the same array): the
     # caller must take @_ as an array.
     if ($c->can('shares_args') && $c->shares_args) {
         out('an & call of a code value sharing @_ of a sub not taking it as a list') unless $b->{fn}{argsarr};
         $b->hash_reads_settled('a call of a code value');
         $b->set_want($c);
+        $b->emit(op => 'CallAt', type => 'void', inputs => [ $at ]);
         return $b->emit_call(op => 'CallCode', type => '%Slot', inputs => [ $code, $b->{fn}{argsarr} ], site => $c);
     }
     my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
     $b->hash_reads_settled('a call of a code value');
     $b->set_want($c);
+    $b->emit(op => 'CallAt', type => 'void', inputs => [ $at ]);
     return $b->emit_call(op => 'CallCode', type => '%Slot', inputs => [ $code, $arr ], site => $c);
+}
+
+# _anon_name($b, $name) -> perl's name of a closure (`Foo::__ANON__`), from its
+# body's (`Foo::mk::__ANON__:3:2`), or undef: one in the file's own code, where
+# that changes package, is in a package the wire does not say.
+# shortcut: a sub named into another package (`sub Foo::f` in main) gives its
+# closures Foo, perl main; the wire must name a closure's package to tell.
+sub _anon_name ($b, $name) {
+    my ($in) = $name =~ /\A(.+?)::__ANON__:/ or return undef;
+    my ($pkg, $sub) = $in =~ /\A(.+)::(\w+)\z/ or return undef;
+    return undef if $sub =~ /\A(?:__\w+__|BEGIN|UNITCHECK|CHECK|INIT|END)\z/
+        && ( $in ne 'main::__PROGRAM__' || !$b->{root_ret}
+             || grep { $_->operation eq 'PackageMark' } Chalk::IR::Graph::program_nodes( $b->{root_ret} ) );
+    return "${pkg}::__ANON__";
 }
 
 # func($sub, $name) -> the T2 function a sub is: `%Slot (%Slot args...)`, its
@@ -1501,8 +1518,16 @@ sub func ($b, $sub, $name, %o) {
     if ($slurpy || $optional || $sigclosure) {
         # A SIGNATURE'S ARITY: at least its positional parameters (perl dies
         # with fewer -- a run-time stop here, as a signature's wrapper's is).
-        $b->emit(op => 'ArgsMin', type => 'void', inputs => [ $argsarr ], attr => { n => $cmin // $fn->{minargs} // scalar @positional }) if $sig;
-        $b->emit(op => 'ArgsMax', type => 'void', inputs => [ $argsarr ], attr => { n => $cmax }) if $sig && defined $cmax;
+        # (a closure's: perl's die, at the call's site -- code_call's)
+        my $anon = $sigclosure && $sig ? _anon_name($b, $name) : undef;
+        if (defined $anon) {
+            $b->emit(op => 'ArgsArity', type => 'i1', inputs => [ $argsarr, $b->const_str($anon) ], attr => { min => $cmin, max => $cmax // -1 });
+            $b->after_call;
+        }
+        else {
+            $b->emit(op => 'ArgsMin', type => 'void', inputs => [ $argsarr ], attr => { n => $cmin // $fn->{minargs} // scalar @positional }) if $sig;
+            $b->emit(op => 'ArgsMax', type => 'void', inputs => [ $argsarr ], attr => { n => $cmax }) if $sig && defined $cmax;
+        }
         $b->emit(op => 'ArgsPairs', type => 'void', inputs => [ $argsarr ], attr => { n => scalar @positional })
             if $sig && $slurpy && ( $slurpy->can('sigil') ? $slurpy->sigil // '' : '' ) eq '%';
         # ITS PARAMETERS, made here: each its argument, the slurpy one the rest.

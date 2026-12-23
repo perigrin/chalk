@@ -35,6 +35,9 @@ class Chalk::Target::LLVM::Node::CodeNew :isa(Chalk::Target::LLVM::Node) {
             . $self->_args($self->inputs->@*) . ')';
     }
 }
+class Chalk::Target::LLVM::Node::CallAt :isa(Chalk::Target::LLVM::Node) {   # where a code value is called, for its arity's die
+    method to_ll () { 'store %Str ' . $self->inputs->[0]->name . ', %Str* @t2_call_at' }
+}
 class Chalk::Target::LLVM::Node::CallCode :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my ($nm, @in) = ($self->name, $self->inputs->@*);

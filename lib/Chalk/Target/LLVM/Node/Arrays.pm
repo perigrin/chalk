@@ -15,6 +15,13 @@ class Chalk::Target::LLVM::Node::ArgsMin :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::ArgsMax :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { 'call void @t2_args_max(%Array* ' . $self->inputs->[0]->name . ', i64 ' . $self->attr->{n} . ')' }
 }
+class Chalk::Target::LLVM::Node::ArgsArity :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my ($nm, $arr, $who) = ($self->name, map { $_->name } $self->inputs->@*);
+        return "$nm.p = extractvalue %Str $who, 0\n  $nm.n = extractvalue %Str $who, 1\n  $nm = call i1 \@t2_arity(%Array* $arr, i64 0, i64 "
+            . $self->attr->{min} . ', i64 ' . $self->attr->{max} . ", i8* $nm.p, i64 $nm.n)";
+    }
+}
 class Chalk::Target::LLVM::Node::ArgsPairs :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { 'call void @t2_args_pairs(%Array* ' . $self->inputs->[0]->name . ', i64 ' . $self->attr->{n} . ')' }
 }

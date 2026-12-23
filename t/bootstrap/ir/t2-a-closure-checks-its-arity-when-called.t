@@ -58,8 +58,8 @@ for my $case ([ "x", sub ($n) { $n * 2 } ]) { my ($w, $f) = @$case; print $w, $f
 EOP
 is $r->{verdict}, 'SAME', 'an unpinned closure beside a call of another count' or diag $r->{why} // explain $r;
 
-# NEVER WRONG: the call does reach a closure of another count -- perl dies.
+# The call does reach a closure of another count -- perl dies.
 $r = tap(q{use v5.36; sub apply3 ($f) { $f->(1, 2, 3) } print apply3(sub ($n) { $n }), "\n";});
-ok( $r->{verdict} eq 'REFUSED' || ( $r->{llvm}{err} // '' ) =~ /stopped \(chalk, T2\)|refused at run time/, 'a call of the wrong count reaching it: refused or stopped, loudly' ) or diag explain $r;
+is $r->{verdict}, 'SAME', 'a call of the wrong count reaching it: perl\'s die' or diag $r->{why} // explain $r;
 
 done_testing;

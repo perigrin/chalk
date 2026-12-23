@@ -40,10 +40,9 @@ for my $case (@same) {
     is $r->{verdict}, 'SAME', $name or diag $r->{why} // explain $r;
 }
 
-# (A COPY may carry the closure anywhere: its calls stay checked -- perl dies
-# "Too few arguments" here)
+# (A COPY may carry the closure anywhere: its calls stay checked, and die as perl's do)
 my $r = tap(q{use v5.36; sub f () { my $two = sub ($p, $q) { $p + $q }; my $c = $two; my $k = sub ($y) { $c->($y) }; return $k->(1) } print eval { f() } // "died", "\n";} . "\n");
-is $r->{verdict}, 'REFUSED', 'a closure copied to another variable is checked against its calls'
+is $r->{verdict}, 'SAME', 'a closure copied to another variable is checked against its calls'
     or diag $r->{why} // explain $r;
 
 done_testing;

@@ -105,10 +105,9 @@ sub _functions ($bld) {
         push @L, "define internal %Slot $fn->{name}_cw(%Array* %args, %Slot** %env) {",
             "  %r = call %Slot $fn->{name}_w(%Array* %args)", '  ret %Slot %r', '}', '' if $fn->{coderef};
         # A SIGNATURE'S ARITY, at a method call's entry: perl's die (the
-        # call's site its last), the function not called. (Reached through a
-        # code value `\&f`, whose site is not kept, a stop as before.)
+        # call's site its last), the function not called.
         my @arity;
-        if ($fn->{arity} && !$fn->{coderef}) {
+        if ($fn->{arity}) {
             my ($mn, $mx, $off) = $fn->{arity}->@*;
             my $nm = $fn->{pname};
             my $len = byte_length($nm);

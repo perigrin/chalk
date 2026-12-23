@@ -3732,6 +3732,7 @@ define internal void @t2_call_handler(%Slot %c, %Str %m) {
   %args = call %Array* @t2_new_array()
   %ms = call %Slot @t2_box_str(%Str %m)
   call void @t2_apush(%Array* %args, %Slot %ms)
+  store %Str zeroinitializer, %Str* @t2_call_at
   %f = call i8* @t2_code_fn(%Slot %c)
   %e = call %Slot** @t2_code_env(%Slot %c)
   %fn = bitcast i8* %f to %Slot (%Array*, %Slot**)*
@@ -6534,9 +6535,18 @@ entry:
   %over = icmp sgt i64 %got, %max
   %many = and i1 %hasmax, %over
   %bad = or i1 %few, %many
-  br i1 %bad, label %die, label %ok
+  br i1 %bad, label %where, label %ok
 ok:
   ret i1 1
+where:
+  ; (called by the runtime itself -- a handler, a tie -- at no site: a stop by name)
+  %site = load %Str, %Str* @t2_call_at
+  %sn = extractvalue %Str %site, 1
+  %known = icmp ne i64 %sn, 0
+  br i1 %known, label %die, label %stop
+stop:
+  call void @t2_stop(i8* getelementptr ([68 x i8], [68 x i8]* @msg_arity, i64 0, i64 0), i64 67)
+  unreachable
 die:
   %hf = call %Str @t2_str(i8* getelementptr ([35 x i8], [35 x i8]* @lit_ar_few, i64 0, i64 0), i64 34)
   %hm = call %Str @t2_str(i8* getelementptr ([36 x i8], [36 x i8]* @lit_ar_many, i64 0, i64 0), i64 35)
