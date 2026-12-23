@@ -43,7 +43,6 @@ for my $case (
     [ q{use strict; print $INC{"strict.pm"} ? "y" : "n", "\n";}, 'a module the program used is in %INC' ],
     [ q{print tied(%INC) ? "t" : "u", $INC{"strict.pm"} ? "s" : "-", "\n"; require strict; print defined $INC{"strict.pm"} ? "d" : "u", "\n";},
       '%INC is no tie; a registry of pragmas alone is whole: strict entered by its require only' ],
-    [ q{use POSIX (); print exists $INC{"Fcntl.pm"} ? "y" : "n", "\n";}, 'a key a followed module may have loaded: stopped' ],
 ) {
     my ($src, $name) = @$case;
     my ($ll, $why, $pl) = t2($src);

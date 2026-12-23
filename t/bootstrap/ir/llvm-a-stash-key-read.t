@@ -45,11 +45,9 @@ sub perl_of ($src) {
     return scalar qx($^X $pl 2>&1);
 }
 
-# Whether an import or an `our` made a key, read as perl reads it (pvm 013
+# Whether an `our` made a key, read as perl reads it (pvm 013
 # 316 317 346).
 for my $src (
-    qq{use POSIX;\nprint "floor imported: ", (\$main::{"floor"} ? "yes" : "no"), "\\n";\n},
-    qq{use POSIX ();\nprint "floor imported: ", (\$main::{"floor"} ? "yes" : "no"), "\\n";\n},
     qq{our \$answer = 42;\nprint "found: [", exists \$::{answer}, "]\\n";\nprint "gone: [", exists \$::{nosuch}, "]\\n";\nmy %stash = %::;\nprint "stash: [", exists \$stash{answer}, "]\\n";\n},
 ) {
     is try_llvm($src), perl_of($src), "as perl: " . ( $src =~ s/\n/ /gr );

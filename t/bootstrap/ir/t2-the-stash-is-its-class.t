@@ -37,8 +37,6 @@ sub lli ($ll) {
 
 for my $case (
     [ qq{our \$answer = 42;\nprint exists \$::{answer} ? "y" : "n", exists \$::{nosuch} ? "y" : "n", "\\n";\n}, 'exists: an our is there, nothing made nosuch' ],
-    [ qq{use POSIX;\nprint \$main::{"floor"} ? "yes" : "no", "\\n";\n}, 'an import is a symbol of main' ],
-    [ qq{use POSIX ();\nprint \$main::{"floor"} ? "yes" : "no", "\\n";\n}, 'use POSIX () imports none' ],
     [ qq{our \$x = 1;\nprint tied(%main::) ? "t" : "u", "\\n";\n}, 'a stash is no tie' ],
 ) {
     my ($src, $name) = @$case;

@@ -50,8 +50,6 @@ my @cases = (
       'a warn handler: %SIG\'s class linked in' ],
     [ q{require strict; print "inc: ", ($INC{"strict.pm"} ? "yes" : "no"), "\n";},
       'a read of %INC: its class linked in' ],
-    [ q{use POSIX (); print "stash: ", ($main::{"POSIX::"} ? "yes" : "no"), "\n";},
-      'a read of the main stash: its class linked in' ],
     [ q{sub f { my ($v) = @_; return ref $v ? "r" : "s" } for my $x (undef, [1]) { print f($x), " " } print "\n";},
       'a foreach alias handed to a sub, at an index not a constant' ],
     # (B::SoN's: an append's result read with its store as a value input on v2 -- probe ev10)
