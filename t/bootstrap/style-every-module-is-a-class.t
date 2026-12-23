@@ -14,7 +14,6 @@ my %KNOWN = (
     'lib/Chalk/Impl.pm'                          => 'a package of subs',
     'lib/Chalk/Regex/Parse.pm'                   => 'a package of subs',
     'lib/Chalk/Regex/Pattern.pm'                 => 'a package of subs',
-    'lib/Chalk/Target/LLVM.pm'                   => 'package, use parent',
     'lib/Chalk/Target/LLVM/Builder.pm'           => 'Builder: one blessed hash over 8 files (to be one class)',
     'lib/Chalk/Target/LLVM/Builder/Calls.pm'     => 'Builder',
     'lib/Chalk/Target/LLVM/Builder/Containers.pm'=> 'Builder',

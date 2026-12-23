@@ -1,16 +1,17 @@
 # ABOUTME: The LLVM target: lower() hands a typed SoN program to T2 (Chalk::Target::LLVM::Lower) and
 # ABOUTME: returns its module text, or dies with T2's own named reason where T2 refuses the program.
-package Chalk::Target::LLVM;
 use 5.42.0;
 use utf8;
+use experimental 'class';
+
+use Chalk::IR::Target;
+use Chalk::Target::LLVM::Lower;
 
 # I4/I5: LLVM is the typed-IR-tier backend; it isa Chalk::IR::Target (not Chalk::Target).
 # Chalk::Target is the Bootstrap-tier base (generate/generate_distribution);
 # Chalk::IR::Target is the typed-IR-tier base (lower). Keeping them separate ensures
 # Bootstrap targets do not inherit an alien lower() stub.
-use parent 'Chalk::IR::Target';
-
-use Chalk::Target::LLVM::Lower;
+class Chalk::Target::LLVM :isa(Chalk::IR::Target);
 
 # lower($return_node, %opts) -> $llvm_ir_text
 #
