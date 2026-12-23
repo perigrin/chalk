@@ -230,6 +230,14 @@ class Chalk::IR::Loader::WireCheck {
         return;
     }
 
+    # _two_readings($g, $return) -> its list and its scalar are the two merges
+    # of one place (`return if ...; f()`): each way's one value read by both.
+    method _two_readings( $g, $return ) {
+        my @p = map { $g->{by}{ $_ // '' } } $self->_inputs($return);
+        return @p == 2 && 2 == ( grep { defined && $_->{op} eq 'Phi' && !$self->_f( $_, 'memory' ) } @p )
+            && ( $self->_f( $p[0], 'region' ) // -1 ) == ( $self->_f( $p[1], 'region' ) // -2 );
+    }
+
     # A VALUE MADE IN ITS CALLER'S CONTEXT (`want: caller`) is a sub's value:
     # in a sub, and read only by its Return, or by a merge or a choice that is
     # so read (producer docs/research/2026-12-05-list-assign-targets-and-the-
@@ -248,7 +256,7 @@ class Chalk::IR::Loader::WireCheck {
             my @c = grep { $_->[1] >= 0 && $_->[0]{op} !~ $CONTROL && !( $_->[0]{op} eq 'Phi' && $self->_f( $_->[0], 'memory' ) ) } ( $g->{cons}{$id} // [] )->@*;
             return $ok{$id} = @c && !grep {
                 my ( $c, $i ) = @$_;
-                !( $c->{op} eq 'Return' && $i == 0
+                !( $c->{op} eq 'Return' && ( $i == 0 || $self->_two_readings( $g, $c ) )
                    || ( $c->{op} eq 'Phi' && !$self->_f( $c, 'memory' ) || $c->{op} =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/ )
                       && $to_return->( $c->{id}, $seen ) )
             } @c;

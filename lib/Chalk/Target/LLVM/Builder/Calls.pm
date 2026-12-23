@@ -7,6 +7,8 @@ package Chalk::Target::LLVM::Builder;
 
 
 our $FRAMES;   # the program reads caller: every call of a sub says where it is
+our $SCALAR_COPY = 0;   # (in the copy of a sub its scalar-context calls run, a call it hands on is one of want=scalar)
+
 sub emit_call ($b, %a) {
     # THE CALL'S SITE, for caller in the callee: pushed before, popped after
     # (before a dying call unwinds, so the stack stays the calls still open).
@@ -1178,6 +1180,7 @@ sub func ($b, $sub, $name, %o) {
     # ONE FUNCTION PER SUB: a method's name is not its package's (two
     # classes' `hi` are two subs).
     return $b->{funcs}{ refaddr($sub) } if $b->{funcs}{ refaddr($sub) };
+    local $SCALAR_COPY = ( $sub->can('context') ? $sub->context // '' : '' ) eq 'scalar';
     my $g = $sub->graph;
     my $ret = $g->returns->[0];
     out("sub $name has no Return") unless blessed($ret) && $ret->operation eq 'Return';
@@ -1577,7 +1580,36 @@ sub func ($b, $sub, $name, %o) {
     # (OR A WAY MADE IN THE CALLER'S CONTEXT among its ways, whatever its stamp: _caller_way)
     $rphi //= !$tail && $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation eq 'Phi'
         && !$ret->inputs->[0]->memory && blessed( $ret->inputs->[0]->region ) && $ret->inputs->[0]->region->operation eq 'Region'
-        && ( grep { defined _caller_way($_) } $ret->inputs->[0]->inputs->@* ) ? $ret->inputs->[0] : undef;
+        && ( grep { defined _caller_way($_) || _needs_context($_) } $ret->inputs->[0]->inputs->@* ) ? $ret->inputs->[0] : undef;
+    # (OR THE TWO READINGS OF ONE MERGE, `return if ...; /(a)(b)/`: B::SoN's
+    # Return of the list's merge and the scalar's, a way of both made in the
+    # caller's context. Each way is made once, in that context; one whose two
+    # readings are two values, `(4, 5)` and its last, is of both -- ret_way.)
+    my ( %two, $unread );
+    if ( !$rphi && $ret->inputs->@* == 2 && 2 == grep { blessed($_) && $_->operation eq 'Phi' && !$_->memory && blessed( $_->region ) && $_->region->operation eq 'Region' } $ret->inputs->@* ) {
+        my ( $lp, $sp ) = $ret->inputs->@*;
+        if ( refaddr( $lp->region ) == refaddr( $sp->region ) && grep { _needs_context( _listed_choice($_) // $_ ) } $lp->inputs->@* ) {
+            out('a merge returned that something else reads') if grep { blessed($_) && refaddr($_) != refaddr($ret) } map { ( $_->consumers // [] )->@* } $lp, $sp;
+            $rphi = $lp;
+            $unread = $sp;
+            for my $i ( 0 .. $lp->inputs->$#* ) {
+                my ( $l, $s ) = ( $lp->inputs->[$i], $sp->inputs->[$i] );
+                next if blessed($l) && blessed($s) && refaddr($l) == refaddr($s);
+                # (a choice returned as a list of it, `return $x ? (4, 5) : ()`:
+                # its scalar the choice's own)
+                my $pick = _listed_choice($l);
+                my $s0 = $s;
+                $s0 = $s0->inputs->[0] while blessed($s0) && $s0->operation eq 'Coerce';
+                if ( $pick && blessed($s0) && refaddr($pick) == refaddr($s0) ) { $two{ refaddr($l) } = { way => $pick }; next }
+                out('a merge returned whose way has two readings T2 cannot pair')
+                    if !blessed($l) || !blessed($s) || _needs_context($l) || _needs_context($s)
+                    || $pick || $two{ refaddr($l) } && refaddr( $two{ refaddr($l) }{scalar} ) != refaddr($s);
+                $two{ refaddr($l) } = { scalar => $s };
+            }
+        }
+    }
+    $b->{fn}{ret_two} = \%two;
+    $b->{fn}{unread_phi} = $unread ? refaddr($unread) : 0;   # (its ways are the list's, made there)
     # A SUB'S ONE VALUE MADE IN ITS CALLER'S CONTEXT (`sub w { caller() }`): the same, one way.
     my $ctxone = !$tail && !$rphi && $ret->inputs->@* == 1 && ( _caller_way( $ret->inputs->[0] ) // '' ) =~ /\A(?:builtin|slice)\z/
         ? $ret->inputs->[0] : undef;
@@ -1595,7 +1627,7 @@ sub func ($b, $sub, $name, %o) {
         };
         for my $w ($rphi->inputs->@*) {
             next if blessed($w) && $w->operation eq 'Call' && ( $w->dispatch_kind // '' ) eq 'direct';
-            next if defined _caller_way($w);
+            next if defined _caller_way($w) || _needs_context($w) || blessed($w) && $two{ refaddr($w) };
             next if blessed($w) && $w->operation eq 'Phi' && $scalars->($w, {});
             out('a merge returned whose way is a list or a merge') if !blessed($w) || _is_list($w) || $w->operation eq 'Phi';
         }
@@ -1621,7 +1653,7 @@ sub func ($b, $sub, $name, %o) {
         blessed($s) && $s->operation eq 'Call' ? refaddr($s) : undef;
     };
     $b->{fn}{tail} = $tail ? { call => refaddr($tail), want => $want, void => $void }
-                     : $rphi ? { calls => { map { ( refaddr($_) => 1 ) } grep { blessed($_) && $_->operation eq 'Call' && !_scalar_call($_) } map { $_->inputs->@* } $rphi, @nested }, want => $want, void => $void }
+                     : $rphi ? { calls => { map { ( refaddr($_) => 1 ) } grep { blessed($_) && $_->operation eq 'Call' && !_scalar_call($_) } map { _choices( _listed_choice($_) // $_ ) } map { $_->inputs->@* } $rphi, @nested }, want => $want, void => $void }
                      : undef;
     $b->make_constant_arrays($g->component);
     $b->{fn}{jumps} = {};   # this function's early exits
@@ -1644,29 +1676,7 @@ sub func ($b, $sub, $name, %o) {
     my $r;
     if ($ctxone) { $r = $b->ctx_way($want, $ctxone) }
     elsif ($ctxpick) {
-        my ( $c, @arm ) = $ctxpick->inputs->@*;
-        my $op = $ctxpick->operation;
-        my ( $yes, $no ) = $op eq 'And' ? ( $arm[0], $c ) : $op eq 'TernaryExpr' ? @arm : ( $c, $arm[0] );
-        # (a way that is a list, `@r ? @r : ()`, is made in the caller's
-        # context too -- ret_way would make it one value, its count: ttc44)
-        out("sub $name returns a choice of a list and a value, as one value")
-            if grep { blessed($_) && _is_list($_) && !defined _caller_way($_) } $yes, $no;
-        my $test = $op eq 'DefinedOr' ? $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->as( $b->value($c), '%Slot' ) ]) : $b->truth( $b->value($c) );
-        # (EACH WAY MADE IN ITS OWN BLOCK, as value() makes a ?:: a capture is
-        # read where its match held, and a way perl does not take is not made)
-        my $from = $b->{fn}{cur};
-        my ( @start, @end, @v );
-        for my $i ( 0, 1 ) {
-            push @start, $b->new_block( $i ? 'else' : 'then' );
-            local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
-            local $b->{fn}{rx_ok} = $op eq 'TernaryExpr' ? _rx_arm( $b->{fn}{rx_ok}, $c, $i ) : $b->{fn}{rx_ok};
-            push @v, $b->ret_way( $want, $i ? $no : $yes );
-            push @end, $b->{fn}{cur};
-        }
-        my $jb = $b->new_block('join');
-        $from->{term} = [ 'condbr', $test, @start ];
-        $_->{term} = [ 'br', $jb ] for @end;
-        $r = $b->emit(op => 'Phi', type => '%Slot', inputs => \@v, attr => { from => \@end });
+        $r = $b->ret_pick( $want, $ctxpick, $name );
     }
     elsif ($rphi) {
         # (each way made in the caller's context at its end: ret_way)
@@ -1788,6 +1798,9 @@ sub _caller_way ($w, $seen = undef) {
     return 'match' if $op =~ /\A(?:RegexMatch|Match)\z/;
     # (a slice: its elements, or its last element's scalar)
     return 'slice' if $op eq 'Slice';
+    # (keys or values an arm of a choice gives: no context of its own on the wire)
+    return 'builtin' if $op eq 'Call' && $w->lists_a_hash && !defined( $w->can('want') ? $w->want : undef );
+    return 'call' if $SCALAR_COPY && $op eq 'Call' && $w->is_sub_call && _scalar_call($w);
     return undef unless $op eq 'Call' && ( ( $w->can('want') ? $w->want : undef ) // '' ) eq 'caller';
     return ( $w->dispatch_kind // '' ) eq 'builtin' ? 'builtin' : 'call';
 }
@@ -1861,8 +1874,81 @@ sub ctx_way ($b, $want, $w) {
     out( 'a ' . ( $w->name // 'builtin' ) . ' in its caller\'s context' );
 }
 
+# _choices($n) -> what a choice (&&, ||, //, ?:) of ways may give: its arms, and theirs.
+sub _choices ($n) {
+    return () unless blessed($n);
+    return $n unless $n->operation =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/;
+    return map { _choices($_) } $n->operation eq 'TernaryExpr' ? $n->inputs->@[1, 2] : $n->inputs->@*;
+}
+
+# _needs_context($way) -> a value whose list and scalar are not one value (a
+# match, keys, a slice, a call handed the context), or a choice or a merge of one.
+sub _needs_context ($w, $seen = {}) {
+    return 0 if !blessed($w) || $seen->{ refaddr($w) }++;
+    if ( ( _caller_way($w) // '' ) eq 'merge' ) { return ( grep { _needs_context($_, $seen) } $w->inputs->@* ) ? 1 : 0 }
+    my @may = _choices($w);
+    return ( grep { ( _caller_way($_) // '' ) =~ /\A(?:match|slice|builtin|call)\z/ || @may > 1 && _is_list($_) } @may ) ? 1 : 0;
+}
+
+# _listed_choice($way) -> the choice a list written out holds alone (B::SoN's
+# list reading of `return wantarray ? (4, 5) : "s"`), or undef.
+sub _listed_choice ($w) {
+    return undef unless blessed($w) && $w->operation eq 'ArrayLiteral' && !defined $w->symbol && ( $w->stamp // '' ) =~ /\A(?:Array|List)\z/;   # static type
+    my @it = grep { blessed($_) } $w->inputs->@*;
+    return @it == 1 && _choices( $it[0] ) > 1 ? $it[0] : undef;
+}
+
+# _whole_array($n) -> an array, whole: its elements in a list, its count as a scalar.
+sub _whole_array ($n) {
+    return blessed($n) && ( $n->is_my_array || $n->operation eq 'ArrayLiteral' && defined $n->symbol && ( $n->stamp // '' ) eq 'Array'   # static type
+        || $n->is_package_aggregate && $n->sigil eq '@' ) ? 1 : 0;
+}
+
+# ret_pick($want, $choice, $name) -> a choice a sub returns, the way it takes
+# made in the caller's context.
+sub ret_pick ($b, $want, $n, $name) {
+    my ( $c, @arm ) = $n->inputs->@*;
+    my $op = $n->operation;
+    my ( $yes, $no ) = $op eq 'And' ? ( $arm[0], $c ) : $op eq 'TernaryExpr' ? @arm : ( $c, $arm[0] );
+    # (a way that is a list, `@r ? @r : ()`, is made in the caller's
+    # context too -- ret_way would make it one value, its count: ttc44)
+    out("sub $name returns a choice of a list and a value, as one value")
+        if grep { blessed($_) && _is_list($_) && !defined _caller_way($_) && !_whole_array($_) } $yes, $no;
+    my $test = $op eq 'DefinedOr' ? $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->as( $b->value($c), '%Slot' ) ]) : $b->truth( $b->value($c) );
+    # (EACH WAY MADE IN ITS OWN BLOCK, as value() makes a ?:: a capture is
+    # read where its match held, and a way perl does not take is not made)
+    my $from = $b->{fn}{cur};
+    my ( @start, @end, @v );
+    for my $i ( 0, 1 ) {
+        push @start, $b->new_block( $i ? 'else' : 'then' );
+        local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
+        local $b->{fn}{rx_ok} = $op eq 'TernaryExpr' ? _rx_arm( $b->{fn}{rx_ok}, $c, $i ) : $b->{fn}{rx_ok};
+        push @v, $b->ret_way( $want, $i ? $no : $yes );
+        push @end, $b->{fn}{cur};
+    }
+    my $jb = $b->new_block('join');
+    $from->{term} = [ 'condbr', $test, @start ];
+    $_->{term} = [ 'br', $jb ] for @end;
+    return $b->emit(op => 'Phi', type => '%Slot', inputs => \@v, attr => { from => \@end });
+}
+
 sub ret_way ($b, $want, $w) {
+    # (a way of two readings, a list's and a scalar's: func's ret_two)
+    if ( my $of = ( $b->{fn}{ret_two} // {} )->{ refaddr($w) } ) {
+        return $b->ret_pick( $want, $of->{way}, 'it' ) if $of->{way};
+        my $s = $of->{scalar};
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->as_list($w) ]);
+        return $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]), $b->as( $b->value($s), '%Slot' ) ]);
+    }
     if ( defined _caller_way($w) ) { return $b->ctx_way($want, $w) }
+    if ( _whole_array($w) ) {
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
+        return $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]),
+            $b->as( $b->emit(op => 'ALen', type => 'i64', inputs => [$copy]), '%Slot' ) ]);
+    }
+    return $b->ret_pick( $want, $w, 'it' ) if $w->operation =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/ && _needs_context($w);
     my $one = sub ($v) {
         my $l = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'APush', type => 'void', inputs => [ $l, $v ]);

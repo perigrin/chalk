@@ -73,6 +73,7 @@ sub builtin_emitter ($v) {
 # reach it) or a stamp T1 could not give (a recursive sub's result) -- boxed.
 sub phi_type ($b, $phi) {
     return '%Slot' if $b && $b->{fn}{ret_phi} && $b->{fn}{ret_phi}{ refaddr($phi) };   # (a merge returned: see func)
+    return '%Slot' if $b && ( $b->{fn}{unread_phi} // 0 ) == refaddr($phi);
     my $st = $phi->stamp // ''; # static type
     # THE LIST A SUB RETURNS, merged from its returns (`return` in one arm, a
     # last value in the other): an array, each arm's value a list of it.
@@ -297,6 +298,7 @@ sub _fresh_arrays ($phi, $seen, $pad) {
 sub phi_input ($b, $p, $in, $ty) {
     local $b->{fn}{at_way} = 1;   # (a whole aggregate it is: made at its way's end, where it stands)
     if ( my $want = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
+    return $b->emit(op => 'Undef', type => '%Slot') if ( $b->{fn}{unread_phi} // 0 ) == refaddr($p);
     return $b->as($b->value($in), $ty) unless $ty eq '%Array*';
     my $pad = ( $b->{fn}{phi_store} // {} )->{ refaddr($p) } or return $b->as_list($in);
     my $var = $b->array_var($pad);
