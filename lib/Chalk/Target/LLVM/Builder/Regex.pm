@@ -10,11 +10,11 @@ package Chalk::Target::LLVM::Builder;
 # ([start, end, g1s, g1e, ...] or undef), made once where the match is.
 sub regex_result ($b, $m) {
     my $k = 'rx' . refaddr($m);
-    return $b->{memo}{$k} if $b->{memo}{$k};
+    return $b->{fn}{memo}{$k} if $b->{fn}{memo}{$k};
     my @code = $b->code_bodies($m);
     # A MATCH WHOSE BLOCKS RUN STORES what they store: every read of an earlier
     # version is made before it (a read between two such matches saw the second).
-    if (@code) { $b->hash_reads_settled('a match whose code blocks run'); $b->reads_before($_) for $b->{passed}->@* }
+    if (@code) { $b->hash_reads_settled('a match whose code blocks run'); $b->reads_before($_) for $b->{fn}{passed}->@* }
     my $subj = $b->as( $b->value( $m->inputs->[0] ), '%Slot' );
     my ( $pat, $flags ) = ( $m->can('pattern') ? $m->pattern : undef, $m->flags // '' );
     my $rlits;
@@ -30,7 +30,7 @@ sub regex_result ($b, $m) {
             # qr value Str where it is also joined to one -- a pattern built at run time)
             out('a match against a pattern built at run time') if $re isa Chalk::IR::Node && $re->makes_a_string;
             out('a match against a qr value with flags of its own (' . $flags . ')') if $flags =~ /[^u]/;
-            return $b->{memo}{$k} = $b->emit_call(op => 'QrMatch', type => '%Slot', inputs => [ $b->as( $b->value($re), '%Slot' ), $subj ]);
+            return $b->{fn}{memo}{$k} = $b->emit_call(op => 'QrMatch', type => '%Slot', inputs => [ $b->as( $b->value($re), '%Slot' ), $subj ]);
         }
         ( $pat, $flags ) = ( $re->value // '', join '', ( $re->can('flags') ? $re->flags // '' : '' ), $flags );
         }
@@ -46,10 +46,10 @@ sub regex_result ($b, $m) {
             if grep { $_->operation !~ /\A(?:Start|MemStart|Return|Constant|LexicalAccess|CellParam|CellRead|EntryDef)\z/ } $g->component;
         out('a postponed subexpression whose match is read in list context') if _is_list($m);
         out('a group of a postponed subexpression\'s match read (its groups are its own)')
-            if grep { $_->operation eq 'RegexCapture' && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($m) } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} );
+            if grep { $_->operation eq 'RegexCapture' && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($m) } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} );
         $b->emit(op => 'SetWant', type => 'void', inputs => [ $b->emit(op => 'Const', type => 'i1', attr => { value => 0 }) ]);
         my $qr = $b->emit_call(op => 'CallCode', type => '%Slot', inputs => [ $code[0], $b->emit(op => 'NewArray', type => '%Array*') ]);
-        return $b->{memo}{$k} = $b->emit_call(op => 'QrMatch', type => '%Slot', inputs => [ $qr, $subj ]);
+        return $b->{fn}{memo}{$k} = $b->emit_call(op => 'QrMatch', type => '%Slot', inputs => [ $qr, $subj ]);
     }
     my @lit = map { $b->as( $b->value($_), '%Slot' ) } +($rlits // [])->@*;
     my %ro = @lit ? ( rlits => scalar @lit ) : ();
@@ -61,10 +61,10 @@ sub regex_result ($b, $m) {
         my $fn = $b->regex_fn( $pat // '', $flags, 'gscalar', %ro );
         my $r = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $subj, $b->emit(op => 'Load', type => '%Slot', inputs => [$pc]), $b->emit(op => 'Load', type => '%Slot', inputs => [$zc]), @lit ], attr => { fn => $fn->{name} });
         $b->emit(op => 'PosUpdate', type => 'void', inputs => [ $r, $pc, $zc ], attr => { keep => $flags =~ /c/ ? 1 : 0 }) if $flags =~ /g/;
-        return $b->{memo}{$k} = $r;
+        return $b->{fn}{memo}{$k} = $r;
     }
     my $fn = $b->regex_fn( $pat // '', $flags, 'scalar', %ro );
-    return $b->{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $subj, @lit, @code ], attr => { fn => $fn->{name} });
+    return $b->{fn}{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $subj, @lit, @code ], attr => { fn => $fn->{name} });
 }
 
 # code_bodies($match) -> a code value of each `(?{ ... })` body B::SoN lifted
@@ -85,9 +85,9 @@ sub pos_cells ($b, $pad) {
     out('a pos() of what is not a `my` scalar kept here')
         unless blessed($pad) && $pad->operation eq 'LexicalAccess' && ( $pad->sigil // '$' ) eq '$' && $pad->is_location;
     my $key = 'pos#' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
-    return ( $b->{locs}{$key} //= [ map {
+    return ( $b->{fn}{locs}{$key} //= [ map {
         my $p = Chalk::Target::LLVM::Node::_n(op => 'Alloca', type => '%Slot*', attr => { name => "pos(" . $pad->name . ")$_" });
-        unshift $b->{blocks}[0]{nodes}->@*, $p;
+        unshift $b->{fn}{blocks}[0]{nodes}->@*, $p;
         $p
     } 1, 2 ] )->@*;
 }
@@ -100,14 +100,14 @@ sub pos_reset ($b, $pad) {
         my $x = $_->operation =~ /\A(?:RegexMatch|Match)\z/ && ( ( $_->flags // '' ) =~ /g/ || ( $_->can('pattern') ? $_->pattern // '' : '' ) =~ /\\G/ ) ? $_->inputs->[0]
               : $_->operation eq 'Call' && $_->gives_match_offset ? $_->inputs->[0] : undef;
         blessed($x) && $x->operation eq 'LexicalAccess' && ( $x->name // '' ) eq $name
-    } +($b->{own_nodes} // [])->@*;
+    } +($b->{fn}{own_nodes} // [])->@*;
     $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $b->pos_cells($pad);
 }
 
 # regex_list($match) -> an array ref of what the match gives in list context.
 sub regex_list ($b, $m) {
     my $k = 'rxl' . refaddr($m);
-    return $b->{memo}{$k} if $b->{memo}{$k};
+    return $b->{fn}{memo}{$k} if $b->{fn}{memo}{$k};
     out('a regex match with code blocks') if $m->can('code_bodies') && $m->code_bodies && $m->code_bodies->@*;
     my ( $pat, $flags ) = ( $m->can('pattern') ? $m->pattern : undef, $m->flags // '' );
     my $rlits;
@@ -130,7 +130,7 @@ sub regex_list ($b, $m) {
     my @from = $pos ? map { $b->emit(op => 'Load', type => '%Slot', inputs => [$_]) } $b->pos_cells($sn) : ();
     my $fn = $b->regex_fn( $pat // '', $flags, $flags =~ /g/ ? 'all' : 'list', @lit ? ( rlits => scalar @lit ) : (), $pos ? ( from => 1 ) : () );
     my $subj = $b->as( $b->value($sn), '%Slot' );
-    my $r = $b->{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $subj, @from, @lit ], attr => { fn => $fn->{name} });
+    my $r = $b->{fn}{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $subj, @from, @lit ], attr => { fn => $fn->{name} });
     $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $pos ? $b->pos_cells($sn) : ();
     return $r;
 }
@@ -140,7 +140,7 @@ sub regex_list ($b, $m) {
 # time has no graph: refused.
 sub regex_split ($b, $c) {
     my $k = 'rxp' . refaddr($c);
-    return $b->{memo}{$k} if $b->{memo}{$k};
+    return $b->{fn}{memo}{$k} if $b->{fn}{memo}{$k};
     my ( $pat, $subj, $limit ) = grep { blessed($_) } $c->inputs->@*;
     out('a split of no subject') unless blessed($subj);
     my $fn;
@@ -157,14 +157,14 @@ sub regex_split ($b, $c) {
     }
     out('a split by a pattern built at run time') unless $fn;
     my @args = ( $b->as( $b->value($subj), '%Slot' ), blessed($limit) ? $b->as( $b->value($limit), '%Slot' ) : $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }), '%Slot' ), @lit );
-    return $b->{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => \@args, attr => { fn => $fn->{name} });
+    return $b->{fn}{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => \@args, attr => { fn => $fn->{name} });
 }
 
 # regex_subst($RegexSubst) -> the %Slot its graph (the subst flavor) gives:
 # [the new string, how many it replaced], made once where it stands.
 sub regex_subst ($b, $s) {
     my $k = 'rxs' . refaddr($s);
-    return $b->{memo}{$k} if $b->{memo}{$k};
+    return $b->{fn}{memo}{$k} if $b->{fn}{memo}{$k};
     out('an s/// with code blocks') if $s->can('code_bodies') && $s->code_bodies && $s->code_bodies->@*;
     out('an s/// with an empty pattern (the last pattern that matched)') if ( $s->pattern // '' ) eq '' && !$s->pattern_is_input;
     # s///ge: ITS BODY CALLED PER MATCH by the subst graph (percall), which
@@ -179,9 +179,9 @@ sub regex_subst ($b, $s) {
         ( my $flags = $s->flags // '' ) =~ s/[er]//g;
         my $subj = $b->as( $b->value( $s->inputs->[0] ), '%Slot' );
         # (this s/// is a reader of a version passed too: not made again from inside itself)
-        local $b->{building}{ refaddr($s) } = 1;
-        $b->reads_before($_) for $b->{passed}->@*;   # (the body may read and store what reads here read)
-        return $b->{memo}{$k} = $b->subst_call( $s, $flags, { percall => 1 }, $subj, $code );
+        local $b->{fn}{building}{ refaddr($s) } = 1;
+        $b->reads_before($_) for $b->{fn}{passed}->@*;   # (the body may read and store what reads here read)
+        return $b->{fn}{memo}{$k} = $b->subst_call( $s, $flags, { percall => 1 }, $subj, $code );
     }
     # A COMPUTED REPLACEMENT is the input after the subject (and a pattern
     # input): B::SoN makes it in the arm of a match of its own -- ONCE.
@@ -191,7 +191,7 @@ sub regex_subst ($b, $s) {
     $flags =~ s/[er]//g;
     my @args = ( $b->as( $b->value( $s->inputs->[0] ), '%Slot' ) );
     push @args, $b->subst_replacement( $s, $repl ) if $repl;
-    return $b->{memo}{$k} = $b->subst_call( $s, $flags, $repl ? { computed => 1 } : { replacement => $s->replacement // '' }, @args );
+    return $b->{fn}{memo}{$k} = $b->subst_call( $s, $flags, $repl ? { computed => 1 } : { replacement => $s->replacement // '' }, @args );
 }
 
 # subst_replacement($RegexSubst, $repl) -> the %Slot of a computed replacement.
@@ -219,13 +219,13 @@ sub subst_replacement ($b, $s, $repl) {
     out('an s/// whose replacement reads the captures of more than one match') if keys %own > 1;
     my ($m) = values %own;
     my $cond = $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->regex_result($m) ]);
-    my $from = $b->{cur};
+    my $from = $b->{fn}{cur};
     my $tb = $b->new_block('then');
     my $tv;
-    { local $b->{memo} = { $b->{memo}->%* };
-      local $b->{rx_ok} = { ( $b->{rx_ok} // {} )->%*, refaddr($m) => 1 };
+    { local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
+      local $b->{fn}{rx_ok} = { ( $b->{fn}{rx_ok} // {} )->%*, refaddr($m) => 1 };
       $tv = $b->as( $b->value($repl), '%Slot' ); }
-    my $tend = $b->{cur};
+    my $tend = $b->{fn}{cur};
     my $eb = $b->new_block('else');
     my $ev = $b->emit(op => 'Undef', type => '%Slot');
     my $jb = $b->new_block('join');
@@ -264,7 +264,7 @@ sub subst_call ($b, $s, $flags, $ro, @args) {
 # how many characters it matched], made once where it stands.
 sub translit ($b, $t) {
     my $k = 'rxt' . refaddr($t);
-    return $b->{memo}{$k} if $b->{memo}{$k};
+    return $b->{fn}{memo}{$k} if $b->{fn}{memo}{$k};
     my $key = join "\0", 'tr', $t->from // '', $t->to // '', $t->flags // '';
     my $sub = $b->{rxsub}{$key} //= do {
         my $w = eval { Chalk::Regex::Graph::translit( $t->from // '', $t->to // '', ( $t->flags // '' ) =~ s/r//gr ) };
@@ -272,7 +272,7 @@ sub translit ($b, $t) {
         Chalk::MOP::Sub->new( name => 'tr', class => undef, graph => Chalk::IR::Serialize::JSON::_deserialize_graph($w), params => ['@_'], uses_args => 1 );
     };
     my $fn = $b->func( $sub, 'tr_' . scalar keys $b->{rxsub}->%* );
-    return $b->{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $b->as( $b->value( $t->inputs->[0] ), '%Slot' ) ], attr => { fn => $fn->{name} });
+    return $b->{fn}{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $b->as( $b->value( $t->inputs->[0] ), '%Slot' ) ], attr => { fn => $fn->{name} });
 }
 
 # regex_subst_part($RegexSubst, $i) -> element i of what it gives (0 the new string)
@@ -309,7 +309,7 @@ sub substr_write ($b, $s) {
     $b->reads_before( $pad->mem_in );
     $b->emit(op => 'Store', type => 'void', inputs => [ $new, $b->location($pad) ]);
     $b->pos_reset($pad);
-    $b->{memo}{ refaddr($s) } = $part;
+    $b->{fn}{memo}{ refaddr($s) } = $part;
 }
 
 # regex_subst_stmt($RegexSubst): an s/// where it stands -- in place (not /r):
@@ -375,8 +375,8 @@ sub regex_capture ($b, $c) {
     # that succeeded (here, or in a caller): where its own match was made on
     # the way here, it is read where that succeeded, and a failed one stops
     # the program at run time -- refused there, not answered wrong.
-    unless ( ( $b->{rx_ok} // {} )->{ refaddr($m) } ) {
-        my $r = $b->{memo}{ 'rx' . refaddr($m) }
+    unless ( ( $b->{fn}{rx_ok} // {} )->{ refaddr($m) } ) {
+        my $r = $b->{fn}{memo}{ 'rx' . refaddr($m) }
             // out('a capture read where its match may have failed (perl reads the last match that succeeded)');
         $b->emit(op => 'StopUnless', type => 'void', inputs => [ $b->emit(op => 'Defined', type => 'i1', inputs => [$r]),
             $b->const_str("a capture read where its match failed (perl reads the last match that succeeded): stopped (chalk, T2)\n") ]);
@@ -386,7 +386,7 @@ sub regex_capture ($b, $c) {
     # ITS MATCH MADE IN AN ARM (of an &&) is not here: made again, which is
     # the same match unless running it changes something (pos, a code block).
     out('a capture of a /g match or one with code blocks, made again in another block')
-        if !$b->{memo}{ 'rx' . refaddr($m) } && ( ( $m->flags // '' ) =~ /g/ || ( $m->can('code_bodies') && $m->code_bodies && $m->code_bodies->@* ) );
+        if !$b->{fn}{memo}{ 'rx' . refaddr($m) } && ( ( $m->flags // '' ) =~ /g/ || ( $m->can('code_bodies') && $m->code_bodies && $m->code_bodies->@* ) );
     my $arr = $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->regex_result($m) ]);
     my ( $s, $e ) = map { $b->as( $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => 2 * $n + $_ }) ]), 'i64' ) } 0, 1;
     my $str = $b->as( $b->value( $m->inputs->[0] ), '%Str' );

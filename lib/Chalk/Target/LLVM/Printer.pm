@@ -27,7 +27,7 @@ our $STR = '@s';
 # node. It chooses nothing: every type is already on the node.
 sub print_module ($bld) {   # not $b: sort below uses $a and $b
     my $i = 0;
-    $_->set_name('%v' . $i++) for map { $_->{nodes}->@* } $bld->{blocks}->@*;
+    $_->set_name('%v' . $i++) for map { $_->{nodes}->@* } $bld->{fn}{blocks}->@*;
     my @L;   # the runtime goes at its head once the rest names what it reaches
     my $strs = $bld->{strs};
     for my $s (sort { $strs->{$a} <=> $strs->{$b} } keys %$strs) {
@@ -50,7 +50,7 @@ sub print_module ($bld) {   # not $b: sort below uses $a and $b
         }
         push @L, 'define internal void @t2_symtab_init() {', @add, '  ret void', '}';
     }
-    push @L, 'define i32 @main(i32 %argc, i8** %argv) {', _blocks($bld->{blocks}), '}', '';
+    push @L, 'define i32 @main(i32 %argc, i8** %argv) {', _blocks($bld->{fn}{blocks}), '}', '';
     # AN END BLOCK'S atexit(3) ENTRY: void(), its function called.
     if ( my @x = +($bld->{atexit} // [])->@* ) {
         push @L, "define internal void \@x_$_() {", "  %r = call %Slot $x[$_ - 1]()", '  ret void', '}', '' for 1 .. @x;

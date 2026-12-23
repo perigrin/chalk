@@ -52,14 +52,14 @@ sub eval_regions_at (@nodes) {
 }
 
 sub new_block ($b, $label) {
-    my $blk = { label => $label . scalar($b->{blocks}->@*), nodes => [], term => undef };
-    push $b->{blocks}->@*, $blk;
-    return $b->{cur} = $blk;
+    my $blk = { label => $label . scalar($b->{fn}{blocks}->@*), nodes => [], term => undef };
+    push $b->{fn}{blocks}->@*, $blk;
+    return $b->{fn}{cur} = $blk;
 }
 
 sub emit ($b, %a) {
     my $n = Chalk::Target::LLVM::Node::_n(%a);
-    push $b->{cur}{nodes}->@*, $n;
+    push $b->{fn}{cur}{nodes}->@*, $n;
     return $n;
 }
 
@@ -74,7 +74,7 @@ sub build ($b, $ret) {
                : $start->operation =~ /\A(?:Region|Proj|Exc)\z/ ? $start->inputs->[0]
                : out('no way back to Start from ' . $start->operation);
     }
-    $b->{ret} = $ret;
+    $b->{fn}{ret} = $ret;
     # T1'S INTEGER INTERVALS, which an integer + - * asks before it is an i64
     # op (Chalk::IR::Analysis::integer_intervals: run in T1; here where it has
     # not, a graph made without it).
@@ -82,10 +82,10 @@ sub build ($b, $ret) {
     # (THE PROGRAM'S Return, for what asks of the whole program: in a sub,
     # {ret} is the sub's -- a question asked there first saw only the sub)
     $b->{root_ret} = $ret;
-    $b->{own_nodes} = [ Chalk::IR::Graph::own_nodes($ret) ];
-    $b->{eval_at} = eval_regions_at( $b->{own_nodes}->@* );
-    $b->{evals} = [];
-    $b->{passed} = [ grep { $_->operation eq 'MemStart' } Chalk::IR::Graph::own_nodes($ret) ];
+    $b->{fn}{own_nodes} = [ Chalk::IR::Graph::own_nodes($ret) ];
+    $b->{fn}{eval_at} = eval_regions_at( $b->{fn}{own_nodes}->@* );
+    $b->{fn}{evals} = [];
+    $b->{fn}{passed} = [ grep { $_->operation eq 'MemStart' } Chalk::IR::Graph::own_nodes($ret) ];
     $b->index_readers(Chalk::IR::Graph::own_nodes($ret));
     $b->new_block('entry');
     $b->emit(op => 'SaveArgs', type => 'void');   # argv, for @ARGV
@@ -128,27 +128,27 @@ sub build ($b, $ret) {
             $b->emit(op => 'AtExit', type => 'void', attr => { fn => '@x_' . scalar $b->{atexit}->@* });
         }
     }
-    $b->{jumps} = {};
+    $b->{fn}{jumps} = {};
     $b->walk($start);
-    out('an early exit to a merge never reached') if $b->{jumps}->%*;
-    $b->emit(op => 'RunEnds', type => 'void') if $b->{atexit} && !$b->{cur}{dead};   # (the main line's end)
-    $b->{cur}{term} = [ 'ret' ];
+    out('an early exit to a merge never reached') if $b->{fn}{jumps}->%*;
+    $b->emit(op => 'RunEnds', type => 'void') if $b->{atexit} && !$b->{fn}{cur}{dead};   # (the main line's end)
+    $b->{fn}{cur}{term} = [ 'ret' ];
 }
 
 # emit_entry(%n): a node made at the function's entry (first block's start),
 # where each `my` aggregate of the function is made.
 sub emit_entry ($b, %a) {
     my $n = Chalk::Target::LLVM::Node::_n(%a);
-    unshift $b->{blocks}[0]{nodes}->@*, $n;
+    unshift $b->{fn}{blocks}[0]{nodes}->@*, $n;
     return $n;
 }
 
 # emit_entry_end(%n): a node made at the function's entry, after what is there
 # (here, when the walk is still in it).
 sub emit_entry_end ($b, %a) {
-    return $b->emit(%a) if refaddr( $b->{cur} // 0 ) == refaddr( $b->{blocks}[0] );
+    return $b->emit(%a) if refaddr( $b->{fn}{cur} // 0 ) == refaddr( $b->{fn}{blocks}[0] );
     my $n = Chalk::Target::LLVM::Node::_n(%a);
-    push $b->{blocks}[0]{nodes}->@*, $n;
+    push $b->{fn}{blocks}[0]{nodes}->@*, $n;
     return $n;
 }
 

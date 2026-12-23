@@ -18,7 +18,7 @@ use Chalk::IR::ReferenceFlow;   # may a reference's value reach a deref: T1's qu
 # pipeline puts it on its unit; Chalk::Target::LLVM::lower dies with the reason).
 our $PATH;
 sub lower_program ($class, $ret, %opt) {
-    my $b = bless { blocks => [], cur => undef, memo => {}, strs => {}, mop => $opt{mop} }, 'Chalk::Target::LLVM::Builder';
+    my $b = bless { fn => { blocks => [], memo => {} }, strs => {}, mop => $opt{mop} }, 'Chalk::Target::LLVM::Builder';
     # AN EVAL OR A TRY anywhere in the program (the whole program: a sub's own
     # nodes do not show its caller's try)
     $b->{has_eval} = scalar grep { $_->can('eval_id') && defined $_->eval_id || $_->operation eq 'TryCatch' }
@@ -114,7 +114,7 @@ sub lower_program ($class, $ret, %opt) {
 # container's metaclass (Chalk::Impl::*), compiled once when chalk is built.
 # Undef when T2 refuses it ($PATH says why).
 sub lower_library ($class, %opt) {
-    my $b = bless { blocks => [], cur => undef, memo => {}, strs => {}, mop => $opt{mop}, library => $opt{class} }, 'Chalk::Target::LLVM::Builder';
+    my $b = bless { fn => { blocks => [], memo => {} }, strs => {}, mop => $opt{mop}, library => $opt{class} }, 'Chalk::Target::LLVM::Builder';
     # (ANY PROGRAM MAY CALL IT, one with an eval among them: a die in it unwinds)
     $b->{has_eval} = 1;
     local %Chalk::Target::LLVM::Builder::LIST_FIELD = map { ( refaddr($_) => 1 ) }

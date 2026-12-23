@@ -72,7 +72,7 @@ sub builtin_emitter ($v) {
 # phi_type($Phi) -> a merge's T2 type: its stamp's, except a Str (a Num may
 # reach it) or a stamp T1 could not give (a recursive sub's result) -- boxed.
 sub phi_type ($b, $phi) {
-    return '%Slot' if $b && $b->{ret_phi} && $b->{ret_phi}{ refaddr($phi) };   # (a merge returned: see func)
+    return '%Slot' if $b && $b->{fn}{ret_phi} && $b->{fn}{ret_phi}{ refaddr($phi) };   # (a merge returned: see func)
     my $st = $phi->stamp // ''; # static type
     # THE LIST A SUB RETURNS, merged from its returns (`return` in one arm, a
     # last value in the other): an array, each arm's value a list of it.
@@ -130,7 +130,7 @@ sub phi_type ($b, $phi) {
         # whole assign, in place.
         my %pad;
         if (_fresh_arrays($phi, {}, \%pad) && keys %pad <= 1) {
-            ( $b->{phi_store}{ refaddr($phi) } ) = values %pad;
+            ( $b->{fn}{phi_store}{ refaddr($phi) } ) = values %pad;
             return '%Array*';
         }
         # A MERGE OF SCALARS B::SoN STAMPED A LIST: each way one value -- a
@@ -166,8 +166,8 @@ sub _way_into_returned_list ($phi, $seen) {
 sub number_phi_type ($b, $phi, $st) {
     my $k = refaddr($phi);
     return $b->{phi_ty}{$k} if exists $b->{phi_ty}{$k};
-    if ( $b->{phi_busy}{$k} ) { $b->{phi_prov}++; return $SCALAR{$st} }
-    local $b->{phi_busy}{$k} = 1;
+    if ( $b->{fn}{phi_busy}{$k} ) { $b->{phi_prov}++; return $SCALAR{$st} }
+    local $b->{fn}{phi_busy}{$k} = 1;
     my $prov = $b->{phi_prov} // 0;
     my @in = grep { blessed($_) } $phi->inputs->@*;
     my $t = $st eq 'Int'
@@ -295,10 +295,10 @@ sub _fresh_arrays ($phi, $seen, $pad) {
 # phi_input($Phi, $in, $ty) -> the value a merge takes from one way in, made
 # at that way's end: an array's list (a `my` array's merge: copied into it).
 sub phi_input ($b, $p, $in, $ty) {
-    local $b->{at_way} = 1;   # (a whole aggregate it is: made at its way's end, where it stands)
-    if ( my $want = ( $b->{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
+    local $b->{fn}{at_way} = 1;   # (a whole aggregate it is: made at its way's end, where it stands)
+    if ( my $want = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
     return $b->as($b->value($in), $ty) unless $ty eq '%Array*';
-    my $pad = ( $b->{phi_store} // {} )->{ refaddr($p) } or return $b->as_list($in);
+    my $pad = ( $b->{fn}{phi_store} // {} )->{ refaddr($p) } or return $b->as_list($in);
     my $var = $b->array_var($pad);
     my $l = $b->as_list($in);
     $b->emit(op => 'AAssign', type => 'void', inputs => [ $var, $l ]) unless refaddr($l) == refaddr($var);
@@ -326,7 +326,7 @@ sub type_of ($b, $v) {
     # A SUB'S ARGUMENT AND RESULT are whatever its callers pass and it returns:
     # T1 types them per call site (add(2,3) Int, though add(0.5,1) is 1.5),
     # so in T2 each is a %Slot, read by its tag.
-    return '%Slot' if $b->{args}{ refaddr($v) };
+    return '%Slot' if $b->{fn}{args}{ refaddr($v) };
     # AN ARRAY is an %Array of %Slot, by pointer; a count of it an i64, an
     # element a %Slot (it holds what was stored, by its tag).
     # AN ARRAY REFERENCE is a %Slot (tag 6) over an %Array: a scalar.
@@ -509,22 +509,22 @@ sub _not_whole_constant ($n) {
 # out is being made (close_eval): its value is past its die (audit 7, tf56).
 sub not_died_here ($b, $n) {
     out('a value read on the way out of the eval it died in (what reads it is past its die)')
-        if $b->{died_here} && blessed($n) && $b->{died_here}{ refaddr($n) };
+        if $b->{fn}{died_here} && blessed($n) && $b->{fn}{died_here}{ refaddr($n) };
 }
 
 sub value ($b, $v) {
     # (one made the same anywhere is made again here: a constant, `$ENV{X} // "a"`)
     out('a value an eval made, read past its end')
-        if delete $b->{past_eval}{ refaddr($v) } and !$v->all_made_the_same;
+        if delete $b->{fn}{past_eval}{ refaddr($v) } and !$v->all_made_the_same;
     out('a read through a reference an arm made, read again past a call or a store')
-        if $b->{arm_settled} && $b->{arm_settled}{ refaddr($v) } && !$b->{memo}{ refaddr($v) };
+        if $b->{fn}{arm_settled} && $b->{fn}{arm_settled}{ refaddr($v) } && !$b->{fn}{memo}{ refaddr($v) };
     $b->not_died_here($v);
     # (THE NAME OF A PACKAGE AGGREGATE A `local` SWAPS, read as the place --
     # no memory version: which aggregate it holds is the one there where the
     # read is made, each time, never the first read's -- fifth final audit, Q7)
     return $b->_value($v) if $b->swapped_place($v);
-    my $t = $b->{memo}{ refaddr($v) } //= $b->_value($v);
-    $b->{made}{ refaddr($v) } = 1;   # (made, in some scope: hash_reads_settled)
+    my $t = $b->{fn}{memo}{ refaddr($v) } //= $b->_value($v);
+    $b->{fn}{made}{ refaddr($v) } = 1;   # (made, in some scope: hash_reads_settled)
     return $t;
 }
 
@@ -547,7 +547,7 @@ sub _value ($b, $v) {
         # (a sort's, a reverse's, `values`: array_of copies what perl hands on as aliases)
         out('an alias list of what a call hands on') if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call';
         my $a = $b->emit(op => 'NewArgs', type => '%Array*');
-        $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $a, do { local $b->{writing} = 1; $b->array_of( $v->inputs->[0] ) } ]);
+        $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $a, do { local $b->{fn}{writing} = 1; $b->array_of( $v->inputs->[0] ) } ]);
         return $a;
     }
     # $& $` $' $+ @- @+ %+: of the last match that succeeded -- B::SoN gives
@@ -606,21 +606,21 @@ sub _value ($b, $v) {
         return $b->emit(op => 'Const', type => 'i64', attr => { value => 1 });
     }
     # AN ARGUMENT READ (a shift, $_[N], a signature parameter) is the argument.
-    if (my $arg = $b->{args}{ refaddr($v) }) { return $arg }
+    if (my $arg = $b->{fn}{args}{ refaddr($v) }) { return $arg }
     # (A PLACE OF A `my (...) = @_` TARGET -- an array item of a foreach or
     # map list, B::SoN's alias -- is that target: the same variable)
-    if ($b->{argsarr} && $v->operation eq 'LexicalAccess' && $v->place) {
+    if ($b->{fn}{argsarr} && $v->operation eq 'LexicalAccess' && $v->place) {
         my $k = ( $v->sigil // '' ) . ( $v->symbol // '' );
         my ($t) = grep { blessed($_) && $_->operation eq 'LexicalAccess' && !$_->place && ( $_->sigil // '' ) . ( $_->symbol // '' ) eq $k }
             map { $_->inputs->@[ 0 .. $_->inputs->$#* - 1 ] }
-            grep { $_->is_args_list_assign } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} );
+            grep { $_->is_args_list_assign } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} );
         return $b->value($t) if $t;
     }
     # (a read after the Assign takes it as input; a target read is its input)
-    if ($b->{argsarr} && $v->operation eq 'LexicalAccess'
+    if ($b->{fn}{argsarr} && $v->operation eq 'LexicalAccess'
         && ( my ($as) = ( ( grep { blessed($_) && $_->is_args_list_assign } $v->inputs->@* ),
                           ( grep { blessed($_) && $_->is_args_list_assign && grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@[ 0 .. $_->inputs->$#* - 1 ] } ( $v->consumers // [] )->@* ) ) )) {
-        out('a read of `my (...) = @_` in a sub that shifts @_') if $b->{args_mutated};
+        out('a read of `my (...) = @_` in a sub that shifts @_') if $b->{fn}{args_mutated};
         return $b->args_elem($as, $v);
     }
     my $op = $v->operation;
@@ -633,13 +633,13 @@ sub _value ($b, $v) {
     # (%env) -- a new one, so only where nothing sees its identity: the code
     # of a call, its one use (`__SUB__->(...)`).
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin' && $v->is_current_sub) {
-        my $fn = $b->{this_fn};
-        out('__SUB__ outside a closure') unless $fn && $fn->{closure} && $b->{env} && !$fn->{self_arg};
+        my $fn = ( $b->{fn}{in_func} ? $b->{fn} : undef );
+        out('__SUB__ outside a closure') unless $fn && $fn->{closure} && $b->{fn}{env} && !$fn->{self_arg};
         out('__SUB__ used other than as the code of a call')
             if grep { blessed($_) && !( $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'indirect' && refaddr( $_->inputs->[0] // 0 ) == refaddr($v)
                                          && !grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@[ 1 .. $_->inputs->$#* ] ) }
                 ( $v->consumers // [] )->@*;
-        return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [ $b->{env} ], attr => { fn => $fn->{name} });
+        return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [ $b->{fn}{env} ], attr => { fn => $fn->{name} });
     }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'indirect') {
         my ($code, @args) = $v->inputs->@*;
@@ -652,15 +652,15 @@ sub _value ($b, $v) {
         # the closure reaches through it (array_var, hash_var). Made where the
         # variable is: one a loop or an arm renews is a new one each time.
         my ($pad, $ver) = ( $v->inputs->[0], $v->mem_in );
-        my $at = blessed($ver) ? $b->{at}{ refaddr($ver) } : undef;
-        my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{depth};
+        my $at = blessed($ver) ? $b->{fn}{at}{ refaddr($ver) } : undef;
+        my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{fn}{depth};
         # (its storage is made at the entry, one a call: wrong only for one a
         # loop renews each pass -- B::SoN's fresh_each_pass. Where its version
         # is not placed yet -- a loop's merge, the cell first asked for in a
         # later loop -- the depth is where it is used, not made: WireReads' %cons)
         out('an aggregate captured in a loop body or an arm') if $depth && ( $at || $v->fresh_each_pass );
         my $key = 'cell' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
-        return $b->{locs}{$key} //= do {
+        return $b->{fn}{locs}{$key} //= do {
             my $agg = $pad->sigil eq '@' ? $b->array_var($pad) : $b->hash_var($pad);
             my $c = $b->emit_entry_end(op => 'HeapCell', type => '%Slot*', attr => { name => $pad->name });
             my $r = $pad->sigil eq '@' ? $b->emit_entry_end(op => 'ARef', type => '%Slot', inputs => [$agg]) : $agg;
@@ -676,7 +676,7 @@ sub _value ($b, $v) {
         # calls it directly, as a named sub: a cell that holds nothing)
         my $nm = $v->can('cell_name') ? $v->cell_name // '' : '';
         if ( !_cell_variable($v) && $nm =~ /\A&/
-            && !grep { $_->operation eq 'CellParam' && ( $_->name // '' ) eq $nm } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ) ) {
+            && !grep { $_->operation eq 'CellParam' && ( $_->name // '' ) eq $nm } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) {
             return $b->emit_entry_end(op => 'HeapCell', type => '%Slot*', attr => { name => $nm });
         }
         my $var = _cell_variable($v) // out('a captured variable that is not one kept in memory');
@@ -685,14 +685,14 @@ sub _value ($b, $v) {
         # loop (`if (...) { $add->(5) }`) asked for its cell there, and was
         # refused as one captured in the arm.
         my $ver = $v->mem_in;
-        my $at = blessed($ver) ? $b->{at}{ refaddr($ver) } : undef;
-        my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{depth};
+        my $at = blessed($ver) ? $b->{fn}{at}{ refaddr($ver) } : undef;
+        my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{fn}{depth};
         # (one its loop renews each pass is the pass's own cell: fresh_cell)
         out('a variable captured in a loop body or an arm') if $depth && !( $v->fresh_each_pass && $b->fresh_var($var) );
         return $b->location($var);
     }
     if ($op eq 'CellParam') {
-        my $env = $b->{env} // out('a captured variable outside a closure');
+        my $env = $b->{fn}{env} // out('a captured variable outside a closure');
         my $ix = $b->emit(op => 'Const', type => 'i64', attr => { value => $v->index });
         return $b->emit(op => 'EnvGet', type => '%Slot*', inputs => [ $env, $ix ]);
     }
@@ -704,8 +704,8 @@ sub _value ($b, $v) {
     # caller's context, which may be void (undef): T2 holds list or scalar only.
     # (in a sub: the context its call was made in, threaded in -- 1, "" or undef)
     if ($op eq 'Wantarray') {
-        return $b->emit(op => 'Undef', type => '%Slot') unless $b->{in_func};
-        my ( $want, $void ) = ( $b->{fn_ctx} // out('wantarray with no context read') )->@*;
+        return $b->emit(op => 'Undef', type => '%Slot') unless $b->{fn}{in_func};
+        my ( $want, $void ) = ( $b->{fn}{fn_ctx} // out('wantarray with no context read') )->@*;
         my $ls = $b->emit(op => 'Select', type => '%Slot', inputs => [ $want,
             $b->as( $b->const_str('1'), '%Slot' ), $b->as( $b->const_str(''), '%Slot' ) ]);
         return $b->emit(op => 'Select', type => '%Slot', inputs => [ $void, $b->emit(op => 'Undef', type => '%Slot'), $ls ]);
@@ -716,7 +716,7 @@ sub _value ($b, $v) {
         out('a push off the chain used other than by a return')
             if grep { blessed($_) && $_->operation ne 'Return' } ( $v->consumers // [] )->@*;
         $b->array_stmt($v);
-        return $b->{memo}{ refaddr($v) };
+        return $b->{fn}{memo}{ refaddr($v) };
     }
     if ($op eq 'Call' && ( $v->builtin_kind // '' ) eq 'blesses') {
         my @in = $v->inputs->@*;
@@ -754,7 +754,7 @@ sub _value ($b, $v) {
     if ( $op eq 'PostfixDeref' && ( my $el = $v->alias_element ) ) {
         # (the list is taken once: each later read -- past a call, of `$c ?
         # $h->%* : $a->@*` -- is of the same list, not of the state there)
-        my $arr = $b->{memo}{ 'foreach-list:' . refaddr( $el->inputs->[0] ) } //= $b->list_read_array( $el->inputs->[0] );
+        my $arr = $b->{fn}{memo}{ 'foreach-list:' . refaddr( $el->inputs->[0] ) } //= $b->list_read_array( $el->inputs->[0] );
         return $b->as( $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->as( $b->value( $el->inputs->[1] ), 'i64' ) ]), $ty );
     }
     if ($op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '$') {
@@ -779,7 +779,7 @@ sub _value ($b, $v) {
     # exit status is not kept). Printed, the lines are the whole text.
     if ($op eq 'BacktickExpr') {
         out('a qx in list context') if _is_list($v);
-        out('a qx where the program reads $?') if grep { $_->operation eq 'EntryDef' && ( $_->symbol // '' ) eq '?' && !$b->_errno_or_status_unread($_) } _all_nodes($b->{mop}, $b->{ret});
+        out('a qx where the program reads $?') if grep { $_->operation eq 'EntryDef' && ( $_->symbol // '' ) eq '?' && !$b->_errno_or_status_unread($_) } _all_nodes($b->{mop}, $b->{fn}{ret});
         my ($cmd) = grep { blessed($_) } $v->inputs->@*;
         out('a qx of no command') unless $cmd;
         return $b->as($b->emit(op => 'Qx', type => '%Str', inputs => [ $b->as($b->value($cmd), '%Str') ]), $ty);
@@ -798,7 +798,7 @@ sub _value ($b, $v) {
     if (my $arr = $b->array_value($v, $op)) { return $arr }
     if ($op eq 'FieldAccess') {
         my ($key, $sg) = $b->field_of($v);
-        my $self = $b->{self} // out('a field outside a method');
+        my $self = $b->{fn}{self} // out('a field outside a method');
         out('a field read of no one version') if $b->{unversioned}{ refaddr($v) };
         my $slot = $b->emit(op => 'HGet', type => '%Slot', inputs => [ $self, $b->const_str($key) ]);
         # A FIELD ARRAY OR HASH READ WHOLE AT A MEMORY VERSION (B::SoN's
@@ -841,7 +841,7 @@ sub _value ($b, $v) {
     if ($op eq 'Call' && $v->changes_case) {
         # ASCII CASE: past ASCII perl's case is a character's (refused there).
         $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }
-            _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
+            _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
         out('a case change where a string goes past ASCII') if $b->{past_ascii};
         my @a = grep { blessed($_) } $v->inputs->@*;
         out('a case change of other than one argument') unless @a == 1;
@@ -1042,19 +1042,19 @@ sub _value ($b, $v) {
             $cond = $b->emit(op => 'Defined', type => 'i1', inputs => [$lhs]);
             ($then, $else) = ($lhs, $v->inputs->[1]);
         }
-        my $from = $b->{cur};
+        my $from = $b->{fn}{cur};
         # A VALUE MADE IN AN ARM IS THE ARM'S: it does not dominate the join, so
         # it is not seen after it (each arm gets the memo as it was before).
         my $tb = $b->new_block('then');
         my ($tv, $ev);
-        { local $b->{memo} = { $b->{memo}->%* };
-          local $b->{rx_ok} = $v->operation eq 'TernaryExpr' ? _rx_arm( $b->{rx_ok}, $v->inputs->[0], 0 ) : $b->{rx_ok};
+        { local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
+          local $b->{fn}{rx_ok} = $v->operation eq 'TernaryExpr' ? _rx_arm( $b->{fn}{rx_ok}, $v->inputs->[0], 0 ) : $b->{fn}{rx_ok};
           $tv = $b->as( blessed($then) && $then->isa('Chalk::Target::LLVM::Node') ? $then : $b->value($then), $ty ); }
-        my $tend = $b->{cur};
+        my $tend = $b->{fn}{cur};
         my $eb = $b->new_block('else');
-        { local $b->{memo} = { $b->{memo}->%* };
+        { local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
           $ev = $b->as( blessed($else) && $else->isa('Chalk::Target::LLVM::Node') ? $else : $b->value($else), $ty ); }
-        my $eend = $b->{cur};
+        my $eend = $b->{fn}{cur};
         my $jb = $b->new_block('join');
         $from->{term} = [ 'condbr', $cond, $tb, $eb ];
         $tend->{term} = [ 'br', $jb ];
@@ -1083,7 +1083,7 @@ sub _value ($b, $v) {
         my $kind = $v->can('kind') ? $v->kind // 'chomp' : 'chomp';
         out("a $kind of a list") if _is_list( $v->inputs->[0] );
         out('a chomp in a program that writes $/') if $kind eq 'chomp' && grep { $_->operation =~ /\A(?:EntryWrite|LocalAlias)\z/
-            && grep { blessed($_) && $_->can('symbol') && ( $_->symbol // '' ) eq '/' } ( $_, $_->inputs->@* ) } _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
+            && grep { blessed($_) && $_->can('symbol') && ( $_->symbol // '' ) eq '/' } ( $_, $_->inputs->@* ) } _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
         out('a chop where a string goes past ASCII') if $kind eq 'chop' && $b->past_ascii;
         out("a $kind T2 does not have") unless $kind =~ /\A(?:chomp|chop)\z/;
         my $s = $b->as( $b->value( $v->inputs->[0] ), '%Str' );
@@ -1176,7 +1176,7 @@ sub number_value ($b, $v, $ty) {
 # undef outside the string, as perl's (see below). index($s, $t, $pos): -1 for none.
 sub substr_value ($b, $v, $ty) {
     my @a = grep { blessed($_) } $v->inputs->@*;
-    return $b->{memo}{ refaddr($v) } // out('a four-argument substr read before it is made') if $v->builtin_kind eq 'piece' && @a == 4;
+    return $b->{fn}{memo}{ refaddr($v) } // out('a four-argument substr read before it is made') if $v->builtin_kind eq 'piece' && @a == 4;
     out('a ' . $v->name . ' of more than three arguments') if @a > 3;
     my $str = $b->as( $b->value( $a[0] ), '%Str' );
     if ($v->builtin_kind eq 'piece') {
@@ -1188,7 +1188,7 @@ sub substr_value ($b, $v, $ty) {
         # OUTSIDE THE STRING it is undef -- and perl warns of it where its
         # warnings may be on, which chalk raises none of: stopped there.
         my $stop = $b->emit(op => 'Const', type => 'i1',
-            attr => { value => Chalk::Impl::warnings_may_be_on( _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret}) ) ? 1 : 0 });
+            attr => { value => Chalk::Impl::warnings_may_be_on( _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret}) ) ? 1 : 0 });
         return $b->emit(op => 'Substr', type => '%Slot', inputs => [ $str, $off, $len, $has, $stop ]);
     }
     out('an index of fewer than two arguments') if @a < 2;
@@ -1226,7 +1226,7 @@ sub special_scalar ($b, $v) {
 # what it is as a reference are perl's.
 sub const_ref ($b, $v) {
     out('a reference to a constant where the program dereferences a scalar (a write through it dies; its referent\'s type is not given)')
-        if grep { $_->operation eq 'PostfixDeref' && ( $_->sigil // '' ) eq '$' } _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
+        if grep { $_->operation eq 'PostfixDeref' && ( $_->sigil // '' ) eq '$' } _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
     my $d = $v->value;
     my $x = !defined $d ? $b->emit(op => 'Undef', type => '%Slot')
           : $d =~ /\A-?[0-9]{1,18}\z/ ? $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => $d }), '%Slot' )
@@ -1366,7 +1366,7 @@ sub bitwise ($b, $v) {
     my $mode = $flavor eq 'numeric' ? 1 : $flavor eq 'string' ? 2
              : ( grep { $b->type_of($_) !~ /\A%(?:Slot|Str)\z/ } @leaf ) ? 1 : 0;
     if ($mode == 0) {
-        out('a bitwise op on what may be strings, in a loop or an arm') if $b->{depth};
+        out('a bitwise op on what may be strings, in a loop or an arm') if $b->{fn}{depth};
         out('a bitwise op on what may be a string read elsewhere (perl reads it as a number after a numeric read)')
             if grep { $b->_bit_readers($_) < 1 || $b->_bit_source_numified($_) } @leaf;
     }
@@ -1392,7 +1392,7 @@ sub bitwise ($b, $v) {
 sub bit_flag ($b, $v, $leaf) {
     out('a bitwise op on what may be a string another bitwise op reads, not both pinned where perl runs them')
         if grep { !( $_->can('control_in') && blessed( $_->control_in ) ) } $b->_bit_ops_of($leaf);
-    my $f = $b->{bitflag}{ refaddr($leaf) };
+    my $f = $b->{fn}{bitflag}{ refaddr($leaf) };
     out('a bitwise op on what may be a string an op in a loop, an arm or an eval read as a number') if defined $f && !ref $f;
     return $f;
 }
@@ -1401,11 +1401,11 @@ sub bit_flag ($b, $v, $leaf) {
 # i1 $num, made $leaf (its value $x) a number if it was a string.
 sub bit_numified ($b, $v, $leaf, $x, $num) {
     my $k = refaddr($leaf);
-    return if defined $b->{bitflag}{$k} && !ref $b->{bitflag}{$k};
+    return if defined $b->{fn}{bitflag}{$k} && !ref $b->{fn}{bitflag}{$k};
     # (where its i1 would not be seen after: lost)
-    if ( $b->{depth} || ( $b->{evals} // [] )->@* ) { $b->{bitflag}{$k} = 'lost'; return }
-    my $was = $b->{bitflag}{$k} // $b->emit(op => 'Const', type => 'i1', attr => { value => 0 });
-    $b->{bitflag}{$k} = $b->emit(op => 'BitNumified', type => 'i1', inputs => [ $was, $num, $x ]);
+    if ( $b->{fn}{depth} || ( $b->{fn}{evals} // [] )->@* ) { $b->{fn}{bitflag}{$k} = 'lost'; return }
+    my $was = $b->{fn}{bitflag}{$k} // $b->emit(op => 'Const', type => 'i1', attr => { value => 0 });
+    $b->{fn}{bitflag}{$k} = $b->emit(op => 'BitNumified', type => 'i1', inputs => [ $was, $num, $x ]);
 }
 
 my $BIT = qr/\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
@@ -1468,7 +1468,7 @@ sub _bit_source_numified ($b, $leaf) {
         push @src, $n if $n->operation eq 'EnvRead' || _argv_element($n);
     }
     return 0 unless @src;
-    my @all = _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} );
+    my @all = _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} );
     my @same = map {
         my $s = $_;
         $s->operation eq 'EnvRead' ? grep { $_->operation eq 'EnvRead' && $_->key eq $s->key } @all
@@ -1520,7 +1520,7 @@ sub _bit_ops_of ($b, $n) {
 sub value_readers ($b, $n) {
     my $ix = $b->{value_readers} //= do {
         my (%ix, %seen);
-        for my $u (grep { blessed($_) && !$seen{ refaddr($_) }++ } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} )) {
+        for my $u (grep { blessed($_) && !$seen{ refaddr($_) }++ } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} )) {
             my %k;
             $k{ refaddr($_) }++ for grep { blessed($_) } $u->inputs->@*;
             push $ix{$_}->@*, $u for keys %k;
@@ -1537,7 +1537,7 @@ sub value_readers ($b, $n) {
 # chopped, as formline's are. Another field kind, another handle, or a
 # formline elsewhere is not T2's.
 sub format_write ($b, $v, $ty, $pic, @vals) {
-    out('a formline outside a format of STDOUT') unless ( $b->{format_of} // '' ) =~ /\A(?:main::)?STDOUT\z/;
+    out('a formline outside a format of STDOUT') unless ( $b->{fn}{format_of} // '' ) =~ /\A(?:main::)?STDOUT\z/;
     out('a format written in a program that selects a handle') if $b->selects;
     out('a formline of a picture made at run time') unless blessed($pic) && $pic->operation eq 'Constant' && defined $pic->value;
     out('a formline of a list') if grep { _is_list($_) } @vals;
@@ -1578,7 +1578,7 @@ sub print_to_handle ($b, $p) {
 sub past_ascii ($b) {
     return $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/
                                               || $_->operation eq 'Call' && $_->decodes_utf8 }
-        _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
+        _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
 }
 
 # sprintf_value($Call, $ty, $format, @args) -> sprintf of a constant format:
@@ -1648,7 +1648,7 @@ sub printf_stmt ($b, $s) {
         unless @a && $a[0]->operation eq 'Constant' && ( $a[0]->const_type // '' ) eq 'string' && defined $a[0]->value;
     my $str = $b->sprintf_value($s, '%Str', @a);
     $b->emit(op => 'Print', type => 'void', inputs => [$str], attr => { fd => $fd });
-    $b->{memo}{ refaddr($s) } = $b->emit(op => 'Const', type => 'i64', attr => { value => 1 });
+    $b->{fn}{memo}{ refaddr($s) } = $b->emit(op => 'Const', type => 'i64', attr => { value => 1 });
     return;
 }
 
@@ -1689,7 +1689,7 @@ sub as ($b, $n, $ty) {
 sub bound_scalar ($b, $n) {
     $b->{bound_scalars} //= { map { ( $b->global_of( $_->inputs->[0] ) => 1 ) }
         grep { $_->operation eq 'EntryWrite' && ( $_->binds || $_->can('local') && $_->local ) && blessed( $_->inputs->[0] ) && $_->inputs->[0]->is_package_scalar }
-        _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ),
+        _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ),
         map { $_->graph ? $_->graph->component : () } map { $_->methods } $b->{mop} ? $b->{mop}->classes : () };
     return blessed($n) && $n->is_package_scalar && !$b->is_topic($n) && $b->{bound_scalars}{ $b->global_of($n) } ? 1 : 0;
 }
@@ -1699,7 +1699,7 @@ sub literal_bound ($b, $n) {
     $b->{literal_bound} //= { map { ( $b->global_of( $_->inputs->[0] ) => 1 ) }
         grep { $_->operation eq 'EntryWrite' && $_->binds && blessed( $_->inputs->[0] ) && $_->inputs->[0]->is_package_scalar
                && blessed( $_->inputs->[1] ) && $_->inputs->[1]->operation eq 'Constant' }
-        _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ),
+        _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ),
         map { $_->graph ? $_->graph->component : () } map { $_->methods } $b->{mop} ? $b->{mop}->classes : () };
     return $b->{literal_bound}{ $b->global_of($n) } ? 1 : 0;
 }

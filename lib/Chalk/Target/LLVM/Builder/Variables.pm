@@ -41,7 +41,7 @@ sub _ctl_reach ($ctl) {
 # there, or a value only those use. Perl reads it only on that path: a call in
 # this arm does not make it (it waits, made in its own arm or not at all).
 sub other_arm ($b, $v) {
-    for my $pair ( reverse( ( $b->{arms} // [] )->@* ) ) {
+    for my $pair ( reverse( ( $b->{fn}{arms} // [] )->@* ) ) {
         my $away = $pair->[2] //= do {
             my ( $here, $there ) = ( _ctl_reach( $pair->[0] ), _ctl_reach( $pair->[1] ) );
             +{ map { ( $_ => 1 ) } grep { !$here->{$_} } keys %$there };
@@ -75,29 +75,29 @@ sub hash_reads_settled ($b, $what, $only = undef) {
     # (ONCE AT A TIME: a read made here may itself settle -- a sort with a
     # comparator, made as a read at a version -- and in again it was the same
     # unmade read, without end: "Deep recursion", then out of memory)
-    return if $b->{settling};
-    local $b->{settling} = 1;
-    for my $ver ($b->{passed}->@*) {
-        my @waiting = grep { $b->_through_ref($_) && !$b->{memo}{ refaddr($_) } && ( !$only || $only->($_) ) } +($b->{readers}{ refaddr($ver) } // [])->@*;
+    return if $b->{fn}{settling};
+    local $b->{fn}{settling} = 1;
+    for my $ver ($b->{fn}{passed}->@*) {
+        my @waiting = grep { $b->_through_ref($_) && !$b->{fn}{memo}{ refaddr($_) } && ( !$only || $only->($_) ) } +($b->{fn}{readers}{ refaddr($ver) } // [])->@*;
         # (ONE MADE ALREADY IN A SCOPE NOW CLOSED -- a loop's body, an arm, an
         # arm of @_'s aliases -- was read there, before this: settled. Read
         # again after, refused where it is: value.)
-        $b->{arm_settled}{$_} = 1 for grep { $b->{made}{$_} } map { refaddr($_) } @waiting;
-        @waiting = grep { !$b->{made}{ refaddr($_) } } @waiting;
+        $b->{fn}{arm_settled}{$_} = 1 for grep { $b->{fn}{made}{$_} } map { refaddr($_) } @waiting;
+        @waiting = grep { !$b->{fn}{made}{ refaddr($_) } } @waiting;
         # (ONE OF THE OTHER ARM: perl reads it there, not on this path)
         @waiting = grep { !( $_->flows_into_choice && $b->other_arm($_) ) } @waiting;
         next unless @waiting;
         # MADE HERE WHERE NOTHING RAN BETWEEN: the read's version is the
         # statement just before this one, in this block, and the read is under
         # no ?:, &&, || or // -- so here it reads (or dies) as perl's did there.
-        my $at = $b->{at}{ refaddr($ver) }
-            // ( $ver->operation eq 'MemStart' ? [ 0, refaddr( $b->{blocks}[0] // 0 ) ] : undef );   # (the function's entry: before its first statement)
-        my $next = $at && $at->[0] == $b->{seq} - 1 && $at->[1] == refaddr( $b->{cur} // 0 );
+        my $at = $b->{fn}{at}{ refaddr($ver) }
+            // ( $ver->operation eq 'MemStart' ? [ 0, refaddr( $b->{fn}{blocks}[0] // 0 ) ] : undef );   # (the function's entry: before its first statement)
+        my $next = $at && $at->[0] == $b->{fn}{seq} - 1 && $at->[1] == refaddr( $b->{fn}{cur} // 0 );
         out("a read through a reference waiting across $what")
             unless $next && !grep { $_->flows_into_choice } @waiting;
         $b->value($_) for @waiting;
     }
-    $b->reads_before($_, $only) for $b->{passed}->@*;
+    $b->reads_before($_, $only) for $b->{fn}{passed}->@*;
 }
 
 # class_reads_settled(): a bless replaces what a reference is blessed into,
@@ -113,7 +113,7 @@ sub _through_ref ($b, $n, $seen = undef) {
     # (A READ MADE ALREADY -- B::SoN pins one that may die where it stands,
     # and the walk makes it there -- stopped, if it was to, there: what reads
     # what it read cannot)
-    return 0 if $b->{memo}{ refaddr($n) };
+    return 0 if $b->{fn}{memo}{ refaddr($n) };
     return 0 if $b->_stood_already($n);
     my $op = $n->operation;
     # (a foreach alias read is its element's read)
@@ -141,7 +141,7 @@ sub _through_ref ($b, $n, $seen = undef) {
     my $c = $n->inputs->[0];
     my $derefs = 0;
     while ( $c isa Chalk::IR::Node && $c->is_array_deref ) {
-        return 0 if $b->{memo}{ refaddr($c) };   # (made where it stands: see above)
+        return 0 if $b->{fn}{memo}{ refaddr($c) };   # (made where it stands: see above)
         $c = $c->inputs->[0]; $derefs++;
     }
     return 0 unless blessed($c);
@@ -149,7 +149,7 @@ sub _through_ref ($b, $n, $seen = undef) {
     # (but a list made of reads through one -- `for (ref $r ? $r->%* : $r->@*)` -- reads as they do, not
     # hoisted ahead of a guard: reads_before's only -- through_lists)
     return scalar grep { blessed($_) && !$_->is_memory_version && $b->_through_ref($_, $seen //= {}) } $c->inputs->@*
-        if $b->{through_lists} && !$derefs && $op ne 'PostfixDeref' && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && !( $seen //= {} )->{ refaddr($c) }++;
+        if $b->{fn}{through_lists} && !$derefs && $op ne 'PostfixDeref' && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && !( $seen //= {} )->{ refaddr($c) }++;
     return 0 if !$derefs && $op ne 'PostfixDeref' && _is_list($c) && $c->operation ne 'Phi';
     # (A FRESH {...} is a hash reference: its keys, values, a copy of it never stop)
     return 0 if $op eq 'PostfixDeref' && ( $n->sigil // '' ) eq '%' && $c->operation eq 'HashLiteral' && ( $c->stamp // '' ) eq 'HashRef';   # static type
@@ -175,7 +175,7 @@ sub _stood_already ($b, $n) {
     my ($c, $m) = ( $n->inputs->[0], $n->memory_operand );
     return 0 unless blessed($c) && blessed($m);
     for my $o (grep { blessed($_) && refaddr($_) != refaddr($n) } ( $c->consumers // [] )->@*) {
-        next unless $o->is_pinned && ( $b->{memo}{ refaddr($o) } || $b->{stood}{ refaddr($o) } ) && ( _deref_kind($o) // '' ) eq $kind
+        next unless $o->is_pinned && ( $b->{fn}{memo}{ refaddr($o) } || $b->{fn}{stood}{ refaddr($o) } ) && ( _deref_kind($o) // '' ) eq $kind
             && blessed( $o->inputs->[0] ) && refaddr( $o->inputs->[0] ) == refaddr($c);
         my $om = $o->memory_operand;
         return 1 if refaddr($o) == refaddr($m) || blessed($om) && refaddr($om) == refaddr($m);
@@ -205,14 +205,14 @@ sub _own_array ($c, $seen) {
 # own: not the file's, in a function that is no closure and makes none -- one
 # its sort comparator reads (the sort hands it over: @t2_cmp_env).
 sub _own_shared ($b, $pad) {
-    return !( $pad->can('file') && $pad->file ) && !$b->{env}
-        && !grep { $_->operation eq 'AnonSub' } +($b->{own_nodes} // [])->@*;
+    return !( $pad->can('file') && $pad->file ) && !$b->{fn}{env}
+        && !grep { $_->operation eq 'AnonSub' } +($b->{fn}{own_nodes} // [])->@*;
 }
 
 # _makes_cell_of($pad) -> true where a MakeCell of this function captures $pad:
 # the closure's maker owns the variable (location's rule for a scalar).
 sub _makes_cell_of ($b, $pad) {
-    return scalar grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{own_nodes} // [])->@*;
+    return scalar grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{fn}{own_nodes} // [])->@*;
 }
 
 sub location ($b, $pad) {
@@ -238,21 +238,21 @@ sub location ($b, $pad) {
         # A SHARED VARIABLE is this function's only where a MakeCell here
         # captures it (it owns it); a named sub's view of an outer `my` is not
         # (its own cell would be another variable: 3 wrong answers).
-        && ( !$pad->shared || ( grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{own_nodes} // [])->@* ) || $b->_own_shared($pad) );
+        && ( !$pad->shared || ( grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{fn}{own_nodes} // [])->@* ) || $b->_own_shared($pad) );
     my $key = $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
     return $b->fresh_cell($pad, $key) if $b->fresh_var($pad);
-    return $b->{locs}{$key} //= do {
+    return $b->{fn}{locs}{$key} //= do {
         # A VARIABLE A CLOSURE CAPTURES (shared) lives on the heap -- made at
         # its function's entry, fresh each call -- so a closure outliving the
         # call still holds it; the maker and the closure share it.
         # (captured: marked shared, or named by a MakeCell here -- `my ($k) = @_`
         # captured was not marked, and its closure read freed stack: "0 0")
-        my $captured = $pad->shared || grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{own_nodes} // [])->@*;
+        my $captured = $pad->shared || grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq $pad->name } +($b->{fn}{own_nodes} // [])->@*;
         # (REFERENCED -- `\$x` -- it outlives the call too)
         # (an LVALUE reference -- `\substr($x, ...)` -- names it through its substr)
-        $captured ||= grep { $_->operation eq 'Ref' && grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq ( $pad->symbol // '' ) } ( $_->inputs->@*, $_->lvalue_variable // () ) } +($b->{own_nodes} // [])->@*;
+        $captured ||= grep { $_->operation eq 'Ref' && grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq ( $pad->symbol // '' ) } ( $_->inputs->@*, $_->lvalue_variable // () ) } +($b->{fn}{own_nodes} // [])->@*;
         my $p = Chalk::Target::LLVM::Node::_n(op => ( $captured ? 'HeapCell' : 'Alloca' ), type => '%Slot*', attr => { name => $pad->name });
-        unshift $b->{blocks}[0]{nodes}->@*, $p;
+        unshift $b->{fn}{blocks}[0]{nodes}->@*, $p;
         $p;
     };
 }
@@ -265,20 +265,20 @@ sub location ($b, $pad) {
 # `\$_[0]`, `3,3,3` for perl's `1,2,3`).
 sub fresh_var ($b, $pad) {
     return 0 unless blessed($pad) && $pad->operation eq 'LexicalAccess' && ( $pad->sigil // '' ) eq '$' && !$pad->shared;
-    return $b->{fresh_vars}{ $pad->name } //= scalar grep {
+    return $b->{fn}{fresh_vars}{ $pad->name } //= scalar grep {
         $_->operation eq 'Ref' && $_->fresh_each_pass && do { my $t = $_->lvalue_variable // $_->inputs->[0]; blessed($t) && $t->operation eq 'LexicalAccess'
             && ( $t->name // '' ) eq $pad->name }
         || $_->operation eq 'LexicalAccess' && $_->fresh_each_pass && ( $_->name // '' ) eq $pad->name
         # (or captured, by a closure made each pass: its cell is the pass's own)
         || $_->operation eq 'MakeCell' && $_->fresh_each_pass && ( $_->cell_name // '' ) eq $pad->name
-    } +($b->{own_nodes} // [])->@*;
+    } +($b->{fn}{own_nodes} // [])->@*;
 }
 
 # fresh_made($pad) -> the cell of a fresh_var has been made this pass (or an
 # enclosing loop's): its `my` was reached.
 sub fresh_made ($b, $pad) {
     my $key = $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
-    for ( my $p = $b->{fresh_pass}; $p; $p = $p->{outer} ) { return 1 if $p->{made}{$key} }
+    for ( my $p = $b->{fn}{fresh_pass}; $p; $p = $p->{outer} ) { return 1 if $p->{made}{$key} }
     return 0;
 }
 
@@ -288,12 +288,12 @@ sub fresh_made ($b, $pad) {
 # reference to it, made at its entry) for the rest of the pass. First reached
 # other than in the body of a loop T2 walks (an arm in it), refused.
 sub fresh_cell ($b, $pad, $key) {
-    my $holder = $b->{locs}{"fresh:$key"} //= do {
+    my $holder = $b->{fn}{locs}{"fresh:$key"} //= do {
         my $p = Chalk::Target::LLVM::Node::_n(op => 'Alloca', type => '%Slot*', attr => { name => $pad->name . ' (each pass)' });
-        unshift $b->{blocks}[0]{nodes}->@*, $p;
+        unshift $b->{fn}{blocks}[0]{nodes}->@*, $p;
         $p;
     };
-    my $pass = $b->{fresh_pass};
+    my $pass = $b->{fn}{fresh_pass};
     out('a variable made anew each pass first reached outside a loop\'s body') unless $pass;
     # (made by an enclosing loop's pass: an inner loop refers to that one --
     # its own pass made a cell nothing stored, ",,," for "1,1,2,2")
@@ -301,7 +301,7 @@ sub fresh_cell ($b, $pad, $key) {
     # be in that arm too: a pass that skipped it holds an older pass's cell.
     # The arms it was made in are remembered, by identity, and a use outside
     # them refused: `my $x = 1 if $c; ... \$x`)
-    my $arms = $b->{arms} // [];
+    my $arms = $b->{fn}{arms} // [];
     my $made;
     for ( my $p = $pass; $p && !$made; $p = $p->{outer} ) { $made = $p->{made}{$key} }
     if ($made) {
@@ -310,7 +310,7 @@ sub fresh_cell ($b, $pad, $key) {
     }
     else {
         out('a variable made anew each pass first reached in an inner loop')
-            unless ( $b->{depth} // 0 ) - $pass->{depth} == @$arms - $pass->{arms};
+            unless ( $b->{fn}{depth} // 0 ) - $pass->{depth} == @$arms - $pass->{arms};
         my $cell = $b->emit(op => 'NewCell', type => '%Slot*', attr => { name => $pad->name });
         $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'SRef', type => '%Slot', inputs => [$cell]), $holder ]);
         $pass->{made}{$key} = [@$arms];
@@ -343,19 +343,19 @@ sub reads_before ($b, $version, $only = undef) {
     # CLOSED -- `my @l = $c ? $r->@* : ()` in a loop's body, its count at the
     # body's memory -- was made there, of the state there: settled too, not
     # made again here; read again after, refused where it is: value.)
-    for my $r (grep { !$only || $only->($_) } +($b->{readers}{ refaddr($version) } // [])->@*) {
-        next if $b->{memo}{ refaddr($r) } || !$b->_rests_on_settled($r, {});
-        $b->{arm_settled}{ refaddr($r) } = 1;
+    for my $r (grep { !$only || $only->($_) } +($b->{fn}{readers}{ refaddr($version) } // [])->@*) {
+        next if $b->{fn}{memo}{ refaddr($r) } || !$b->_rests_on_settled($r, {});
+        $b->{fn}{arm_settled}{ refaddr($r) } = 1;
     }
-    do { local $b->{snapshot} = refaddr($_); $b->value($_) } for grep { !$_->is_pinned && !$b->{past_eval}{ refaddr($_) } && !$b->{building}{ refaddr($_) } && !$b->_needs_unmade_phi($_, {}) && !do { local $b->{through_lists} = 1; $b->_through_ref($_) }
-                             && !$b->{arm_settled}{ refaddr($_) } && ( !$only || $only->($_) )
+    do { local $b->{fn}{snapshot} = refaddr($_); $b->value($_) } for grep { !$_->is_pinned && !$b->{fn}{past_eval}{ refaddr($_) } && !$b->{fn}{building}{ refaddr($_) } && !$b->_needs_unmade_phi($_, {}) && !do { local $b->{fn}{through_lists} = 1; $b->_through_ref($_) }
+                             && !$b->{fn}{arm_settled}{ refaddr($_) } && ( !$only || $only->($_) )
                              # (a variable made anew each pass, read before its `my`: none -- B::SoN's store target;
                              # read after it, this pass, it is made here as any read: a call
                              # storing it through @_ follows -- fifth final audit, Q17, vt87)
                              && !( $_->operation eq 'LexicalAccess' && $b->fresh_var($_) && !$b->fresh_made($_) )
                              # (a `local $!` or `$?`'s save, never read but to put back: nothing -- walk)
                              && !$b->_errno_or_status_unread($_) }
-        +($b->{readers}{ refaddr($version) } // [])->@*;
+        +($b->{fn}{readers}{ refaddr($version) } // [])->@*;
 }
 
 # _rests_on_settled($n) -> $n, or a value it is made of (not a memory
@@ -363,14 +363,14 @@ sub reads_before ($b, $version, $only = undef) {
 # (hash_reads_settled) and not made in this scope.
 sub _rests_on_settled ($b, $n, $seen) {
     return 0 unless blessed($n) && $n->can('operation') && !$seen->{ refaddr($n) }++;
-    return 0 if $b->{memo}{ refaddr($n) } || $n->is_memory_version;
-    return 1 if $b->{arm_settled} && $b->{arm_settled}{ refaddr($n) };
+    return 0 if $b->{fn}{memo}{ refaddr($n) } || $n->is_memory_version;
+    return 1 if $b->{fn}{arm_settled} && $b->{fn}{arm_settled}{ refaddr($n) };
     return scalar grep { $b->_rests_on_settled($_, $seen) } $n->inputs->@*;
 }
 
 sub _needs_unmade_phi ($b, $n, $seen) {
     return 0 unless blessed($n) && $n->can('operation') && !$seen->{ refaddr($n) }++;
-    return 0 if $b->{memo}{ refaddr($n) };
+    return 0 if $b->{fn}{memo}{ refaddr($n) };
     # (a node pinned on the chain, not made yet, is made where it stands --
     # `[pos($s)]` in a loop body: audit 6, U9 ui02; a read pinned as a
     # version of its own too: `$x->{k}` in a loop test, WireInvariant L7)
@@ -407,7 +407,7 @@ sub index_readers ($b, @nodes) {
         if (@w > 1) { $b->{unversioned}{ refaddr($n) } = 1; next }
         push $r{ refaddr($_) }->@*, $n for @w ? grep { $_ isa Chalk::IR::Node && $_->is_memory_version } $w[0]->mem_in : @starts;
     }
-    $b->{readers} = \%r;
+    $b->{fn}{readers} = \%r;
 }
 
 # assign($Assign): a store of one value into a variable kept in memory.
@@ -426,14 +426,14 @@ sub assign ($b, $s) {
         # (A DEREF THAT STOOD AS ITS OWN STATEMENT -- pinned, its die its own
         # way out, audit 8 R2 -- was this reference's check: the store, through
         # the same cell lookup, cannot die after it)
-        $b->after_call unless grep { refaddr($_) == refaddr($target) } ( $b->{passed} // [] )->@*;
+        $b->after_call unless grep { refaddr($_) == refaddr($target) } ( $b->{fn}{passed} // [] )->@*;
         return;
     }
     if (blessed($target) && $target->operation eq 'FieldAccess') {
         # A FIELD WRITTEN: what it is given, then the store into its object.
         my ($key, $sg) = $b->field_of($target);
         out("a store to a $sg field") unless $sg eq '$';
-        my $self = $b->{self} // out('a field outside a method');
+        my $self = $b->{fn}{self} // out('a field outside a method');
         my $val = $b->as($b->value($v), '%Slot');
         $b->hash_reads_settled('a field store');
         $b->emit(op => 'HSet', type => 'void', inputs => [ $self, $b->const_str($key), $val ]);
@@ -452,7 +452,7 @@ sub assign ($b, $s) {
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
         }
         $b->hash_reads_settled('a whole assign');
-        $b->reads_before($_) for $b->{passed}->@*;
+        $b->reads_before($_) for $b->{fn}{passed}->@*;
         $b->emit(op => $h ? 'HAssign' : 'AAssign', type => 'void', inputs => [ $h ? $b->hash_of($target) : $b->array_of($target), $list ]);
         return;
     }
@@ -486,7 +486,7 @@ sub lvalue_sub_store ($b, $c, $v) {
     my $val = $b->as($b->value($v), '%Slot');
     $b->value($c);
     $b->hash_reads_settled('a store through an lvalue sub');
-    $b->reads_before($_) for $b->{passed}->@*;
+    $b->reads_before($_) for $b->{fn}{passed}->@*;
     # (a package scalar: the one its name holds where the store runs -- a
     # `local`'s or a glob bind's, not the first -- fifth final audit, Q9; one
     # a glob bind may give a literal dies there, which is refused)
@@ -510,10 +510,10 @@ sub local_elem ($b, $t) {
     # where the program takes a reference to a hash element, or a sub one into
     # its @_, which may be one.)
     out('a local of a hash element in a program that takes a reference to one (perl\'s local puts a new element there)')
-        if $b->{hash_elem_refs} //= ( $b->refs_into_args || scalar grep { $_->operation eq 'Ref' && $_->is_hash_element_ref } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{ret} ) ) ? 1 : 0;
+        if $b->{hash_elem_refs} //= ( $b->refs_into_args || scalar grep { $_->operation eq 'Ref' && $_->is_hash_element_ref } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) ? 1 : 0;
     my @r = grep { $_->operation eq 'ElemRestore' && ( $_->kind // '' ) eq 'hash'
                    && refaddr( $_->inputs->[0] ) == refaddr( $t->inputs->[0] ) && refaddr( $_->inputs->[1] ) == refaddr( $t->inputs->[1] ) }
-        +($b->{own_nodes} // [])->@*;
+        +($b->{fn}{own_nodes} // [])->@*;
     out('a local of an element restored other than once') unless @r == 1;
     $b->value($_) for $r[0]->inputs->@[2, 3];   # (reads at the version the store replaces: made now, before it)
 }
@@ -523,14 +523,14 @@ sub local_elem ($b, $t) {
 sub elem_restore ($b, $s) {
     my ($c, $k, $old, $ex) = $s->inputs->@*;
     out('a restore of an element not saved before its local')
-        unless $b->{memo}{ refaddr($old) } && $b->{memo}{ refaddr($ex) };
-    my $was = $b->truth( $b->{memo}{ refaddr($ex) } );
-    my $sv = $b->as( $b->{memo}{ refaddr($old) }, '%Slot' );
+        unless $b->{fn}{memo}{ refaddr($old) } && $b->{fn}{memo}{ refaddr($ex) };
+    my $was = $b->truth( $b->{fn}{memo}{ refaddr($ex) } );
+    my $sv = $b->as( $b->{fn}{memo}{ refaddr($old) }, '%Slot' );
     my $key = $b->as( $b->value($k), '%Str' );
     my $h = $b->hash_of($c);
     $b->hash_reads_settled('a local\'s restore');
-    $b->reads_before($_) for $b->{passed}->@*;
-    my $from = $b->{cur};
+    $b->reads_before($_) for $b->{fn}{passed}->@*;
+    my $from = $b->{fn}{cur};
     my $put = $b->new_block('restore');
     $b->emit(op => 'HSet', type => 'void', inputs => [ $h, $key, $sv ]);
     my $del = $b->new_block('unset');
@@ -559,11 +559,11 @@ sub list_assign ($b, $s) {
             if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $list, $b->array_of($e) ]) }
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
         }
-        $b->reads_before($_) for $b->{passed}->@*;
-        my $args = $b->{argsarr} // out('@_ assigned whole in a sub not taking it as a list');
+        $b->reads_before($_) for $b->{fn}{passed}->@*;
+        my $args = $b->{fn}{argsarr} // out('@_ assigned whole in a sub not taking it as a list');
         $b->emit(op => 'AAssign', type => 'void', inputs => [ $args, $list ]);
-        $b->{list_assigned}{ refaddr($s) } = [ $b->emit(op => 'ALen', type => 'i64', inputs => [$list]), $args ];
-        push $b->{passed}->@*, $s;
+        $b->{fn}{list_assigned}{ refaddr($s) } = [ $b->emit(op => 'ALen', type => 'i64', inputs => [$list]), $args ];
+        push $b->{fn}{passed}->@*, $s;
         return;
     }
     # AN ARRAY OR HASH FIELD ASSIGNED WHOLE (`@l = (9)`, `%h = $r->%*`): the
@@ -582,7 +582,7 @@ sub list_assign ($b, $s) {
                 && grep { blessed($_) && refaddr($_) == refaddr($s) } $u->inputs->@*
         } grep { blessed($_) } ( $s->consumers // [] )->@*;
         out('the value of a list assignment to an array or hash') if grep {
-            !( $_->operation eq 'Return' && $_->inputs->@* == 1 && blessed( $b->{ret} ) && refaddr($_) == refaddr( $b->{ret} ) && $b->{in_func} )
+            !( $_->operation eq 'Return' && $_->inputs->@* == 1 && blessed( $b->{fn}{ret} ) && refaddr($_) == refaddr( $b->{fn}{ret} ) && $b->{fn}{in_func} )
         } @used;
         my @v = grep { blessed($_) } @in;
         my $list = $b->emit(op => 'NewArray', type => '%Array*');
@@ -591,13 +591,13 @@ sub list_assign ($b, $s) {
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
         }
         $b->hash_reads_settled('a whole assign');
-        $b->reads_before($_) for $b->{passed}->@*;
+        $b->reads_before($_) for $b->{fn}{passed}->@*;
         my $agg = $h ? $b->hash_of($t[0]) : $b->array_of($t[0]);
         $b->emit(op => $h ? 'HAssign' : 'AAssign', type => 'void', inputs => [ $agg, $list ]);
         # (its value, returned: the count assigned, and the aggregate's list)
-        $b->{list_assigned}{ refaddr($s) } = [ $b->emit(op => 'ALen', type => 'i64', inputs => [$list]),
+        $b->{fn}{list_assigned}{ refaddr($s) } = [ $b->emit(op => 'ALen', type => 'i64', inputs => [$list]),
             $h ? $b->emit(op => 'HPairs', type => '%Array*', inputs => [$agg]) : $agg ] if @used;
-        push $b->{passed}->@*, $s;
+        push $b->{fn}{passed}->@*, $s;
         return;
     }
     # AN ARRAY OR HASH TARGET (`my ($f, @rest) = f()`) takes the rest: a `my`
@@ -619,7 +619,7 @@ sub list_assign ($b, $s) {
         else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
     }
     # (its value in scalar context: the count of the list assigned)
-    $b->{memo}{ refaddr($s) } = $b->emit(op => 'ALen', type => 'i64', inputs => [$list])
+    $b->{fn}{memo}{ refaddr($s) } = $b->emit(op => 'ALen', type => 'i64', inputs => [$list])
         if grep { !( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' ) && $_->operation ne 'Constant' } @t;
     # EVERY PLACE BEFORE ANY STORE, as perl: the list is made, then each
     # target's place (its index or key, its container), then the stores, left
@@ -679,12 +679,12 @@ sub list_assign ($b, $s) {
             # does not say this is: a reference kept past the pass would see
             # the next pass's -- "3 6 6" for "3 2 6")
             out('a list assignment to an array or hash a reference is taken of, in a loop')
-                if $b->{fresh_pass} && grep { blessed($_) && $_->operation eq 'Ref' } ( $t->consumers // [] )->@*;
+                if $b->{fn}{fresh_pass} && grep { blessed($_) && $_->operation eq 'Ref' } ( $t->consumers // [] )->@*;
             my $rest = $b->emit(op => 'ArgsFrom', type => '%Array*', inputs => [ $list, $b->emit(op => 'Const', type => 'i64', attr => { value => $i }) ]);
             # AN ODD LIST INTO A HASH: the last key's value undef, as perl's --
             # which warns of it where warnings may be on, and chalk raises none:
             # stopped there at run time, not answered without the warning.
-            if ( $h && Chalk::Impl::warnings_may_be_on( _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret}) ) ) {
+            if ( $h && Chalk::Impl::warnings_may_be_on( _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret}) ) ) {
                 my $odd = $b->emit(op => 'Arith', type => 'i64', attr => { op => 'and' },
                     inputs => [ $b->emit(op => 'ALen', type => 'i64', inputs => [$rest]), $b->emit(op => 'Const', type => 'i64', attr => { value => 1 }) ]);
                 $b->emit(op => 'StopUnless', type => 'void', inputs => [
@@ -692,39 +692,39 @@ sub list_assign ($b, $s) {
                     $b->const_str("an odd number of elements in a hash assignment (perl warns): stopped (chalk, T2)\n") ]);
             }
             $b->hash_reads_settled('a whole assign');
-            $b->reads_before($_) for $b->{passed}->@*;
+            $b->reads_before($_) for $b->{fn}{passed}->@*;
             $b->emit(op => $h ? 'HAssign' : 'AAssign', type => 'void', inputs => [ $h ? $b->hash_of($t) : $b->array_of($t), $rest ]);
             ( $list, $at ) = ( $b->emit(op => 'NewArray', type => '%Array*'), 0 );
             next;
         }
         my $v = $b->emit(op => 'AGet', type => '%Slot', inputs => [ $list, $b->emit(op => 'Const', type => 'i64', attr => { value => $i }) ]);
         $val{ $t->symbol } = $v;
-        $b->{lvals}{ $t->symbol } = $v;
+        $b->{fn}{lvals}{ $t->symbol } = $v;
         # (A TARGET KEPT IN MEMORY is a read at the version before too, made
         # before this store (Control's walk): it keeps that value -- `($x,$y)
         # = ($y,$x)` with \$x taken gave `2 2` for `2 1` (audit 2026-11-22,
         # risk 4). A read after names this Assign.)
-        $b->{memo}{ refaddr($t) } = $v unless blessed( $t->mem_in ) && $b->{memo}{ refaddr($t) };
+        $b->{fn}{memo}{ refaddr($t) } = $v unless blessed( $t->mem_in ) && $b->{fn}{memo}{ refaddr($t) };
         $b->emit(op => 'Store', type => 'void', inputs => [ $v, $b->location($t) ]) if $t->is_location;
     }
     # A READ MADE AFTER IT (its input this Assign): the target's element; a
     # variable it does not assign, what the last list assign before it gave
     # (`my ($t) = @_; my ($f) = caller; ... $t`: $t's version is this Assign).
     for my $r (grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' } ( $s->consumers // [] )->@*) {
-        next if $b->{memo}{ refaddr($r) } || $b->{args}{ refaddr($r) };
+        next if $b->{fn}{memo}{ refaddr($r) } || $b->{fn}{args}{ refaddr($r) };
         next if $r->is_assign_target;
         # (B::SoN reads it AT this Assign's version: its mem_in)
         next unless grep { blessed($_) && refaddr($_) == refaddr($s) } $r->inputs->@*, $r->mem_in;
-        if ( exists $val{ $r->symbol } ) { $b->{memo}{ refaddr($r) } = $val{ $r->symbol }; next }
+        if ( exists $val{ $r->symbol } ) { $b->{fn}{memo}{ refaddr($r) } = $val{ $r->symbol }; next }
         # (ONE KEPT IN MEMORY that no list assign gave a value: this one left
         # it as it was, so it is read from its place, as any read of it is --
         # a foreach variable read in a try's catch, stevan/curly brainfuck.pl)
-        next if !exists $b->{lvals}{ $r->symbol } && $r->is_location && !$r->place;
-        my $last = $b->{lvals}{ $r->symbol } // out('a read after a list assignment of no target (' . $r->symbol . ')');
+        next if !exists $b->{fn}{lvals}{ $r->symbol } && $r->is_location && !$r->place;
+        my $last = $b->{fn}{lvals}{ $r->symbol } // out('a read after a list assignment of no target (' . $r->symbol . ')');
         # (an argument is read where it is: as `my (...) = @_` reads keep it)
-        if ( $b->{args_vals}{ refaddr($last) } ) { $b->{args}{ refaddr($r) } = $last } else { $b->{memo}{ refaddr($r) } = $last }
+        if ( $b->{fn}{args_vals}{ refaddr($last) } ) { $b->{fn}{args}{ refaddr($r) } = $last } else { $b->{fn}{memo}{ refaddr($r) } = $last }
     }
-    push $b->{passed}->@*, $s;
+    push $b->{fn}{passed}->@*, $s;
 }
 
 # _cell_variable($cell) -> the location a MakeCell holds: the variable of its

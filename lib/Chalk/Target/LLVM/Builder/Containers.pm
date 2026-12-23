@@ -35,7 +35,7 @@ sub make_constant_arrays ($b, @nodes) {
     }
     # A `my %h = (...)` of constants, or of @_, is made at entry too.
     for my $lit (grep { $_->operation eq 'HashLiteral' && ( $_->stamp // '' ) eq 'Hash' && !$_->is_pinned && !$_->stored_whole_into } @nodes) { # static type
-        next if grep { !( blessed($_) && ( $_->operation =~ /\A(?:Constant|ArgsSource)\z/ || $b->{args}{ refaddr($_) } ) ) } $lit->inputs->@*;
+        next if grep { !( blessed($_) && ( $_->operation =~ /\A(?:Constant|ArgsSource)\z/ || $b->{fn}{args}{ refaddr($_) } ) ) } $lit->inputs->@*;
         next unless $b->agg_home_here($lit, 'top');
         $b->value($lit);
     }
@@ -162,11 +162,11 @@ sub _made_in_scope ($b, $n, $base, $seen) {
 # agg_made_here($lit) -> true where a whole aggregate not pinned may be made
 # where the walk is (see above).
 sub agg_made_here ($b, $L) {
-    return 1 if $b->{agg_settling} || $b->{at_way};
+    return 1 if $b->{fn}{agg_settling} || $b->{fn}{at_way};
     return 1 unless defined $L->symbol;   # (a list of no variable's: a value)
     my $h = $b->agg_home($L);
-    my $loop = $b->{lscope} // 'top';
-    my $in = $b->{scope_in};   # (the innermost scope: undef the function's own, else [kind, base memo])
+    my $loop = $b->{fn}{lscope} // 'top';
+    my $in = $b->{fn}{scope_in};   # (the innermost scope: undef the function's own, else [kind, base memo])
     return !defined $h || $h eq 'top' unless $in;
     return 1 if $in->[0] eq 'loop' && defined $h && $h eq $loop;
     return 0 if defined $h && $h ne $loop;
@@ -179,7 +179,7 @@ sub _refs_made_of_made ($b, $n) {
     return 0 unless _refs_each_item($n);
     my ( $c, @arms ) = $n->inputs->[0]->inputs->@*;
     my @parts = ( $c, map { $_->operation eq 'ArrayLiteral' && !defined $_->symbol ? $_->inputs->@* : $_ } @arms );
-    return !grep { !( blessed($_) && ( $b->{memo}{ refaddr($_) } || $_->operation eq 'Constant' ) ) } @parts;
+    return !grep { !( blessed($_) && ( $b->{fn}{memo}{ refaddr($_) } || $_->operation eq 'Constant' ) ) } @parts;
 }
 
 # _of_constants($n) -> a Constant, or a list, coercion or repetition of
@@ -199,13 +199,13 @@ sub _of_constants ($n) {
 # (nothing computed early: one of them could be guarded) is made here, before
 # what needs it.
 sub agg_settle ($b) {
-    my $loop = $b->{lscope} // 'top';
+    my $loop = $b->{fn}{lscope} // 'top';
     for my $L (grep { $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( $_->stamp // '' ) =~ /\A(?:Array|Hash)\z/   # static type
-                      && !$_->is_pinned && defined $_->symbol } +($b->{own_nodes} // [])->@*) {
-        next if $b->{memo}{ refaddr($L) } || $L->stored_whole_into || !$b->agg_home_here($L, $loop);
+                      && !$_->is_pinned && defined $_->symbol } +($b->{fn}{own_nodes} // [])->@*) {
+        next if $b->{fn}{memo}{ refaddr($L) } || $L->stored_whole_into || !$b->agg_home_here($L, $loop);
         # (an argument, `my ($t) = @_`'s target, is made at the sub's entry: TypeLibrary::_ancestors)
-        next if grep { !( blessed($_) && ( $b->{memo}{ refaddr($_) } || $b->{args}{ refaddr($_) } || _of_constants($_) || $b->_refs_made_of_made($_) ) ) } $L->inputs->@*;
-        local $b->{agg_settling} = 1;
+        next if grep { !( blessed($_) && ( $b->{fn}{memo}{ refaddr($_) } || $b->{fn}{args}{ refaddr($_) } || _of_constants($_) || $b->_refs_made_of_made($_) ) ) } $L->inputs->@*;
+        local $b->{fn}{agg_settling} = 1;
         $b->value($L);
     }
 }
@@ -218,7 +218,7 @@ sub hash_value ($b, $v, $op) {
         my $st = $v->stamp // ''; # static type
         out('a hash that is not a {...} or a `my %h`') unless $st =~ /\A(?:HashRef|Hash)\z/;
         # (one in a field's default is made where the object is: field_default)
-        out('a {...} not made where it runs') if $st eq 'HashRef' && !$v->is_pinned && !$b->{in_field_default};
+        out('a {...} not made where it runs') if $st eq 'HashRef' && !$v->is_pinned && !$b->{fn}{in_field_default};
         # A `my %h` NOT PINNED is made where agg_made_here says its statement
         # is: in another loop body or arm it was made again each pass, or gone after.
         out('a hash first made in an arm or a loop body') if $st eq 'Hash' && !$v->is_pinned && !$b->agg_made_here($v);
@@ -325,7 +325,7 @@ sub hash_value ($b, $v, $op) {
         out('an each in a program with a keys or values (which reset it, B::SoN places them nowhere)')
             if grep { $_->operation eq 'Call' && $_->resets_iterator
                       && !( defined $mine && ( _hash_name( $_->inputs->[0] ) // $mine ) ne $mine ) }
-                _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
+                _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
         return $b->emit(op => 'Each', type => '%Array*', inputs => [ $b->hash_of($in[0]) ]);
     }
     # sort (by string or by number, either way) and reverse, of a list: a new
@@ -407,7 +407,7 @@ sub _hash_name ($n) {
 # the arguments `my ($c, @x) = @_` bound it to (args_rest) -- undef if none.
 sub _place_of ($b, $v) {
     my ($p) = grep { $_->operation eq 'LexicalAccess' && !blessed( $_->mem_in ) && !$_->inputs->@*
-                     && $_->name eq $v->name && ( $_->targ // '' ) eq ( $v->targ // '' ) } ( $b->{own_nodes} // [] )->@*;
+                     && $_->name eq $v->name && ( $_->targ // '' ) eq ( $v->targ // '' ) } ( $b->{fn}{own_nodes} // [] )->@*;
     return $p;
 }
 
@@ -418,7 +418,7 @@ sub pkg_agg ($b, $n) {
     # ONE A `local` SWAPS is read where it stands: which aggregate the global
     # holds there is the swap's, before it and after its restore the old one.
     return $b->emit(%op) if $b->swapped->{$name};
-    return $b->{locs}{$name} //= $b->emit_entry(%op);
+    return $b->{fn}{locs}{$name} //= $b->emit_entry(%op);
 }
 
 # special_key($EntryDef) -> the special container's own name: %SIG, %INC, %main::.
@@ -434,7 +434,7 @@ sub special_hash ($b, $n) {
     out('%ENV other than a read of $ENV{KEY}') if special_key($n) eq '%ENV';
     $b->runtime_class($class);
     my $key = special_key($n);
-    return $b->{locs}{"special::$key"} //= $b->emit_entry(op => 'GHash', type => '%Slot',
+    return $b->{fn}{locs}{"special::$key"} //= $b->emit_entry(op => 'GHash', type => '%Slot',
         attr => { global => $b->global_named( ( defined $n->metaobject_package ? 'stash::' : 'pkghash::main::' ) . $n->symbol ) });
 }
 
@@ -442,7 +442,7 @@ sub special_hash ($b, $n) {
 # of perl's special containers the program uses (a MOP object its metaobject).
 sub special_containers ($b) {
     return $b->{special} //= do {
-        my @all = _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
+        my @all = _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
         my %sp = map { ( special_key($_) => $_ ) } grep { $_->operation eq 'EntryDef' && $_->metaobject_class } @all;
         # (B::SoN's read of $ENV{KEY} names no %ENV: its metaobject is made all the same)
         $sp{'%ENV'} //= Chalk::IR::Node::EntryDef->new(id => 'chalk:%ENV', sigil => '%', symbol => 'ENV', package => 'main', metaclass => 'ENV')
@@ -514,7 +514,7 @@ sub const_data ($b, $d) {
 sub special_startup ($b) {
     my $sp = $b->special_containers;
     # (perl's own warnings reach a __WARN__ handler; chalk raises none)
-    if ( $sp->{'%SIG'} and my $why = Chalk::Impl::perl_may_warn( $b->{root_ret} // $b->{ret}, _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret}) ) ) {
+    if ( $sp->{'%SIG'} and my $why = Chalk::Impl::perl_may_warn( $b->{root_ret} // $b->{fn}{ret}, _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret}) ) ) {
         out("%SIG where perl may raise warnings of its own ($why), which chalk does not raise");
     }
     for my $key (sort keys %$sp) {
@@ -590,7 +590,7 @@ sub _count_may_be_undef ($b, $v) {
     return 0 unless blessed($d) && $d->operation eq 'PostfixDeref' && $d->is_array_deref && defined $d->line && !$d->strict && !$d->copy;
     # (through what a scalar holds -- a variable, an element: an array itself is no reference)
     return 0 unless blessed( $d->inputs->[0] ) && $b->type_of( $d->inputs->[0] ) eq '%Slot';
-    return $b->{memo}{ 'count_undef:' . refaddr($v) } //= $b->_read_as_a_number($v) ? 0 : 1;
+    return $b->{fn}{memo}{ 'count_undef:' . refaddr($v) } //= $b->_read_as_a_number($v) ? 0 : 1;
 }
 
 # _read_as_a_number($n) -> true where every reader of $n takes it as a number
@@ -641,7 +641,7 @@ sub inc_registry ($b) {
     my @req = map {
         my ($f) = grep { blessed($_) && $_->operation eq 'Constant' } $_->inputs->@*;
         $f ? $f->value // '' : '';
-    } grep { $_->operation eq 'Call' && $_->loads_a_file } _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret});
+    } grep { $_->operation eq 'Call' && $_->loads_a_file } _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
     my $late = grep { !Chalk::Impl::is_built_in($_) } @req;
     my %k = %used;
     unless ($late) { $k{ Chalk::Impl::inc_key($_) } = 1 for keys %Chalk::IR::Serialize::JSON::FOLLOWED }
@@ -666,22 +666,22 @@ sub swapped_place ($b, $n) {
 # swapped -> { name => 1 } of the package aggregates a `local` swaps anywhere.
 sub swapped ($b) {
     return $b->{swapped} //= { map { ( _pkg_agg_name( $_->inputs->[0] ) => 1 ) }
-        grep { $_->operation eq 'EntryWrite' && $_->binds && ( $_->inputs->[0] isa Chalk::IR::Node && $_->inputs->[0]->is_package_aggregate ) } _all_nodes($b->{mop}, $b->{root_ret} // $b->{ret}) };
+        grep { $_->operation eq 'EntryWrite' && $_->binds && ( $_->inputs->[0] isa Chalk::IR::Node && $_->inputs->[0]->is_package_aggregate ) } _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret}) };
 }
 
 sub hash_var ($b, $pad) {
     if (blessed($pad) && defined( my $i = ( $b->{cmp_env} // {} )->{ refaddr($pad) } )) { return $b->emit(op => 'CmpEnv', type => '%Slot', attr => { index => $i }) }
     # A FILE'S HASH (shared with a sub, a sort block): one, in a global, made
     # at its first use from any function.
-    return $b->{locs}{ '%file#' . $pad->global_key('%') } //= $b->emit_entry(op => 'GHash', type => '%Slot', attr => { global => $b->global_named( $pad->global_key('%') ) })
+    return $b->{fn}{locs}{ '%file#' . $pad->global_key('%') } //= $b->emit_entry(op => 'GHash', type => '%Slot', attr => { global => $b->global_named( $pad->global_key('%') ) })
         if $pad->can('file') && $pad->file;
-    return $b->{locs}{ '%cell#' . $pad->name } //= $b->captured($pad)
-        if $b->{env} && defined( ( $b->{cells} // {} )->{ $pad->name } );
+    return $b->{fn}{locs}{ '%cell#' . $pad->name } //= $b->captured($pad)
+        if $b->{fn}{env} && defined( ( $b->{fn}{cells} // {} )->{ $pad->name } );
     out('a hash a closure shares') if $pad->can('shared') && $pad->shared && !$b->_own_shared($pad) && !$b->_makes_cell_of($pad);
     my $key = '%' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
-    return $b->{locs}{$key} //= do {
+    return $b->{fn}{locs}{$key} //= do {
         my $h = Chalk::Target::LLVM::Node::_n(op => 'HNew', type => '%Slot');
-        unshift $b->{blocks}[0]{nodes}->@*, $h;
+        unshift $b->{fn}{blocks}[0]{nodes}->@*, $h;
         $h;
     };
 }
@@ -692,7 +692,7 @@ sub hash_var ($b, $pad) {
 sub hash_of ($b, $n) {
     $b->not_died_here($n);
     # A SLURPY HASH PARAMETER: its hash, made at the sub's entry (args_rest).
-    return $b->{memo}{ refaddr($n) } if blessed($n) && $n->operation eq 'Parameter' && $b->{memo}{ refaddr($n) };
+    return $b->{fn}{memo}{ refaddr($n) } if blessed($n) && $n->operation eq 'Parameter' && $b->{fn}{memo}{ refaddr($n) };
     return $b->value($n) if $n isa Chalk::IR::Node && ( $n->is_named_hash || $n->is_package_aggregate && $n->sigil eq '%' );
     return $b->value($n) if $n isa Chalk::IR::Node && $n->operation eq 'EntryDef' && $n->metaobject_class;   # %SIG
     if ($n->operation eq 'FieldAccess') {   # a hash field: its hash
@@ -763,7 +763,7 @@ sub array_value ($b, $v, $op) {
         # another loop body or arm it was made again each pass, or gone after.
         # (a [...] B::SoN does not pin, at the function's own scope only)
         out('an array first made in an arm or a loop body') if !$v->is_pinned
-            && ( ( $v->stamp // '' ) eq 'ArrayRef' ? $b->{depth} : !$b->agg_made_here($v) );   # static type: a [...] is made where it runs
+            && ( ( $v->stamp // '' ) eq 'ArrayRef' ? $b->{fn}{depth} : !$b->agg_made_here($v) );   # static type: a [...] is made where it runs
         # AN ALIAS LIST holding a place (B::SoN's foreach, map or grep over
         # package scalars or elements), or `values` of a hash (perl aliases
         # each value -- design B, audit 3 N3): an array of aliases, each item
@@ -806,7 +806,7 @@ sub array_value ($b, $v, $op) {
             if ( my $why = $v->hash_element_ref_unsound ) { out($why) }
             my ($c, $k) = $v->hash_element_subscript->inputs->@[0, 1];
             out('a reference to an element through an element not made a hash first')
-                if blessed($c) && $c->operation eq 'Subscript' && !$b->{args}{ refaddr($c) };
+                if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) };
             my $key = $b->as($b->value($k), '%Str');
             my $h = $b->hash_of($c);
             # (taking it may make the key: a read of the hash still to be made,
@@ -823,12 +823,12 @@ sub array_value ($b, $v, $op) {
             out('a reference to each element taken as a scalar') unless $v->element_subscript;
             my ($c, $k) = $v->element_subscript->inputs->@[0, 1];
             out('a reference to an element through an element not made an array first')
-                if blessed($c) && $c->operation eq 'Subscript' && !$b->{args}{ refaddr($c) };
+                if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) };
             my $ix = $b->as($b->value($k), 'i64');
             # (an element of a list written out is its item's own: of the list's aliases)
             my $arr = blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
-                ? do { local $b->{alias_strict} = 1; $b->alias_list($c) }
-                : do { local $b->{writing} = 1; $b->array_of($c) };
+                ? do { local $b->{fn}{alias_strict} = 1; $b->alias_list($c) }
+                : do { local $b->{fn}{writing} = 1; $b->array_of($c) };
             # PERL DIES before the start, "Modification of non-creatable array
             # value attempted, subscript -N at FILE line N.": one that may
             # names its site (B::SoN), and its die is an eval's to catch. (One
@@ -909,7 +909,7 @@ sub array_value ($b, $v, $op) {
         if ( $v->vivify ) {
             return $b->emit(op => 'HSliceAliasViv', type => '%Array*', inputs => [ $b->hash_of($src), $list ]) if $kind eq 'hash';
             out("a vivifying slice of kind $kind") unless $kind eq 'array';
-            my $arr = do { local $b->{writing} = 1; $b->array_of($src) };
+            my $arr = do { local $b->{fn}{writing} = 1; $b->array_of($src) };
             return $b->emit(op => 'ASliceAliasViv', type => '%Array*', inputs => [ $arr, $list ]);
         }
         return $b->emit(op => 'HSlice', type => '%Array*', inputs => [ $b->hash_of($src), $list ]) if $kind eq 'hash';
@@ -917,7 +917,7 @@ sub array_value ($b, $v, $op) {
         # taken where it was pushed: each key, then its value now)
         return $b->emit(op => 'HKvSlice', type => '%Array*', inputs => [ $b->hash_of($src), $list ]) if $kind eq 'kvhash';
         out("a slice of kind $kind") unless $kind eq 'array';
-        my $arr = do { local $b->{elem_read} = 1; $b->array_of($src) };   # (as an element read: through undef, undef)
+        my $arr = do { local $b->{fn}{elem_read} = 1; $b->array_of($src) };   # (as an element read: through undef, undef)
         return $b->emit(op => 'ASlice', type => '%Array*', inputs => [ $arr, $list ]);
     }
     # A RANGE OF NUMBERS (`1 .. $n`: a bound is a number): a new list of the
@@ -962,8 +962,8 @@ sub array_value ($b, $v, $op) {
                         && grep { blessed($_) && $_->operation eq 'Assign' && refaddr( $_->inputs->[0] ) == refaddr($e) } ( $e->consumers // [] )->@*
                 } ( $c->consumers // [] )->@*;
             my $alias = _stored_through_aliases($c) && !$call_list
-                ? $b->emit(op => 'ElvA', type => '%Slot', inputs => [ do { local $b->{alias_strict} = 1; $b->alias_list($c) }, $b->as($b->value($k), 'i64') ])
-                : do { local $b->{alias_strict} = 1; $b->arg_alias($x) };
+                ? $b->emit(op => 'ElvA', type => '%Slot', inputs => [ do { local $b->{fn}{alias_strict} = 1; $b->alias_list($c) }, $b->as($b->value($k), 'i64') ])
+                : do { local $b->{fn}{alias_strict} = 1; $b->arg_alias($x) };
             $b->emit(op => 'APushAliasIf', type => 'void', inputs => [ $arr, $alias, $b->truth($b->value($cond)) ]);
         }
         elsif ($c eq 'grep') {
@@ -983,13 +983,13 @@ sub array_value ($b, $v, $op) {
     if ($v->is_array_deref) {
         # (READ WHOLE WHERE PERL MAY DIE -- B::SoN names the site and strict
         # refs: an undef there dies under strict, reads empty without)
-        local $b->{whole_die} = defined $v->line ? $v : undef;
+        local $b->{fn}{whole_die} = defined $v->line ? $v : undef;
         # `my @p = @$r` IS A COPY (B::SoN's copy): its own array, of the
         # elements as they are here.
         # (AN RVALUE READ MADE BEFORE A STORE THAT KILLS ITS VERSION --
         # reads_before -- is the array as it is there: a copy too, or a list
         # flattening it later, `my @d = (0, @$l); push @$l, 2`, saw the push)
-        return $b->array_of($in[0]) unless $v->can('copy') && $v->copy || ( $b->{snapshot} // 0 ) == refaddr($v) && defined $v->line;
+        return $b->array_of($in[0]) unless $v->can('copy') && $v->copy || ( $b->{fn}{snapshot} // 0 ) == refaddr($v) && defined $v->line;
         my $a = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $a, $b->array_of($in[0]) ]);
         return $a;
@@ -1003,7 +1003,7 @@ sub array_value ($b, $v, $op) {
     }
     return $b->array_var($v) if $v->is_my_array;
     return $b->emit(op => 'Argv', type => '%Array*') if $v->is_argv;
-    return $b->{argsarr} // out('@_ outside a sub taking it as a list') if $op eq 'ArgsSource';
+    return $b->{fn}{argsarr} // out('@_ outside a sub taking it as a list') if $op eq 'ArgsSource';
     # A HASH COUNTED is its keys (perl 5.26+), not its pairs flattened (4 for 2).
     # (a package hash by name -- `our %g; scalar(%g)`, `%g ? :` -- as a `my %h`)
     if ($op eq 'Count' && blessed($in[0]) && ( $in[0]->is_named_hash || $in[0]->is_package_aggregate && $in[0]->sigil eq '%'
@@ -1024,7 +1024,7 @@ sub array_value ($b, $v, $op) {
     return $b->emit(op => 'ALen', type => 'i64', inputs => [ $b->array_of($in[0]) ]) if $op eq 'Count';
     if ($op eq 'Subscript') {
         out('a hash element') unless ( $v->can('kind') ? $v->kind // 'array' : 'array' ) eq 'array';
-        my $arr = blessed( $v->mem_in ) ? $b->list_read_array($in[0]) : do { local $b->{elem_read} = 1; $b->array_of($in[0]) };   # (an element read: through undef it is undef)
+        my $arr = blessed( $v->mem_in ) ? $b->list_read_array($in[0]) : do { local $b->{fn}{elem_read} = 1; $b->array_of($in[0]) };   # (an element read: through undef it is undef)
         return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->as($b->value($in[1]), 'i64') ]);
     }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin') {
@@ -1083,7 +1083,7 @@ sub array_value ($b, $v, $op) {
             out('an unpack template other than a constant C, Cn or C*')
                 unless $t->operation eq 'Constant' && ( $t->value // '' ) =~ /\AC(?:\d+|\*)?\z/;
             $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }
-                _all_nodes($b->{mop}, $b->{ret});
+                _all_nodes($b->{mop}, $b->{fn}{ret});
             out('an unpack where a string goes past ASCII') if $b->{past_ascii};
             $n = !defined $n ? 1 : $n eq '*' ? -1 : $n;
             return $b->emit(op => 'UnpackC', type => '%Array*', inputs => [ $b->as($b->value($a[1]), '%Str') ], attr => { n => $n });
@@ -1125,7 +1125,7 @@ sub array_value ($b, $v, $op) {
         # $" IS " " until written: a program that writes it is not T2's yet.
         out('$" written') if $b->{writes_list_sep} //= scalar grep {
             $_->operation =~ /\A(?:EntryWrite|LocalAlias)\z/ && grep { blessed($_) && $_->can('symbol') && ( $_->symbol // '' ) eq '"' } ( $_, $_->inputs->@* )
-        } Chalk::IR::Graph::program_nodes( $b->{ret} );
+        } Chalk::IR::Graph::program_nodes( $b->{fn}{ret} );
         $b->{strs}{' '} //= scalar keys $b->{strs}->%*;
         return $b->emit(op => 'ConstStr', type => '%Str', attr => { value => ' ', id => $b->{strs}{' '} });
     }
@@ -1135,8 +1135,8 @@ sub array_value ($b, $v, $op) {
 # captured($pad) -> IN A CLOSURE, the reference its maker's `my` array or hash
 # put in the cell it captured (the code value's environment, by its place).
 sub captured ($b, $pad) {
-    my $ix = $b->emit_entry_end(op => 'Const', type => 'i64', attr => { value => $b->{cells}{ $pad->name } });
-    my $cell = $b->emit_entry_end(op => 'EnvGet', type => '%Slot*', inputs => [ $b->{env}, $ix ]);
+    my $ix = $b->emit_entry_end(op => 'Const', type => 'i64', attr => { value => $b->{fn}{cells}{ $pad->name } });
+    my $cell = $b->emit_entry_end(op => 'EnvGet', type => '%Slot*', inputs => [ $b->{fn}{env}, $ix ]);
     return $b->emit_entry_end(op => 'Load', type => '%Slot', inputs => [$cell]);
 }
 
@@ -1173,13 +1173,13 @@ sub scalar_ref ($b, $v, $t) {
     # A CHOICE: each arm's reference made in its own block, the taken one's at the join.
     my ( $cond, $then, $else ) = $t->inputs->@*;
     my $c = $b->truth( $b->value($cond) );
-    my $from = $b->{cur};
+    my $from = $b->{fn}{cur};
     my $tb = $b->new_block('then');
-    my $tv = do { local $b->{memo} = { $b->{memo}->%* }; local $b->{depth} = ( $b->{depth} // 0 ); $b->scalar_ref( $v, $then ) };
-    my $tend = $b->{cur};
+    my $tv = do { local $b->{fn}{memo} = { $b->{fn}{memo}->%* }; local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ); $b->scalar_ref( $v, $then ) };
+    my $tend = $b->{fn}{cur};
     my $eb = $b->new_block('else');
-    my $ev = do { local $b->{memo} = { $b->{memo}->%* }; $b->scalar_ref( $v, $else ) };
-    my $eend = $b->{cur};
+    my $ev = do { local $b->{fn}{memo} = { $b->{fn}{memo}->%* }; $b->scalar_ref( $v, $else ) };
+    my $eend = $b->{fn}{cur};
     my $jb = $b->new_block('join');
     $from->{term} = [ 'condbr', $c, $tb, $eb ];
     $tend->{term} = [ 'br', $jb ];
@@ -1190,12 +1190,12 @@ sub scalar_ref ($b, $v, $t) {
 # item_refs($Ref) -> the list `\(c ? ($x, $y) : ())` is (_refs_each_item): the
 # arm taken's items, a reference to each (scalar_ref), made in its own block.
 sub item_refs ($b, $v) {
-    return $b->{memo}{ 'refs:' . refaddr($v) } if $b->{memo}{ 'refs:' . refaddr($v) };
+    return $b->{fn}{memo}{ 'refs:' . refaddr($v) } if $b->{fn}{memo}{ 'refs:' . refaddr($v) };
     my ( $cond, $then, $else ) = $v->inputs->[0]->inputs->@*;
     my $c = $b->truth( $b->value($cond) );
-    my $from = $b->{cur};
+    my $from = $b->{fn}{cur};
     my $arm = sub ($x) {
-        local $b->{memo} = { $b->{memo}->%* };
+        local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
         my $a = $b->emit(op => 'NewArray', type => '%Array*');
         my @items = $x->operation eq 'ArrayLiteral' && !defined $x->symbol ? $x->inputs->@* : ($x);
         $b->emit(op => 'APush', type => 'void', inputs => [ $a, $b->scalar_ref( $v, $_ ) ]) for grep { blessed($_) } @items;
@@ -1203,15 +1203,15 @@ sub item_refs ($b, $v) {
     };
     my $tb = $b->new_block('then');
     my $tv = $arm->($then);
-    my $tend = $b->{cur};
+    my $tend = $b->{fn}{cur};
     my $eb = $b->new_block('else');
     my $ev = $arm->($else);
-    my $eend = $b->{cur};
+    my $eend = $b->{fn}{cur};
     my $jb = $b->new_block('join');
     $from->{term} = [ 'condbr', $c, $tb, $eb ];
     $tend->{term} = [ 'br', $jb ];
     $eend->{term} = [ 'br', $jb ];
-    return $b->{memo}{ 'refs:' . refaddr($v) } = $b->emit(op => 'Phi', type => '%Array*', inputs => [ $tv, $ev ], attr => { from => [ $tend, $eend ] });
+    return $b->{fn}{memo}{ 'refs:' . refaddr($v) } = $b->emit(op => 'Phi', type => '%Array*', inputs => [ $tv, $ev ], attr => { from => [ $tend, $eend ] });
 }
 
 # array_var($pad): a `my @a` named, not made here (is_my_array): one %Array
@@ -1220,15 +1220,15 @@ sub item_refs ($b, $v) {
 sub array_var ($b, $pad) {
     if (blessed($pad) && defined( my $i = ( $b->{cmp_env} // {} )->{ refaddr($pad) } )) { return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->emit(op => 'CmpEnv', type => '%Slot', attr => { index => $i }) ]) }
     # A FILE'S ARRAY: likewise, the global holding its reference.
-    return $b->{locs}{ '@file#' . $pad->global_key('@') } //= $b->emit_entry(op => 'GArray', type => '%Array*', attr => { global => $b->global_named( $pad->global_key('@') ) })
+    return $b->{fn}{locs}{ '@file#' . $pad->global_key('@') } //= $b->emit_entry(op => 'GArray', type => '%Array*', attr => { global => $b->global_named( $pad->global_key('@') ) })
         if $pad->can('file') && $pad->file;
-    return $b->{locs}{ '@cell#' . $pad->name } //= $b->emit_entry_end(op => 'ADeref', type => '%Array*', inputs => [ $b->captured($pad) ])
-        if $b->{env} && defined( ( $b->{cells} // {} )->{ $pad->name } );
+    return $b->{fn}{locs}{ '@cell#' . $pad->name } //= $b->emit_entry_end(op => 'ADeref', type => '%Array*', inputs => [ $b->captured($pad) ])
+        if $b->{fn}{env} && defined( ( $b->{fn}{cells} // {} )->{ $pad->name } );
     out('an array a closure shares') if $pad->can('shared') && $pad->shared && !$b->_own_shared($pad) && !$b->_makes_cell_of($pad);
     my $key = '@' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
-    return $b->{locs}{$key} //= do {
+    return $b->{fn}{locs}{$key} //= do {
         my $a = Chalk::Target::LLVM::Node::_n(op => 'NewArray', type => '%Array*');
-        unshift $b->{blocks}[0]{nodes}->@*, $a;
+        unshift $b->{fn}{blocks}[0]{nodes}->@*, $a;
         $a;
     };
 }
@@ -1269,13 +1269,13 @@ sub list_read_array ($b, $c, $for_arg = undef) {
             out('a list perl may alias (Call) passed where a sub writes @_') unless @t && !grep { $_->can('lvalue') && $_->lvalue } @t;
         }
     }
-    return do { local $b->{alias_strict} = 0 unless $strict; local $b->{alias_writes} = 0 unless $strict; $b->alias_list($c) }
+    return do { local $b->{fn}{alias_strict} = 0 unless $strict; local $b->{fn}{alias_writes} = 0 unless $strict; $b->alias_list($c) }
         if blessed($c) && ( $c->operation eq 'Slice'
             || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
             && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
             # (`values %h` is the hash's own scalars, aliased: under a ?:, an arm of them)
             && !grep { $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) ne 'values' } @in );
-    local $b->{elem_read} = 1;
+    local $b->{fn}{elem_read} = 1;
     return $b->array_of($c);
 }
 
@@ -1292,7 +1292,7 @@ sub array_of ($b, $n) {
     $b->not_died_here($n);
     # THE WHOLE ARRAY READ WHERE B::SoN SAYS PERL MAY DIE (its deref names its
     # site and strict refs): for this array only, not one read to make it.
-    my $whole = delete local $b->{whole_die};
+    my $whole = delete local $b->{fn}{whole_die};
     # A split: its fields, from its pattern's graph (the split flavor).
     return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->regex_split($n) ])
         if blessed($n) && $n->operation eq 'Call' && $n->splits_a_string;
@@ -1301,12 +1301,12 @@ sub array_of ($b, $n) {
     return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->regex_list($n) ])
         if blessed($n) && $n->operation =~ /\A(?:RegexMatch|Match)\z/;
     # A SLURPY ARRAY PARAMETER: its copy, made at the sub's entry (args_rest).
-    return $b->{memo}{ refaddr($n) } if blessed($n) && $n->operation eq 'Parameter' && $b->{memo}{ refaddr($n) } && $b->{memo}{ refaddr($n) }->type eq '%Array*';   # (a scalar one, `sub ($r)`: its reference, below)
+    return $b->{fn}{memo}{ refaddr($n) } if blessed($n) && $n->operation eq 'Parameter' && $b->{fn}{memo}{ refaddr($n) } && $b->{fn}{memo}{ refaddr($n) }->type eq '%Array*';   # (a scalar one, `sub ($r)`: its reference, below)
     # `\(@a)`: a list of a reference to each element (t2_aelem_refs).
     if (blessed($n) && $n->operation eq 'Ref' && $n->each && $n->is_element_ref) {
         if ( my $why = $n->element_ref_unsound ) { out($why) }
         $b->list_only($n, 'a reference to each element');
-        return $b->{memo}{ 'each:' . refaddr($n) } //= $b->emit(op => 'AElemRefs', type => '%Array*', inputs => [ do { local $b->{writing} = 1; $b->array_of( $n->inputs->[0] ) } ]);
+        return $b->{fn}{memo}{ 'each:' . refaddr($n) } //= $b->emit(op => 'AElemRefs', type => '%Array*', inputs => [ do { local $b->{fn}{writing} = 1; $b->array_of( $n->inputs->[0] ) } ]);
     }
     return $b->item_refs($n) if _refs_each_item($n);
     return $b->array_of($n->inputs->[0]) if blessed($n) && $n->operation eq 'Ref';
@@ -1377,19 +1377,19 @@ sub array_of ($b, $n) {
     # array first where it can, and a write into a stand-in would be lost)
     # (an ELEMENT read through an undef one is undef, as perl's; read WHOLE --
     # a count, a list -- perl dies under strict and reads undef without: refused)
-    if (blessed($n) && $n->operation eq 'Subscript' && !$b->{args}{ refaddr($n) }) {
+    if (blessed($n) && $n->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($n) }) {
         # (READ WHOLE WHERE B::SoN PINNED IT -- `scalar @{ $h->{l} }` -- an undef
         # there stops, loudly, where perl dies under strict refs or reads
         # nothing without: never a stand-in)
         # (READ WHOLE WHERE B::SoN SAYS PERL MAY DIE: perl's die, or empty)
         # (KNOWN DEFINED HERE -- past `$x // return`, the If on Not(Defined($x)) --
         # no array is made in it: one that is no array stops, as perl dies)
-        out('an array through an element read whole') unless $b->{writing} || $b->{elem_read} || $b->{whole_stop} || $whole
-            || grep { $_->operation eq 'Defined' && ( $b->{rx_ok} // {} )->{ refaddr($_) } } grep { blessed($_) } ( $n->consumers // [] )->@*;
-        my $w = $b->{writing} || $b->{whole_stop};
-        local $b->{elem_read} = 0;
-        local $b->{whole_stop} = 0;
-        return $b->whole_deref($whole, $b->value($n)) if $whole && !$b->{writing};
+        out('an array through an element read whole') unless $b->{fn}{writing} || $b->{fn}{elem_read} || $b->{fn}{whole_stop} || $whole
+            || grep { $_->operation eq 'Defined' && ( $b->{fn}{rx_ok} // {} )->{ refaddr($_) } } grep { blessed($_) } ( $n->consumers // [] )->@*;
+        my $w = $b->{fn}{writing} || $b->{fn}{whole_stop};
+        local $b->{fn}{elem_read} = 0;
+        local $b->{fn}{whole_stop} = 0;
+        return $b->whole_deref($whole, $b->value($n)) if $whole && !$b->{fn}{writing};
         return $b->emit(op => $w ? 'ADeref' : 'ADerefR', type => '%Array*', inputs => [ $b->as($b->value($n), '%Slot') ]);
     }
     # @Pkg::ISA IS THE RUN-TIME MOP'S OWN PARENT LIST: the array method lookup
@@ -1404,7 +1404,7 @@ sub array_of ($b, $n) {
     # array, or a run-time stop when it holds none.
     out('an array that is not a `my` array (' . ( blessed($n) ? $n->operation . ( $n->can('symbol') && defined $n->symbol ? ' ' . $n->symbol : '' ) : 'none' ) . ')')
         unless blessed($n) && $b->type_of($n) eq '%Slot';
-    return $b->whole_deref($whole, $b->value($n)) if $whole && !$b->{writing};
+    return $b->whole_deref($whole, $b->value($n)) if $whole && !$b->{fn}{writing};
     return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->value($n) ]);
 }
 
@@ -1414,9 +1414,9 @@ sub array_of ($b, $n) {
 sub whole_hash ($b, $d, $r) {
     # (READ HERE, WHOLE: made, in this scope -- one an arm made is settled at
     # a call after the join, as value() records one; hash_reads_settled)
-    $b->{made}{ refaddr($d) } = 1;
+    $b->{fn}{made}{ refaddr($d) } = 1;
     return $r unless defined $d->line;
-    return $b->{memo}{ 'whole:' . refaddr($d) } //= do {
+    return $b->{fn}{memo}{ 'whole:' . refaddr($d) } //= do {
         my $at = $b->deref_at($d);
         my $h = $b->emit(op => 'HDerefWhole', type => '%Slot', inputs => [ $r ],
             attr => { strict => ( $d->strict ? 1 : 0 ), msg => $at->{msg}, id => $at->{id} });
@@ -1444,7 +1444,7 @@ sub whole_deref ($b, $d, $r) {
 # decides; where it does, the list is that one value, else R's list.
 sub list_choice ($b, $v) {
     my $key = 'list:' . refaddr($v);
-    return $b->{memo}{$key} if $b->{memo}{$key};
+    return $b->{fn}{memo}{$key} if $b->{fn}{memo}{$key};
     $b->list_only($v, 'a choice of lists');
     my ($cond, $then, $else) = $v->inputs->@*;
     my $c;
@@ -1465,29 +1465,29 @@ sub list_choice ($b, $v) {
         $b->emit(op => 'APush', type => 'void', inputs => [ $a, $b->as($b->value($x), '%Slot') ]);
         return $a;
     };
-    my $from = $b->{cur};
+    my $from = $b->{fn}{cur};
     # (a value made in an arm is the arm's: not seen after the join)
     my $tb = $b->new_block('then');
     my ($tv, $ev);
-    { local $b->{memo} = { $b->{memo}->%* };
-      local $b->{rx_ok} = _rx_arm( $b->{rx_ok}, $cond, 0 );
+    { local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
+      local $b->{fn}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $cond, 0 );
       $tv = $arm->($then); }
-    my $tend = $b->{cur};
+    my $tend = $b->{fn}{cur};
     my $eb = $b->new_block('else');
-    { local $b->{memo} = { $b->{memo}->%* };
+    { local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
       $ev = $arm->($else); }
-    my $eend = $b->{cur};
+    my $eend = $b->{fn}{cur};
     my $jb = $b->new_block('join');
     $from->{term} = [ 'condbr', $c, $tb, $eb ];
     $tend->{term} = [ 'br', $jb ];
     $eend->{term} = [ 'br', $jb ];
-    return $b->{memo}{$key} = $b->emit(op => 'Phi', type => '%Array*', inputs => [ $tv, $ev ], attr => { from => [ $tend, $eend ], list_choice => 1 });
+    return $b->{fn}{memo}{$key} = $b->emit(op => 'Phi', type => '%Array*', inputs => [ $tv, $ev ], attr => { from => [ $tend, $eend ], list_choice => 1 });
 }
 
 # array_stmt($Call): push or unshift, or a shift or pop whose value is not used, in its
 # place -- after every read the array's version had.
 sub array_stmt ($b, $s) {
-    local $b->{writing} = 1;
+    local $b->{fn}{writing} = 1;
     # ITS OWN ARRAY is read before it runs: one through a reference (`push
     # @{$r->{l}}, 4`) is made first, not refused as a read waiting across it.
     my ($own) = $s->inputs->@*;
@@ -1515,7 +1515,7 @@ sub array_stmt ($b, $s) {
         }
         # ITS VALUE is the array's new count (an ADJUST's last statement) --
         # counted only where it is read: a tie's FETCHSIZE is a call perl does not make.
-        $b->{memo}{ refaddr($s) } = $b->_value_read($s) ? $b->emit(op => 'ALen', type => 'i64', inputs => [$a])
+        $b->{fn}{memo}{ refaddr($s) } = $b->_value_read($s) ? $b->emit(op => 'ALen', type => 'i64', inputs => [$a])
             : $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
         return;
     }
@@ -1530,7 +1530,7 @@ sub array_stmt ($b, $s) {
             $b->emit(op => 'APush', type => 'void', inputs => [ $t, $_ ]) for @v;
             $b->emit(op => 'AUnshiftL', type => 'void', inputs => [ $a, $t ]);
         }
-        $b->{memo}{ refaddr($s) } = $b->_value_read($s) ? $b->emit(op => 'ALen', type => 'i64', inputs => [$a])
+        $b->{fn}{memo}{ refaddr($s) } = $b->_value_read($s) ? $b->emit(op => 'ALen', type => 'i64', inputs => [$a])
             : $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
         return;
     }
@@ -1568,10 +1568,10 @@ sub element_place ($b, $c, $i, $kind, @site) {
     # (STORED THROUGH AN ELEMENT B::SoN did not make a hash or array first -- a
     # reference from elsewhere: refused, not stopped at run time where it is undef)
     out('a store through an element not made a hash or array first')
-        if blessed($c) && $c->operation eq 'Subscript' && !$b->{args}{ refaddr($c) }
+        if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) }
         # (an argument read from @_ by place, `$_[0]{n} = 1` in a sub handed
         # places: the argument, as the by-value form's is)
-        && !( $b->{argsarr} && blessed( $c->inputs->[0] ) && $c->inputs->[0]->operation eq 'ArgsSource' );
+        && !( $b->{fn}{argsarr} && blessed( $c->inputs->[0] ) && $c->inputs->[0]->operation eq 'ArgsSource' );
     # (AN ELEMENT OF A SLICE -- grep's or map's $_ over `@a[0, 1]` -- is the
     # array's own element in perl; the slice here is a copy: refused)
     out("a store into a slice's element (perl aliases the array's element)")
@@ -1584,7 +1584,7 @@ sub element_place ($b, $c, $i, $kind, @site) {
             # be made after it and see the new value: refused. (reads_before leaves
             # hash reads in place: made early, one could run above its guard.)
             $b->hash_reads_settled('a hash store');
-            $b->reads_before($_) for $b->{passed}->@*;
+            $b->reads_before($_) for $b->{fn}{passed}->@*;
             $b->emit(op => 'HSet', type => 'void', inputs => [ $ref, $key, $val ]);
             return;
         };
@@ -1605,7 +1605,7 @@ sub element_place ($b, $c, $i, $kind, @site) {
     # and a store reaches the cells a read and grep's kept places do -- list_read_array)
     my $copies = $anon && $b->sub_copies($arr);
     my $a   = $copies ? $b->list_read_array($arr, 1)
-        : $anon ? do { local $b->{alias_strict} = 1; $b->alias_list($arr) }
+        : $anon ? do { local $b->{fn}{alias_strict} = 1; $b->alias_list($arr) }
         : $hash ? do { my $h = $b->hash_of($arr); $b->emit(op => 'HPairsAlias', type => '%Array*', inputs => [ $h, $b->emit(op => 'HKeys', type => '%Array*', inputs => [$h]) ]) }
         : $b->array_of($arr);
     my ($at) = grep { blessed($_) && $_->can('line') && defined $_->line } @site;
