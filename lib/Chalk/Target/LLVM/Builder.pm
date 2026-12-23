@@ -115,9 +115,12 @@ sub build ($b, $ret) {
         # run first here, the `my` reset it. Refused.
         out('a BEGIN block reading or writing a lexical of the main program')
             # (a followed module's file lexical is not the main line's: its
-            # start value is a BEGIN's to store -- B::SoN's start-up block)
+            # start value is a BEGIN's to store -- B::SoN's start-up block;
+            # nor is a `my` that file's own code alone uses, which names no
+            # file: a file's graph is the one that says its package)
             if $kind eq 'BEGIN' && grep { $_->operation eq 'LexicalAccess' && ( $_->file || '1' ) eq '1' && ( $_->shared || !defined $_->inputs->[0] && !blessed( $_->mem_in ) ) }
-                Chalk::IR::Graph::program_nodes( $g->returns->[0] );
+                Chalk::IR::Graph::program_nodes( $g->returns->[0] )
+            and !grep { $_->operation eq 'PackageMark' } Chalk::IR::Graph::program_nodes( $g->returns->[0] );
         my $sub = Chalk::MOP::Sub->new( name => "main::$kind", class => undef, graph => $g, params => ['@_'], uses_args => 1 );
         my $fn = $b->func( $sub, lc($kind) . '_' . ++$b->{nphase} );
         out("a $kind block read as taking arguments") if $fn->{nargs} || $fn->{list} || $fn->{closure};
@@ -359,7 +362,7 @@ sub list_only ($b, $n, $what, %o) {
         next if $op eq 'Phi' && $u->memory;   # (a merge of memory versions)
         my $at0 = grep { $_ == 0 } @pos;
         next if $op eq 'Coerce' && !grep { blessed($_) && $_->operation ne 'Print' } ( $u->consumers // [] )->@*;
-        next if $op =~ /\A(?:ArrayLiteral|HashLiteral|Print)\z/;
+        next if $op =~ /\A(?:ArrayLiteral|HashLiteral|Print|AliasList)\z/;
         next if $op eq 'Count' && $at0;
         # (a hash's: its elements, keys and values are the hash's own)
         next if $o{hash_ok} && $at0 && ( $op =~ /\A(?:Subscript|Exists|Delete)\z/

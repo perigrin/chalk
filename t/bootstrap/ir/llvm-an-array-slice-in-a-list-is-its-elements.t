@@ -48,11 +48,11 @@ for my $c (
     is($got, $want, "$name: perl's answer") or diag $@;
 }
 
-# A SLICE PERL WOULD ALIAS is refused: B::SoN walks a copy, so a store
-# through the loop variable would not reach the array (pvm 192).
+# A SLICE PERL ALIASES is walked as its elements' scalars (B::SoN's
+# AliasList), so a store through the loop variable reaches the array (pvm 192).
 {
-    eval { through_llvm(q{sub g { $_[0] = 5 } my @n = (1, 2); g($_) for @n[1 .. 1]; print "@n\n";}) };
-    like($@, qr/GAP: T2: out of its slices \(\Qa slice of an array B::SoN reads at no version, aliased where it may be written\E\)/, 'an aliased slice element is refused');
+    my $got = eval { through_llvm(q{sub g { $_[0] = 5 } my @n = (1, 2); g($_) for @n[1 .. 1]; print "@n\n";}) };
+    is($got, "1 5\n", 'an aliased slice element is stored') or diag $@;
 }
 
 done_testing;

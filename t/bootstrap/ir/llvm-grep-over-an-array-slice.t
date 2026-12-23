@@ -54,14 +54,11 @@ for my $c (
     is($got, $want, "perl's answer for $src") or diag $@;
 }
 
-# perl's $_ is the array's own element: written through, it changes @a. The
-# walk here is of a copy, so a write is refused rather than lost. (B::SoN
-# refuses it first now, a grep whose block writes $_ read as a list:
-# re-audit 2026-11-23, class F.)
+# perl's $_ is the array's own element: written through, it changes @a.
 for my $src (q{my @a = (1, 2, 3); my @g = grep { $_ = 9 } @a[0, 1]; print "@a|@g\n";},
              q{my @a = (1, 2, 3); my @g = grep { $_++ } @a[0, 1]; print "@a|@g\n";}) {
-    eval { through_llvm($src) };
-    like($@, qr/perl aliases the array's element|GAP: a grep whose block writes \$_, read as a list/, "a write through grep's \$_ is refused: $src");
+    my $got = eval { through_llvm($src) };
+    is($got, scalar qx($^X -e '$src'), "a write through grep's \$_ reaches the array: $src") or diag $@;
 }
 
 done_testing;
