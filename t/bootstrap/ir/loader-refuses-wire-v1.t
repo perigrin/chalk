@@ -16,7 +16,7 @@ my $v1 = { version => 1, source => undef, methods => { 'main::__PROGRAM__' => { 
     { id => 1, op => 'Constant', inputs => [], fields => { const_type => 'integer', value => '1' }, stamp => 'Int' },
     { id => 2, op => 'Return',   inputs => [1], control_in => 0 },
 ] } } };
-sub refused ($json) { return eval { Chalk::IR::Serialize::JSON::from_json($json); 1 } ? '' : $@ }
+sub refused ($json) { return eval { Chalk::IR::Serialize::JSON->from_json($json); 1 } ? '' : $@ }
 
 like( refused($v1), qr/\AGAP: wire version 1\b/, 'a v1 wire: GAP: wire version 1' );
 my $none = { $v1->%* };

@@ -42,7 +42,7 @@ my $wire = do {
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
 
 sub calls_in {
     my ($graph) = @_;

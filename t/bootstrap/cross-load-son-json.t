@@ -59,7 +59,7 @@ sub _load_named_methods {
     };
 
     my $filtered_json = $filtered;
-    my $result = eval { Chalk::IR::Serialize::JSON::from_json($filtered_json) };
+    my $result = eval { Chalk::IR::Serialize::JSON->from_json($filtered_json) };
     return undef if $@;
     return $result;
 }

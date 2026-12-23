@@ -39,7 +39,7 @@ sub floated ( $src, $is ) {
         $m->{control_in} = $before if defined $m->{control_in} && $m->{control_in} == $n->{id};
         $m->{inputs} = [ map { defined $_ && !ref $_ && $_ == $n->{id} ? $before : $_ } $m->{inputs}->@* ] if $m->{op} =~ /\A(?:Region|If|Loop)\z/;
     }
-    eval { Chalk::IR::Serialize::JSON::from_json( $wire ) };
+    eval { Chalk::IR::Serialize::JSON->from_json( $wire ) };
     return $@ // '';
 }
 my $list_assign = sub ($n) { $n->{op} eq 'Assign' && defined $n->{fields}{targets} };

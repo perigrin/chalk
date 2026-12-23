@@ -8,7 +8,7 @@ use JSON::PP ();   # no import: its to_json/from_json collide with Chalk's (to_j
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON qw(to_wire from_json);
+use Chalk::IR::Serialize::JSON;
 use Chalk::Test::WireText;
 
 # THE LOADER'S CONTRACT, stated as a test rather than a comment:
@@ -122,7 +122,7 @@ for my $name (sort keys %programs) {
         my $wire = wire_for($programs{$name});
         die "producer emitted no JSON for $name", "\n" unless $wire;
 
-        my $graphs = from_json($wire);
+        my $graphs = Chalk::IR::Serialize::JSON->from_json($wire);
         # NOT `ok $graphs`: an empty hashref is truthy, so that assertion held
         # even when nothing loaded. Same for `ok $reencoded` -- Chalk::Test::WireText->of({})
         # returns 60 truthy bytes. Assert the content, not the reference.

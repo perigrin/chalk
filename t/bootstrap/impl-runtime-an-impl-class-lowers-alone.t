@@ -15,7 +15,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 sub mop_of ($class) {
     ( my $file = "lib/$class.pm" ) =~ s{::}{/}g;
     my $bytes = qx($^X -I$SON -Ilib -MO=-q,SoN,sereal,package=$class $file 2>/dev/null);
-    my $graphs = Chalk::IR::Serialize::JSON::from_json( Chalk::Sereal::Decoder->new->decode($bytes) );
+    my $graphs = Chalk::IR::Serialize::JSON->from_json( Chalk::Sereal::Decoder->new->decode($bytes) );
     return ( values %$graphs )[0]->mop;
 }
 

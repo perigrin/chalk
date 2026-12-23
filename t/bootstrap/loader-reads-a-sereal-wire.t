@@ -15,7 +15,7 @@ plan skip_all => "perl 5.44 not found" unless -x $PERL;
 
 # Each graph, as its nodes' operations and input counts in walk order.
 sub shape ($wire) {
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($wire);
+    my $graphs = Chalk::IR::Serialize::JSON->from_json($wire);
     return { map {
         my $g = $graphs->{$_};
         ( $_ => [ map { $_->operation . ':' . scalar $_->inputs->@* } $g->nodes->@* ] )

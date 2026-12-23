@@ -6,7 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON qw(from_json);
+use Chalk::IR::Serialize::JSON;
 use Chalk::Target::LLVM;
 use Chalk::IR::NodeFactory;
 
@@ -53,7 +53,7 @@ sub run_i64 ($src) {
     print $fh "package main;\n$src\n"; close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return (undef, "no JSON") unless $json =~ /\S/;
-    my $graphs = from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
     my $mop = (values %$graphs)[0]->mop;
     my $g = $graphs->{'main::corpus_case'} or return (undef, "no graph");
     my $ret = $g->returns->[0] or return (undef, "no Return");

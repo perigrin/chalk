@@ -50,7 +50,7 @@ sub load_program ($body) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,$PKG_EXCLUDE $tmp 2>/dev/null);
     return unless $json =~ /\S/;
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
     my $mop = %$graphs ? $graphs->{ (sort keys %$graphs)[0] }->mop : undef;
     return ($graphs, $mop);
 }

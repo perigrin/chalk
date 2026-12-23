@@ -15,7 +15,7 @@ sub graphs ($src) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
-    return Chalk::IR::Serialize::JSON::from_json($json);
+    return Chalk::IR::Serialize::JSON->from_json($json);
 }
 # value_phis($graph) -> the value Phis its Regions and Loops say merge there
 sub value_phis ($g) {

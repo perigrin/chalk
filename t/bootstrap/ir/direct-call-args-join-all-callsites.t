@@ -54,7 +54,7 @@ sub load ($src) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $path 2>/dev/null);
     return undef unless ( $json // '' ) =~ /\S/;
-    return Chalk::IR::Serialize::JSON::from_json($json);
+    return Chalk::IR::Serialize::JSON->from_json($json);
 }
 
 # The callee's single positional argument read: `shift @_` over ArgsSource.

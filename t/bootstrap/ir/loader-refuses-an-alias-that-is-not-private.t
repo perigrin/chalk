@@ -26,7 +26,7 @@ sub wire ($src) {
     close $o;
     return scalar qx($^X -I$SON -MO=-q,SoN,sereal $f 2>/dev/null);
 }
-sub refused ($json) { return eval { Chalk::IR::Serialize::JSON::from_json($json); 1 } ? '' : $@ }
+sub refused ($json) { return eval { Chalk::IR::Serialize::JSON->from_json($json); 1 } ? '' : $@ }
 sub v12 ($json) { return scalar grep { $_->{rule} eq 'alias-not-private' } SoN::Verify::verify( Chalk::Sereal::Decoder->new->decode($json) )->{violations}->@* }
 
 # (the audit's y probes the verifier flags: five wrong, the rest right by luck)

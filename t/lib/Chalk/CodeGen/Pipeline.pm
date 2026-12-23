@@ -59,7 +59,7 @@ method _run_once ($json, $select, %opts) {
     my $graphs;
     my $load_error;
     try {
-        $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+        $graphs = Chalk::IR::Serialize::JSON->from_json($json);
     }
     catch ($e) {
         $load_error = "from_json failed: $e";

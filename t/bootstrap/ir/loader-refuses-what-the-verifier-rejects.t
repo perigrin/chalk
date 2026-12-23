@@ -32,7 +32,7 @@ sub wire ($src) {
     die "B::SoN wrote no wire for: $src\n" unless $w =~ /\S/;
     return $w;
 }
-sub refused ($json) { return eval { Chalk::IR::Serialize::JSON::from_json($json); 1 } ? '' : $@ }
+sub refused ($json) { return eval { Chalk::IR::Serialize::JSON->from_json($json); 1 } ? '' : $@ }
 sub rules ($json) { my %r = map { ( $_->{rule} =~ s/:.*//r => 1 ) } SoN::Verify::verify( ref $json ? $json : Chalk::Sereal::Decoder->new->decode($json) )->{violations}->@*; return join ' ', sort keys %r }
 
 # (the audit's v/unverified probes, by the rule the verifier names; vk59's

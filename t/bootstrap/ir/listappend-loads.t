@@ -52,7 +52,7 @@ sub load_one ($name, @extra) {
         methods => { 'main::f' => graph_with_listappend(@extra) },
     });
     my $graphs;
-    my $ok = eval { $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($json) ); 1 };
+    my $ok = eval { $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) ); 1 };
     ok($ok, "$name: from_json succeeds") or diag($@);
     return $graphs;
 }
@@ -125,7 +125,7 @@ sub listappend_of ($graphs) {
             ],
         } },
     });
-    my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($json) );
+    my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
     my @las = grep { $_->operation() eq 'ListAppend' } $graphs->{'main::f'}->nodes()->@*;
     is(scalar @las, 2, 'two content-identical appends stay two distinct nodes');
     isnt($las[0]->id(), $las[1]->id(), 'the two appends have distinct ids');

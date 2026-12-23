@@ -230,11 +230,10 @@ sub check ($class, $graph) {
     # would check a fragment while reading as a graph check -- and a caller
     # whose list happened to be empty would get a vacuous ok=1.
     unless (blessed($graph) && $graph->can('nodes')) {
-        use Carp ();
-        Carp::croak(
+        die(
             'TypedInvariant->check expects a Chalk::IR::Graph. To check a '
           . 'node fragment (no Start, no Return), call check_nodes(\\@nodes) '
-          . '-- it answers a weaker question and is named for it.'
+          . "-- it answers a weaker question and is named for it.\n"
         );
     }
 

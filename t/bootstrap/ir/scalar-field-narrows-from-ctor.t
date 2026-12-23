@@ -21,7 +21,7 @@ my $wire = do {
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
 
 subtest 'a Scalar :param field narrows to its constructor argument' => sub {
     my $g = $graphs->{'main::__PROGRAM__'} or die 'no driver graph';

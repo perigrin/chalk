@@ -53,7 +53,7 @@ subtest 'a wire with NO classes key still loads when it has a sub call' => sub {
     delete $data->{classes};
     my $stripped = $data;
 
-    my $graphs = eval { Chalk::IR::Serialize::JSON::from_json($stripped) };
+    my $graphs = eval { Chalk::IR::Serialize::JSON->from_json($stripped) };
     my $err = $@;
     ok(!$err, 'from_json does not die')
         or diag("died: $err");

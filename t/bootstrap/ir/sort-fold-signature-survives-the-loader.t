@@ -42,7 +42,7 @@ for my $fixture (sort keys %expect) {
                 or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
         my $driver = $graphs->{'main::__PROGRAM__'} or die 'no driver', "\n";
 
         my ($sort) = grep {

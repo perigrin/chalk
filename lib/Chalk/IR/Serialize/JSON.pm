@@ -1,13 +1,11 @@
 # ABOUTME: Serialize/deserialize Chalk::IR::Graph instances to/from JSON.
-# ABOUTME: Provides to_wire(\%named_graphs) (the wire as perl data) and from_json($wire) as exportable subs.
-
-package Chalk::IR::Serialize::JSON;
+# ABOUTME: Class methods: to_wire(\%named_graphs), the wire as perl data, and from_json($wire), its graphs.
 
 use 5.42.0;
 use utf8;
-use Exporter 'import';
+use experimental 'class';
 
-our @EXPORT_OK = qw(to_wire from_json);
+class Chalk::IR::Serialize::JSON;
 
 use Chalk::Sereal::Decoder ();
 use Chalk::IR::Graph;
@@ -556,7 +554,7 @@ sub _memory_free ($g) {
 # to_wire(\%named_graphs) -> the wire, as perl data: what from_json takes back.
 # (Chalk writes no text: B::SoN's wire is Sereal, and a caller wanting
 # text encodes this itself.)
-sub to_wire ($named_graphs) {
+sub to_wire ($class, $named_graphs) {
     my %methods;
     for my $name (sort keys $named_graphs->%*) {
         $methods{$name} = _serialize_graph($named_graphs->{$name});
@@ -1386,7 +1384,7 @@ sub _wire_nodes ($m) {
     return ref $ns eq 'HASH' ? values %$ns : @$ns;
 }
 
-sub from_json ($json_string) {
+sub from_json ($class, $json_string) {
     # THE WIRE IS SEREAL (-MO=SoN,sereal): its magic says so, and Chalk's own
     # decoder reads it. JSON is not read: chalk lib loads no outside module.
     # A WIRE ALREADY DECODED (a hash: a caller that decoded it) is taken as it is.

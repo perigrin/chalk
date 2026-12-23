@@ -10,7 +10,7 @@ use Chalk::IR::Serialize::JSON ();
 class Chalk::Test::WireText {
     # of(\%named_graphs) -> to_wire's wire as JSON text (perl characters).
     sub of ( $class, $graphs ) {
-        return JSON::PP->new->canonical->pretty->encode( Chalk::IR::Serialize::JSON::to_wire($graphs) );
+        return JSON::PP->new->canonical->pretty->encode( Chalk::IR::Serialize::JSON->to_wire($graphs) );
     }
 
     # read($text) -> the wire that JSON text (perl characters) spells, for the loader.

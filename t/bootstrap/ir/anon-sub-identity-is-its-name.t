@@ -62,7 +62,7 @@ sub anon_nodes {
     return @out;
 }
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) );
 my @anon   = anon_nodes($graphs);
 
 subtest 'an AnonSub crossing the wire keeps its name' => sub {
@@ -100,7 +100,7 @@ subtest 'identity is the name, not a construction counter' => sub {
     # to any test that loads a document only once.
     my @first  = sort map { $_->content_hash } @anon;
     my @second = sort map { $_->content_hash }
-                 anon_nodes(Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->utf8->decode($wire) ));
+                 anon_nodes(Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->utf8->decode($wire) ));
 
     is_deeply(\@second, \@first,
         'a second load of the same wire yields the same content hashes');

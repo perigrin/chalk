@@ -6,7 +6,7 @@ use lib 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 
-use Chalk::IR::Serialize::JSON qw(from_json);
+use Chalk::IR::Serialize::JSON;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -25,7 +25,7 @@ PL
     print $fh $src; close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=$class $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
-    my $graphs = from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
     my $mop = (values %$graphs)[0]->mop;
     return undef unless $mop;
     my ($cls) = grep { $_->name eq $class } $mop->classes;

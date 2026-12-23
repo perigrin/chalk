@@ -14,8 +14,6 @@ my %PRAGMA = map { ( $_ => 1 ) } qw(strict warnings utf8 feature experimental co
 # STILL LOADED, under review (perigrin, 2026-11-18). Each entry is a file and the
 # module it loads; a file not listed here may load none of them.
 my %KNOWN = (
-    'lib/Chalk/IR/Serialize/JSON.pm'  => [qw(Exporter)],    # from_json and to_json: callers import them
-    'lib/Chalk/IR/Graph/TypedInvariant.pm'    => [qw(Carp)],
     'lib/Chalk/Target/LLVM.pm'        => [qw(parent)],
 );
 

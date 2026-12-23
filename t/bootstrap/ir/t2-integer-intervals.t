@@ -23,7 +23,7 @@ sub wire ($src) {
 
 # graph($src) -> the program's nodes, T1 having run (the analysis is its last pass).
 sub nodes ($src) {
-    my $graphs = Chalk::IR::Serialize::JSON::from_json( wire($src) );
+    my $graphs = Chalk::IR::Serialize::JSON->from_json( wire($src) );
     return Chalk::IR::Graph::program_nodes( $graphs->{'main::__PROGRAM__'}->returns->[0] );
 }
 

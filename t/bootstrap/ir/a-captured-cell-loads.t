@@ -35,7 +35,7 @@ use Chalk::IR::Serialize::JSON;
 # returning an error, so wrap it: a refusal must fail this test loudly, not
 # abort the file before any assertion runs.
 sub load ($json) {
-    my $g = eval { Chalk::IR::Serialize::JSON::from_json($json) };
+    my $g = eval { Chalk::IR::Serialize::JSON->from_json($json) };
     return ($g, $@);
 }
 

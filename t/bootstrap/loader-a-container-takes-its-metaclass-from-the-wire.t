@@ -30,7 +30,7 @@ sub entrydef_class ( $program, $sigil, $symbol, $rewrite = undef ) {
     if ( defined $rewrite ) {
         $_->{fields}{metaclass} = $rewrite for grep { $is->($_) } map { ( $_->{nodes} // [] )->@* } values $wire->{methods}->%*;
     }
-    my $graphs = Chalk::IR::Serialize::JSON::from_json( $wire );
+    my $graphs = Chalk::IR::Serialize::JSON->from_json( $wire );
     my ($e) = grep { $_->operation eq 'EntryDef' && $_->sigil eq $sigil && $_->symbol eq $symbol } map { $_->nodes->@* } values %$graphs;
     return $e ? $e->metaobject_class // 'plain' : 'no EntryDef';
 }

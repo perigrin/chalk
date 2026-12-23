@@ -60,7 +60,7 @@ sub direct_calls ($gs) {
     return @out;
 }
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
 my @calls  = direct_calls($graphs);
 
 subtest 'the edge and the hash name the same graph object' => sub {

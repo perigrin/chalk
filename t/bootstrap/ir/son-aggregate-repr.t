@@ -47,7 +47,7 @@ my $json = JSON::PP->new->encode({
     },
 });
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($json) );
+my $graphs = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($json) );
 my $g = $graphs->{'main::f'};
 
 my %by_op;
@@ -110,7 +110,7 @@ subtest 'a Subscript over an ArrayRef of ArrayRefs reads an ArrayRef element' =>
             },
         },
     });
-    my $ng = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($nested) )->{'main::f'};
+    my $ng = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($nested) )->{'main::f'};
     my ($sub) = grep { $_->operation eq 'Subscript' } $ng->nodes->@*;
     ok(defined $sub, 'has a Subscript');
     is($sub->stamp, 'Array',
@@ -151,7 +151,7 @@ subtest 'an OOB inner index in a nested deref reads a Slot (not the element type
             },
         },
     });
-    my $og = Chalk::IR::Serialize::JSON::from_json( JSON::PP->new->decode($oob) )->{'main::f'};
+    my $og = Chalk::IR::Serialize::JSON->from_json( JSON::PP->new->decode($oob) )->{'main::f'};
     my @subs = grep { $_->operation eq 'Subscript' } $og->nodes->@*;
     my ($outer) = grep {
         my $c = $_->inputs->[0];

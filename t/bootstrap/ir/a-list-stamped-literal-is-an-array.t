@@ -43,7 +43,7 @@ sub load ($src) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
     return $graphs->{'main::__PROGRAM__'};
 }
 

@@ -40,7 +40,7 @@ close $fh;
 my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
 die "B::SoN produced no JSON", "\n" unless $json =~ /\S/;
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
 my ($any) = map { $graphs->{$_} } sort keys %$graphs;
 
 subtest 'the MOP carries the unit graph registry' => sub {

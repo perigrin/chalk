@@ -7,7 +7,7 @@ use Test::Chalk;
 
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-use Chalk::IR::Serialize::JSON qw(to_wire from_json);
+use Chalk::IR::Serialize::JSON;
 use Chalk::Test::WireText;
 
 # =============================================================================
@@ -100,7 +100,7 @@ sub make_forward_control_ref_graph {
 
     # THE KEY ASSERTION: round-trip, and inc must be reachable + resolved
     # (not undef) from the loaded graph.
-    my $loaded = from_json(Chalk::Test::WireText->read($json));
+    my $loaded = Chalk::IR::Serialize::JSON->from_json(Chalk::Test::WireText->read($json));
     ok(exists $loaded->{corpus_case}, 'round-trip: graph present after from_json');
     my $loaded_graph = $loaded->{corpus_case};
 

@@ -25,7 +25,7 @@ sub load ($src, $name) {
     close $fh;
     my $json = qx{$PERL -I$SON -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
     # The MOP comes off a GRAPH, not off a second return slot -- that is the
     # property the subtests below assert, so the helper must not smuggle it in
     # by another route. Sorted for a deterministic choice of graph.
@@ -168,7 +168,7 @@ subtest 'the wire/graph disagreement still dies' => sub {
     $data->{classes}{Base}{method_return_types}{m} = 'Code';
 
     my $err;
-    try { Chalk::IR::Serialize::JSON::from_json($data) }
+    try { Chalk::IR::Serialize::JSON->from_json($data) }
     catch ($e) { $err = $e }
 
     ok defined $err, 'the loader refused' or return;

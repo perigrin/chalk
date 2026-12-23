@@ -97,7 +97,7 @@ sub emit_ll {
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=C $ptmp 2>/dev/null);
     return (undef, 'producer emitted no JSON') unless $json =~ /\S/;
 
-    my $graphs = eval { Chalk::IR::Serialize::JSON::from_json($json) };
+    my $graphs = eval { Chalk::IR::Serialize::JSON->from_json($json) };
     return (undef, "loader failed: $@") unless $graphs;
     my $mop = (values %$graphs)[0]->mop;
 

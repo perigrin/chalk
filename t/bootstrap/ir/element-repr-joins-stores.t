@@ -30,7 +30,7 @@ sub load ($src) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
-    return scalar eval { Chalk::IR::Serialize::JSON::from_json($json) };
+    return scalar eval { Chalk::IR::Serialize::JSON->from_json($json) };
 }
 
 sub subscript_reprs ($graphs) {

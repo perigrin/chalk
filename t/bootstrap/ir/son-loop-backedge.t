@@ -76,7 +76,7 @@ my $json = {
     },
 };
 
-my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
 my $g = $graphs->{'main::__PROGRAM__'};
 my $ret = $g->returns->[0];
 

@@ -28,7 +28,7 @@ sub sub_meta ( $program, $class, $name ) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
-    my $graphs = Chalk::IR::Serialize::JSON::from_json($json);
+    my $graphs = Chalk::IR::Serialize::JSON->from_json($json);
     my $mop = (values %$graphs)[0]->mop;
     my $cls = $mop && $mop->for_class($class) or return undef;
     my ($s) = grep { $_->name eq $name } $cls->subs;
@@ -85,7 +85,7 @@ sub method_meta ( $program, $class, $name ) {
     close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=$class $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
-    return Chalk::IR::Serialize::JSON::from_json($json);
+    return Chalk::IR::Serialize::JSON->from_json($json);
 }
 
 subtest 'a wire SUPERTYPE is narrowed by the graph, not refused' => sub {
