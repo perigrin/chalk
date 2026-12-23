@@ -889,6 +889,9 @@ sub alias_list ($b, $n) {
     # it holds: perl's call makes it one, T2's stops where it is none)
     return do { local $b->{fn}{writing} = 1; $b->array_of($n) } if $op eq 'ArgsSource' || $op eq 'ArrayLiteral' && defined $n->symbol
         || $n->is_my_array || $n->is_array_deref || $n->is_argv || $n->is_package_aggregate && $n->sigil eq '@';
+    # (ONE MADE ALREADY, holding its aliases -- a foreach's, before its loop --
+    # is them: listed again after a delete in the body, it had lost the value)
+    if ( my $made = _holds_aliases($n) && $b->{fn}{memo}{ refaddr($n) } ) { return $made }
     if ($op eq 'ArrayLiteral' && ( $n->stamp // '' ) eq 'Array') {   # static type
         return $b->args_array( grep { blessed($_) } $n->inputs->@* );
     }

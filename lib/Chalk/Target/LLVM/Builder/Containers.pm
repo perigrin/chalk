@@ -768,9 +768,7 @@ sub array_value ($b, $v, $op) {
         # package scalars or elements), or `values` of a hash (perl aliases
         # each value -- design B, audit 3 N3): an array of aliases, each item
         # the variable or element itself, read and stored through.
-        return $b->args_array(@in)
-            if ( $v->stamp // '' ) ne 'ArrayRef' && grep { blessed($_) && ( $_->can('place') && $_->place
-                || $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) eq 'values' ) } @in;   # static type
+        return $b->args_array(@in) if _holds_aliases($v);
         my $a = $b->emit(op => 'NewArray', type => '%Array*');
         for my $e (@in) {
             # A LIST IN IT is flattened: its elements appended (`(keys %h)`, `(@a, 4)`).
@@ -1231,6 +1229,14 @@ sub array_var ($b, $pad) {
         unshift $b->{fn}{blocks}[0]{nodes}->@*, $a;
         $a;
     };
+}
+
+# _holds_aliases($list) -> true for a list written out that is made an array
+# of aliases: one of its items is a place, or a hash's `values`.
+sub _holds_aliases ($l) {
+    return blessed($l) && $l->operation eq 'ArrayLiteral' && ( $l->stamp // '' ) ne 'ArrayRef' && scalar grep {   # static type
+        blessed($_) && ( $_->can('place') && $_->place || $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) eq 'values' )
+    } $l->inputs->@*;
 }
 
 # list_read_array($c) -> the array an element of $c is read from at a

@@ -29,6 +29,12 @@ for my $src (
     q{my $r = {k => 1}; for my $e (values %$r) { delete $r->{k}; print $e // "u", "\n" }},
     q{my %x = (k => 1); for my $e ($x{j}) { delete $x{j}; print $e // "u", "|", exists $x{j} ? "e" : "n", "\n" }},
     q{my %x = (a => 1, b => 2); for my $e (values %x) { $e *= 10 } print join(",", map { "$_=$x{$_}" } sort keys %x), "\n";},
+    # beside an array's elements: the list is made once, before the loop
+    q{my %x = (k => 1); my @a = (7, 8); for my $e ($x{k}, @a) { delete $x{k}; print $e // "u", "\n" }},
+    q{my %x = (k => 1); my @a = (7, 8); for my $e (@a, $x{k}) { print $e // "u", "\n"; $x{k} = 4 }},
+    q{my %x = (k => 1); my @a = (7, 8); for my $e (values(%x), @a) { $e++; delete $x{k}; print $e // "u", "\n" } print "@a\n"},
+    q{my %x = (k => 1); my @a = (7, 8); for my $e (values(%x), @a) { $a[1] = 5; push @a, 6 if @a < 3; print $e // "u", "\n" }},
+    q{my %x = (k => 1); sub f { $_[0] .= "!" } for my $e (values %x) { f($e); print "$e $x{k}\n" }},
     # an item freed before its turn: perl dies ("Use of freed value in iteration"), chalk stops
     q{my %x = (a => 1, b => 2); for my $e (values %x) { delete @x{qw(a b)}; print "x\n" } print "end\n";},
     q{my %x = (a => 1, b => 2); for my $e ($x{a}, $x{b}) { delete $x{b}; print "x\n" } print "end\n";},
