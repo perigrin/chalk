@@ -6,7 +6,7 @@ use 5.42.0;
 use utf8;
 
 use Chalk::Bootstrap::BNF::Target::Perl;
-use Chalk::IR::Loader qw(to_wire);
+use Chalk::IR::Loader ();
 use JSON::PP ();   # the script prints JSON; chalk lib writes none
 use TestPipeline qw(perl_pipeline build_perl_ir_parser);
 
@@ -82,7 +82,7 @@ for my $sub ($program->top_level_subs()->@*) {
 # Step 4: Serialize and emit JSON
 # -----------------------------------------------------------------------
 
-my $data = to_wire(\%named_graphs);
+my $data = Chalk::IR::Loader->to_wire(\%named_graphs);
 $data->{source} = $file;
 my $output = JSON::PP->new->canonical->pretty->encode($data);
 
