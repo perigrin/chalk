@@ -128,7 +128,7 @@ same	my @a = (1, 2, 3); for my $e (@a) { shift @a; print "$e\n" } print "@a\n";
 same	my @a = (1, 2, 3); for my $e (@a) { pop @a; print "$e\n" } print "@a\n";
 same	my @a = (1, 2, 3); for my $e (@a) { push @a, 9 if $e == 1; print "$e\n" } print "@a\n";
 same	my @a = (1, 2, 3); my $n = 0; for my $e (@a) { unshift @a, 0 if $n++ == 0; print "$e\n" } print "@a\n";
-refused	my @a = (1, 2, 3); for my $e (@a) { splice(@a, 0, 1); print "$e\n" } print "@a\n";
+same	my @a = (1, 2, 3); for my $e (@a) { splice(@a, 0, 1); print "$e\n" } print "@a\n";
 same	my @a = (1, 2, 3); sub g { my ($r) = @_; shift @$r } for my $e (@a) { g(\@a); print "$e\n" } print "@a\n";
 same	my $r = [1, 2, 3]; for my $e (@$r) { shift @$r; print "$e\n" } print "@$r\n";
 same	my $r = [1, 2, 3]; my $s = $r; for my $e (@$r) { shift @$s; print "$e\n" } print "@$r\n";

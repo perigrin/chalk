@@ -66,12 +66,11 @@ for my $case (
     like($@, qr/GAP: T2: out of its slices \(\Qan each in a program with a keys or values (which reset it, B::SoN places them nowhere)\E\)/, 'keys between two calls of each: refused');
 }
 
-# A while LOOP ON each is a loop shape not lowered yet (a condition with two
-# control successors): refused by name.
+# A while LOOP ON each: its condition is the count of what each gave.
 {
     my $src = 'my %h = (a => 1, b => 2); my $t = 0; while (my ($k, $v) = each %h) { $t += $v } print "$t\n";';
-    eval { through_llvm($src, {}) };
-    like($@, qr/GAP: /, 'a while loop on each: refused by name');
+    my ($got, $pl) = eval { through_llvm($src, {}) };
+    is($got, perl_says($pl // write_pl($src), {}), "a while loop on each: perl's answer") or diag $@;
 }
 
 # T2 REFUSES IT, by its reason (only the retired fallback lowered it): each in
