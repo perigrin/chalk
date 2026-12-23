@@ -1,5 +1,5 @@
-# ABOUTME: Documents that the distance vector set registry was removed (S1 deletion).
-# ABOUTME: The set_reuse_stats accessor no longer exists; callers must not call it.
+# ABOUTME: The Earley parser is made and parses repetitive input, and its scan and gc stats
+# ABOUTME: accessors answer after a parse.
 use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
@@ -42,22 +42,16 @@ my $grammar = [
 
 my $semiring = Chalk::Bootstrap::Semiring::Boolean->new();
 
-# S1 deletion: the set-reuse registry (Earley.pm lines 708-727) was removed
-# because it built position key strings that no parsing logic ever consumed.
-# The set_reuse_stats() accessor was removed with it. These tests confirm:
-#   1. The parser still constructs and runs correctly without the registry.
-#   2. The set_reuse_stats() method no longer exists on the parser.
-
-# Test 1: parser constructs without error
+# Test 1: parser constructs
 {
     my $parser = Chalk::Bootstrap::Earley->new(
         grammar  => $grammar,
         semiring => $semiring,
     );
-    ok(defined $parser, "parser constructs without set-registry fields");
+    ok(defined $parser, "parser constructs");
 }
 
-# Test 2: parsing still works correctly after deletion
+# Test 2: repetitive input still parses
 {
     my $parser = Chalk::Bootstrap::Earley->new(
         grammar  => $grammar,
@@ -67,17 +61,7 @@ my $semiring = Chalk::Bootstrap::Semiring::Boolean->new();
     ok($parser->parse('x=1;y=2;z=3;a=4;b=5'), "repetitive input parses correctly");
 }
 
-# Test 3: set_reuse_stats accessor is gone — the method must not exist
-{
-    my $parser = Chalk::Bootstrap::Earley->new(
-        grammar  => $grammar,
-        semiring => $semiring,
-    );
-    ok(!$parser->can('set_reuse_stats'),
-        "set_reuse_stats accessor removed along with registry");
-}
-
-# Test 4: other stats accessors still work
+# Test 3: the stats accessors still work
 {
     my $parser = Chalk::Bootstrap::Earley->new(
         grammar  => $grammar,

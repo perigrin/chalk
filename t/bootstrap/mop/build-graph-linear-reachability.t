@@ -113,27 +113,4 @@ class C {
     }
 }
 
-# Case 2: graph's body_stmts seed isn't required for reachability — assert
-# that nodes() == reachable-from-cache, no body_stmts dependency. After
-# migration, body_stmts will be empty for linear bodies because graph is
-# built via merge() at node-construction time.
-{
-    my $source = q{
-class C {
-    method bar() {
-        my $a = 1;
-        return $a;
-    }
-}
-};
-    my $method = parse_method($source);
-    ok(defined $method, 'simple linear method parses');
-
-    my $graph = $method->graph;
-    # Post-Phase 7, body_stmts is gone entirely; the graph is built via
-    # merge() and walked bidirectionally via nodes().
-    ok(!$graph->can('body_stmts'),
-        'graph has no body_stmts (Phase 7)');
-}
-
 done_testing();

@@ -77,9 +77,6 @@ sub check_reachability($method, $label) {
             "$label: every VarDecl reachable from Return via use-def edges (inputs + control_in)")
             or diag("missing $label VarDecls: " . scalar @missing);
     }
-
-    ok(!$graph->can('body_stmts'),
-        "$label: graph has no body_stmts (Phase 7)");
 }
 
 # Linear method (already tested by 3a; revalidated here)

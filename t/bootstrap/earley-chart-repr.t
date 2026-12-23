@@ -26,27 +26,6 @@ sub reference($value) {
     );
 }
 
-# Test 1: _make_item and _advance_item should no longer exist
-# After the chart representation refactor, items are not allocated as hashrefs.
-# The chart stores values directly: $chart[$pos][$core_id]{$origin} = $value.
-{
-    my $grammar = [
-        Chalk::Grammar::Rule->new(
-            name        => 'Start',
-            expressions => [[terminal('a')]],
-        ),
-    ];
-
-    my $semiring = Chalk::Bootstrap::Semiring::Boolean->new();
-    my $parser = Chalk::Bootstrap::Earley->new(
-        grammar  => $grammar,
-        semiring => $semiring,
-    );
-
-    ok(!$parser->can('_make_item'), "_make_item method removed after refactor");
-    ok(!$parser->can('_advance_item'), "_advance_item method removed after refactor");
-}
-
 # Test 2: Parse correctness preserved — simple terminal
 {
     my $grammar = [
