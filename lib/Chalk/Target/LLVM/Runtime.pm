@@ -5210,7 +5210,7 @@ make:
   call void @t2_aset(%Array* %a, i64 %i, %Slot zeroinitializer, i8* null, i64 0)
   br label %done
 done:
-  %s = call %Slot @t2_elv_a(%Array* %a, i64 %i)
+  %s = call %Slot @t2_elv_a_cell(%Array* %a, i64 %i)
   ret %Slot %s
 }
 define internal %Slot @t2_elv_h_viv(%Slot %h, %Str %k) {

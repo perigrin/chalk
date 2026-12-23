@@ -144,6 +144,12 @@ class Chalk::IR::Loader::WireInvariant {
             my $in = $u->{inputs} // [];
             push $uses{ $in->[$_] }->@*, [ $u, $_ ] for grep { defined $in->[$_] && !ref $in->[$_] } 0 .. $#$in;
         }
+        # (a ?: every use of which is a list's item, or an arm of such a ?:)
+        my $choice_of_items = sub ($x) {
+            return 0 unless $x->{op} eq 'TernaryExpr' && ( $uses{ $x->{id} } // [] )->@*;
+            return !grep { my ( $by_n, $at ) = @$_;
+                !( $by_n->{op} eq 'ArrayLiteral' && !defined( ( $by_n->{fields} // {} )->{symbol} ) || $at > 0 && __SUB__->($by_n) ) } $uses{ $x->{id} }->@*;
+        };
         for my $n ( grep { $STORE{ $_->{op} } } @nodes ) {
             $gap->( 'L5', $n, 'is a store and no memory version (mem_out)' ) unless $n->{mem_out};
         }
@@ -167,8 +173,7 @@ class Chalk::IR::Loader::WireInvariant {
                         # (the element a grep keeps: grep returns its scalar)
                         || $x->{op} eq 'ListAppend' && ( $xf->{collector} // '' ) eq 'grep' && $u->[1] == 1 && $n->{op} eq 'Subscript'
                         # (an arm of a ?: that is itself such an item: the arm's alias)
-                        || $x->{op} eq 'TernaryExpr' && $u->[1] > 0 && ( $uses{ $x->{id} } // [] )->@*
-                           && !grep { $_->[0]{op} ne 'ArrayLiteral' || defined( ( $_->[0]{fields} // {} )->{symbol} ) } $uses{ $x->{id} }->@*;
+                        || $u->[1] > 0 && $choice_of_items->($x);
             }
         }
         for my $n ( grep { !$memphi->($_) } @nodes ) {

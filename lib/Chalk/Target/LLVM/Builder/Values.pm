@@ -553,7 +553,10 @@ sub _value ($b, $v) {
         # (a sort's, a reverse's, `values`: array_of copies what perl hands on as aliases)
         out('an alias list of what a call hands on') if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call' && !$v->is_of_new_scalars;
         # (a slice's: the elements it names, aliased)
-        return do { local $b->{fn}{alias_strict} = 1; $b->alias_list( $v->inputs->[0] ) } if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Slice';
+        # (and one item's, or a choice's: a list written out of their places)
+        return do { local $b->{fn}{alias_strict} = 1; $b->alias_list( $v->inputs->[0] ) }
+            if blessed( $v->inputs->[0] ) && ( $v->inputs->[0]->operation =~ /\A(?:Slice|TernaryExpr)\z/
+                || $v->inputs->[0]->operation eq 'ArrayLiteral' && !defined $v->inputs->[0]->symbol );
         my $a = $b->emit(op => 'NewArgs', type => '%Array*');
         $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $a, do { local $b->{fn}{writing} = 1; $b->array_of( $v->inputs->[0] ) } ]);
         return $a;

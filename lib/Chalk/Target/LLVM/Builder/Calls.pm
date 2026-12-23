@@ -894,7 +894,8 @@ sub alias_list ($b, $n) {
     # (ONE MADE ALREADY, holding its aliases -- a foreach's, before its loop --
     # is them: listed again after a delete in the body, it had lost the value)
     if ( my $made = _holds_aliases($n) && $b->{fn}{memo}{ refaddr($n) } ) { return $made }
-    if ($op eq 'ArrayLiteral' && ( $n->stamp // '' ) eq 'Array') {   # static type
+    return $b->value($n) if $op eq 'AliasList';   # (its scalars already)
+    if ($op eq 'ArrayLiteral' && ( $n->stamp // '' ) =~ /\A(?:Array|List)\z/) {   # static type
         return $b->args_array( grep { blessed($_) } $n->inputs->@* );
     }
     if ($op eq 'TernaryExpr') {
