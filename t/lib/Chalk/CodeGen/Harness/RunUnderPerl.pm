@@ -7,7 +7,7 @@ use utf8;
 
 use Carp         qw(croak);
 use Chalk::Test::Temp;
-use JSON::PP;
+use Chalk::Sereal::Decoder ();
 use IPC::Open3;
 use Symbol       qw(gensym);
 
@@ -66,7 +66,7 @@ sub extract_snippet {
 #   - instantiates the class named in $spec->{class} with $spec->{constructor}{params}
 #   - calls $spec->{method} with $spec->{method_args} in $spec->{context}
 #   - captures stdout/stderr, return values, exceptions, and object state
-#   - prints a JSON-encoded BehaviorRecord envelope to STDOUT
+#   - prints a Sereal-encoded BehaviorRecord envelope to STDOUT
 # Dies if required spec fields (class, method) are missing.
 sub wrap_program {
     my (undef, $snippet, $spec) = @_;
@@ -115,13 +115,13 @@ sub wrap_program {
 
     # Build the complete driver program.
     # The harness captures the snippet's own STDOUT/STDERR using local *STDOUT/*STDERR
-    # aliasing to in-memory scalars, then restores them before printing the JSON envelope.
+    # aliasing to in-memory scalars, then restores them before printing the Sereal envelope.
     my $program = <<"END_PROGRAM";
 use 5.42.0;
 use utf8;
 use feature 'class';
 no warnings 'experimental::class';
-use JSON::PP;
+use Sereal::Encoder ();
 
 # --- Snippet under test ---
 $snippet
@@ -190,8 +190,8 @@ $snippet
         aliasing_topology  => {},
     };
 
-    my \$_json = JSON::PP->new->utf8->canonical->encode(\$_record);
-    print \$_json, "\\n";
+    binmode STDOUT;
+    print Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1, croak_on_bless => 1 } )->encode(\$_record);
 }
 
 sub _serialize_value {
@@ -255,15 +255,15 @@ sub run_program {
 }
 
 # parse_output($stdout_text) -> \%record_hash
-# Parses the JSON envelope printed by the driver program.
-# Dies if the output is empty or not valid JSON.
+# Parses the Sereal envelope printed by the driver program.
+# Dies if the output is empty or not a valid document.
 sub parse_output {
     my (undef, $stdout) = @_;
     croak "parse_output: stdout is empty — the driver program produced no output"
         unless defined $stdout && $stdout =~ /\S/;
 
-    my $data = eval { JSON::PP->new->utf8->decode($stdout) };
-    croak "parse_output: failed to parse JSON output: $@\nOutput was: $stdout"
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($stdout) };
+    croak "parse_output: failed to read the driver's record: $@"
         if $@;
 
     croak "parse_output: decoded output is not a hashref"
@@ -274,7 +274,7 @@ sub parse_output {
 
 # capture($snippet, $spec) -> BehaviorRecord
 # Full pipeline: validate -> wrap_program -> run_program -> parse_output -> BehaviorRecord.
-# Dies on empty snippet, incomplete spec, or driver failure without JSON output.
+# Dies on empty snippet, incomplete spec, or driver failure without a record.
 sub capture {
     my (undef, $snippet, $spec) = @_;
     croak "capture: snippet must be a non-empty string"
@@ -289,9 +289,9 @@ sub capture {
     my $program = Chalk::CodeGen::Harness::RunUnderPerl->wrap_program($snippet, $spec);
     my ($stdout, $stderr, $exit) = Chalk::CodeGen::Harness::RunUnderPerl->run_program($program);
 
-    # If the driver itself crashed without producing JSON output, propagate the failure.
+    # If the driver itself crashed without writing a record, propagate the failure.
     # A snippet that throws an exception but whose harness catches it will still produce
-    # JSON (with exception populated), so exit != 0 alone is not sufficient to die here.
+    # one (with exception populated), so exit != 0 alone is not sufficient to die here.
     my $data = Chalk::CodeGen::Harness::RunUnderPerl->parse_output($stdout);
 
     return Chalk::CodeGen::Harness::BehaviorRecord->new(
@@ -341,7 +341,7 @@ use 5.42.0;
 use utf8;
 use feature 'class';
 no warnings 'experimental::class';
-use JSON::PP;
+use Sereal::Encoder ();
 
 # --- Snippet under test ---
 $snippet
@@ -391,8 +391,8 @@ $snippet
         aliasing_topology  => {},
     };
 
-    my \$_json = JSON::PP->new->utf8->canonical->encode(\$_record);
-    print \$_json, "\\n";
+    binmode STDOUT;
+    print Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1, croak_on_bless => 1 } )->encode(\$_record);
 }
 END_PROGRAM
 

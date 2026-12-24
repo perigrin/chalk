@@ -115,10 +115,10 @@ sub run_through_bson ($source) {
     close $fh;
 
     my $json = qx($PERL -I$SON -MO=SoN,sereal,$pkg_opts $tmp 2>/dev/null);
-    return (undef, "B::SoN produced no JSON") unless $json =~ /\S/;
+    return (undef, "B::SoN produced no wire") unless $json =~ /\S/;
 
     my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
-    return (undef, "JSON decode failed: $@") unless $data;
+    return (undef, "wire decode failed: $@") unless $data;
     return (undef, "no main::corpus_case method")
         unless $data->{methods}{'main::corpus_case'};
 

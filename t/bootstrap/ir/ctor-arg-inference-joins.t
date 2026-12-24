@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 
 # WHY: `_ctor_arg_reprs` used `$map{...} //= $repr` -- first writer wins -- over
@@ -32,12 +31,12 @@ my %expect = (
 
 for my $fixture (sort keys %expect) {
     subtest $fixture => sub {
-        my $path = "t/bootstrap/ir/data/$fixture.json";
+        my $path = "t/bootstrap/ir/data/$fixture.srl";
         my $wire = do {
             open my $fh, '<', $path or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load($wire);
         my ($any)  = values $graphs->%*;
         my $mop    = $any->mop or die 'no mop', "\n";
 
@@ -56,10 +55,10 @@ subtest 'the two orderings agree' => sub {
     my @types;
     for my $fixture (sort keys %expect) {
         my $wire = do {
-            open my $fh, '<', "t/bootstrap/ir/data/$fixture.json" or next;
+            open my $fh, '<', "t/bootstrap/ir/data/$fixture.srl" or next;
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load($wire);
         my ($any)  = values $graphs->%*;
         my $mop    = $any->mop or next;
         my ($holder) = grep { $_->name eq 'Holder' } $mop->classes;

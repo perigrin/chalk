@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 use Chalk::Target::LLVM;
 
@@ -27,12 +26,12 @@ use Chalk::Target::LLVM;
 # A List whose arity is NOT statically known cannot lower this way, and the
 # honest answer there is the existing GAP rather than a guessed count.
 
-my $FIXTURE = 't/bootstrap/ir/data/builtin-join.json';
+my $FIXTURE = 't/bootstrap/ir/data/builtin-join.srl';
 my $wire = do {
     open my $fh, '<', $FIXTURE or die "fixture missing: $!", "\n";
     local $/; <$fh>;
 };
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load($wire);
 
 sub return_of {
     my ($g) = @_;

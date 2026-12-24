@@ -5,7 +5,6 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Loader;
-use Chalk::Test::WireText;
 use Chalk::Target::LLVM::Lower;
 use Chalk::IR::Analysis;
 
@@ -38,33 +37,31 @@ use Chalk::IR::Analysis;
 # designed toward and not built, so `Int` answers `i64` unconditionally until
 # intervals exist.
 
-my $LOAD = sub ($w) { Chalk::IR::Loader->load( Chalk::Test::WireText->read($w) ) };
+my $LOAD = sub ($w) { Chalk::IR::Loader->load($w) };
 
 # A program whose every node is decidable without intervals: an Int-stamped
 # constant, an Int add, and a Str constant.
-my $WIRE = <<'JSON';
-{
-  "version": 2, "writer": "chalk",
-  "methods": {
-    "main::__PROGRAM__": {
-      "start": 0,
-      "returns": [6],
-      "nodes": [
-        {"id": 0, "op": "Start", "inputs": []},
-        {"id": 1, "op": "Constant", "stamp": "Int", "inputs": [],
-         "fields": {"const_type": "integer", "value": "2"}},
-        {"id": 2, "op": "Constant", "stamp": "Int", "inputs": [],
-         "fields": {"const_type": "integer", "value": "3"}},
-        {"id": 3, "op": "Add", "stamp": "Int", "inputs": [1, 2]},
-        {"id": 4, "op": "Constant", "stamp": "Str", "inputs": [],
-         "fields": {"const_type": "string", "value": "hi"}},
-        {"id": 5, "op": "Print", "stamp": "Boolean", "inputs": [4], "control_in": 0},
-        {"id": 6, "op": "Return", "inputs": [3], "control_in": 5}
+sub wire ($add = 'Int') { return {
+  version => 2, writer => 'chalk',
+  methods => {
+    'main::__PROGRAM__' => {
+      start => 0,
+      returns => [6],
+      nodes => [
+        {id => 0, op => 'Start', inputs => []},
+        {id => 1, op => 'Constant', stamp => 'Int', inputs => [],
+         fields => {const_type => 'integer', value => '2'}},
+        {id => 2, op => 'Constant', stamp => 'Int', inputs => [],
+         fields => {const_type => 'integer', value => '3'}},
+        {id => 3, op => 'Add', stamp => $add, inputs => [1, 2]},
+        {id => 4, op => 'Constant', stamp => 'Str', inputs => [],
+         fields => {const_type => 'string', value => 'hi'}},
+        {id => 5, op => 'Print', stamp => 'Boolean', inputs => [4], control_in => 0},
+        {id => 6, op => 'Return', inputs => [3], control_in => 5}
       ]
     }
   }
-}
-JSON
+} }
 
 sub stamps_of ($graphs) {
     my %by_op;
@@ -92,7 +89,7 @@ sub stamps_of ($graphs) {
 # and by the leak check below, which fails if anything Chalk-shaped survives.
 
 subtest 'after T2 every stamp is an LLVM type' => sub {
-    my $graphs = $LOAD->($WIRE);
+    my $graphs = $LOAD->( wire() );
     Chalk::Target::LLVM::Lower->narrow_graphs($graphs);
     my $s = stamps_of($graphs);
 
@@ -107,7 +104,7 @@ subtest 'after T2 every stamp is an LLVM type' => sub {
 # Chalk type surviving T2 is a bug in T2, findable without knowing what the
 # program means.
 subtest 'no Chalk lattice name survives T2' => sub {
-    my $graphs = $LOAD->($WIRE);
+    my $graphs = $LOAD->( wire() );
     Chalk::Target::LLVM::Lower->narrow_graphs($graphs);
 
     my @chalk = qw(Int Num Str Scalar Boolean Undef Unknown None
@@ -130,8 +127,7 @@ subtest 'no Chalk lattice name survives T2' => sub {
 # `Scalar` T2 could prove is only ever Int should lower as i64, not as a box;
 # that proof needs intervals and is out of scope, so an unnarrowed Scalar boxes.
 subtest 'an unnarrowed Scalar boxes rather than guessing' => sub {
-    my $wire = $WIRE =~ s/"stamp": "Int", "inputs": \[1, 2\]/"stamp": "Scalar", "inputs": [1, 2]/r;
-    my $graphs = $LOAD->($wire);
+    my $graphs = $LOAD->( wire('Scalar') );
     Chalk::Target::LLVM::Lower->narrow_graphs($graphs);
     my $s = stamps_of($graphs);
 
@@ -152,7 +148,7 @@ subtest 'an unnarrowed Scalar boxes rather than guessing' => sub {
 # operands. That is T1 working, so an end-to-end fixture cannot reach this
 # branch and a test built on one would pass while asserting nothing.
 subtest 'Unknown is T2 failing to narrow, and it says so' => sub {
-    my $graphs = $LOAD->($WIRE);
+    my $graphs = $LOAD->( wire() );
     my ($add) = grep { $_->operation eq 'Add' }
                 $graphs->{'main::__PROGRAM__'}->nodes->@*;
     ok $add, 'found the Add' or return;
@@ -172,7 +168,7 @@ subtest 'Unknown is T2 failing to narrow, and it says so' => sub {
 # Distinguishing them in the message is what lets a reader know whether to fix
 # inference or to fix the leak.
 subtest 'a non-value type is refused as a layer violation, not as a gap' => sub {
-    my $graphs = $LOAD->($WIRE);
+    my $graphs = $LOAD->( wire() );
     my ($add) = grep { $_->operation eq 'Add' }
                 $graphs->{'main::__PROGRAM__'}->nodes->@*;
     $add->set_stamp('List');

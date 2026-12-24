@@ -14,13 +14,13 @@ use Chalk::CodeGen::Pipeline;
 # reports how far its OWN code (subs + feature-class methods declared IN this
 # file) gets. The stages, in order, and where a file can stop:
 #
-#   NO_JSON    : B::SoN emitted no decodable JSON at all.
+#   NO_WIRE    : B::SoN emitted no decodable wire at all.
 #   LOAD_FAIL  : the Pipeline's load stage died.
 #   NO_OWN     : loaded, but this file contributed ZERO own units. With the chalk
 #                lib dir on @INC (-I$libdir), real feature-class modules DO emit
 #                their own methods, so NO_OWN now means the file genuinely defines
 #                no translatable own units (rare); an emission miss is instead a
-#                NO_JSON (the file's deps or structure defeated B::SoN entirely).
+#                NO_WIRE (the file's deps or structure defeated B::SoN entirely).
 #   OK         : own units found; `own` and `lowered` count how many of them the
 #                LLVM backend lowers without dying. `top_gap` is the most common
 #                lowering-failure reason (the NO-REPR / unhandled-op GAP class).
@@ -64,7 +64,7 @@ sub measure_file {
     unlink $errf;
 
     my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
-    unless ($data) { $res{stage} = 'NO_JSON'; return \%res }
+    unless ($data) { $res{stage} = 'NO_WIRE'; return \%res }
 
     # Stage 2/3: load, select this file's OWN units, lower each -- through the
     # ONE pipeline seam (Chalk::CodeGen::Pipeline), not an inline assembly.

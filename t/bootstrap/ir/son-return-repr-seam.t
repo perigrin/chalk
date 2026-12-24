@@ -4,7 +4,6 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use JSON::PP;
 
 use Chalk::IR::Loader ();
 
@@ -18,7 +17,7 @@ use Chalk::IR::Loader ();
 # This is a minimal B::SoN-shaped graph for `1 + 2` (perl constant-folds it to
 # Constant(3)): Start, Constant(3) stamped Int, Return(Start, Constant).
 
-my $bson_json = JSON::PP->new->encode({
+my $bson_json = {
     version => 2, writer => 'chalk',
     source  => 'seam-test',
     methods => {
@@ -26,7 +25,7 @@ my $bson_json = JSON::PP->new->encode({
             start   => 0,
             returns => [2],
             nodes   => [
-                { id => 0, op => 'Start',  cfg => JSON::PP::true, inputs => [] },
+                { id => 0, op => 'Start',  cfg => true, inputs => [] },
                 { id => 1, op => 'Constant', inputs => [],
                   fields => { value => 3, const_type => 'integer' },
                   stamp  => 'Int' },
@@ -41,14 +40,14 @@ my $bson_json = JSON::PP->new->encode({
                 # now guard that the loader PRESERVES the seam rather than
                 # reconstructs it. That is the contract worth holding — nothing
                 # emits the flattened form any more.
-                { id => 2, op => 'Return', cfg => JSON::PP::true,
+                { id => 2, op => 'Return', cfg => true,
                   inputs => [1], control_in => 0 },
             ],
         },
     },
-});
+};
 
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($bson_json) );
+my $graphs = Chalk::IR::Loader->load($bson_json);
 my $g = $graphs->{'main::f'};
 ok(defined $g, 'graph loaded');
 

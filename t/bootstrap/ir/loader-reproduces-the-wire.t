@@ -4,12 +4,10 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Chalk::Sereal::Decoder ();
-use JSON::PP ();   # no import: its to_json/from_json collide with Chalk's (to_json writes JSON)
 use Test::Chalk;
 use Chalk::Test::Temp;
 
 use Chalk::IR::Loader;
-use Chalk::Test::WireText;
 
 # THE LOADER'S CONTRACT, stated as a test rather than a comment:
 #
@@ -65,9 +63,8 @@ sub wire_for ($src) {
 # Compare node-by-node on the fields the wire actually carries, rather than
 # string-comparing the JSON: key order, whitespace and float formatting are
 # the serializer's business, not the loader's.
-sub stamp_diffs ($before_json, $after_json) {
-    my $before = Chalk::Sereal::Decoder->new->decode($before_json);
-    my $after  = JSON::PP->new->utf8->decode($after_json);
+sub stamp_diffs ($before_wire, $after) {
+    my $before = Chalk::Sereal::Decoder->new->decode($before_wire);
     my @diffs;
 
     for my $gname (sort keys %{ $before->{methods} // {} }) {
@@ -120,17 +117,16 @@ my $total = 0;
 for my $name (sort keys %programs) {
     subtest $name => sub {
         my $wire = wire_for($programs{$name});
-        die "producer emitted no JSON for $name", "\n" unless $wire;
+        die "producer emitted no wire for $name", "\n" unless $wire;
 
         my $graphs = Chalk::IR::Loader->load($wire);
         # NOT `ok $graphs`: an empty hashref is truthy, so that assertion held
-        # even when nothing loaded. Same for `ok $reencoded` -- Chalk::Test::WireText->of({})
-        # returns 60 truthy bytes. Assert the content, not the reference.
+        # even when nothing loaded. Same for `ok $reencoded`: to_wire({}) is a wire
+        # with no methods. Assert the content, not the reference.
         ok $graphs && %$graphs, 'the wire loads at least one graph';
 
-        my $reencoded = Chalk::Test::WireText->of($graphs);
-        my $decoded = JSON::PP->new->utf8->decode($reencoded);
-        ok $decoded->{methods} && %{ $decoded->{methods} },
+        my $reencoded = Chalk::IR::Loader->to_wire($graphs);
+        ok $reencoded->{methods} && %{ $reencoded->{methods} },
             'the loaded graph re-encodes with its methods intact';
 
         my $diffs = stamp_diffs($wire, $reencoded);

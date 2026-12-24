@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 
 # WHY: `_infer_param_field_types` skipped any field with `defined $f->{type}`.
@@ -17,11 +16,11 @@ use Chalk::IR::Loader;
 # The guard has to use it.
 
 my $wire = do {
-    open my $fh, '<', 't/bootstrap/ir/data/scalar-field-ctor.json' or die "fixture missing: $!", "\n";
+    open my $fh, '<', 't/bootstrap/ir/data/scalar-field-ctor.srl' or die "fixture missing: $!", "\n";
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load($wire);
 
 subtest 'a Scalar :param field narrows to its constructor argument' => sub {
     my $g = $graphs->{'main::__PROGRAM__'} or die 'no driver graph';

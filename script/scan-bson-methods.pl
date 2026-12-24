@@ -21,7 +21,7 @@ for my $file (sort @files) {
     $pkg =~ s{/}{::}g;
     $pkg =~ s{\.pm$}{};
 
-    my $cmd = "$perl -Ilib -I$son_lib -MO=SoN,json,package=$pkg $file 2>/dev/null";
+    my $cmd = "$perl -Ilib -I$son_lib -MO=SoN,sereal,package=$pkg $file 2>/dev/null";
     my $output = `$cmd`;
     my $exit = $? >> 8;
 
@@ -30,10 +30,10 @@ for my $file (sort @files) {
         next;
     }
 
-    require JSON::PP;
-    my $data = eval { JSON::PP->new->decode($output) };
+    require Sereal::Decoder;
+    my $data = eval { Sereal::Decoder->new->decode($output) };
     unless (defined $data) {
-        say "FAIL (invalid JSON) $file";
+        say "FAIL (invalid wire) $file";
         next;
     }
 

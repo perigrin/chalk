@@ -3,7 +3,6 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use JSON::PP;
 
 use Chalk::IR::Loader ();
 
@@ -23,7 +22,7 @@ use Chalk::IR::Loader ();
 # That was the FIXTURE being unrealistic rather than the loader being wrong,
 # and the distinction matters: this file's subject is ELEMENT-TYPE INFERENCE on
 # a Subscript, not rescuing a container the producer would have stamped.
-my $json = JSON::PP->new->encode({
+my $json = {
     version => 2,
     source  => 'agg-test',
     methods => {
@@ -31,7 +30,7 @@ my $json = JSON::PP->new->encode({
             start   => 0,
             returns => [6],
             nodes   => [
-                { id => 0, op => 'Start', cfg => JSON::PP::true, inputs => [] },
+                { id => 0, op => 'Start', cfg => true, inputs => [] },
                 { id => 1, op => 'Constant', inputs => [], stamp => 'Int',
                   fields => { value => 1, const_type => 'integer' } },
                 { id => 2, op => 'Constant', inputs => [], stamp => 'Int',
@@ -45,9 +44,9 @@ my $json = JSON::PP->new->encode({
             ],
         },
     },
-});
+};
 
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
+my $graphs = Chalk::IR::Loader->load($json);
 my $g = $graphs->{'main::f'};
 
 my %by_op;
@@ -86,12 +85,12 @@ subtest 'Subscript element read gets the element type' => sub {
 # References R8 ($r->[1][0]); the widening logic previously only handled scalar
 # element reprs (Int/Num/Str) and returned undef for a homogeneous aggregate.
 subtest 'a Subscript over an ArrayRef of ArrayRefs reads an ArrayRef element' => sub {
-    my $nested = JSON::PP->new->encode({
+    my $nested = {
         version => 2, source => 'nested-agg', methods => {
             'main::f' => {
                 start => 0, returns => [9],
                 nodes => [
-                    { id => 0, op => 'Start', cfg => JSON::PP::true, inputs => [] },
+                    { id => 0, op => 'Start', cfg => true, inputs => [] },
                     { id => 1, op => 'Constant', inputs => [], stamp => 'Int',
                       fields => { value => 1, const_type => 'integer' } },
                     { id => 2, op => 'Constant', inputs => [], stamp => 'Int',
@@ -109,8 +108,8 @@ subtest 'a Subscript over an ArrayRef of ArrayRefs reads an ArrayRef element' =>
                 ],
             },
         },
-    });
-    my $ng = Chalk::IR::Loader->load( JSON::PP->new->decode($nested) )->{'main::f'};
+    };
+    my $ng = Chalk::IR::Loader->load($nested)->{'main::f'};
     my ($sub) = grep { $_->operation eq 'Subscript' } $ng->nodes->@*;
     ok(defined $sub, 'has a Subscript');
     is($sub->stamp, 'Array',
@@ -124,12 +123,12 @@ subtest 'a Subscript over an ArrayRef of ArrayRefs reads an ArrayRef element' =>
 # the R8 adversarial review caught. The outer read here indexes an inner ArrayRef
 # ([3,4]) at index 5 (OOB) -> Slot, not Int.
 subtest 'an OOB inner index in a nested deref reads a Slot (not the element type)' => sub {
-    my $oob = JSON::PP->new->encode({
+    my $oob = {
         version => 2, source => 'nested-oob', methods => {
             'main::f' => {
                 start => 0, returns => [11],
                 nodes => [
-                    { id => 0, op => 'Start', cfg => JSON::PP::true, inputs => [] },
+                    { id => 0, op => 'Start', cfg => true, inputs => [] },
                     { id => 1, op => 'Constant', inputs => [], stamp => 'Int',
                       fields => { value => 1, const_type => 'integer' } },
                     { id => 2, op => 'Constant', inputs => [], stamp => 'Int',
@@ -150,8 +149,8 @@ subtest 'an OOB inner index in a nested deref reads a Slot (not the element type
                 ],
             },
         },
-    });
-    my $og = Chalk::IR::Loader->load( JSON::PP->new->decode($oob) )->{'main::f'};
+    };
+    my $og = Chalk::IR::Loader->load($oob)->{'main::f'};
     my @subs = grep { $_->operation eq 'Subscript' } $og->nodes->@*;
     my ($outer) = grep {
         my $c = $_->inputs->[0];

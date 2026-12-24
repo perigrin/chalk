@@ -5,7 +5,6 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Loader;
-use Chalk::Test::WireText;
 
 # A CAPTURE IS NOT A VALUE ON AN EDGE. Measured against perl 5.42.0 by the
 # producer, and the reason the whole design exists:
@@ -35,8 +34,8 @@ use Chalk::Test::WireText;
 # load DIES on a bad document rather than
 # returning an error, so wrap it: a refusal must fail this test loudly, not
 # abort the file before any assertion runs.
-sub load ($json) {
-    my $g = eval { Chalk::IR::Loader->load( Chalk::Test::WireText->read($json) ) };
+sub load ($wire) {
+    my $g = eval { Chalk::IR::Loader->load($wire) };
     return ($g, $@);
 }
 
@@ -45,160 +44,158 @@ sub load ($json) {
 # (Its stores and the call are memory versions on both chains, as B::SoN
 # writes them: a wire that says `writer: chalk` is held to the invariant
 # unless it touches no memory -- third final audit, risk 10.)
-my $WIRE = <<'JSON';
-{
-   "methods": {
-      "main::__PROGRAM__": {
-         "nodes": [
+my $WIRE = {
+   methods => {
+      'main::__PROGRAM__' => {
+         nodes => [
             {
-               "id": 0,
-               "inputs": [],
-               "op": "Start"
+               id => 0,
+               inputs => [],
+               op => 'Start'
             },
             {
-               "id": 1,
-               "inputs": [],
-               "op": "MemStart"
+               id => 1,
+               inputs => [],
+               op => 'MemStart'
             },
             {
-               "fields": {
-                  "const_type": "integer",
-                  "value": "5"
+               fields => {
+                  const_type => 'integer',
+                  value => '5'
                },
-               "id": 2,
-               "inputs": [],
-               "op": "Constant",
-               "stamp": "Int"
+               id => 2,
+               inputs => [],
+               op => 'Constant',
+               stamp => 'Int'
             },
             {
-               "control_in": 0,
-               "fields": {
-                  "captured_written": true,
-                  "cell_name": "$n"
+               control_in => 0,
+               fields => {
+                  captured_written => true,
+                  cell_name => '$n'
                },
-               "id": 3,
-               "inputs": [
+               id => 3,
+               inputs => [
                   2
                ],
-               "mem_in": 1,
-               "mem_out": true,
-               "op": "MakeCell",
-               "stamp": "Int"
+               mem_in => 1,
+               mem_out => true,
+               op => 'MakeCell',
+               stamp => 'Int'
             },
             {
-               "fields": {
-                  "name": "main::__PROGRAM__::__ANON__:2:1"
+               fields => {
+                  name => 'main::__PROGRAM__::__ANON__:2:1'
                },
-               "id": 4,
-               "inputs": [
+               id => 4,
+               inputs => [
                   3
                ],
-               "op": "AnonSub",
-               "stamp": "CodeRef"
+               op => 'AnonSub',
+               stamp => 'CodeRef'
             },
             {
-               "control_in": 3,
-               "fields": {
-                  "dispatch_kind": "direct",
-                  "name": "main::__PROGRAM__::__ANON__:2:1"
+               control_in => 3,
+               fields => {
+                  dispatch_kind => 'direct',
+                  name => 'main::__PROGRAM__::__ANON__:2:1'
                },
-               "id": 5,
-               "inputs": [
+               id => 5,
+               inputs => [
                   4
                ],
-               "mem_in": 3,
-               "mem_out": true,
-               "op": "Call",
-               "stamp": "Int"
+               mem_in => 3,
+               mem_out => true,
+               op => 'Call',
+               stamp => 'Int'
             },
             {
-               "control_in": 5,
-               "id": 6,
-               "inputs": [
+               control_in => 5,
+               id => 6,
+               inputs => [
                   5
                ],
-               "mem_in": 5,
-               "op": "Return"
+               mem_in => 5,
+               op => 'Return'
             }
          ],
-         "returns": [
+         returns => [
             6
          ],
-         "start": 0
+         start => 0
       },
-      "main::__PROGRAM__::__ANON__:2:1": {
-         "nodes": [
+      'main::__PROGRAM__::__ANON__:2:1' => {
+         nodes => [
             {
-               "id": 0,
-               "inputs": [],
-               "op": "Start"
+               id => 0,
+               inputs => [],
+               op => 'Start'
             },
             {
-               "id": 1,
-               "inputs": [],
-               "op": "MemStart"
+               id => 1,
+               inputs => [],
+               op => 'MemStart'
             },
             {
-               "fields": {
-                  "index": 0,
-                  "name": "$n"
+               fields => {
+                  index => 0,
+                  name => '$n'
                },
-               "id": 2,
-               "inputs": [],
-               "op": "CellParam",
-               "stamp": "Int"
+               id => 2,
+               inputs => [],
+               op => 'CellParam',
+               stamp => 'Int'
             },
             {
-               "fields": {
-                  "const_type": "integer",
-                  "value": "1"
+               fields => {
+                  const_type => 'integer',
+                  value => '1'
                },
-               "id": 3,
-               "inputs": [],
-               "op": "Constant",
-               "stamp": "Int"
+               id => 3,
+               inputs => [],
+               op => 'Constant',
+               stamp => 'Int'
             },
             {
-               "control_in": 0,
-               "id": 4,
-               "inputs": [
+               control_in => 0,
+               id => 4,
+               inputs => [
                   2,
                   3
                ],
-               "mem_in": 1,
-               "mem_out": true,
-               "op": "CellWrite",
-               "stamp": "Int"
+               mem_in => 1,
+               mem_out => true,
+               op => 'CellWrite',
+               stamp => 'Int'
             },
             {
-               "id": 5,
-               "inputs": [
+               id => 5,
+               inputs => [
                   2
                ],
-               "mem_in": 4,
-               "op": "CellRead",
-               "stamp": "Int"
+               mem_in => 4,
+               op => 'CellRead',
+               stamp => 'Int'
             },
             {
-               "control_in": 4,
-               "id": 6,
-               "inputs": [
+               control_in => 4,
+               id => 6,
+               inputs => [
                   5
                ],
-               "mem_in": 4,
-               "op": "Return"
+               mem_in => 4,
+               op => 'Return'
             }
          ],
-         "returns": [
+         returns => [
             6
          ],
-         "start": 0
+         start => 0
       }
    },
-   "version": 2,
-   "writer": "chalk"
-}
-JSON
+   version => 2,
+   writer => 'chalk'
+};
 
 subtest 'the four capture ops deserialize' => sub {
     my ($graphs, $err) = load($WIRE);
@@ -244,210 +241,208 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
     # The SAME allocation twice over the SAME inputs, each handed to its own
     # closure so both stay reachable from the return. Ids stay DENSE: the
     # loader indexes nodes by array position, not by id.
-    my $two = <<'JSON';
-{
-   "methods": {
-      "main::__PROGRAM__": {
-         "nodes": [
+    my $two = {
+   methods => {
+      'main::__PROGRAM__' => {
+         nodes => [
             {
-               "id": 0,
-               "inputs": [],
-               "op": "Start"
+               id => 0,
+               inputs => [],
+               op => 'Start'
             },
             {
-               "id": 1,
-               "inputs": [],
-               "op": "MemStart"
+               id => 1,
+               inputs => [],
+               op => 'MemStart'
             },
             {
-               "fields": {
-                  "const_type": "integer",
-                  "value": "5"
+               fields => {
+                  const_type => 'integer',
+                  value => '5'
                },
-               "id": 2,
-               "inputs": [],
-               "op": "Constant",
-               "stamp": "Int"
+               id => 2,
+               inputs => [],
+               op => 'Constant',
+               stamp => 'Int'
             },
             {
-               "control_in": 0,
-               "fields": {
-                  "captured_written": true,
-                  "cell_name": "$n"
+               control_in => 0,
+               fields => {
+                  captured_written => true,
+                  cell_name => '$n'
                },
-               "id": 3,
-               "inputs": [
+               id => 3,
+               inputs => [
                   2
                ],
-               "mem_in": 1,
-               "mem_out": true,
-               "op": "MakeCell",
-               "stamp": "Int"
+               mem_in => 1,
+               mem_out => true,
+               op => 'MakeCell',
+               stamp => 'Int'
             },
             {
-               "control_in": 3,
-               "fields": {
-                  "captured_written": true,
-                  "cell_name": "$n"
+               control_in => 3,
+               fields => {
+                  captured_written => true,
+                  cell_name => '$n'
                },
-               "id": 4,
-               "inputs": [
+               id => 4,
+               inputs => [
                   2
                ],
-               "mem_in": 3,
-               "mem_out": true,
-               "op": "MakeCell",
-               "stamp": "Int"
+               mem_in => 3,
+               mem_out => true,
+               op => 'MakeCell',
+               stamp => 'Int'
             },
             {
-               "fields": {
-                  "name": "main::__PROGRAM__::__ANON__:2:1"
+               fields => {
+                  name => 'main::__PROGRAM__::__ANON__:2:1'
                },
-               "id": 5,
-               "inputs": [
+               id => 5,
+               inputs => [
                   3
                ],
-               "op": "AnonSub",
-               "stamp": "CodeRef"
+               op => 'AnonSub',
+               stamp => 'CodeRef'
             },
             {
-               "fields": {
-                  "name": "main::__PROGRAM__::__ANON__:2:1"
+               fields => {
+                  name => 'main::__PROGRAM__::__ANON__:2:1'
                },
-               "id": 6,
-               "inputs": [
+               id => 6,
+               inputs => [
                   4
                ],
-               "op": "AnonSub",
-               "stamp": "CodeRef"
+               op => 'AnonSub',
+               stamp => 'CodeRef'
             },
             {
-               "control_in": 4,
-               "fields": {
-                  "dispatch_kind": "direct",
-                  "name": "main::__PROGRAM__::__ANON__:2:1"
+               control_in => 4,
+               fields => {
+                  dispatch_kind => 'direct',
+                  name => 'main::__PROGRAM__::__ANON__:2:1'
                },
-               "id": 7,
-               "inputs": [
+               id => 7,
+               inputs => [
                   5
                ],
-               "mem_in": 4,
-               "mem_out": true,
-               "op": "Call",
-               "stamp": "Int"
+               mem_in => 4,
+               mem_out => true,
+               op => 'Call',
+               stamp => 'Int'
             },
             {
-               "control_in": 7,
-               "fields": {
-                  "dispatch_kind": "direct",
-                  "name": "main::__PROGRAM__::__ANON__:2:1"
+               control_in => 7,
+               fields => {
+                  dispatch_kind => 'direct',
+                  name => 'main::__PROGRAM__::__ANON__:2:1'
                },
-               "id": 8,
-               "inputs": [
+               id => 8,
+               inputs => [
                   6
                ],
-               "mem_in": 7,
-               "mem_out": true,
-               "op": "Call",
-               "stamp": "Int"
+               mem_in => 7,
+               mem_out => true,
+               op => 'Call',
+               stamp => 'Int'
             },
             {
-               "id": 9,
-               "inputs": [
+               id => 9,
+               inputs => [
                   7,
                   8
                ],
-               "op": "Add",
-               "stamp": "Int"
+               op => 'Add',
+               stamp => 'Int'
             },
             {
-               "control_in": 8,
-               "id": 10,
-               "inputs": [
+               control_in => 8,
+               id => 10,
+               inputs => [
                   9
                ],
-               "mem_in": 8,
-               "op": "Return"
+               mem_in => 8,
+               op => 'Return'
             }
          ],
-         "returns": [
+         returns => [
             10
          ],
-         "start": 0
+         start => 0
       },
-      "main::__PROGRAM__::__ANON__:2:1": {
-         "nodes": [
+      'main::__PROGRAM__::__ANON__:2:1' => {
+         nodes => [
             {
-               "id": 0,
-               "inputs": [],
-               "op": "Start"
+               id => 0,
+               inputs => [],
+               op => 'Start'
             },
             {
-               "id": 1,
-               "inputs": [],
-               "op": "MemStart"
+               id => 1,
+               inputs => [],
+               op => 'MemStart'
             },
             {
-               "fields": {
-                  "index": 0,
-                  "name": "$n"
+               fields => {
+                  index => 0,
+                  name => '$n'
                },
-               "id": 2,
-               "inputs": [],
-               "op": "CellParam",
-               "stamp": "Int"
+               id => 2,
+               inputs => [],
+               op => 'CellParam',
+               stamp => 'Int'
             },
             {
-               "fields": {
-                  "const_type": "integer",
-                  "value": "1"
+               fields => {
+                  const_type => 'integer',
+                  value => '1'
                },
-               "id": 3,
-               "inputs": [],
-               "op": "Constant",
-               "stamp": "Int"
+               id => 3,
+               inputs => [],
+               op => 'Constant',
+               stamp => 'Int'
             },
             {
-               "control_in": 0,
-               "id": 4,
-               "inputs": [
+               control_in => 0,
+               id => 4,
+               inputs => [
                   2,
                   3
                ],
-               "mem_in": 1,
-               "mem_out": true,
-               "op": "CellWrite",
-               "stamp": "Int"
+               mem_in => 1,
+               mem_out => true,
+               op => 'CellWrite',
+               stamp => 'Int'
             },
             {
-               "id": 5,
-               "inputs": [
+               id => 5,
+               inputs => [
                   2
                ],
-               "mem_in": 4,
-               "op": "CellRead",
-               "stamp": "Int"
+               mem_in => 4,
+               op => 'CellRead',
+               stamp => 'Int'
             },
             {
-               "control_in": 4,
-               "id": 6,
-               "inputs": [
+               control_in => 4,
+               id => 6,
+               inputs => [
                   5
                ],
-               "mem_in": 4,
-               "op": "Return"
+               mem_in => 4,
+               op => 'Return'
             }
          ],
-         "returns": [
+         returns => [
             6
          ],
-         "start": 0
+         start => 0
       }
    },
-   "version": 2,
-   "writer": "chalk"
-}
-JSON
+   version => 2,
+   writer => 'chalk'
+};
 
     my ($graphs, $err) = load($two);
     ok !$err, 'the two-allocation document loads' or do { diag("  $err"); return };

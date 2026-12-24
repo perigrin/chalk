@@ -23,7 +23,7 @@ sub mop_for ($src, $name, %opt) {
     close $fh;
     my $filter = $opt{no_filter} ? '' : ',package=main';
     my $json = qx{$PERL -I$SON -MO=SoN,sereal$filter $file 2>$dir/$name.err};
-    die "no JSON emitted for $name" unless length $json;
+    die "no wire emitted for $name" unless length $json;
     my $graphs = Chalk::IR::Loader->load($json);
     my $mop = (values %$graphs)[0]->mop;
     return $mop;

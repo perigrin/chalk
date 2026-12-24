@@ -5,7 +5,7 @@ use utf8;
 use experimental 'class';
 no warnings 'experimental::class';
 
-# THE SUBSET (perl5-son SoN::Serialize::JSON::to_sereal; the format is
+# THE SUBSET (perl5-son SoN::Serialize::Sereal::to_sereal; the format is
 # Sereal's sereal_spec.pod): integers (POS, NEG, VARINT, ZIGZAG), FLOAT and
 # DOUBLE, UNDEF, the booleans, strings (SHORT_BINARY, BINARY, STR_UTF8),
 # arrays and hashes behind a reference, and PAD. Anything else -- a back

@@ -7,7 +7,6 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 use Chalk::Sereal::Decoder ();
-use JSON::PP ();
 
 # A v5 document, uncompressed, no header suffix, around a body.
 sub doc ($body) { return "=\xF3rl\x05\x00" . $body }
@@ -54,30 +53,29 @@ subtest 'anything else is refused by name' => sub {
     like refused( doc("\x01\x02") ), qr/after the body/, 'bytes after the body';
 };
 
-# THE TRANSCODE (step 1 of the move to Sereal): B::SoN's sereal wire is its
-# JSON wire, so decoding it must give what JSON::PP gives for the JSON.
+# B::SoN'S OWN BYTES: the values of a program come back as perl has them.
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 SKIP: {
     skip 'perl5-son or perl 5.44 not found', 1 unless -f "$SON/B/SoN.pm" && -x $PERL;
-    sub plain ($d) {
-        return [ map { plain($_) } $d->@* ] if ref $d eq 'ARRAY';
-        return { map { ( $_ => plain( $d->{$_} ) ) } keys $d->%* } if ref $d eq 'HASH';
-        return $d ? 1 : 0 if ref $d eq 'JSON::PP::Boolean' || builtin::is_bool($d);
-        return $d;
+    sub wire_of ($src) {
+        my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
+        binmode $fh, ':utf8';
+        print $fh "use 5.42.0;\nuse utf8;\n$src\n";
+        close $fh;
+        return decode( scalar qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null) );
     }
-    subtest 'B::SoN\'s sereal wire is its JSON wire' => sub {
-        for my $src ( 'my @n = (0, 15, -16, 300, -300, 1.5, 2**40); print "@n\n";',
-            'my $s = "caf\x{e9} \x{263a}"; print length($s), "\n";',
-            'use experimental "class"; class P { field $x :param :reader = 1; method d { $x * 2 } } print P->new(x => 2)->d, "\n";' ) {
-            my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
-            binmode $fh, ':utf8';
-            print $fh "use 5.42.0;\nuse utf8;\n$src\n";
-            close $fh;
-            my $sereal = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
-            my $json   = qx($PERL -I$SON -MO=SoN,json,package=main $tmp 2>/dev/null);
-            is_deeply plain( decode($sereal) ), plain( JSON::PP->new->utf8->decode($json) ), substr( $src, 0, 40 );
-        }
+    sub constants ($w) { return { map { ( $_->{fields}{value} // 'undef' ) => $_->{fields}{const_type} } grep { $_->{op} eq 'Constant' } $w->{methods}{'main::__PROGRAM__'}{nodes}->@* } }
+    subtest 'the wire B::SoN writes' => sub {
+        my $n = constants( wire_of('my @n = (0, 15, 300, 1.5); print "@n\n";') );
+        is $n->{$_}, 'integer', "the integer $_" for 0, 15, 300;
+        ok exists $n->{1.5}, 'the number 1.5';
+        ok exists constants( wire_of("my \$s = 'caf\x{e9} \x{263a}'; print length(\$s), qq{\\n};") )->{"caf\x{e9} \x{263a}"}, 'a string of wide characters';
+        my $w = wire_of('use experimental "class"; class P { field $x :param :reader = 1; method d { $x * 2 } } print P->new(x => 2)->d, "\n";');
+        my ($x) = $w->{classes}{P}{fields}->@*;
+        is $x->{name}, '$x', 'a class\'s field';
+        ok builtin::is_bool( $x->{is_param} ) && $x->{is_param}, 'its flag is a true boolean';
+        is $w->{version}, 2, 'the version is a number';
     };
 }
 

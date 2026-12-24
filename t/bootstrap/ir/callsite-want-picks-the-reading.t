@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 use Chalk::IR::Analysis;
 use Chalk::IR::Node::Return;
@@ -35,14 +34,14 @@ use Chalk::IR::Node::Return;
 # tell a correct consumer from a broken one. The fixture here calls lit() in
 # BOTH contexts for exactly that reason.
 
-my $FIXTURE = 't/bootstrap/ir/data/list-return.json';
+my $FIXTURE = 't/bootstrap/ir/data/list-return.srl';
 
 my $wire = do {
     open my $fh, '<', $FIXTURE or die "fixture missing: $!", "\n";
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load($wire);
 
 sub calls_in {
     my ($graph) = @_;

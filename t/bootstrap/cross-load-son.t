@@ -1,5 +1,5 @@
-# ABOUTME: Cross-load validation: load perl5-son B::SoN JSON output into Chalk IR.
-# ABOUTME: Proves the two projects produce compatible JSON for the node types both support.
+# ABOUTME: Cross-load validation: load perl5-son B::SoN wire into Chalk IR.
+# ABOUTME: Proves the two projects produce compatible wires for the node types both support.
 
 use 5.42.0;
 use utf8;
@@ -7,8 +7,6 @@ use lib 'lib', 't/lib';
 use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 
-# Chalk::IR::Loader has a load; it once exported from_json, and JSON::PP also exports a
-# from_json() function. Import via explicit package name to avoid the conflict.
 use Chalk::IR::Loader ();
 
 my $perl    = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
@@ -22,17 +20,17 @@ unless (-f "$son_lib/B/SoN.pm") {
     plan skip_all => "B::SoN not found at $son_lib/B/SoN.pm";
 }
 
-# Helper: invoke B::SoN,sereal on a snippet and return the raw JSON string.
+# Helper: invoke B::SoN,sereal on a snippet and return the wire's bytes.
 # The snippet must be a valid Perl expression that compiles under perl 5.42.0.
 # Returns undef if B::SoN produces no usable output.
-sub _run_son_json {
+sub _run_son {
     my ($code) = @_;
-    my $json = `$perl -I$son_lib -MO=SoN,sereal -e '$code' 2>/dev/null`;
-    return undef unless defined $json && length($json) > 10;
-    return $json;
+    my $wire = `$perl -I$son_lib -MO=SoN,sereal -e '$code' 2>/dev/null`;
+    return undef unless defined $wire && length($wire) > 10;
+    return $wire;
 }
 
-# Helper: filter a full B::SoN JSON blob to contain only named methods, then
+# Helper: filter a full B::SoN wire to contain only named methods, then
 # deserialize via Chalk::IR::Loader::load.
 # Returns the Chalk graph hashref, or undef on any error.
 #
@@ -41,8 +39,8 @@ sub _run_son_json {
 # supported by Chalk's NodeFactory. Extracting just the named methods
 # lets us validate schema compatibility for the representable subset.
 sub _load_named_methods {
-    my ($json, @names) = @_;
-    my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
+    my ($wire, @names) = @_;
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($wire) };
     return undef if $@;
 
     my %filtered_methods;
@@ -58,8 +56,8 @@ sub _load_named_methods {
         methods => \%filtered_methods,
     };
 
-    my $filtered_json = $filtered;
-    my $result = eval { Chalk::IR::Loader->load($filtered_json) };
+    my $filtered_wire = $filtered;
+    my $result = eval { Chalk::IR::Loader->load($filtered_wire) };
     return undef if $@;
     return $result;
 }
@@ -71,13 +69,13 @@ sub _load_named_methods {
 # =============================================================================
 
 {
-    my $json = _run_son_json('sub foo { my $x = 42; $x + 1 }');
-    ok(defined $json, 'Test 1: B::SoN produced JSON for arithmetic sub');
+    my $wire = _run_son('sub foo { my $x = 42; $x + 1 }');
+    ok(defined $wire, 'Test 1: B::SoN wrote a wire for arithmetic sub');
 
   SKIP: {
-        skip 'no B::SoN JSON produced', 5 unless defined $json;
+        skip 'B::SoN wrote no wire', 5 unless defined $wire;
 
-        my $loaded = _load_named_methods($json, 'main::foo');
+        my $loaded = _load_named_methods($wire, 'main::foo');
         ok(defined $loaded, 'Test 1: load loaded main::foo without error');
         ok(exists $loaded->{'main::foo'}, 'Test 1: main::foo exists in loaded graphs');
 
@@ -112,21 +110,21 @@ sub _load_named_methods {
     # concat involving pad-allocated strings).  Using literal constants lets the
     # compiler fold them, producing a simple Constant+Return graph that B::SoN
     # CAN translate.
-    my $json = _run_son_json('sub bar { "hello" . " world" }');
-    ok(defined $json, 'Test 2: B::SoN produced JSON for constant concat sub');
+    my $wire = _run_son('sub bar { "hello" . " world" }');
+    ok(defined $wire, 'Test 2: B::SoN wrote a wire for constant concat sub');
 
   SKIP: {
-        skip 'no B::SoN JSON produced', 3 unless defined $json;
+        skip 'B::SoN wrote no wire', 3 unless defined $wire;
 
-        my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
+        my $data = eval { Chalk::Sereal::Decoder->new->decode($wire) };
         my $bar_exists = defined $data && exists $data->{methods}{'main::bar'};
 
-        ok($bar_exists, 'Test 2: main::bar found in B::SoN JSON');
+        ok($bar_exists, 'Test 2: main::bar found in B::SoN wire');
 
       SKIP: {
             skip 'main::bar not in B::SoN output', 2 unless $bar_exists;
 
-            my $loaded = _load_named_methods($json, 'main::bar');
+            my $loaded = _load_named_methods($wire, 'main::bar');
             ok(defined $loaded, 'Test 2: load loaded main::bar without error');
 
             my $g = $loaded->{'main::bar'};
@@ -143,17 +141,17 @@ sub _load_named_methods {
 
 # =============================================================================
 # Test 3: Sub with conditional — baz { my $x = 1; $x ? "yes" : "no" }
-# Verifies: TernaryExpr node loads correctly from B::SoN JSON.
+# Verifies: TernaryExpr node loads correctly from B::SoN wire.
 # =============================================================================
 
 {
-    my $json = _run_son_json('sub baz { my $x = 1; $x ? "yes" : "no" }');
-    ok(defined $json, 'Test 3: B::SoN produced JSON for ternary sub');
+    my $wire = _run_son('sub baz { my $x = 1; $x ? "yes" : "no" }');
+    ok(defined $wire, 'Test 3: B::SoN wrote a wire for ternary sub');
 
   SKIP: {
-        skip 'no B::SoN JSON produced', 3 unless defined $json;
+        skip 'B::SoN wrote no wire', 3 unless defined $wire;
 
-        my $loaded = _load_named_methods($json, 'main::baz');
+        my $loaded = _load_named_methods($wire, 'main::baz');
         ok(defined $loaded, 'Test 3: load loaded main::baz without error');
         ok(exists $loaded->{'main::baz'}, 'Test 3: main::baz exists in loaded graphs');
 
@@ -166,17 +164,17 @@ sub _load_named_methods {
 
 # =============================================================================
 # Test 4: Sub with die — boom { die "error" }
-# Verifies: Unwind CFG node loads correctly from B::SoN JSON.
+# Verifies: Unwind CFG node loads correctly from B::SoN wire.
 # =============================================================================
 
 {
-    my $json = _run_son_json('sub boom { die "error" }');
-    ok(defined $json, 'Test 4: B::SoN produced JSON for die sub');
+    my $wire = _run_son('sub boom { die "error" }');
+    ok(defined $wire, 'Test 4: B::SoN wrote a wire for die sub');
 
   SKIP: {
-        skip 'no B::SoN JSON produced', 3 unless defined $json;
+        skip 'B::SoN wrote no wire', 3 unless defined $wire;
 
-        my $loaded = _load_named_methods($json, 'main::boom');
+        my $loaded = _load_named_methods($wire, 'main::boom');
         ok(defined $loaded, 'Test 4: load loaded main::boom without error');
         ok(exists $loaded->{'main::boom'}, 'Test 4: main::boom exists in loaded graphs');
 
@@ -189,17 +187,17 @@ sub _load_named_methods {
 
 # =============================================================================
 # Test 5: Sub with reference — make_ref { my $x = 1; \$x }
-# Verifies: Ref node loads correctly from B::SoN JSON.
+# Verifies: Ref node loads correctly from B::SoN wire.
 # =============================================================================
 
 {
-    my $json = _run_son_json('sub make_ref { my $x = 1; \$x }');
-    ok(defined $json, 'Test 5: B::SoN produced JSON for reference sub');
+    my $wire = _run_son('sub make_ref { my $x = 1; \$x }');
+    ok(defined $wire, 'Test 5: B::SoN wrote a wire for reference sub');
 
   SKIP: {
-        skip 'no B::SoN JSON produced', 3 unless defined $json;
+        skip 'B::SoN wrote no wire', 3 unless defined $wire;
 
-        my $loaded = _load_named_methods($json, 'main::make_ref');
+        my $loaded = _load_named_methods($wire, 'main::make_ref');
         ok(defined $loaded, 'Test 5: load loaded main::make_ref without error');
         ok(exists $loaded->{'main::make_ref'},
             'Test 5: main::make_ref exists in loaded graphs');
@@ -218,13 +216,13 @@ sub _load_named_methods {
 # =============================================================================
 
 {
-    my $json = _run_son_json('sub lenny { my $s = shift; length($s) }');
-    ok(defined $json, 'Test 6: B::SoN produced JSON for length sub');
+    my $wire = _run_son('sub lenny { my $s = shift; length($s) }');
+    ok(defined $wire, 'Test 6: B::SoN wrote a wire for length sub');
 
   SKIP: {
-        skip 'no B::SoN JSON produced', 2 unless defined $json;
+        skip 'B::SoN wrote no wire', 2 unless defined $wire;
 
-        my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
+        my $data = eval { Chalk::Sereal::Decoder->new->decode($wire) };
         # Scan all methods to find one that actually contains a Length node.
         my ($length_method) = grep {
             grep { $_->{op} eq 'Length' } $data->{methods}{$_}{nodes}->@*
@@ -233,7 +231,7 @@ sub _load_named_methods {
       SKIP: {
             skip 'no Length node produced by B::SoN', 2 unless defined $length_method;
 
-            my $loaded = _load_named_methods($json, $length_method);
+            my $loaded = _load_named_methods($wire, $length_method);
             ok(defined $loaded, 'Test 6: load loaded length-bearing method');
 
           SKIP: {
@@ -256,13 +254,13 @@ sub _load_named_methods {
 # =============================================================================
 
 {
-    my $json = _run_son_json('sub slicer { my @a = (1..10); @a[2,3,4] }');
-    ok(defined $json, 'Test 7: B::SoN produced JSON for slice sub');
+    my $wire = _run_son('sub slicer { my @a = (1..10); @a[2,3,4] }');
+    ok(defined $wire, 'Test 7: B::SoN wrote a wire for slice sub');
 
   SKIP: {
-        skip 'no B::SoN JSON produced', 3 unless defined $json;
+        skip 'B::SoN wrote no wire', 3 unless defined $wire;
 
-        my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
+        my $data = eval { Chalk::Sereal::Decoder->new->decode($wire) };
         # B::SoN often loses the sub name for slice-heavy bodies; scan all
         # methods to find one that actually contains a Slice node.
         my ($slice_method) = grep {
@@ -272,7 +270,7 @@ sub _load_named_methods {
       SKIP: {
             skip 'no Slice node produced by B::SoN', 2 unless defined $slice_method;
 
-            my $loaded = _load_named_methods($json, $slice_method);
+            my $loaded = _load_named_methods($wire, $slice_method);
             ok(defined $loaded, 'Test 7: load loaded slice-bearing method');
 
           SKIP: {
@@ -315,12 +313,12 @@ sub _load_named_methods {
         Start Return Unwind If Proj Region Loop
     );
 
-    my $json = _run_son_json('sub foo { my $x = 42; $x + 1 }');
+    my $wire = _run_son('sub foo { my $x = 42; $x + 1 }');
 
   SKIP: {
-        skip 'no B::SoN JSON for schema check', 1 unless defined $json;
+        skip 'no B::SoN wire for schema check', 1 unless defined $wire;
 
-        my $data = Chalk::Sereal::Decoder->new->decode($json);
+        my $data = Chalk::Sereal::Decoder->new->decode($wire);
 
         my %son_ops;
         for my $method (values $data->{methods}->%*) {

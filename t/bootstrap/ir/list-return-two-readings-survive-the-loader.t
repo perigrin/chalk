@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 
 # A sub returning a list has TWO readings, and which one the caller gets is
@@ -33,14 +32,14 @@ use Chalk::IR::Loader;
 # authors of this wire initially had the rule wrong, and both wrong versions
 # agreed with perl on the first two.
 
-my $FIXTURE = 't/bootstrap/ir/data/list-return.json';
+my $FIXTURE = 't/bootstrap/ir/data/list-return.srl';
 
 my $wire = do {
     open my $fh, '<', $FIXTURE or die "fixture missing: $!", "\n";
     local $/; <$fh>;
 };
 
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load($wire);
 
 sub returns_of {
     my ($graph) = @_;

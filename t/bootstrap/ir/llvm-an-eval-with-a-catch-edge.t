@@ -8,7 +8,6 @@ use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Pipeline ();
-use JSON::PP ();   # the wire here is written by hand as JSON text
 
 # THE WIRE OF docs/plans/2026-11-20-wire-v2.md, section 3.5, written by hand:
 #
@@ -20,19 +19,19 @@ use JSON::PP ();   # the wire here is written by hand as JSON text
 # (node 15 puts back node 10, $g read before the local), the catch Region
 # (16) merges the edge, $@ is stored from the Exc (18), and the join (19)
 # has the one way in: the body always dies.
-# (the wire: t/data/wire-v2-eval-catch-edge.json)
-my $json = do { local (@ARGV, $/) = 't/data/wire-v2-eval-catch-edge.json'; <> };
+# (the wire: t/data/wire-v2-eval-catch-edge.srl)
+my $wire = do { local (@ARGV, $/) = 't/data/wire-v2-eval-catch-edge.srl'; <> };
 
-# lower($json) -> (ll or undef, why), through T2 alone
-sub lower ($json) {
+# lower($wire) -> (ll or undef, why), through T2 alone
+sub lower ($wire) {
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
-    my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail(JSON::PP->new->utf8->decode($json), $select, program_mode => 1);
+    my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($wire, $select, program_mode => 1);
     my $u = $units->[0] // {};
     my $ll = !$err && $u->{ok} && ( $u->{path} // '' ) eq 't2' ? $u->{ll} : undef;
     return ($ll, $err // $u->{path_why} // $u->{err});
 }
 
-my ($ll, $why) = lower($json);
+my ($ll, $why) = lower($wire);
 ok(defined $ll, 'the eval with a catch edge is lowered through T2') or diag $why;
 SKIP: {
     skip 'not lowered', 1 unless defined $ll;

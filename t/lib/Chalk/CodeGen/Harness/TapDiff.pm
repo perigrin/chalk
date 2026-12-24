@@ -27,7 +27,7 @@ sub compare ( $class, $path, %opt ) {
 
     my ( undef, $err ) = Chalk::Test::Temp->file;
     my $json = qx($PERL $inc -I$SON -MO=-q,SoN,sereal $path 2>$err);
-    return _refused( \%perl, 'B::SoN produced no JSON: ' . _first_line( _slurp($err) ) )
+    return _refused( \%perl, 'B::SoN produced no wire: ' . _first_line( _slurp($err) ) )
         unless $json =~ /\S/;
 
     my $select = sub ( $graphs, $mop ) {

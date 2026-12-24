@@ -3,7 +3,6 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use JSON::PP;
 
 use Chalk::IR::Loader ();
 
@@ -17,7 +16,7 @@ use Chalk::IR::Loader ();
 #  2. Region.head is wired to the owning If (a Proj input's input), which the
 #     backend's control-chain walk needs to emit the enclosing structure.
 
-my $json = JSON::PP->new->encode({
+my $json = {
     version => 2, writer => 'chalk',
     source  => 'region-head',
     methods => {
@@ -25,17 +24,17 @@ my $json = JSON::PP->new->encode({
             start   => 0,
             returns => [8],
             nodes   => [
-                { id => 0, op => 'Start',  cfg => JSON::PP::true, inputs => [] },
+                { id => 0, op => 'Start',  cfg => true, inputs => [] },
                 { id => 1, op => 'Constant', inputs => [], stamp => 'Int',
                   fields => { value => 3, const_type => 'integer' } },
-                { id => 2, op => 'If',     cfg => JSON::PP::true, inputs => [0, 1] },
-                { id => 3, op => 'Proj',   cfg => JSON::PP::true, inputs => [2],
+                { id => 2, op => 'If',     cfg => true, inputs => [0, 1] },
+                { id => 3, op => 'Proj',   cfg => true, inputs => [2],
                   fields => { index => 0 } },
-                { id => 4, op => 'Proj',   cfg => JSON::PP::true, inputs => [2],
+                { id => 4, op => 'Proj',   cfg => true, inputs => [2],
                   fields => { index => 1 } },
                 # `head` is a produce-time wire key (Loader.pm ~499); the loader
                 # does not derive it from the Proj inputs. Node 2 is the owning If.
-                { id => 5, op => q{Region}, cfg => JSON::PP::true,
+                { id => 5, op => q{Region}, cfg => true,
                   inputs => [3, 4], head => 2 },
                 { id => 6, op => 'Constant', inputs => [], stamp => 'Int',
                   fields => { value => 7, const_type => 'integer' } },
@@ -43,14 +42,14 @@ my $json = JSON::PP->new->encode({
                 # CURRENT wire shape: control on control_in (perl5-son 344fc075 sets it
                 # at build time). The pre-344fc075 flattened `inputs => [control,
                 # value]` relied on a loader reshape that no longer exists.
-                { id => 8, op => q{Return}, cfg => JSON::PP::true,
+                { id => 8, op => q{Return}, cfg => true,
                   inputs => [7], control_in => 5 },
             ],
         },
     },
-});
+};
 
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
+my $graphs = Chalk::IR::Loader->load($json);
 my $g = $graphs->{'main::f'};
 my $ret = $g->returns->[0];
 

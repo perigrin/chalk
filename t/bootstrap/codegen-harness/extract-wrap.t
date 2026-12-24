@@ -42,7 +42,7 @@ like( $program, qr/use feature.*class/, 'wrapped program enables class feature' 
 like( $program, qr/class C/, 'wrapped program contains the snippet class' );
 like( $program, qr/->new/, 'wrapped program instantiates the class' );
 like( $program, qr/->m/, 'wrapped program calls the method' );
-like( $program, qr/JSON/, 'wrapped program serializes output as JSON' );
+like( $program, qr/Sereal::Encoder/, 'wrapped program writes its record with Sereal' );
 
 # Test 3: wrap_program for A5 includes constructor params
 my $spec_a5 = {
@@ -55,13 +55,13 @@ my $spec_a5 = {
 my $program_a5 = Oracle->wrap_program($extracted_a5, $spec_a5);
 like( $program_a5, qr/x.*42|42.*x/, 'A5 wrapped program passes x=>42 to constructor' );
 
-# Test 4: running the wrapped A1 program under perl 5.42 produces JSON output
+# Test 4: running the wrapped A1 program under perl 5.42 writes its record
 my ($stdout, $stderr, $exit) = Oracle->run_program($program);
 is( $exit, 0, 'wrapped A1 program exits 0' );
 unlike( $stdout, qr/^\s*$/, 'wrapped A1 program produces non-empty stdout' );
 like( $stdout, qr/return_values/, 'stdout contains return_values key' );
 
-# Test 5: parse_output turns raw JSON output into a hashref
+# Test 5: parse_output turns the raw record into a hashref
 my $parsed = Oracle->parse_output($stdout);
 ref_ok( $parsed, 'HASH', 'parse_output returns a hashref' );
 ok( exists $parsed->{return_values}, 'parsed output has return_values key' );

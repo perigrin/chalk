@@ -7,7 +7,6 @@ use utf8;
 
 use Carp         qw(croak);
 use Chalk::Test::Temp;
-use JSON::PP;
 use Chalk::CodeGen::Harness::Deviation ();
 
 use Chalk::IR::NodeFactory;

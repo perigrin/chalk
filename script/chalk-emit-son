@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# ABOUTME: CLI tool that parses a Perl .pm file through Chalk and emits SoN-compatible JSON.
+# ABOUTME: CLI tool that parses a Perl .pm file through Chalk and emits its SoN wire (Sereal, as B::SoN's).
 # ABOUTME: Extracts per-method/sub graphs from the IR and serializes via Chalk::IR::Loader.
 
 use 5.42.0;
@@ -7,7 +7,7 @@ use utf8;
 
 use Chalk::Bootstrap::BNF::Target::Perl;
 use Chalk::IR::Loader ();
-use JSON::PP ();   # the script prints JSON; chalk lib writes none
+use Sereal::Encoder ();   # the script writes the wire; chalk lib only reads one
 use TestPipeline qw(perl_pipeline build_perl_ir_parser);
 
 # -----------------------------------------------------------------------
@@ -24,11 +24,11 @@ die "Failed to build Perl grammar IR\n" unless defined $raw_ir;
 
 my $target = Chalk::Bootstrap::BNF::Target::Perl->new();
 my $generated = $target->generate($raw_ir);
-$generated =~ s/Chalk::Grammar::BNF::Generated/Chalk::Grammar::Perl::EmitSoNJSON/g;
+$generated =~ s/Chalk::Grammar::BNF::Generated/Chalk::Grammar::Perl::EmitSoN/g;
 eval $generated;
 die "Failed to eval generated grammar: $@\n" if $@;
 
-my $grammar = Chalk::Grammar::Perl::EmitSoNJSON::grammar();
+my $grammar = Chalk::Grammar::Perl::EmitSoN::grammar();
 
 # -----------------------------------------------------------------------
 # Step 2: Parse the input file
@@ -79,11 +79,13 @@ for my $sub ($program->top_level_subs()->@*) {
 }
 
 # -----------------------------------------------------------------------
-# Step 4: Serialize and emit JSON
+# Step 4: Serialize and emit the wire
 # -----------------------------------------------------------------------
 
 my $data = Chalk::IR::Loader->to_wire(\%named_graphs);
 $data->{source} = $file;
-my $output = JSON::PP->new->canonical->pretty->encode($data);
+# (croak_on_bless: an IR node left in the wire is a bug, never written as an object)
+my $output = Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1, croak_on_bless => 1 } )->encode($data);
+binmode STDOUT;
 
 print $output;

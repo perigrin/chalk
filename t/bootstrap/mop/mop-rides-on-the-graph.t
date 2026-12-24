@@ -24,7 +24,7 @@ sub load ($src, $name) {
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
     my $json = qx{$PERL -I$SON -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
-    die "no JSON emitted for $name" unless length $json;
+    die "no wire emitted for $name" unless length $json;
     my $graphs = Chalk::IR::Loader->load($json);
     # The MOP comes off a GRAPH, not off a second return slot -- that is the
     # property the subtests below assert, so the helper must not smuggle it in

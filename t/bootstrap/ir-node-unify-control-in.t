@@ -8,7 +8,6 @@ use Test::Chalk;
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
 use Chalk::IR::Loader;
-use Chalk::Test::WireText;
 
 # =============================================================================
 # THE ROOT CAUSE FIXTURE (`my $c=Counter->new(n=>10); $c->inc; $c->val`):
@@ -74,16 +73,14 @@ sub make_forward_control_ref_graph {
     ok(!(grep { $_->id eq $parts->{val}->id } @inc_consumers),
         'fixture sanity: inc is not a data-consumer of val (no other anchor)');
 
-    my $json = Chalk::Test::WireText->of({ corpus_case => $graph });
+    my $wire = Chalk::IR::Loader->to_wire({ corpus_case => $graph });
 
     # The wire form must carry inc's control_in edge as its own key on
     # Return's node entry, and inc's own node entry must exist in the nodes
     # array (this is the assertion that would FAIL under a naive wire
     # encoding: inc is either missing from the array, or Return's control_in
     # index points at a position not yet constructed on load).
-    use JSON::PP ();
-    my $data     = JSON::PP->new->decode($json);
-    my $method   = $data->{methods}{corpus_case};
+    my $method   = $wire->{methods}{corpus_case};
     ok(defined $method, 'corpus_case graph serialized');
 
     my @nodes = $method->{nodes}->@*;
@@ -100,7 +97,7 @@ sub make_forward_control_ref_graph {
 
     # THE KEY ASSERTION: round-trip, and inc must be reachable + resolved
     # (not undef) from the loaded graph.
-    my $loaded = Chalk::IR::Loader->load(Chalk::Test::WireText->read($json));
+    my $loaded = Chalk::IR::Loader->load($wire);
     ok(exists $loaded->{corpus_case}, 'round-trip: graph present after load');
     my $loaded_graph = $loaded->{corpus_case};
 

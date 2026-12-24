@@ -6,7 +6,6 @@ use feature 'class';
 no warnings 'experimental::class';
 
 use Chalk::Test::Temp;
-use JSON::PP;
 use Chalk::Sereal::Decoder ();
 
 use Chalk::IR::Loader ();
@@ -155,10 +154,10 @@ class Chalk::CodeGen::Harness::Mode2Adapter {
         # inclusion silently drops whatever it was not told about. See the
         # $PKG_EXCLUDE comment in ProgramRunner.pm.
         my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
-        return (undef, "B::SoN produced no JSON", undef) unless $json =~ /\S/;
+        return (undef, "B::SoN produced no wire", undef) unless $json =~ /\S/;
 
         my $data = eval { Chalk::Sereal::Decoder->new->decode($json) };
-        return (undef, "JSON decode failed", undef) unless $data;
+        return (undef, "wire decode failed", undef) unless $data;
         return (undef, "no main::corpus_case method", undef)
             unless $data->{methods}{'main::corpus_case'};
 

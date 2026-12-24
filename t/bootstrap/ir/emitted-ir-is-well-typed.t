@@ -95,7 +95,7 @@ sub emit_ll {
     close $pf;
 
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=C $ptmp 2>/dev/null);
-    return (undef, 'producer emitted no JSON') unless $json =~ /\S/;
+    return (undef, 'producer emitted no wire') unless $json =~ /\S/;
 
     my $graphs = eval { Chalk::IR::Loader->load($json) };
     return (undef, "loader failed: $@") unless $graphs;

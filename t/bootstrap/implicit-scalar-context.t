@@ -51,7 +51,7 @@ sub run_i64 ($body) {
     my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh "package main;\nsub corpus_case { $body }\n"; close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
-    return (undef, "no JSON") unless $json =~ /\S/;
+    return (undef, "no wire") unless $json =~ /\S/;
     my $graphs = Chalk::IR::Loader->load($json);
     my $mop = (values %$graphs)[0]->mop;
     my $g = $graphs->{'main::corpus_case'} or return (undef, "no graph");

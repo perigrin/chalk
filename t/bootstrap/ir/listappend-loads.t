@@ -3,7 +3,6 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use JSON::PP;
 
 use Chalk::IR::Loader ();
 
@@ -23,9 +22,9 @@ sub graph_with_listappend (@extra) {
         start   => 0,
         returns => [10],
         nodes   => [
-            { id => 0, op => 'Start', cfg => JSON::PP::true, inputs => [] },
-            { id => 1, op => 'Loop', cfg => JSON::PP::true, inputs => [0], control_in => 0 },
-            { id => 2, op => 'Region', cfg => JSON::PP::true, inputs => [1], head => 1 },
+            { id => 0, op => 'Start', cfg => true, inputs => [] },
+            { id => 1, op => 'Loop', cfg => true, inputs => [0], control_in => 0 },
+            { id => 2, op => 'Region', cfg => true, inputs => [1], head => 1 },
             { id => 3, op => 'ArrayLiteral', inputs => [], stamp => 'Array' },
             { id => 4, op => 'Constant', inputs => [], stamp => 'Int',
               fields => { value => 7, const_type => 'integer' } },
@@ -39,20 +38,20 @@ sub graph_with_listappend (@extra) {
             # The accumulator needs a reader, or the append is unreachable from
             # nodes() -- the real graphs reach it via `say(scalar(@g))`.
             { id => 8, op => 'Count', inputs => [6], stamp => 'Int' },
-            { id => 9, op => 'Return', cfg => JSON::PP::true, inputs => [8], control_in => 2 },
-            { id => 10, op => 'Return', cfg => JSON::PP::true, inputs => [8], control_in => 2 },
+            { id => 9, op => 'Return', cfg => true, inputs => [8], control_in => 2 },
+            { id => 10, op => 'Return', cfg => true, inputs => [8], control_in => 2 },
         ],
     };
 }
 
 sub load_one ($name, @extra) {
-    my $json = JSON::PP->new->encode({
+    my $json = {
         version => 2, writer => 'chalk',
         source  => 'listappend-test',
         methods => { 'main::f' => graph_with_listappend(@extra) },
-    });
+    };
     my $graphs;
-    my $ok = eval { $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) ); 1 };
+    my $ok = eval { $graphs = Chalk::IR::Loader->load($json); 1 };
     ok($ok, "$name: load succeeds") or diag($@);
     return $graphs;
 }
@@ -102,14 +101,14 @@ sub listappend_of ($graphs) {
 # hash-consing happens to be safe today and why relying on it would be
 # borrowing correctness from Phi's identity rather than stating this node's.
 {
-    my $json = JSON::PP->new->encode({
+    my $json = {
         version => 2, writer => 'chalk', source => 'listappend-dup',
         methods => { 'main::f' => {
             start => 0, returns => [9],
             nodes => [
-                { id => 0, op => 'Start', cfg => JSON::PP::true, inputs => [] },
-                { id => 1, op => 'Loop', cfg => JSON::PP::true, inputs => [0], control_in => 0 },
-                { id => 2, op => 'Region', cfg => JSON::PP::true, inputs => [1], head => 1 },
+                { id => 0, op => 'Start', cfg => true, inputs => [] },
+                { id => 1, op => 'Loop', cfg => true, inputs => [0], control_in => 0 },
+                { id => 2, op => 'Region', cfg => true, inputs => [1], head => 1 },
                 { id => 3, op => 'ArrayLiteral', inputs => [], stamp => 'Array' },
                 { id => 4, op => 'Constant', inputs => [], stamp => 'Int',
                   fields => { value => 7, const_type => 'integer' } },
@@ -121,11 +120,11 @@ sub listappend_of ($graphs) {
                 # so merging these would silently drop an element.
                 { id => 7, op => 'ListAppend', inputs => [5, 4], stamp => 'Array' },
                 { id => 8, op => 'Count', inputs => [7], stamp => 'Int' },
-                { id => 9, op => 'Return', cfg => JSON::PP::true, inputs => [8], control_in => 2 },
+                { id => 9, op => 'Return', cfg => true, inputs => [8], control_in => 2 },
             ],
         } },
-    });
-    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
+    };
+    my $graphs = Chalk::IR::Loader->load($json);
     my @las = grep { $_->operation() eq 'ListAppend' } $graphs->{'main::f'}->nodes()->@*;
     is(scalar @las, 2, 'two content-identical appends stay two distinct nodes');
     isnt($las[0]->id(), $las[1]->id(), 'the two appends have distinct ids');

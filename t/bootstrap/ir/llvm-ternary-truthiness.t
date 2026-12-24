@@ -3,7 +3,6 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use JSON::PP;
 use Chalk::Test::Temp;
 
 use Chalk::IR::NodeFactory;
@@ -53,7 +52,7 @@ sub print_returned_value ($f, $ret_node) {
 }
 
 sub run_ternary ($cond_value) {
-    my $json = JSON::PP->new->encode({
+    my $json = {
         version => 2, writer => 'chalk',
         source  => 'ternary-truthiness',
         methods => {
@@ -61,7 +60,7 @@ sub run_ternary ($cond_value) {
                 start   => 0,
                 returns => [5],
                 nodes   => [
-                    { id => 0, op => 'Start', cfg => JSON::PP::true, inputs => [] },
+                    { id => 0, op => 'Start', cfg => true, inputs => [] },
                     { id => 1, op => 'Constant', inputs => [], stamp => 'Int',
                       fields => { value => $cond_value, const_type => 'integer' } },
                     { id => 2, op => 'Constant', inputs => [], stamp => 'Int',
@@ -74,13 +73,13 @@ sub run_ternary ($cond_value) {
                     # `inputs => [control, value]`; the loader has no reshape
                     # code for that any more, so a flattened fixture lowers
                     # Start as a value and dies.)
-                    { id => 5, op => 'Return', cfg => JSON::PP::true,
+                    { id => 5, op => 'Return', cfg => true,
                       inputs => [4], control_in => 0 },
                 ],
             },
         },
-    });
-    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->decode($json) );
+    };
+    my $graphs = Chalk::IR::Loader->load($json);
     my $ret = $graphs->{'main::f'}->returns->[0];
     my $f = Chalk::IR::NodeFactory->new;
     my $ll = eval { Chalk::Target::LLVM->lower(print_returned_value($f, $ret), program_mode => 1) };

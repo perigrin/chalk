@@ -1,11 +1,11 @@
 # ABOUTME: Per-file SoN IR comparison between Chalk and perl5-son (B::SoN).
-# ABOUTME: Runs both pipelines on each .pm file, diffs JSON, reports divergences.
+# ABOUTME: Runs both pipelines on each .pm file, diffs the wires, reports divergences.
 use 5.42.0;
 use utf8;
-use lib 't/lib';
+use lib 'lib', 't/lib';
 use Test::Chalk;
 our $TODO;
-use JSON::PP ();
+use Chalk::Sereal::Decoder ();
 
 # -----------------------------------------------------------------------
 # Configuration
@@ -13,7 +13,7 @@ use JSON::PP ();
 
 my $perl     = $ENV{CHALK_PERL} // $^X;
 my $son_lib  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
-my $chalk_script = 'script/chalk-emit-son-json';
+my $chalk_script = 'script/chalk-emit-son';
 
 # Verify perl5-son is available
 unless (-d $son_lib && -f "$son_lib/B/SoN.pm") {
@@ -21,7 +21,7 @@ unless (-d $son_lib && -f "$son_lib/B/SoN.pm") {
 }
 
 unless (-f $chalk_script) {
-    die "chalk-emit-son-json not found", "\n";
+    die "chalk-emit-son not found", "\n";
 }
 
 # -----------------------------------------------------------------------
@@ -29,7 +29,7 @@ unless (-f $chalk_script) {
 # -----------------------------------------------------------------------
 
 sub run_bson ($file, $package) {
-    my $cmd = "$perl -Ilib -I$son_lib -MO=SoN,json,package=$package $file 2>/dev/null";
+    my $cmd = "$perl -Ilib -I$son_lib -MO=SoN,sereal,package=$package $file 2>/dev/null";
     my $output = `$cmd`;
     return ($? >> 8, $output);
 }
@@ -40,12 +40,12 @@ sub run_chalk ($file) {
     return ($? >> 8, $output);
 }
 
-sub decode_json ($str) {
-    return eval { JSON::PP->new->decode($str) };
+sub decode_wire ($str) {
+    return eval { Chalk::Sereal::Decoder->new->decode($str) };
 }
 
-sub method_names ($json_str) {
-    my $data = decode_json($json_str);
+sub method_names ($wire) {
+    my $data = decode_wire($wire);
     return () unless defined $data && ref $data->{methods} eq 'HASH';
     return sort keys $data->{methods}->%*;
 }
@@ -209,8 +209,8 @@ for my $tc (@test_cases) {
     my ($file, $pkg) = $tc->@*;
 
     subtest "$file" => sub {
-        my ($bson_exit, $bson_json) = run_bson($file, $pkg);
-        my ($chalk_exit, $chalk_json) = run_chalk($file);
+        my ($bson_exit, $bson_wire) = run_bson($file, $pkg);
+        my ($chalk_exit, $chalk_wire) = run_chalk($file);
 
         is($bson_exit, 0, "B::SoN exits 0");
 
@@ -221,17 +221,17 @@ for my $tc (@test_cases) {
 
         return if $bson_exit != 0 || $chalk_exit != 0;
 
-        my $bson_data  = decode_json($bson_json);
-        my $chalk_data = decode_json($chalk_json);
+        my $bson_data  = decode_wire($bson_wire);
+        my $chalk_data = decode_wire($chalk_wire);
 
-        ok(defined $bson_data,  'B::SoN valid JSON');
-        ok(defined $chalk_data, 'Chalk valid JSON');
+        ok(defined $bson_data,  'B::SoN valid wire');
+        ok(defined $chalk_data, 'Chalk valid wire');
 
         return unless defined $bson_data && defined $chalk_data;
 
         # Method sets
-        my @bson_methods  = method_names($bson_json);
-        my @chalk_methods = method_names($chalk_json);
+        my @bson_methods  = method_names($bson_wire);
+        my @chalk_methods = method_names($chalk_wire);
         my %bson_set  = map { $_ => 1 } @bson_methods;
         my %chalk_set = map { $_ => 1 } @chalk_methods;
         my @common     = grep { $bson_set{$_} } @chalk_methods;

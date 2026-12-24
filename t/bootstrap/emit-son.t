@@ -1,20 +1,20 @@
-# ABOUTME: Tests for script/chalk-emit-son-json CLI tool.
-# ABOUTME: Verifies that chalk-emit-son-json parses a .pm file and emits valid SoN JSON.
+# ABOUTME: Tests for script/chalk-emit-son CLI tool.
+# ABOUTME: Verifies that chalk-emit-son parses a .pm file and emits a valid SoN wire.
 use 5.42.0;
 use utf8;
-use lib 't/lib';
+use lib 'lib', 't/lib';
 use Test::Chalk;
-use JSON::PP ();
+use Chalk::Sereal::Decoder ();
 
 # ============================================================
 # Test 1: Script exists and is executable
 # ============================================================
 
-my $script = 'script/chalk-emit-son-json';
-ok(-f $script, 'script/chalk-emit-son-json exists');
+my $script = 'script/chalk-emit-son';
+ok(-f $script, 'script/chalk-emit-son exists');
 
 # ============================================================
-# Test 2: Script emits valid JSON for a simple .pm file
+# Test 2: Script emits a valid wire for a simple .pm file
 # ============================================================
 
 {
@@ -28,11 +28,11 @@ ok(-f $script, 'script/chalk-emit-son-json exists');
     SKIP: {
         skip "script failed for $target", 5 if $exit != 0;
 
-        my $data = eval { JSON::PP->new->decode($output) };
-        ok(defined $data, 'output is valid JSON') or diag("Parse error: $@");
+        my $data = eval { Chalk::Sereal::Decoder->new->decode($output) };
+        ok(defined $data, 'output is a valid wire') or diag("Parse error: $@");
 
-        is($data->{version}, 2, 'JSON version is 2 (wire v2: chalk writes memory by mem_in)');
-        ok(exists $data->{methods}, 'JSON has methods key');
+        is($data->{version}, 2, 'wire version is 2 (wire v2: chalk writes memory by mem_in)');
+        ok(exists $data->{methods}, 'the wire has methods key');
         is(ref $data->{methods}, 'HASH', 'methods is a hashref');
 
         # UseInfo.pm has at least one class with methods — we should find named graphs
@@ -50,10 +50,10 @@ ok(-f $script, 'script/chalk-emit-son-json exists');
     my $target = 'lib/Chalk/IR/UseInfo.pm';
     my $perl = $ENV{CHALK_PERL} // $^X;
     my $output = `$perl -Ilib -It/bootstrap/lib $script $target 2>/dev/null`;
-    my $data = eval { JSON::PP->new->decode($output) };
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($output) };
 
     SKIP: {
-        skip 'no valid JSON output', 3 unless defined $data && ref $data->{methods} eq 'HASH';
+        skip 'no valid wire', 3 unless defined $data && ref $data->{methods} eq 'HASH';
 
         my @names = sort keys $data->{methods}->%*;
         for my $name (@names) {
@@ -74,10 +74,10 @@ ok(-f $script, 'script/chalk-emit-son-json exists');
     my $target = 'lib/Chalk/IR/UseInfo.pm';
     my $perl = $ENV{CHALK_PERL} // $^X;
     my $output = `$perl -Ilib -It/bootstrap/lib $script $target 2>/dev/null`;
-    my $data = eval { JSON::PP->new->decode($output) };
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($output) };
 
     SKIP: {
-        skip 'no valid JSON output', 1 unless defined $data;
+        skip 'no valid wire', 1 unless defined $data;
         is($data->{source}, $target, 'source field contains input filename');
     }
 }
@@ -90,10 +90,10 @@ ok(-f $script, 'script/chalk-emit-son-json exists');
     my $target = 'lib/Chalk/IR/UseInfo.pm';
     my $perl = $ENV{CHALK_PERL} // $^X;
     my $output = `$perl -Ilib -It/bootstrap/lib $script $target 2>/dev/null`;
-    my $data = eval { JSON::PP->new->decode($output) };
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($output) };
 
     SKIP: {
-        skip 'no valid JSON output', 1 unless defined $data && ref $data->{methods} eq 'HASH';
+        skip 'no valid wire', 1 unless defined $data && ref $data->{methods} eq 'HASH';
 
         my @names = sort keys $data->{methods}->%*;
         my @qualified = grep { /::/ } @names;

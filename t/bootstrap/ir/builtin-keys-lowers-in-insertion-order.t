@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 use Chalk::Target::LLVM;
 
@@ -30,12 +29,12 @@ use Chalk::Target::LLVM;
 # recorded because a future case that DOES depend on it would be testing
 # something perl does not promise.
 
-my $FIXTURE = 't/bootstrap/ir/data/builtin-keys.json';
+my $FIXTURE = 't/bootstrap/ir/data/builtin-keys.srl';
 my $wire = do {
     open my $fh, '<', $FIXTURE or die "fixture missing: $!", "\n";
     local $/; <$fh>;
 };
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load($wire);
 
 # THE TWO CONTEXTS ARE DIFFERENT LOWERINGS, and the producer states which is
 # which from the callsite's own OPf_WANT -- want=2 stamps the Call Int, want=3
@@ -48,8 +47,8 @@ my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
 # Building the %Array in both cases was a TYPE ERROR, not a slow path: the
 # consumer of an Int-stamped Call expects an i64 and got an %Array*.
 my %FIXTURE = (
-    'scalar context' => 't/bootstrap/ir/data/builtin-keys.json',
-    'list context'   => 't/bootstrap/ir/data/builtin-keys-array.json',
+    'scalar context' => 't/bootstrap/ir/data/builtin-keys.srl',
+    'list context'   => 't/bootstrap/ir/data/builtin-keys-array.srl',
 );
 
 for my $ctx (sort keys %FIXTURE) {
@@ -58,7 +57,7 @@ for my $ctx (sort keys %FIXTURE) {
             open my $fh, '<', $FIXTURE{$ctx} or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load($wire);
         my $prog = $graphs->{'main::__PROGRAM__'} or die 'no program graph', "\n";
         my ($ret) = grep {
             blessed($_) && $_->can('operation') && $_->operation eq 'Return'
@@ -92,7 +91,7 @@ subtest 'the two contexts are stamped differently' => sub {
             open my $fh, '<', $FIXTURE{$ctx} or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load($wire);
         my $prog = $graphs->{'main::__PROGRAM__'} or next;
         my ($keys) = grep {
             blessed($_) && $_->can('operation') && $_->operation eq 'Call'

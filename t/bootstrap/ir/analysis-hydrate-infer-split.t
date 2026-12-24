@@ -37,7 +37,7 @@ my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
 print $fh $prog;
 close $fh;
 my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=Counter $tmp 2>/dev/null);
-die "B::SoN produced no JSON", "\n" unless $json =~ /\S/;
+die "B::SoN produced no wire", "\n" unless $json =~ /\S/;
 
 sub decoded () {
     my $data = Chalk::Sereal::Decoder->new->decode($json);

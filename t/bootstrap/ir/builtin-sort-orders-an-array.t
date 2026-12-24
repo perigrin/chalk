@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 use Chalk::Target::LLVM;
 
@@ -25,7 +24,7 @@ use Chalk::Target::LLVM;
 # no longer require a compile-time element count; it loops.
 
 my %FIXTURE = (
-    'sort keys, joined' => 't/bootstrap/ir/data/builtin-sort-keys.json',
+    'sort keys, joined' => 't/bootstrap/ir/data/builtin-sort-keys.srl',
 );
 
 for my $name (sort keys %FIXTURE) {
@@ -34,7 +33,7 @@ for my $name (sort keys %FIXTURE) {
             open my $fh, '<', $FIXTURE{$name} or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load($wire);
         my $prog = $graphs->{'main::__PROGRAM__'} or die 'no program graph', "\n";
         my ($ret) = grep {
             blessed($_) && $_->can('operation') && $_->operation eq 'Return'
@@ -66,7 +65,7 @@ subtest 'the folded comparator reaches the node' => sub {
         open my $fh, '<', $FIXTURE{'sort keys, joined'} or die 'fixture missing', "\n";
         local $/; <$fh>;
     };
-    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+    my $graphs = Chalk::IR::Loader->load($wire);
     my $prog = $graphs->{'main::__PROGRAM__'} or die 'no program graph', "\n";
 
     my ($sort) = grep {

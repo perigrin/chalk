@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 
 # An AnonSub node reaches the wire whenever the sub is a VALUE rather than an
@@ -42,7 +41,7 @@ use Chalk::IR::Loader;
 # values). The name makes the merge RIGHT precisely when it should happen,
 # because the name encodes the site and the site is the identity.
 
-my $FIXTURE = 't/bootstrap/ir/data/anon-sub-as-value.json';
+my $FIXTURE = 't/bootstrap/ir/data/anon-sub-as-value.srl';
 
 my $wire = do {
     open my $fh, '<', $FIXTURE or die "fixture missing: $!", "\n";
@@ -62,7 +61,7 @@ sub anon_nodes {
     return @out;
 }
 
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load($wire);
 my @anon   = anon_nodes($graphs);
 
 subtest 'an AnonSub crossing the wire keeps its name' => sub {
@@ -100,7 +99,7 @@ subtest 'identity is the name, not a construction counter' => sub {
     # to any test that loads a document only once.
     my @first  = sort map { $_->content_hash } @anon;
     my @second = sort map { $_->content_hash }
-                 anon_nodes(Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) ));
+                 anon_nodes(Chalk::IR::Loader->load($wire));
 
     is_deeply(\@second, \@first,
         'a second load of the same wire yields the same content hashes');

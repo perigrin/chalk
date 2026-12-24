@@ -32,7 +32,7 @@ sub run_it ($program) {
     chomp $want;
 
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
-    return ( 'err', 'no JSON' ) unless $json =~ /\S/;
+    return ( 'err', 'no wire' ) unless $json =~ /\S/;
     my $graphs = Chalk::IR::Loader->load($json);
     my $mop = (values %$graphs)[0]->mop;
     my $g = $graphs->{'main::__PROGRAM__'} or return ( 'err', 'no __PROGRAM__' );

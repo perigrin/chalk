@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use JSON::PP;
+use Chalk::Sereal::Decoder;
 use Chalk::IR::Loader;
 
 # WHY. Wire v2 names its memory edges (mem_in, mem_out, a memory Phi's
@@ -15,45 +15,43 @@ use Chalk::IR::Loader;
 # The good wire is B::SoN's for
 #   my @a = (1,2); if (@ARGV) { $a[0] = 10 } shift @a; print $a[0];
 # written out by hand: each bad one breaks one rule of it.
-my $GOOD = <<'JSON';
-{ "version": 2, "dowarn": { "on": false, "all_on": false, "all_off": false }, "methods": { "main::__PROGRAM__": { "start": 0, "returns": [21], "nodes": [
-   { "id": 0, "inputs": [], "op": "Start" },
-   { "fields": { "const_type": "undef", "value": null }, "id": 1, "inputs": [], "op": "Constant", "stamp": "Undef" },
-   { "fields": { "const_type": "integer", "value": "1" }, "id": 2, "inputs": [], "op": "Constant", "stamp": "Int" },
-   { "fields": { "const_type": "integer", "value": "2" }, "id": 3, "inputs": [], "op": "Constant", "stamp": "Int" },
-   { "fields": { "sigil": "@", "symbol": "a" }, "id": 4, "inputs": [2, 3], "op": "ArrayLiteral", "stamp": "Array" },
-   { "fields": { "const_type": "integer", "value": "0" }, "id": 5, "inputs": [], "op": "Constant", "stamp": "Int" },
-   { "fields": { "package": "main", "sigil": "@", "symbol": "ARGV" }, "id": 6, "inputs": [], "op": "EntryDef", "stamp": "Array" },
-   { "id": 7, "inputs": [], "op": "MemStart" },
-   { "id": 8, "inputs": [6], "mem_in": 7, "op": "Count", "stamp": "Int" },
-   { "control_in": 0, "id": 9, "inputs": [0, 8], "op": "If" },
-   { "fields": { "index": 1 }, "id": 10, "inputs": [9], "op": "Proj" },
-   { "fields": { "kind": "array" }, "id": 11, "inputs": [4, 5], "op": "Subscript", "stamp": "Int" },
-   { "fields": { "const_type": "integer", "value": "10" }, "id": 12, "inputs": [], "op": "Constant", "stamp": "Int" },
-   { "fields": { "index": 0 }, "id": 13, "inputs": [9], "op": "Proj" },
-   { "control_in": 13, "id": 14, "inputs": [11, 12], "mem_in": 7, "mem_out": true, "op": "Assign", "stamp": "Int" },
-   { "head": 9, "id": 15, "inputs": [10, 14], "op": "Region" },
-   { "fields": { "memory": true, "predecessors": [10, 13], "region": 15 }, "id": 16, "inputs": [7, 14], "op": "Phi", "stamp": "Unknown" },
-   { "control_in": 15, "fields": { "dispatch_kind": "builtin", "name": "shift" }, "id": 17, "inputs": [4], "mem_in": 16, "mem_out": true, "op": "Call", "stamp": "Int" },
-   { "fields": { "kind": "array" }, "id": 18, "inputs": [4, 5], "mem_in": 17, "op": "Subscript", "stamp": "Scalar" },
-   { "fields": { "from_repr": "Unknown", "to_repr": "Str" }, "id": 19, "inputs": [18], "op": "Coerce", "stamp": "Str" },
-   { "control_in": 17, "id": 20, "inputs": [19], "op": "Print", "stamp": "Maybe[Boolean]" },
-   { "control_in": 20, "fields": { "implicit": true }, "id": 21, "inputs": [1], "mem_in": 17, "op": "Return" }
-] } } }
-JSON
+sub good () { return { version => 2, dowarn => { on => false, all_on => false, all_off => false }, methods => { 'main::__PROGRAM__' => { start => 0, returns => [21], nodes => [
+   { id => 0, inputs => [], op => 'Start' },
+   { fields => { const_type => 'undef', value => undef }, id => 1, inputs => [], op => 'Constant', stamp => 'Undef' },
+   { fields => { const_type => 'integer', value => '1' }, id => 2, inputs => [], op => 'Constant', stamp => 'Int' },
+   { fields => { const_type => 'integer', value => '2' }, id => 3, inputs => [], op => 'Constant', stamp => 'Int' },
+   { fields => { sigil => '@', symbol => 'a' }, id => 4, inputs => [2, 3], op => 'ArrayLiteral', stamp => 'Array' },
+   { fields => { const_type => 'integer', value => '0' }, id => 5, inputs => [], op => 'Constant', stamp => 'Int' },
+   { fields => { package => 'main', sigil => '@', symbol => 'ARGV' }, id => 6, inputs => [], op => 'EntryDef', stamp => 'Array' },
+   { id => 7, inputs => [], op => 'MemStart' },
+   { id => 8, inputs => [6], mem_in => 7, op => 'Count', stamp => 'Int' },
+   { control_in => 0, id => 9, inputs => [0, 8], op => 'If' },
+   { fields => { index => 1 }, id => 10, inputs => [9], op => 'Proj' },
+   { fields => { kind => 'array' }, id => 11, inputs => [4, 5], op => 'Subscript', stamp => 'Int' },
+   { fields => { const_type => 'integer', value => '10' }, id => 12, inputs => [], op => 'Constant', stamp => 'Int' },
+   { fields => { index => 0 }, id => 13, inputs => [9], op => 'Proj' },
+   { control_in => 13, id => 14, inputs => [11, 12], mem_in => 7, mem_out => true, op => 'Assign', stamp => 'Int' },
+   { head => 9, id => 15, inputs => [10, 14], op => 'Region' },
+   { fields => { memory => true, predecessors => [10, 13], region => 15 }, id => 16, inputs => [7, 14], op => 'Phi', stamp => 'Unknown' },
+   { control_in => 15, fields => { dispatch_kind => 'builtin', name => 'shift' }, id => 17, inputs => [4], mem_in => 16, mem_out => true, op => 'Call', stamp => 'Int' },
+   { fields => { kind => 'array' }, id => 18, inputs => [4, 5], mem_in => 17, op => 'Subscript', stamp => 'Scalar' },
+   { fields => { from_repr => 'Unknown', to_repr => 'Str' }, id => 19, inputs => [18], op => 'Coerce', stamp => 'Str' },
+   { control_in => 17, id => 20, inputs => [19], op => 'Print', stamp => 'Maybe[Boolean]' },
+   { control_in => 20, fields => { implicit => true }, id => 21, inputs => [1], mem_in => 17, op => 'Return' }
+] } } } }
 
-# bad($change) -> the good wire with $change applied to its nodes (by id), as JSON
+# bad($change) -> the good wire with $change applied to its nodes (by id)
 sub bad ($change) {
-    my $w = decode_json($GOOD);
+    my $w = good();
     my $nodes = $w->{methods}{'main::__PROGRAM__'}{nodes};
     $change->( { map { ( $_->{id} => $_ ) } @$nodes }, $nodes );
     return $w;
 }
 
-# refused($json) -> the loader's message, or '' where it loaded
-sub refused ($json) { return eval { Chalk::IR::Loader->load( !ref $json && $json =~ /\A\s*\{/ ? decode_json($json) : $json ); 1 } ? '' : $@ }
+# refused($wire) -> the loader's message, or '' where it loaded
+sub refused ($wire) { return eval { Chalk::IR::Loader->load($wire); 1 } ? '' : $@ }
 
-is( refused($GOOD), '', 'the good wire loads' );
+is( refused( good() ), '', 'the good wire loads' );
 
 for my $case (
     [ L1 => qr/mem_in Constant#5/, 'a mem_in names no version (a read at a Constant)',
@@ -78,7 +76,7 @@ for my $case (
     # stands: off the chains, it ran nowhere -- audit 3, corpus 398)
     [ L5 => qr/Call#22 is a sub call and on no control chain/, 'an :lvalue call off the chains, an Assign\'s target',
       sub ($n, $all) { push @$all, { id => 22, op => 'Call', inputs => [], mem_in => 17, fields => { dispatch_kind => 'direct', name => 'main::f' } },
-                                     { id => 23, op => 'Assign', inputs => [ 22, 12 ], control_in => 20, mem_in => 17, mem_out => JSON::PP::true }; } ],
+                                     { id => 23, op => 'Assign', inputs => [ 22, 12 ], control_in => 20, mem_in => 17, mem_out => true }; } ],
     [ L6 => qr/Phi#16/, 'a memory Phi with one input for two ways into its Region',
       sub ($n, $all) { $n->{16}{inputs} = [7] } ],
     # (stage 10: every kind that stores whenever it runs is a version)
@@ -150,19 +148,19 @@ SKIP: {
 }
 
 # A V1 WIRE IS REFUSED (stage 6 deleted v1; t/bootstrap/ir/loader-refuses-wire-v1.t).
-my $v1 = decode_json($GOOD);
+my $v1 = good();
 $v1->{version} = 1;
 like( refused( $v1 ), qr/\AGAP: wire version 1\b/, 'a v1 wire is refused, not upgraded' );
 
 # THE EVAL'S EXCEPTIONAL EDGE (stage 8): a die's way out is an Exc, and a block eval's
-# catch Region merges those edges (t/data/wire-v2-eval-catch-edge.json, the
+# catch Region merges those edges (t/data/wire-v2-eval-catch-edge.srl, the
 # plan's section 3.5). L7: every way into a catch Region leads back, by
 # control_in, to an Exc. And a trap's join is a merge like any other there:
 # L6 lets no value Phi have one more input than its Region has ways in.
 {
-    my $EVAL = do { local (@ARGV, $/) = 't/data/wire-v2-eval-catch-edge.json'; <> };
+    my $EVAL = do { local (@ARGV, $/) = 't/data/wire-v2-eval-catch-edge.srl'; <> };
     my $bad_eval = sub ($change) {
-        my $w = decode_json($EVAL);
+        my $w = Chalk::Sereal::Decoder->new->decode($EVAL);
         my $nodes = $w->{methods}{'main::__PROGRAM__'}{nodes};
         $change->( { map { ( $_->{id} => $_ ) } @$nodes }, $nodes );
         return $w;
@@ -182,9 +180,9 @@ like( refused( $v1 ), qr/\AGAP: wire version 1\b/, 'a v1 wire is refused, not up
 # L7 holds the edge's shape: an Exc outside an eval ends in its own
 # rethrow, and a rethrow is of its own edge's Exc.
 {
-    my $RE = do { local (@ARGV, $/) = 't/data/wire-v2-rethrow-edge.json'; <> };
+    my $RE = do { local (@ARGV, $/) = 't/data/wire-v2-rethrow-edge.srl'; <> };
     my $bad_re = sub ($change) {
-        my $w = decode_json($RE);
+        my $w = Chalk::Sereal::Decoder->new->decode($RE);
         my $nodes = $w->{methods}{'main::f'}{nodes};
         $change->( { map { ( $_->{id} => $_ ) } @$nodes }, $nodes );
         $w->{methods}{'main::f'}{nodes} = [ grep { !$_->{gone} } @$nodes ];
@@ -194,7 +192,7 @@ like( refused( $v1 ), qr/\AGAP: wire version 1\b/, 'a v1 wire is refused, not up
     # (an Exc is in an eval by where its edge goes -- into a catch -- not by
     # a field of what died: a die in a sort comparator inlined in an eval
     # carries no eval_id; chalk-found-gaps:27)
-    my $SORT = do { local (@ARGV, $/) = 't/data/wire-v2-eval-die-in-sort-block.json'; <> };
+    my $SORT = do { local (@ARGV, $/) = 't/data/wire-v2-eval-die-in-sort-block.srl'; <> };
     is( refused($SORT), '', 'an Exc into a catch, of a die with no eval_id, loads' );
     # (that what may die under a live local HAS an edge is not L7's: a
     # local and a value saved and put back by hand are one shape on the

@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 
 # TWO QUESTIONS, TWO OPERATORS, asked at one site in
@@ -40,11 +39,11 @@ for my $fixture (sort keys %case) {
     my $c = $case{$fixture};
     subtest "$fixture: $c->{why}" => sub {
         my $wire = do {
-            open my $fh, '<', "t/bootstrap/ir/data/$fixture.json"
+            open my $fh, '<', "t/bootstrap/ir/data/$fixture.srl"
                 or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load($wire);
         my $g = $graphs->{ $c->{graph} } or die "no $c->{graph}", "\n";
 
         # The positional argument read: a builtin `shift` over ArgsSource.
@@ -62,11 +61,11 @@ for my $fixture (sort keys %case) {
 
 subtest 'the narrowed case reaches the Call result' => sub {
     my $wire = do {
-        open my $fh, '<', 't/bootstrap/ir/data/single-callsite-narrows.json'
+        open my $fh, '<', 't/bootstrap/ir/data/single-callsite-narrows.srl'
             or die "fixture missing: $!", "\n";
         local $/; <$fh>;
     };
-    my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+    my $graphs = Chalk::IR::Loader->load($wire);
     my $driver = $graphs->{'main::__PROGRAM__'} or die 'no driver', "\n";
 
     my ($call) = grep {

@@ -89,7 +89,7 @@ my %stamp;    # order => the shift-read's repr, for the order-independence test
 for my $order ( sort keys %ORDER ) {
     subtest "$order call order" => sub {
         my $graphs = load( $ORDER{$order} );
-        die 'producer emitted no JSON', "\n" unless $graphs;
+        die 'producer emitted no wire', "\n" unless $graphs;
 
         my ($callee) = grep { defined } $graphs->@{'main::g'};
         die 'no callee graph', "\n" unless $callee;

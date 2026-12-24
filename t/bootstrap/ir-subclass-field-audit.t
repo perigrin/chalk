@@ -9,7 +9,6 @@ use File::Basename qw(basename);
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
 use Chalk::IR::Loader;
-use Chalk::Test::WireText;
 
 # =============================================================================
 # COVERAGE (non-vacuous per the AC): enumerate every lib/Chalk/IR/Node/*.pm
@@ -432,8 +431,8 @@ for my $op (sort keys %SPEC) {
             $graph = _base_graph($f, $node);
         }
 
-        my $json   = Chalk::Test::WireText->of({ $op => $graph });
-        my $loaded = Chalk::IR::Loader->load(Chalk::Test::WireText->read($json));
+        my $wire   = Chalk::IR::Loader->to_wire({ $op => $graph });
+        my $loaded = Chalk::IR::Loader->load($wire);
         ok(exists $loaded->{$op}, "round-trip: $op graph present after load") or return;
 
         my ($found) = grep { blessed($_) && $_->operation eq $op } $loaded->{$op}->nodes->@*;

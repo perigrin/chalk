@@ -6,7 +6,6 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
-use JSON::PP;
 use Chalk::Test::Temp;
 
 use Chalk::IR::Loader ();
@@ -29,8 +28,8 @@ use Chalk::IR::Loader ();
 my $json = {
     version => 2,
     source  => 'loop-backedge',
-    dowarn  => { all_off => JSON::PP::false, all_on => JSON::PP::false, on => JSON::PP::false },
-    marks   => { mem_operand => JSON::PP::true },
+    dowarn  => { all_off => false, all_on => false, on => false },
+    marks   => { mem_operand => true },
     methods => {
         'main::__PROGRAM__' => {
             start   => 0,
@@ -65,7 +64,7 @@ my $json = {
                 { id => 16, op => 'Print', inputs => [9], control_in => 15, stamp => 'Maybe[Boolean]' },
                 { id => 17, op => 'MemStart', inputs => [] },
                 { id => 18, op => 'Return', inputs => [1], control_in => 16, mem_in => 17,
-                  fields => { implicit => JSON::PP::true } },
+                  fields => { implicit => true } },
                 { id => 19, op => 'Proj', inputs => [13], fields => { index => 0 } },
                 { id => 20, op => 'Constant', inputs => [], stamp => 'Int',
                   fields => { const_type => 'integer', value => '1' } },

@@ -43,7 +43,7 @@ print $fh $SRC;
 close $fh;
 
 my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $path 2>/dev/null);
-die 'producer emitted no JSON', "\n" unless ($json // '') =~ /\S/;
+die 'producer emitted no wire', "\n" unless ($json // '') =~ /\S/;
 
 sub direct_calls ($gs) {
     my @out;

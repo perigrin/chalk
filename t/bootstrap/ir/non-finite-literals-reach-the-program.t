@@ -47,7 +47,7 @@ sub compile_and_run ($src) {
     my $oracle = qx($PERL $spath 2>/dev/null);
 
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $spath 2>/dev/null);
-    return ($oracle, undef, 'producer emitted no JSON') unless $json =~ /\S/;
+    return ($oracle, undef, 'producer emitted no wire') unless $json =~ /\S/;
 
     my $select = sub ($graphs, $mop) {
         my $g = $graphs->{'main::__PROGRAM__'} or return ();

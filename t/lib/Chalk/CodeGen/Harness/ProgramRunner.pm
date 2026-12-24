@@ -7,7 +7,6 @@ use utf8;
 no warnings 'experimental::class';
 
 use Chalk::Test::Temp;
-use JSON::PP;
 use Chalk::Sereal::Decoder ();
 
 use Chalk::IR::Loader ();
@@ -185,9 +184,9 @@ sub _compile_and_run ($path) {
     my $json = qx($PERL -I$SON -MO=SoN,sereal,$PKG_EXCLUDE $path 2>$etmp);
     my $producer_err = do { local (@ARGV, $/) = ($etmp); <> } // '';
 
-    return (undef, undef, 'producer emitted no JSON', undef) unless $json =~ /\S/;
+    return (undef, undef, 'producer emitted no wire', undef) unless $json =~ /\S/;
     my $data = eval { Chalk::Sereal::Decoder->new->decode($json) }
-        or return (undef, undef, 'JSON decode failed', undef);
+        or return (undef, undef, 'wire decode failed', undef);
 
     # The entry point. A bare file's top level is main_root; whether the
     # producer walks it is exactly what this contract is here to measure, so a

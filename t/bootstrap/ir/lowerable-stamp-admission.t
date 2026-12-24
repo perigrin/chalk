@@ -44,7 +44,6 @@ sub loads_as ($stamp) {
             },
         },
     };
-    require JSON::PP;
     my ($graphs) = Chalk::IR::Loader->load($wire);
     my ($const) = grep { $_->operation eq 'Constant' }
         $graphs->{'main::probe'}->nodes->@*;

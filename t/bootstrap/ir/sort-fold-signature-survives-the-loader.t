@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
 use Chalk::IR::Loader;
 
 # perl FOLDS the standard comparators into flags on the sort op, so the block
@@ -38,11 +37,11 @@ my %seen;
 for my $fixture (sort keys %expect) {
     subtest $fixture => sub {
         my $wire = do {
-            open my $fh, '<', "t/bootstrap/ir/data/$fixture.json"
+            open my $fh, '<', "t/bootstrap/ir/data/$fixture.srl"
                 or die "fixture missing: $!", "\n";
             local $/; <$fh>;
         };
-        my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+        my $graphs = Chalk::IR::Loader->load($wire);
         my $driver = $graphs->{'main::__PROGRAM__'} or die 'no driver', "\n";
 
         my ($sort) = grep {
