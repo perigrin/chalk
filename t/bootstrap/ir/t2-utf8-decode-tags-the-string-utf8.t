@@ -41,6 +41,15 @@ is $r->{verdict}, 'SAME', 'a decoded string as a hash key, in eq, joined and pri
 $r = tap(q{sub w { $_ = "x"; 1 } sub item { my $s = "caf\xc3\xa9"; utf8::decode($s) or die; return $s } my %h; for (1 .. 2) { $h{ item() . $_ } = $_ } print join(",", map { length } sort keys %h), "\n";});
 is $r->{verdict}, 'SAME', 'a loop over a range whose body decodes, $_ written elsewhere' or diag $r->{why} // explain $r;
 
+# (of $_: a write of what $_ is an alias of)
+for my $t (
+    [ 'a map',     'my @o = map { utf8::decode($_); length } @a; print "@o"' ],
+    [ 'a foreach', 'my $n = 0; for (@a) { utf8::decode($_); $n += length } print $n' ],
+) {
+    $r = tap(qq{my \@a = ("\\xc3\\xa9", "a"); $t->[1], " ", length(\$a[0]), "\\n";});
+    is $r->{verdict}, 'SAME', "\$_ decoded in $t->[0]: the element is" or diag $r->{why} // explain $r;
+}
+
 # CHALK DIFFERS FROM PERL HERE, by design (owner, 2026-12-22): a string
 # tagged utf8 already is decoded no further -- a null op, true. (perl
 # downgrades it and decodes again: false for this one.)

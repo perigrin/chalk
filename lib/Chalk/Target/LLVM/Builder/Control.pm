@@ -1510,8 +1510,9 @@ sub topic_alias ($b) {
     return $b->{topic_alias} //= do {
         my @all = _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
         my $aliased = grep { $_->operation eq 'LocalAlias' && ( $_->name // '' ) eq '_' } @all;
-        my $writes = grep { $_->operation eq 'EntryWrite' && blessed( $_->inputs->[0] ) && ( $_->inputs->[0]->symbol // '' ) eq '_' && $_->inputs->[0]->is_package_scalar } @all
-                     or grep { $_->operation =~ /\A(?:RegexSubst|Transliterate|Chomp)\z/ && blessed( $_->inputs->[0] ) && ( $_->inputs->[0]->can('symbol') ? $_->inputs->[0]->symbol // '' : '' ) eq '_' } @all;
+        my $writes = ( grep { $_->operation eq 'EntryWrite' && blessed( $_->inputs->[0] ) && ( $_->inputs->[0]->symbol // '' ) eq '_' && $_->inputs->[0]->is_package_scalar } @all
+                     or grep { $_->operation =~ /\A(?:RegexSubst|Transliterate|Chomp)\z/ && blessed( $_->inputs->[0] ) && ( $_->inputs->[0]->can('symbol') ? $_->inputs->[0]->symbol // '' : '' ) eq '_' } @all
+                     or grep { $_->operation eq 'Call' && $_->decodes_utf8 && grep { $b->is_topic($_) } $_->inputs->@* } @all );
         # (WHETHER OR NOT THIS GRAPH READS IT: a callee's store to $_ is to the
         # element -- `for (@l) { f() } sub f { $_ = 9 }` left @l as it was,
         # audit 2026-11-22)
