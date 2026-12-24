@@ -97,7 +97,7 @@ sub precompile ( $files, $dir, $jobs, $timeout ) {
     # wire; over all 23594 probes no wire differs from a random seed's.)
     local $ENV{PERL_HASH_SEED} = 0;
     my $share = $ENV{SON_WIRE_SHARE} && SoN::WireBatch->can('share_key') ? $ENV{SON_WIRE_SHARE} : undef;
-    my $st    = SoN::WireBatch->new( opts => 'json,not_package=SoN' . Chalk::CodeGen::Harness::Producer->wire_option,
+    my $st    = SoN::WireBatch->new( opts => 'sereal,not_package=SoN' . Chalk::CodeGen::Harness::Producer->wire_option,
         jobs => $jobs, timeout => $timeout, stderr => 1, share => $share )->compile( map { [ $_, $out{$_} ] } $files->@* );
     return { map { $_ => { out => $out{$_}, status => $st->{ $out{$_} } } } $files->@* };
 }
