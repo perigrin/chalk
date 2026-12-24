@@ -5,7 +5,6 @@ package Chalk::CodeGen::Harness::ReturnNodePerlDriver;
 use 5.42.0;
 use utf8;
 
-use Carp         qw(croak);
 use Chalk::Test::Temp;
 
 use Chalk::CodeGen::Harness::BehaviorRecord;
@@ -33,7 +32,7 @@ sub run {
     my ( $class, $return_node, $opts ) = @_;
     $opts //= {};
 
-    croak "ReturnNodePerlDriver->run: return_node must be defined"
+    die "ReturnNodePerlDriver->run: return_node must be defined"
         unless defined $return_node;
 
     # ---- Step 1: emit Perl text from the typed Return node ----

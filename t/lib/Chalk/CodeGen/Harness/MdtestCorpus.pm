@@ -5,7 +5,6 @@ package Chalk::CodeGen::Harness::MdtestCorpus;
 use 5.42.0;
 use utf8;
 
-use Carp         qw(croak);
 use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::Deviation ();
 
@@ -48,11 +47,11 @@ my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 #   ir_pos       => [line_start, line_end]
 sub parse_file {
     my ($class, $md_path) = @_;
-    croak "parse_file: path must be defined" unless defined $md_path;
-    croak "parse_file: file not found: $md_path" unless -f $md_path;
+    die "parse_file: path must be defined" unless defined $md_path;
+    die "parse_file: file not found: $md_path" unless -f $md_path;
 
     open my $fh, '<:utf8', $md_path
-        or croak "parse_file: cannot open '$md_path': $!";
+        or die "parse_file: cannot open '$md_path': $!";
     my @lines = <$fh>;
     close $fh;
     chomp @lines;
@@ -140,12 +139,12 @@ sub run_file {
 # Dies if the case has no behavior_pos or if the file cannot be rewritten.
 sub rewrite_behavior {
     my ($class, $md_path, $case, $actual_S) = @_;
-    croak "rewrite_behavior: md_path required" unless defined $md_path;
-    croak "rewrite_behavior: case must have behavior_pos"
+    die "rewrite_behavior: md_path required" unless defined $md_path;
+    die "rewrite_behavior: case must have behavior_pos"
         unless defined $case->{behavior_pos};
 
     open my $fh, '<:utf8', $md_path
-        or croak "rewrite_behavior: cannot open '$md_path': $!";
+        or die "rewrite_behavior: cannot open '$md_path': $!";
     my @lines = <$fh>;
     close $fh;
     chomp @lines;
@@ -159,7 +158,7 @@ sub rewrite_behavior {
     splice @lines, $start + 1, ($end - $start - 1), @new_content;
 
     open my $out, '>:utf8', $md_path
-        or croak "rewrite_behavior: cannot write '$md_path': $!";
+        or die "rewrite_behavior: cannot write '$md_path': $!";
     for my $line (@lines) {
         print $out $line, "\n";
     }
@@ -192,7 +191,7 @@ sub rewrite_behavior {
 # A pure-GAP block (only an L: GAP(...) line, no node lines) returns undef.
 sub build_graph_from_ir {
     my ($class, $ir_block) = @_;
-    croak "build_graph_from_ir: ir_block must be defined" unless defined $ir_block;
+    die "build_graph_from_ir: ir_block must be defined" unless defined $ir_block;
 
     my $factory    = Chalk::IR::NodeFactory->new;
     my %sym;              # %name -> node object
@@ -256,7 +255,7 @@ sub build_graph_from_ir {
 
             my $node = _build_node_from_rhs($factory, \%sym, $name, $rhs, $build);
             unless (defined $node) {
-                croak "build_graph_from_ir: could not build node for line: $raw_line";
+                die "build_graph_from_ir: could not build node for line: $raw_line";
             }
 
             # ASK WHETHER IT CAN CARRY A STAMP, NOT WHAT CLASS IT IS.
@@ -291,16 +290,16 @@ sub build_graph_from_ir {
         }
 
         # Unrecognized line (not a comment, not empty, not a known form)
-        croak "build_graph_from_ir: unrecognized ir line: $raw_line";
+        die "build_graph_from_ir: unrecognized ir line: $raw_line";
     }
 
     # Pure-GAP: no node lines were found
     return undef unless $has_nodes;
 
     # Build the Return node
-    croak "build_graph_from_ir: no 'return %name' line found"
+    die "build_graph_from_ir: no 'return %name' line found"
         unless defined $return_name;
-    croak "build_graph_from_ir: 'return $return_name' but '$return_name' not defined"
+    die "build_graph_from_ir: 'return $return_name' but '$return_name' not defined"
         unless exists $sym{$return_name};
 
     my $ret = $factory->make_cfg('Return', inputs => [ $sym{$return_name} ]);
@@ -312,7 +311,7 @@ sub build_graph_from_ir {
         # Set Return's control_in to the last listed control node
         my $prev_ctrl = undef;
         for my $ctrl_name (@control_seq) {
-            croak "build_graph_from_ir: control: references undefined '$ctrl_name'"
+            die "build_graph_from_ir: control: references undefined '$ctrl_name'"
                 unless exists $sym{$ctrl_name};
             my $ctrl_node = $sym{$ctrl_name};
             $ctrl_node->set_control_in($prev_ctrl) if defined $prev_ctrl;
@@ -324,9 +323,9 @@ sub build_graph_from_ir {
     # Wire branch_control edges: set_control_in for branching control paths.
     for my $edge (@branch_edges) {
         my ($from_name, $to_name) = @$edge;
-        croak "build_graph_from_ir: branch_control: from '$from_name' undefined"
+        die "build_graph_from_ir: branch_control: from '$from_name' undefined"
             unless exists $sym{$from_name};
-        croak "build_graph_from_ir: branch_control: to '$to_name' undefined"
+        die "build_graph_from_ir: branch_control: to '$to_name' undefined"
             unless exists $sym{$to_name};
         $sym{$to_name}->set_control_in($sym{$from_name});
     }
@@ -334,13 +333,13 @@ sub build_graph_from_ir {
     # Wire loop_backedge edges: set inputs[1] on Phi nodes for loop-carried values.
     for my $edge (@loop_backedges) {
         my ($phi_name, $val_name) = @$edge;
-        croak "build_graph_from_ir: loop_backedge: phi '$phi_name' undefined"
+        die "build_graph_from_ir: loop_backedge: phi '$phi_name' undefined"
             unless exists $sym{$phi_name};
-        croak "build_graph_from_ir: loop_backedge: value '$val_name' undefined"
+        die "build_graph_from_ir: loop_backedge: value '$val_name' undefined"
             unless exists $sym{$val_name};
         my $phi_node = $sym{$phi_name};
         my $val_node = $sym{$val_name};
-        croak "build_graph_from_ir: loop_backedge: '$phi_name' is not a Phi node"
+        die "build_graph_from_ir: loop_backedge: '$phi_name' is not a Phi node"
             unless $phi_node->can('operation') && $phi_node->operation eq 'Phi';
         $phi_node->set_backedge($val_node);
     }
@@ -493,7 +492,7 @@ sub _build_node_from_rhs {
     # Coerce(%x : From -> To)
     if ($rhs =~ /^Coerce\(\s*(%\w+)\s*:\s*(\w+(?:\[\w+\])?)\s*->\s*(\w+(?:\[\w+\])?)\s*\)/) {
         my ($input_name, $from, $to) = ($1, $2, $3);
-        croak "build_graph_from_ir: Coerce references undefined '$input_name' at $name"
+        die "build_graph_from_ir: Coerce references undefined '$input_name' at $name"
             unless exists $sym->{$input_name};
         return $factory->make('Coerce',
             inputs    => [ $sym->{$input_name} ],
@@ -532,7 +531,7 @@ sub _build_node_from_rhs {
         # value was mis-parsed — e.g. an unquoted const_type override
         # (Constant(x, const_type: foo)) or a stray delimiter — which would
         # otherwise become a garbage integer Constant. Fail loudly instead.
-        croak "build_graph_from_ir: Constant bare value '$val_raw' contains a "
+        die "build_graph_from_ir: Constant bare value '$val_raw' contains a "
             . "',' or ':' — quote the value or use the "
             . "Constant(\"v\", const_type: \"kind\") form at $name"
             if $val_raw =~ /[,:]/;
@@ -542,9 +541,9 @@ sub _build_node_from_rhs {
     # VarDecl(%nameconst, %init)
     if ($rhs =~ /^VarDecl\(\s*(%\w+)\s*,\s*(%\w+)\s*\)$/) {
         my ($nc_name, $init_name) = ($1, $2);
-        croak "build_graph_from_ir: VarDecl name ref '$nc_name' undefined at $name"
+        die "build_graph_from_ir: VarDecl name ref '$nc_name' undefined at $name"
             unless exists $sym->{$nc_name};
-        croak "build_graph_from_ir: VarDecl init ref '$init_name' undefined at $name"
+        die "build_graph_from_ir: VarDecl init ref '$init_name' undefined at $name"
             unless exists $sym->{$init_name};
         return $factory->make('VarDecl',
             inputs => [ $sym->{$nc_name}, $sym->{$init_name} ]);
@@ -555,10 +554,10 @@ sub _build_node_from_rhs {
     # the parse boundary rather than changing the corpus notation.
     if ($rhs =~ /^LexicalAccess\(\s*(%\w+)\s*,\s*"([^"]*)"\s*\)$/) {
         my ($vd_name, $spelling) = ($1, $2);
-        croak "build_graph_from_ir: LexicalAccess VarDecl '$vd_name' undefined at $name"
+        die "build_graph_from_ir: LexicalAccess VarDecl '$vd_name' undefined at $name"
             unless exists $sym->{$vd_name};
         my ($sigil, $symbol) = $spelling =~ /^([\$\@\%])(.*)$/
-            or croak "build_graph_from_ir: LexicalAccess '$spelling' has no sigil at $name";
+            or die "build_graph_from_ir: LexicalAccess '$spelling' has no sigil at $name";
         return $factory->make('LexicalAccess',
             targ   => 0,
             sigil  => $sigil,
@@ -601,7 +600,7 @@ sub _build_node_from_rhs {
             # swallowed as a positional INPUT (measured: it produced a 3-value
             # Phi over a 2-input Region, and predecessors held a lone Proj).
             if (defined(my $preds = $attrs{predecessors})) {
-                croak "build_graph_from_ir: Phi predecessors must be a bracketed "
+                die "build_graph_from_ir: Phi predecessors must be a bracketed "
                     . "list, e.g. predecessors: [%proj0, %proj1], at $name"
                     unless ref $preds eq 'ARRAY';
                 $attrs{predecessors} = $preds;
@@ -645,19 +644,19 @@ sub _build_node_from_rhs {
         # A positional %ref input has no binding here and was silently discarded
         # before — croak so a mis-authored line fails loudly instead of dropping
         # the input.
-        croak "build_graph_from_ir: MOP::$kind takes no positional inputs but got "
+        die "build_graph_from_ir: MOP::$kind takes no positional inputs but got "
             . scalar(@$inputs) . " (use kwargs like body: %ref) at $name"
             if @$inputs;
 
         # MOP::Method reads name/return_repr/body; a 'params:' attr is not
         # consumed and would be silently ignored — croak rather than drop it.
-        croak "build_graph_from_ir: MOP::Method 'params:' attr is not supported "
+        die "build_graph_from_ir: MOP::Method 'params:' attr is not supported "
             . "(method params are not modeled by the harness) at $name"
             if $kind eq 'Method' && exists $attrs->{params};
 
         if ($kind eq 'Class') {
             $build->{mop} //= Chalk::MOP->new;
-            my $cname = $attrs->{name} // croak "MOP::Class missing name at $name";
+            my $cname = $attrs->{name} // die "MOP::Class missing name at $name";
             my %opts;
             $opts{parent_name} = $attrs->{parent}
                 if defined $attrs->{parent} && length $attrs->{parent};
@@ -665,14 +664,14 @@ sub _build_node_from_rhs {
         }
 
         my $cls = $attrs->{class}
-            // croak "MOP::$kind requires class: %cls at $name";
+            // die "MOP::$kind requires class: %cls at $name";
 
         if ($kind eq 'Field') {
             my @field_attrs;
             push @field_attrs, ':param'  if ($attrs->{param}  // 'false') eq 'true';
             push @field_attrs, ':reader' if ($attrs->{reader} // 'false') eq 'true';
             my $field = $cls->declare_field(
-                ($attrs->{name} // croak "MOP::Field missing name at $name"),
+                ($attrs->{name} // die "MOP::Field missing name at $name"),
                 sigil         => '$',
                 has_default   => (($attrs->{has_default} // 'false') eq 'true'),
                 default_value => $attrs->{default_value},
@@ -682,7 +681,7 @@ sub _build_node_from_rhs {
             # An explicit fieldix kwarg is asserted against the index derived
             # from declaration order — drift here would silently shift slots.
             if (defined $attrs->{fieldix} && $field->fieldix != $attrs->{fieldix}) {
-                croak "MOP::Field '$attrs->{name}' declared fieldix $attrs->{fieldix} "
+                die "MOP::Field '$attrs->{name}' declared fieldix $attrs->{fieldix} "
                     . "but declaration order derives " . $field->fieldix . " at $name";
             }
             return $field;
@@ -691,7 +690,7 @@ sub _build_node_from_rhs {
         if ($kind eq 'Method') {
             my $repr = $attrs->{return_repr};
             my $m = $cls->declare_method(
-                ($attrs->{name} // croak "MOP::Method missing name at $name"),
+                ($attrs->{name} // die "MOP::Method missing name at $name"),
                 graph => Chalk::IR::Graph->new,   # (its body: the harness's -- the MOP makes none)
                 (defined $repr ? (return_type => $repr) : ()),
             );
@@ -717,7 +716,7 @@ sub _build_node_from_rhs {
         return $adj;
     }
 
-    croak "build_graph_from_ir: could not parse RHS '$rhs' for $name";
+    die "build_graph_from_ir: could not parse RHS '$rhs' for $name";
 }
 
 # _parse_op_args($op, $args_raw, \%sym, $name) -> (\@inputs, \%attrs)
@@ -741,7 +740,7 @@ sub _parse_op_args {
         if ($arg =~ /^(%\w+)$/) {
             # Input reference
             my $ref = $1;
-            croak "build_graph_from_ir: $op input '$ref' undefined at $name"
+            die "build_graph_from_ir: $op input '$ref' undefined at $name"
                 unless exists $sym->{$ref};
             push @inputs, $sym->{$ref};
         } elsif ($arg =~ /^(\w+)\s*:\s*"(.*)"$/s) {
@@ -754,9 +753,9 @@ sub _parse_op_args {
             for my $item (split /\s*,\s*/, $list_raw) {
                 $item =~ s/^\s+|\s+$//g;
                 next unless length $item;
-                croak "build_graph_from_ir: $op list-attr '$key' item '$item' is not a %ref at $name"
+                die "build_graph_from_ir: $op list-attr '$key' item '$item' is not a %ref at $name"
                     unless $item =~ /^%\w+$/;
-                croak "build_graph_from_ir: $op list-attr '$key' item '$item' undefined at $name"
+                die "build_graph_from_ir: $op list-attr '$key' item '$item' undefined at $name"
                     unless exists $sym->{$item};
                 push @refs, $sym->{$item};
             }
@@ -764,14 +763,14 @@ sub _parse_op_args {
         } elsif ($arg =~ /^(\w+)\s*:\s*(%\w+)$/) {
             # Keyword attr: key: %node_ref — resolve to node object
             my ($key, $ref) = ($1, $2);
-            croak "build_graph_from_ir: $op kwarg '$key: $ref' references undefined '$ref' at $name"
+            die "build_graph_from_ir: $op kwarg '$key: $ref' references undefined '$ref' at $name"
                 unless exists $sym->{$ref};
             $attrs{$key} = $sym->{$ref};
         } elsif ($arg =~ /^(\w+)\s*:\s*(\S+)$/) {
             # Keyword attr: key: bare_token
             $attrs{$1} = $2;
         } else {
-            croak "build_graph_from_ir: $op cannot parse arg '$arg' at $name";
+            die "build_graph_from_ir: $op cannot parse arg '$arg' at $name";
         }
     }
     return (\@inputs, \%attrs);

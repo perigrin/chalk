@@ -22,7 +22,7 @@ sub run ($cmd) {
 
 for my $case (
     [ q{package C; sub new { my $c = shift; my $s = {}; bless $s, $c; $s } package main; my $o = C->new; print ref($o), "\n";}, 'a bless as a statement' ],
-    [ q{use Scalar::Util qw(blessed); package C; sub new { bless {}, shift } package main; my $o = C->new; print blessed($o), " ", (blessed({}) // "u"), "\n";}, 'blessed' ],
+    [ q{use builtin qw(blessed); package C; sub new { bless {}, shift } package main; my $o = C->new; print blessed($o), " ", (blessed({}) // "u"), "\n";}, 'blessed' ],
     [ q{package C; sub new { bless [7], shift } sub v { $_[0][0] } package main; my $o = C->new; print ref($o), " ", $o->v, "\n";}, 'an array blessed: its class, a method on it' ],
     [ q{package C; sub new { bless [], shift } sub hi { "hi" } package D; our @ISA = ("C"); package main; my $o = D->new; print ref($o), " ", $o->hi, " ", ($o->can("hi") ? 1 : 0), " ", ($o->isa("C") ? 1 : 0), "\n";}, 'an array object: inherited method, can, isa' ],
 ) {

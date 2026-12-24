@@ -6721,7 +6721,7 @@ ttl21	REFUSED	GAP: T2: out of its slices (sub Vec2::new reads @_ other than by s
 ttl22	REFUSED	GAP: T2: out of its slices (a sort in its caller's context)
 ttl23	REFUSED	GAP: T2: out of its slices (a statement EntryWrite)
 ttl24	REFUSED	B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
-ttl25	REFUSED	GAP: T2: out of its slices (main::looks_like_number is XS: there is no Perl source to compile)
+ttl25	SAME	
 ttl27	SAME	
 ttl28	SAME	
 ttl29	SAME	
@@ -24810,8 +24810,7 @@ yyo10	REFUSED	load: load failed: GAP: a followed module's file-level code beyond
 yyo11	REFUSED	load: load failed: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
 yyo12	REFUSED	load: load failed: GAP: a followed module's file-level code beyond plain `our` data (Carp: reference) runs before the main line and is not on the wire -- not yet lowe
 yyo13	REFUSED	load: load failed: GAP: a followed module's file-level code beyond plain `our` data (Carp: reference) runs before the main line and is not on the wire -- not yet lowe
-yyo14	REFUSED	GAP: T2: out of its slices (a require of XSLoader.pm, not compiled in)
-yyo16	REFUSED	GAP: T2: out of its slices (main::looks_like_number is XS: there is no Perl source to compile)
+yyo16	SAME	
 yyo18	REFUSED	load: load failed: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
 yyo19	SAME	
 yyo20	SAME	

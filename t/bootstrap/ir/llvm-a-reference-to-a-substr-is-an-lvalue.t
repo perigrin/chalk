@@ -21,7 +21,7 @@ for my $src (
     q{my $s = "abc"; my $r = \substr($s, 1, 1); print ref($r), $$r, "\n"; $s = "xyz"; print $$r, "\n";},
     q{our $g = "abcd"; my $r = \substr($g, 1); print ref($r), " ", $$r, "\n";},
     q{my $x = "hello"; my $r = \((substr($x, 1, 3) = "EY")); print $$r, " $x ", ( $r ? "t" : "f" ), "\n";},
-    q{use Scalar::Util qw(reftype); my $s = "abc"; my $r = \substr($s, 0, 2); print reftype($r), "\n";},
+    q{use builtin qw(reftype); my $s = "abc"; my $r = \substr($s, 0, 2); print reftype($r), "\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;

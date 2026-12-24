@@ -5,7 +5,6 @@ package Chalk::CodeGen::Harness::LLVMDriver;
 use 5.42.0;
 use utf8;
 
-use Carp      qw(croak);
 use Chalk::Test::Temp;
 
 use Chalk::Target::LLVM;
@@ -42,7 +41,7 @@ sub run {
     my ( $class, $return_node, $opts ) = @_;
     $opts //= {};
 
-    croak "LLVMDriver->run: return_node must be defined"
+    die "LLVMDriver->run: return_node must be defined"
         unless defined $return_node;
 
     # ---- Step 1: measure runtime-free coverage ----

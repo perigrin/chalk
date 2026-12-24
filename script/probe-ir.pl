@@ -4,7 +4,6 @@ use 5.42.0;
 use utf8;
 use lib 'lib';
 use lib 't/bootstrap/lib';
-use Scalar::Util qw(blessed refaddr);
 
 use Chalk::MOP;
 use Chalk::Bootstrap::Semiring::SemanticAction;

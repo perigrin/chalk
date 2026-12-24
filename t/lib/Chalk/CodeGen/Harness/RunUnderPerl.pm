@@ -5,7 +5,6 @@ package Chalk::CodeGen::Harness::RunUnderPerl;
 use 5.42.0;
 use utf8;
 
-use Carp         qw(croak);
 use Chalk::Test::Temp;
 use Chalk::Sereal::Decoder ();
 use IPC::Open3;
@@ -22,9 +21,9 @@ my $PERL_BIN = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 # Dies if the tag is not found in the corpus, or if the body is empty.
 sub extract_snippet {
     my (undef, $corpus, $tag) = @_;    # undef = class/package name in class-method call syntax
-    croak "extract_snippet: corpus must be a non-empty string"
+    die "extract_snippet: corpus must be a non-empty string"
         unless defined $corpus && length $corpus;
-    croak "extract_snippet: tag must be a non-empty string"
+    die "extract_snippet: tag must be a non-empty string"
         unless defined $tag && length $tag;
 
     my @lines  = split /\n/, $corpus;
@@ -48,13 +47,13 @@ sub extract_snippet {
         push @body, $line if $in_tag;
     }
 
-    croak "extract_snippet: tag '$tag' not found in corpus"
+    die "extract_snippet: tag '$tag' not found in corpus"
         unless @body;
 
     my $snippet = join("\n", @body);
     $snippet =~ s/^\s+|\s+$//g;
 
-    croak "extract_snippet: body for tag '$tag' is empty after stripping"
+    die "extract_snippet: body for tag '$tag' is empty after stripping"
         unless length $snippet;
 
     return $snippet;
@@ -70,13 +69,13 @@ sub extract_snippet {
 # Dies if required spec fields (class, method) are missing.
 sub wrap_program {
     my (undef, $snippet, $spec) = @_;
-    croak "wrap_program: snippet must be a non-empty string"
+    die "wrap_program: snippet must be a non-empty string"
         unless defined $snippet && length $snippet;
-    croak "wrap_program: spec must be a hashref"
+    die "wrap_program: spec must be a hashref"
         unless ref $spec eq 'HASH';
-    croak "wrap_program: spec must have a 'class' field"
+    die "wrap_program: spec must have a 'class' field"
         unless defined $spec->{class} && length $spec->{class};
-    croak "wrap_program: spec must have a 'method' field"
+    die "wrap_program: spec must have a 'method' field"
         unless defined $spec->{method} && length $spec->{method};
 
     my $class       = $spec->{class};
@@ -226,7 +225,7 @@ END_PROGRAM
 # Returns (stdout_string, stderr_string, exit_code).
 sub run_program {
     my (undef, $program) = @_;
-    croak "run_program: program must be a non-empty string"
+    die "run_program: program must be a non-empty string"
         unless defined $program && length $program;
 
     my ($fh, $filename) = Chalk::Test::Temp->file('.pl');
@@ -259,14 +258,14 @@ sub run_program {
 # Dies if the output is empty or not a valid document.
 sub parse_output {
     my (undef, $stdout) = @_;
-    croak "parse_output: stdout is empty — the driver program produced no output"
+    die "parse_output: stdout is empty — the driver program produced no output"
         unless defined $stdout && $stdout =~ /\S/;
 
     my $data = eval { Chalk::Sereal::Decoder->new->decode($stdout) };
-    croak "parse_output: failed to read the driver's record: $@"
+    die "parse_output: failed to read the driver's record: $@"
         if $@;
 
-    croak "parse_output: decoded output is not a hashref"
+    die "parse_output: decoded output is not a hashref"
         unless ref $data eq 'HASH';
 
     return $data;
@@ -277,13 +276,13 @@ sub parse_output {
 # Dies on empty snippet, incomplete spec, or driver failure without a record.
 sub capture {
     my (undef, $snippet, $spec) = @_;
-    croak "capture: snippet must be a non-empty string"
+    die "capture: snippet must be a non-empty string"
         unless defined $snippet && length $snippet;
-    croak "capture: spec must be a hashref"
+    die "capture: spec must be a hashref"
         unless ref $spec eq 'HASH';
-    croak "capture: spec must have a 'class' field"
+    die "capture: spec must have a 'class' field"
         unless defined $spec->{class} && length $spec->{class};
-    croak "capture: spec must have a 'method' field"
+    die "capture: spec must have a 'method' field"
         unless defined $spec->{method} && length $spec->{method};
 
     my $program = Chalk::CodeGen::Harness::RunUnderPerl->wrap_program($snippet, $spec);
@@ -315,11 +314,11 @@ sub capture {
 # is captured. Used by the GapMap for non-class idioms (I2, M1, M2).
 sub capture_sub {
     my (undef, $snippet, $spec) = @_;
-    croak "capture_sub: snippet must be a non-empty string"
+    die "capture_sub: snippet must be a non-empty string"
         unless defined $snippet && length $snippet;
-    croak "capture_sub: spec must be a hashref"
+    die "capture_sub: spec must be a hashref"
         unless ref $spec eq 'HASH';
-    croak "capture_sub: spec must have a 'sub_name' field"
+    die "capture_sub: spec must have a 'sub_name' field"
         unless defined $spec->{sub_name} && length $spec->{sub_name};
 
     my $sub_name  = $spec->{sub_name};

@@ -45,7 +45,7 @@ for my $case (
     [ q{use v5.42; my @ag; sub g ($e, $p, $ag) { if ($e == $p && $ag) { push $ag->@*, $e } } g(1, 1, \@ag); g(1, 2, \@ag); g(3, 3, \@ag); print "@ag\n";}, "1 3\n", 'an && of a comparison and an array reference' ],
     # A METHOD CALL NOTHING TYPED is typed once lowered -- a run-time dispatch a
     # Scalar, an inlined one its callee's (pvm 180, "grep test[Unknown->Boolean]").
-    [ q{use Scalar::Util qw(blessed); package K { sub new { bless {}, shift } sub ok { 1 } } my @a = (K->new, 3, K->new); my @g = grep { blessed($_) && $_->ok } @a; print scalar(@g), "\n";}, "2\n", 'a grep test of blessed && a method' ],
+    [ q{use builtin qw(blessed); package K { sub new { bless {}, shift } sub ok { 1 } } my @a = (K->new, 3, K->new); my @g = grep { blessed($_) && $_->ok } @a; print scalar(@g), "\n";}, "2\n", 'a grep test of blessed && a method' ],
 ) {
     my ($src, $want, $name) = @$case;
     my $got = eval { through_llvm($src) };

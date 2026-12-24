@@ -38,9 +38,9 @@ sub through_llvm ($src) {
 
 # blessed and isa had no lowering (pvm 180, 058).
 for my $c (
-    [ q{use Scalar::Util qw(blessed); package K { sub new { bless {}, shift } sub ok { 1 } } my @a = (K->new, 3, K->new); my @g = grep { blessed($_) } @a; print scalar(@g), "\n";} ],
+    [ q{use builtin qw(blessed); package K { sub new { bless {}, shift } sub ok { 1 } } my @a = (K->new, 3, K->new); my @g = grep { blessed($_) } @a; print scalar(@g), "\n";} ],
     [ q{use v5.36; package Foo; package Bar; package main; my $o = bless {}, $ENV{X} // "Foo"; my $yes = $o isa Foo; my $no = $o isa Bar; print "$yes$no|\n";} ],
-    [ q{use Scalar::Util qw(blessed); my $r = {}; my $b = bless [], "P"; print defined(blessed($r)) ? "d" : "u", blessed($b), defined(blessed(7)) ? "d" : "u", "\n";} ],
+    [ q{use builtin qw(blessed); my $r = {}; my $b = bless [], "P"; print defined(blessed($r)) ? "d" : "u", blessed($b), defined(blessed(7)) ? "d" : "u", "\n";} ],
 ) {
     my ($src) = @$c;
     my $want = qx($^X -e '$src');

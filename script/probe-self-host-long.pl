@@ -3,7 +3,6 @@
 use 5.42.0;
 use utf8;
 use Time::HiRes qw(time);
-use Scalar::Util qw(blessed);
 use POSIX qw(:sys_wait_h);
 use lib 'lib';
 use lib 't/bootstrap/lib';

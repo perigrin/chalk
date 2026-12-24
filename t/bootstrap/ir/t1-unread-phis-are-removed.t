@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Scalar::Util qw(blessed refaddr);
 use Chalk::IR::Loader;
 use Chalk::IR::Transform::UnreadPhis;
 

@@ -70,10 +70,9 @@ subtest 'the registry names the SAME objects, not copies' => sub {
     my $mop = $any->mop or die 'no MOP edge', "\n";
     $mop->can('graphs') or die 'no registry yet', "\n";
     my $reg = $mop->graphs;
-    require Scalar::Util;
     for my $n (sort keys %$graphs) {
         next unless exists $reg->{$n};
-        is(Scalar::Util::refaddr($reg->{$n}), Scalar::Util::refaddr($graphs->{$n}),
+        is(builtin::refaddr($reg->{$n}), builtin::refaddr($graphs->{$n}),
            "'$n' in the registry IS the loaded graph");
     }
 };
