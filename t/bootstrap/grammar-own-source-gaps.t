@@ -681,4 +681,38 @@ for my $src ('my $x = ++$c;', 'my $y = --$c;') {
     ok((grep { $_->operation() eq 'CompoundAssign' } all_nodes($ir)), "$src steps \$c");
 }
 
+# ============================================================================
+# §22 `class NAME;` -- the statement form: what follows it in its file is the
+# class's body, up to the next one.
+# ============================================================================
+accepts('class A;', 'a class statement');
+{
+    my $ir = ir_of("use utf8;\nclass A;\nfield \$x;\nmethod m { 1 }\nsub f { 2 }\nclass B :isa(A);\nsub g { 3 }\n");
+    my @c = $ir ? $ir->classes->@* : ();
+    is(join(' ', map { $_->name } @c), 'A B', 'two classes');
+    is(join(' ', map { $_->name } $c[0] ? ( $c[0]->fields->@*, $c[0]->methods->@*, $c[0]->subs->@* ) : ()), '$x m f', "A's members");
+    is(join(' ', map { $_->name } $c[1] ? $c[1]->subs->@* : ()), 'g', "B's");
+    is($c[1] ? $c[1]->parent : undef, 'A', "B's parent");
+    is(scalar( $ir ? $ir->top_level_subs->@* : () ), 0, 'and none is the program\'s');
+}
+accepts("class A;\nour ( %R, \@w );\nsub f { 1 }", 'a list of variables declared in a class');
+accepts("class A { my (\$x, \$y) = (1, 2); }", 'one with values');
+
+# ============================================================================
+# §23 `grep( { BLOCK } LIST )`: the block form in parentheses.
+# ============================================================================
+for my $src ('my $n = grep( { $_ } @x );', 'my $n = !grep( { !$f->( $_, 1 ) } $n->f->@[ 1, 2 ] );', 'my @y = map( { $_ => 1 } 1, 2 );', 'my @y = sort({ $a <=> $b } @x);') {
+    accepts($src, "a block in parentheses: $src");
+    my ($ir) = ir_of($src);
+    my ($call) = grep { $_->operation() eq 'Call' && $_->name() =~ /\A(?:grep|map|sort)\z/ } all_nodes($ir // []);
+    is($call ? $call->inputs()->[1][0]->operation() : undef, 'AnonSub', '... its first argument the block');
+}
+
+# ============================================================================
+# §24 `STATEMENT for LIST` without parentheses.
+# ============================================================================
+accepts('f($_) for $x, $y;', 'a postfix for over a list');
+accepts('undef $_ for $x, $y;', 'undef over one');
+accepts('f($_) for map { $_ } @x, @y;', 'a list operator takes its commas');
+
 done_testing();

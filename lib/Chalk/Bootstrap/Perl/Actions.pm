@@ -96,12 +96,16 @@ class Chalk::Bootstrap::Perl::Actions {
     # class_bindings($mop_class) -> the bindings of a class's own lexicals.
     sub class_bindings ($cls) { return $CLASS_BINDINGS{ refaddr($cls) } // Chalk::Bootstrap::Bindings->new }
 
-    # declare_class_lexical($mop_class, $vardecl): a class-level `my` --
-    # recorded on the class (in order, opaque to it), its name bound here.
-    sub declare_class_lexical ($cls, $vardecl) {
-        $cls->declare_class_scope_var($vardecl);
-        $CLASS_BINDINGS{ refaddr($cls) } = class_bindings($cls)->define( $vardecl->name->value, $vardecl );
-        return $vardecl;
+    # declare_class_lexical($mop_class, $decl): a class-level `my`, of one
+    # (VarDecl) or a list (ListAssign) -- recorded on the class (in order,
+    # opaque to it), its names bound here (an undef placeholder is none).
+    sub declare_class_lexical ($cls, $decl) {
+        $cls->declare_class_scope_var($decl);
+        for my $name ( $decl isa Chalk::IR::Node::ListAssign ? $decl->names()->@* : $decl->name ) {
+            next if ( $name->const_type() // '' ) eq 'undef';
+            $CLASS_BINDINGS{ refaddr($cls) } = class_bindings($cls)->define( $name->value, $decl );
+        }
+        return $decl;
     }
 
     field $factory;
@@ -351,6 +355,15 @@ class Chalk::Bootstrap::Perl::Actions {
                 push @stmts, $val;
             }
         }
+        # `class NAME;` takes what follows it, up to the next one.
+        my ( @outer, $open );
+        for my $stmt (@stmts) {
+            if ( $stmt isa Chalk::IR::ClassInfo && $stmt->is_statement ) { push @outer, $open = [ $stmt, [] ] }
+            elsif ($open) { push $open->[1]->@*, $stmt }
+            else          { push @outer, $stmt }
+        }
+        @stmts = map { ref $_ eq 'ARRAY' ? $self->_class_of( $ctx, $_->[0]->name, $_->[0]->parent, $_->[1]->@* ) : $_ } @outer;
+
         # Partition statements into Program metadata categories
         my @use_decls;
         my @classes;
@@ -824,7 +837,14 @@ class Chalk::Bootstrap::Perl::Actions {
 
         my $name_str   = defined $class_name ? $class_name->value() : '<unknown>';
         my $parent_str = defined $parent     ? $parent->value()     : undef;
+        return Chalk::IR::ClassInfo->new( name => $name_str, parent => $parent_str, is_statement => true )
+            unless grep { ( $_->rule() // '' ) eq 'Block' } @leaves;
+        return $self->_class_of( $ctx, $name_str, $parent_str, @body );
+    }
 
+    # _class_of($ctx, $name, $parent_name, @body) -> the class's ClassInfo, its
+    # members declared on the MOP.
+    method _class_of ( $ctx, $name_str, $parent_str, @body ) {
         # Partition body items by type for structured access.
         # The body array preserves declaration order for ordered iteration.
         my @fields;
@@ -927,10 +947,8 @@ class Chalk::Bootstrap::Perl::Actions {
                             args => [$item->args->@*],
                         );
                     }
-                } elsif ($item isa Chalk::IR::Node::VarDecl) {
+                } elsif ($item isa Chalk::IR::Node::VarDecl || $item isa Chalk::IR::Node::ListAssign) {
                     Chalk::Bootstrap::Perl::Actions::declare_class_lexical( $mop_class, $item );
-                } elsif ($item isa Chalk::IR::Node::ListAssign) {
-                    die "GAP: a class-scope list declaration (`my (...)` in a class block) has no MOP record\n";
                 } elsif (ref($item) eq 'HASH' && exists $item->{__adjust_body}) {
                     $mop_class->declare_adjust( graph => Chalk::IR::Graph->new );   # (the MOP makes no body)
                 }
@@ -3254,6 +3272,10 @@ class Chalk::Bootstrap::Perl::Actions {
                 $condition = $val;
                 last;
             }
+        }
+        # (alt 1: a list, its first item apart)
+        if ( ( my @items = grep { $_ isa Chalk::IR::Node } @values ) > 1 && $values[-1] isa Chalk::IR::Node::ExpressionList ) {
+            $condition = $ctx->factory->make('ExpressionList', inputs => [ [ $items[0], $items[-1]->items()->@* ] ]);
         }
 
         return undef unless defined $keyword;

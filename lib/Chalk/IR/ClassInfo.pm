@@ -11,6 +11,9 @@ class Chalk::IR::ClassInfo {
     field $methods   :param :reader = [];
     field $subs      :param :reader = [];
     field $body      :param :reader = [];
+    # `class NAME;`: its body is what follows it in its file, which the
+    # program's action gives it.
+    field $is_statement :param :reader = false;
 
     # parent_ci: optional reference to the parent ClassInfo object.
     # When set, the LLVM registry scanner uses it to populate the parent's

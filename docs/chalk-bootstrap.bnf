@@ -70,7 +70,9 @@ LoopLabel ::= /[a-zA-Z_]\w*\s*:(?!:)/ ;
 ExpressionStatement ::= Expression
     | ExpressionList ;
 
-PostfixModifier ::= /(?:if|unless|while|until|for|foreach)\b/ WS Expression ;
+PostfixModifier ::= /(?:if|unless|while|until|for|foreach)\b/ WS Expression
+    | /(?:for|foreach)\b/ WS Expression _ /,/ _ ExpressionList ;
+# (alt 1: `STATEMENT for $x, $y` -- a list of two or more, no parentheses)
 
 # §5  CONDITIONALS
 
@@ -117,7 +119,10 @@ VariableList ::= Variable
 
 # §9  DEFINITIONS
 
-ClassBlock ::= /class\b/ WS QualifiedIdentifier AttributeList? _ Block ;
+ClassBlock ::= /class\b/ WS QualifiedIdentifier AttributeList? _ Block
+    | /class\b/ WS QualifiedIdentifier AttributeList? _ /;/ ;
+# (alt 1, `class NAME;`: what follows it in its file is the class's body, up to
+# the next one -- Program gives it that)
 
 SubroutineDefinition ::= /sub\b/ WS QualifiedIdentifier _ Signature? _ Block
     | /(?:my|our|state)\b/ WS /sub\b/ WS QualifiedIdentifier _ Signature? _ Block ;
@@ -306,7 +311,9 @@ CallExpression ::= /(?!(?:print|printf|say)\b(?:\s|#[^\n]*)*\(?(?:\s|#[^\n]*)*\$
     | QualifiedIdentifier WS Block
     | /(?:print|printf|say)\b/ WS IndirectHandle WS ExpressionList
     | /(?:print|printf|say)\b/ _ /\(/ _ IndirectHandle WS ExpressionList _ /\)/
+    | /(?:grep|map|sort)\b/ _ /\(/ _ Block _ ExpressionList _ /\)/
     ;
+# (alt 6: `grep( { BLOCK } LIST )`, no comma after the block)
 # A filehandle as the indirect object of print, printf and say (alts 4-5;
 # `print {EXPR} LIST` is alt 2's block form). perl 5.42 reads `print $name`
 # followed by whitespace as the handle when what comes next starts a term --
