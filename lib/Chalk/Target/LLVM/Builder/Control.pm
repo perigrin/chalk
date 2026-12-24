@@ -348,15 +348,7 @@ sub walk ($b, $ctl) {
                 # (an element whose list holds no variable by its name --
                 # `for ($x)`'s $x, stored by its name, is no element store)
                 my $elem_of = blessed($src) && $src->operation eq 'Subscript' ? $src->inputs->[0] : undef;
-                my $named_item = do {
-                    my ( @q, %seen, $hit ) = ($elem_of);
-                    while ( defined( my $x = shift @q ) ) {
-                        next unless blessed($x) && !$seen{ refaddr($x) }++;
-                        if ( $x->operation =~ /\A(?:Phi|TernaryExpr)\z/ || $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) { push @q, $x->inputs->@* }
-                        elsif ( $x->operation eq 'LexicalAccess' && ( $x->sigil // '$' ) eq '$' || $x->can('is_package_scalar') && $x->is_package_scalar ) { $hit = 1 }
-                    }
-                    $hit;
-                };
+                my $named_item = grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '$' ) eq '$' || $_->can('is_package_scalar') && $_->is_package_scalar } _listed_items($elem_of);
                 # (A RANGE'S COUNTER -- `for (1 .. $n)`, the loop's own phi:
                 # perl's $_ is a fresh temporary of it each pass, no variable's)
                 my $counter = blessed($src) && $src->operation eq 'Phi' && $b->{fn}{loopx} && blessed( $src->region )
@@ -1533,22 +1525,46 @@ sub topic_alias ($b) {
         } @all;
         # (an alias to an element of a named aggregate: one of a temporary --
         # a sorted list, a range -- no other name reaches)
+        my @listed;
         my $of_named = grep {
             my $x = $_->inputs->[0];
             $x = $x->inputs->[1] if blessed($x) && $x->operation eq 'TernaryExpr';
             $x = $x->inputs->[0] if blessed($x) && $x->operation eq 'Ref';
             my $c = blessed($x) && $x->operation eq 'Subscript' ? $x->inputs->[0] : undef;
-            blessed($c) && !( $c->operation =~ /\A(?:Call|Range)\z/ || $c->operation eq 'ArrayLiteral' && !defined $c->symbol )
+            # (an unnamed list, or a choice of them, names what its items are)
+            push @listed, _listed_items($c);
+            blessed($c) && !( $c->operation =~ /\A(?:Call|Range)\z/
+                || $c->operation eq 'ArrayLiteral' && !defined $c->symbol
+                    && !grep { $_->operation =~ /\A(?:Subscript|Slice)\z/ } _listed_items($c) )
         } grep { $_->operation eq 'LocalAlias' && ( $_->name // '' ) eq '_' } @all;
+        # (so is a variable of an unnamed list, stored by its name)
+        my %stored = map { ( $_->inputs->[0]->symbol => 1 ) } grep { $_->operation eq 'Assign' && blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'LexicalAccess' } @all;
+        my $var_stored = grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && $stored{ $_->symbol } } @listed;
+        # (and where $_ itself is an argument, and a sub may write its own)
+        my $handed = $aliased && $b->writes_args && grep { $_->operation eq 'Call' && $_->is_sub_call && grep { $b->is_topic($_) } $_->inputs->@* } @all;
         # (AND WHERE $_ MAY BE A MAGIC LVALUE -- a substr or $#a item, B::SoN's
         # Lvalue -- and the program reads $_ by its name: the string or the
         # array as it is where $_ is read, not a copy made at the pass's start)
         my $magic = grep { $_->operation eq 'Lvalue' } @all;
         $b->{topic_written} = $writes ? 1 : 0;
-        $aliased && ( $writes || ( $of_named && $elem_store || $magic ) && $b->reads_topic ) ? 1 : 0;
+        $aliased && ( $writes || ( $of_named && $elem_store || $var_stored || $magic || $handed ) && $b->reads_topic ) ? 1 : 0;
     };
 }
 
+
+# _listed_items($list) -> the items of an unnamed list, through a choice of
+# lists and the scalars one holds (an AliasList).
+sub _listed_items ($c) {
+    my ( %seen, @items );
+    my @todo = ($c);
+    while ( defined( my $x = shift @todo ) ) {
+        next unless blessed($x) && !$seen{ refaddr($x) }++;
+        if    ( $x->operation eq 'TernaryExpr' ) { push @todo, $x->inputs->@[ 1, 2 ] }
+        elsif ( $x->operation =~ /\A(?:AliasList|Phi)\z/ || $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) { push @todo, $x->inputs->@* }
+        else  { push @items, $x }
+    }
+    return @items;
+}
 
 # topic_quiet($Loop) -> true where nothing the loop's body runs writes $_ or
 # stores into an element of its item's kind ($kind: array or hash -- a

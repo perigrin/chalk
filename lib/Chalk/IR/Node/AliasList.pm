@@ -9,11 +9,17 @@ class Chalk::IR::Node::AliasList :isa(Chalk::IR::Value) {
     method operation() { 'AliasList' }
 
     # is_of_new_scalars -> true for a list of scalars its call made, which no
-    # other holds: keys', or those sorted or reversed (sort and reverse hand on
-    # their operands' own).
+    # other holds: keys', what a sub returned (perl copies it), or those sorted
+    # or reversed (sort and reverse hand on their operands' own); a list written
+    # out of such.
     method is_of_new_scalars() { return _makes_its_scalars( $self->inputs->[0] ) }
     sub _makes_its_scalars ($c) {
-        return 0 unless blessed($c) && $c->operation eq 'Call';
+        return 0 unless blessed($c);
+        return $c->inputs->@* && !grep( { !_makes_its_scalars($_) } $c->inputs->@* ) ? 1 : 0
+            if $c->operation =~ /\A(?:AliasList|ArrayLiteral)\z/ && !( $c->can('symbol') && defined $c->symbol );
+        return 0 unless $c->operation eq 'Call';
+        # (an `:lvalue` sub hands on its own)
+        return 1 if $c->is_sub_call && !( $c->can('target') && blessed( $c->target ) && $c->target->can('lvalue') && $c->target->lvalue );
         return 1 if ( $c->lists_a_hash // '' ) eq 'keys';
         return 0 unless $c->reorders_list;
         my @of = grep { blessed($_) && $_->operation ne 'AnonSub' } $c->inputs->@*;   # (a sort's block, no item)
