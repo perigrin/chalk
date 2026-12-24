@@ -4,6 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use JSON::PP ();
+use Chalk::Sereal::Decoder;
 use Digest::SHA qw(sha256_hex);
 use File::Path qw(make_path);
 use File::Spec;
@@ -25,7 +26,7 @@ use POSIX ();
 # CHALK_WIRE_CACHE (default: a directory in the temp dir), keyed by the
 # producer's content (every .pm under PERL5_SON_LIB) and the file's; a lib
 # module's wire also by the content of each chalk module it follows. A wire
-# that timed out or wrote no JSON is a failure, never a missing row.
+# that timed out or wrote no wire is a failure, never a missing row.
 #
 #   SON_WIRE_JOBS=N              compiles at a time (default 2)
 #   SON_WIRE_TIMEOUT=S           per compile (default 900)
@@ -93,14 +94,18 @@ sub deps_of ($w) {
     return sort keys %d;
 }
 
-# cached($file) -> the decoded wire, when the cache holds one for this content.
+# wire_in($f) -> the wire in $f, as chalk's loader reads one (Sereal); undef for no wire.
+sub wire_in ($f) { return eval { Chalk::Sereal::Decoder->new->decode( slurp($f) ) } }
+
+# fresh($file) -> whether the cache holds a wire for this content (keep read it once);
+# cached($file) -> that wire, decoded.
 my $json = JSON::PP->new->utf8->canonical;
-sub cached ($file) {
+sub fresh ($file) {
     my $base = "$CACHE/" . sha_of($file);
-    my $meta = eval { $json->decode( slurp("$base.deps") ) } or return undef;
-    return undef if grep { sha_of($_) ne $meta->{$_} } keys %$meta;
-    return eval { $json->decode( slurp("$base.json") ) };
+    my $meta = eval { $json->decode( slurp("$base.deps") ) } or return 0;
+    return !( grep { sha_of($_) ne $meta->{$_} } keys %$meta ) && -s "$base.sereal" ? 1 : 0;
 }
+sub cached ($file) { return fresh($file) ? wire_in( "$CACHE/" . sha_of($file) . '.sereal' ) : undef }
 
 # compile($file): B::SoN's wire v2 of $file into the cache (nothing on failure).
 # `partial`: the wire of what compiled, as the producer's tools/wire-verify.pl
@@ -109,33 +114,36 @@ sub cached ($file) {
 sub compile ($file) {
     my $base = "$CACHE/" . sha_of($file);
     my $rc = system( "ulimit -v 4000000; PERL_HASH_SEED=0 /usr/bin/timeout $limit $^X -I$SON -Ilib "
-            . "-MO=-q,SoN,json,not_package=SoN,partial '$file' > '$base.tmp$$' 2>/dev/null" );
+            . "-MO=-q,SoN,sereal,not_package=SoN,partial '$file' > '$base.tmp$$' 2>/dev/null" );
     my $exit = $rc >> 8;
     keep( "$base.tmp$$", !( $exit == 124 || ( $exit > 128 && $exit < 160 ) || ( $rc & 127 ) ) );
 }
 
 # keep($tmp, $ok): the wire in $tmp into the cache, with the deps it followed,
-# when the compile ended well and wrote JSON; else nothing.
+# when the compile ended well and wrote one; else nothing.
 sub keep ( $tmp, $ok ) {
-    my $w = $ok && -s $tmp ? eval { $json->decode( slurp($tmp) ) } : undef;
-    unless ($w) { unlink $tmp; return }
+    my $w = $ok && -s $tmp ? wire_in($tmp) : undef;
+    unless ($w) { unlink $tmp; return 0 }
     my $base = $tmp =~ s/\.tmp\d*\z//r;
     open my $o, '>', "$base.deps.tmp$$" or die $!;
     print $o $json->encode( { map { ( $_ => sha_of($_) ) } deps_of($w) } );
     close $o;
-    rename $tmp, "$base.json";
-    rename "$base.deps.tmp$$", "$base.deps";
+    rename $tmp, "$base.sereal";
+    return rename "$base.deps.tmp$$", "$base.deps";
 }
 
 my @lib    = do { my @f; my $w; $w = sub ($d) { opendir my $dh, $d or return; for ( sort readdir $dh ) { next if /\A\./; my $p = "$d/$_"; -d $p ? $w->($p) : /\.pm\z/ ? push( @f, $p ) : () } }; $w->('lib'); @f };
 my @probes = sort glob 't/data/audit-probes/*.pl';
 ok( scalar(@lib) > 100 && scalar(@probes) > 100, sprintf( 'the sets: %d lib modules, %d probes', scalar @lib, scalar @probes ) );
 
-# fill the cache, $jobs at a time: through B::SoN's fork server (B::SoN
+# fill the cache, $jobs at a time (@unread: a wire that compiled and does not
+# read -- a format this file does not know, compiled a second time unseen):
+my @unread;
+# through B::SoN's fork server (B::SoN
 # loaded once, each wire -MO's) where the producer has SoN::WireBatch,
 # else one -MO each
 {
-    my @todo = grep { !cached($_) } @lib, @probes;
+    my @todo = grep { !fresh($_) } @lib, @probes;
     if ( @todo && eval { local @INC = ( $SON, @INC ); require SoN::WireBatch } ) {
         my %seen;    # (one compile per content: two files alike are one cache entry)
         my @one = grep { !$seen{ sha_of($_) }++ } @todo;
@@ -155,15 +163,15 @@ ok( scalar(@lib) > 100 && scalar(@probes) > 100, sprintf( 'the sets: %d lib modu
             next unless ( $pre->{$f}{status} // 1 ) == 0;
             my $tmp = "$CACHE/" . sha_of($f) . ".tmp$$";
             File::Copy::move( $pre->{$f}{out}, $tmp ) or die "$tmp: $!";
-            keep( $tmp, 1 );
+            keep( $tmp, 1 ) or push @unread, $f;
         }
-        @one = grep { !cached($_) } @one;
+        @one = grep { !fresh($_) } @one;
         # (chalk's lib as the producer's ratchet compiles it: the same key)
         local $ENV{PERL_HASH_SEED}    = 0;
         local $ENV{PERL_PERTURB_KEYS} = 0;
         my %tmp   = map { $_ => "$CACHE/" . sha_of($_) . '.tmp' } @one;
         my $share = $ENV{SON_WIRE_SHARE} && SoN::WireBatch->can('share_key') ? $ENV{SON_WIRE_SHARE} : undef;
-        SoN::WireBatch->new( opts => 'json,not_package=SoN,partial', jobs => $jobs, timeout => $limit,
+        SoN::WireBatch->new( opts => 'sereal,not_package=SoN,partial', jobs => $jobs, timeout => $limit,
             inc => ['lib'], share => $share, done => sub ( $out, $st ) { keep( $out, !( $st & 127 ) ) } )
             ->compile( map { [ $_, $tmp{$_} ] } sort keys %tmp );
     }
@@ -204,7 +212,8 @@ for my $f ( @lib, @probes ) {
     }
 }
 
-is_deeply( \@dropped, [], 'every file has a wire (none timed out or wrote no JSON)' );
+is( scalar(@unread), 0, 'a wire that compiled reads the first time' );
+is_deeply( \@dropped, [], 'every file has a wire (none timed out or wrote no wire)' );
 is_deeply( \@disagree, [], "the loader's L12-L14 (WireReads) refuse what V7, V6 and V2b name, and nothing else" ) or diag join "\n", @disagree[ 0 .. ( $#disagree < 30 ? $#disagree : 30 ) ];
 is_deeply( \@hard, [], 'no violation of any rule (but those %HELD names)' ) or diag join "\n", @hard[ 0 .. ( $#hard < 30 ? $#hard : 30 ) ];
 diag "held, and no longer seen (take it out of %HELD): $_" for grep { !$held{$_} } sort keys %HELD;
