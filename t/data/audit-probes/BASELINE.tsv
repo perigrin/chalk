@@ -1994,7 +1994,7 @@ kc060	REFUSED	load: load failed: GAP: main::bump, which the program calls, is re
 kc061	SAME	
 kc062	SAME	
 kc063	SAME	
-kc064	REFUSED	GAP: T2: out of its slices (Call builtin splice)
+kc064	SAME	
 kc065	SAME	
 kc066	SAME	
 kc067	SAME	
@@ -10248,7 +10248,7 @@ ttrd0654	SAME
 ttrd0655	SAME	
 ttrd0656	REFUSED	GAP: T2: out of its slices (a phi stamped List)
 ttrd0657	REFUSED	GAP: T2: out of its slices (a phi stamped List)
-ttrd0658	REFUSED	GAP: T2: out of its slices (a phi stamped List)
+ttrd0658	SAME	
 ttrd0659	REFUSED	GAP: T2: out of its slices (a phi stamped List)
 ttrd0660	REFUSED	GAP: T2: out of its slices (a phi stamped List)
 ttrd0661	SAME	
@@ -11528,7 +11528,7 @@ ttrf189	REFUSED	GAP: T2: out of its slices (closure main::__PROGRAM__::__ANON__:
 ttrf190	SAME	
 ttrf191	SAME	
 ttrf192	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
-ttrf193	REFUSED	B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+ttrf193	SAME	
 ttrf194	SAME	
 ttrf195	REFUSED	GAP: T2: out of its slices (closure main::__ANON__::__ANON__:1:3 uses a capture other than by reading or writing it (an op-assign))
 ttrf196	SAME	
@@ -16949,7 +16949,7 @@ ttrl100	SAME
 ttrl101	SAME	
 ttrl102	SAME	
 ttrl103	REFUSED	GAP: T2: out of its slices (a slice of kind )
-ttrl104	REFUSED	GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+ttrl104	SAME	
 ttrl105	SAME	
 ttrl106	SAME	
 ttrl107	REFUSED	GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)

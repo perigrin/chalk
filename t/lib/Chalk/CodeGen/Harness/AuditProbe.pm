@@ -86,10 +86,10 @@ sub run_probe ( $file, $pre = undef ) {
 sub _slurp ($f) { open my $in, '<', $f or return ''; local $/; return <$in> // '' }
 
 # precompile(\@files, $dir, $jobs, $timeout) -> { file => {out, status} }, or
-# {} when SON_XS names no built XS: every wire through B::SoN's fork server
-# (SoN::WireBatch, B::SoN loaded once), $jobs at a time, each under $timeout.
+# every wire through B::SoN's fork server (SoN::WireBatch, B::SoN loaded once),
+# $jobs at a time, each under $timeout. SON_XS='' loads B::SoN for each probe.
 sub precompile ( $files, $dir, $jobs, $timeout ) {
-    return {} unless $ENV{SON_XS} && -d $ENV{SON_XS} && eval { local @INC = ( $SON, @INC ); require SoN::WireBatch };
+    { local @INC = ( $SON, @INC ); require SoN::WireBatch }
     require Chalk::CodeGen::Harness::Producer;
     my %out = map { $_ => "$dir/" . ( s{.*/}{}r ) . '.json' } $files->@*;
     # (THE GATES' SHARED WIRE CACHE, SON_WIRE_SHARE: chalk's wire-verify.t

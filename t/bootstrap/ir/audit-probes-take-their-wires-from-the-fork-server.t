@@ -1,5 +1,5 @@
 # ABOUTME: run_all compiles every probe's wire up front through B::SoN's fork server (SoN::WireBatch)
-# ABOUTME: when SON_XS names the built XS; run_probe reads the wire it is handed, and the verdicts hold.
+# ABOUTME: unasked; run_probe reads the wire it is handed, and the verdicts hold.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -36,10 +36,8 @@ sub write_file ( $name, $src ) {
 }
 
 # THE VERDICTS HOLD with the fork server's wires, on a sample of probes.
-SKIP: {
-    my $xs = $ENV{SON_XS} // "$SON/../blib/arch";
-    skip "no built XS at $xs (SON_XS, or perl Makefile.PL && make in B::SoN)", 1 unless -e "$xs/auto/SoN/SoN.so";
-    local $ENV{SON_XS} = $xs;
+{
+    delete local $ENV{SON_XS};
     my $base  = read_baseline();
     my @names = ( sort keys $base->%* )[ map { $_ * 997 } 0 .. 19 ];
     my $res   = run_all( [ map {"$DIR/$_.pl"} @names ], jobs => 2 );
