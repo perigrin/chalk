@@ -70,10 +70,14 @@ class Chalk::IR::Loader::WireInvariant {
         my $f   = sub ( $x, $k ) { ( $x->{fields} // {} )->{$k} };
         my %succ;
         push $succ{ $_->{control_in} }->@*, $_ for grep { defined $_->{control_in} } @$nodes;
-        # (the nodes on an Exc's edge, in order, to where it ends)
+        for my $r ( grep { $_->{op} eq 'Proj' || $_->{op} eq 'Region' && !$f->( $_, 'catch' ) } @$nodes ) {
+            push $succ{$_}->@*, $r for grep { defined && !ref } ( $r->{inputs} // [] )->@*;
+        }
+        # (the nodes on an Exc's edge, in order, to where it ends -- through
+        # either way of an If: a `local` under a condition put back where it ran)
         my $edge = sub ($x) {
             my ( @c, %seen );
-            for ( my @s = ( $succ{ $x->{id} } // [] )->@*; @s == 1 && !$seen{ $s[0]{id} }++; @s = ( $succ{ $s[0]{id} } // [] )->@* ) { push @c, $s[0] }
+            for ( my @s = ( $succ{ $x->{id} } // [] )->@*; ( @s == 1 || @s == 2 && @c && $c[-1]{op} eq 'If' ) && !$seen{ $s[0]{id} }++; @s = ( $succ{ $s[0]{id} } // [] )->@* ) { push @c, $s[0] }
             return @c;
         };
         my @exc = grep { $_->{op} eq 'Exc' } @$nodes;

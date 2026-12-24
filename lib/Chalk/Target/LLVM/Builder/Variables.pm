@@ -499,23 +499,62 @@ sub lvalue_sub_store ($b, $c, $v) {
 
 # local_elem($Subscript): `local $r->{k} = ...` -- what the element held and
 # whether it existed, saved before the store (the reads B::SoN gives its
-# ElemRestore, made now); the ElemRestore at the scope's end puts them back.
+# ElemRestores, made now); the one on each way out of the scope puts them back.
 # A die unwinding past it would skip the restore: refused where one may.
 sub local_elem ($b, $t) {
     out('a local') unless blessed($t) && $t->operation eq 'Subscript' && ( $t->can('kind') ? $t->kind // '' : '' ) eq 'hash';
+    my @was = $b->_saved_by_local( $t->inputs->@[0, 1] );
+    out('a local of an element not read before it') unless @was;
+    $b->save_elem(@was);
+}
+
+# delete_local($Delete): `delete local $h{k}` -- the element saved likewise.
+sub delete_local ($b, $d) {
+    my @was = ( $d->kind // '' ) eq 'hash' ? $b->_saved_by_local( $d->inputs->@[0, 1] ) : ();
+    $b->save_elem(@was) if @was;
+}
+
+# _saved_by_local($container, $index): this statement's reads of the element
+# that a later ElemRestore puts back (through the joins of a local under a
+# condition), or none.
+sub _saved_by_local ($b, $c, $k) {
+    my $at = $b->{fn}{stmt}->mem_in;
+    my $restored = sub ($n, $seen = {}) {
+        return 0 if $seen->{ refaddr($n) }++;
+        return !!grep { $_->operation eq 'ElemRestore' || $_->operation eq 'Phi' && __SUB__->( $_, $seen ) } grep { blessed($_) } ( $n->consumers // [] )->@*;
+    };
+    return grep { $_->operation =~ /\A(?:Subscript|Exists)\z/ && ( $_->kind // '' ) eq 'hash' && blessed( $_->memory_operand ) && refaddr( $_->memory_operand ) == refaddr($at)
+                  && refaddr( $_->inputs->[0] ) == refaddr($c) && refaddr( $_->inputs->[1] ) == refaddr($k) && $restored->($_) }
+        +($b->{fn}{own_nodes} // [])->@*;
+}
+
+# save_elem(@reads): refused where what perl's local does would show.
+sub save_elem ($b, @was) {
     out('a local of an element where a die may unwind past it') if $b->{has_eval};
     # (PERL'S local PUTS A NEW ELEMENT THERE, and the restore the old one back:
     # a reference to the element taken before it keeps the old one. T2 saves
     # and stores the value, into the cell such a reference holds -- refused
-    # where the program takes a reference to a hash element, or a sub one into
-    # its @_, which may be one.)
+    # where the program takes a reference to a hash element or hands one to a sub,
+    # or a sub takes one into its @_, which may be one.)
     out('a local of a hash element in a program that takes a reference to one (perl\'s local puts a new element there)')
-        if $b->{hash_elem_refs} //= ( $b->refs_into_args || scalar grep { $_->operation eq 'Ref' && $_->is_hash_element_ref } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) ? 1 : 0;
-    my @r = grep { $_->operation eq 'ElemRestore' && ( $_->kind // '' ) eq 'hash'
-                   && refaddr( $_->inputs->[0] ) == refaddr( $t->inputs->[0] ) && refaddr( $_->inputs->[1] ) == refaddr( $t->inputs->[1] ) }
-        +($b->{fn}{own_nodes} // [])->@*;
-    out('a local of an element restored other than once') unless @r == 1;
-    $b->value($_) for $r[0]->inputs->@[2, 3];   # (reads at the version the store replaces: made now, before it)
+        if $b->{hash_elem_refs} //= ( $b->refs_into_args || scalar grep { $_->operation eq 'Ref' ? $_->is_hash_element_ref : _hands_on_a_hash_element($_) } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) ? 1 : 0;
+    $b->value($_) for @was;   # (reads at the version the store replaces: made now, before it)
+}
+
+# _hands_on_a_hash_element($node) -> a sub call one of whose arguments is a
+# hash element's scalar: its place, or one a list holds for it (an AliasList).
+sub _hands_on_a_hash_element ($n) {
+    return 0 unless $n->operation eq 'Call' && $n->is_sub_call;
+    my ( %seen, @todo );
+    my $within = sub ($x) { grep { blessed($_) } $x->inputs->@* };
+    return 1 if grep { $_->operation eq 'Subscript' && $_->place && ( $_->kind // '' ) eq 'hash' } $within->($n);
+    @todo = grep { $_->operation =~ m{\A(?:AliasList|Phi)\z} } $within->($n);
+    while ( my $at = shift @todo ) {
+        next if $seen{ refaddr($at) }++;
+        return 1 if $at->operation =~ m{\A(?:Subscript|Slice)\z} && ( $at->kind // '' ) eq 'hash';
+        push @todo, $within->($at) if $at->operation =~ m{\A(?:AliasList|ArrayLiteral|Phi|TernaryExpr)\z};
+    }
+    return 0;
 }
 
 # elem_restore($ElemRestore): the element put back where the scope ends --

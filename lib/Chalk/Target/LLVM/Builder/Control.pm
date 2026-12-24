@@ -322,6 +322,7 @@ sub walk ($b, $ctl) {
         }
         # A delete (or an exists) on the chain: made where it stands.
         elsif ($op =~ /\A(?:Delete|Exists)\z/ && ( $s->can('kind') ? $s->kind // '' : '' ) =~ /\Ahash(?:_slice)?\z/) {
+            $b->delete_local($s) if $op eq 'Delete';
             $b->hash_reads_settled('a delete') if $op eq 'Delete';
             $b->value($s);
             push $b->{fn}{passed}->@*, $s;
