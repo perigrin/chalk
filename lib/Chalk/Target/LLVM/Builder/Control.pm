@@ -354,7 +354,7 @@ sub walk ($b, $ctl) {
                 my $counter = blessed($src) && $src->operation eq 'Phi' && $b->{fn}{loopx} && blessed( $src->region )
                     && blessed( $b->{fn}{loopx}{loop} ) && refaddr( $src->region ) == refaddr( $b->{fn}{loopx}{loop} );
                 if ( $b->topic_alias && ( $counter || $b->{fn}{loopx} && $elem_of && !$named_item
-                     && $b->topic_quiet( $b->{fn}{loopx}{loop}, $src->kind // 'array' ) ) ) {
+                     && ( _grep_values($elem_of) && !$b->topic_written || $b->topic_quiet( $b->{fn}{loopx}{loop}, $src->kind // 'array' ) ) ) ) {
                     my $raw = $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as( $b->value($src), '%Slot' ) ]);
                     $b->emit(op => 'GStore', type => 'void', inputs => [$raw], attr => { global => $b->global_named('my::0topic') });
                 }
@@ -1551,6 +1551,18 @@ sub topic_alias ($b) {
     };
 }
 
+
+# _grep_values($list) -> true for an unnamed list that is a grep's, of the
+# items' values: B::SoN hands on values, not places, only where it proved the
+# walking body stores into none of them. A copy reads as perl's alias would.
+sub _grep_values ($c) {
+    my @in = blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol ? $c->inputs->@* : ();
+    my $phi = $in[0];
+    return 0 unless @in == 1 && blessed($phi) && $phi->operation eq 'Phi' && blessed( $phi->region ) && $phi->region->operation eq 'Loop';
+    my @made = grep { blessed($_) && !( $_->operation eq 'ArrayLiteral' && !defined $_->symbol && !$_->inputs->@* ) } $phi->inputs->@*;
+    return @made && !grep { !( $_->operation eq 'ListAppend' && ( $_->collector // '' ) eq 'grep'
+        && !( blessed( $_->inputs->[1] ) && $_->inputs->[1]->can('place') && $_->inputs->[1]->place ) ) } @made;
+}
 
 # _listed_items($list) -> the items of an unnamed list, through a choice of
 # lists and the scalars one holds (an AliasList).
