@@ -374,6 +374,9 @@ sub _needs_unmade_phi ($b, $n, $seen) {
     # (a node pinned on the chain, not made yet, is made where it stands --
     # `[pos($s)]` in a loop body: audit 6, U9 ui02; a read pinned as a
     # version of its own too: `$x->{k}` in a loop test, WireInvariant L7)
+    # (a closure's cell the walk has passed is there to read, though this loop
+    # has not asked for it yet: `$t += $x; $inc->()`)
+    return 0 if $n->operation eq 'MakeCell' && $b->{fn}{at}{ refaddr($n) };
     return 1 if $n->is_pinned;
     return 0 if $n->is_memory_version;
     return 1 if $n->operation eq q{Phi};
@@ -649,7 +652,7 @@ sub list_assign ($b, $s) {
     out('a list assignment to an array or hash') if grep {
         !( blessed($_) && ( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$'
                             || $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'undef'
-                            || ( $_->is_my_array || $_->is_my_hash ) && !( $_->can('shared') && $_->shared )
+                            || $_->is_my_array || $_->is_my_hash
                             || $pinned && ( $_->operation =~ /\A(?:Subscript|Slice)\z/ || $is_cell->($_) ) ) )
     } @t;
     my $list = $b->emit(op => 'NewArray', type => '%Array*');
@@ -718,7 +721,7 @@ sub list_assign ($b, $s) {
             # does not say this is: a reference kept past the pass would see
             # the next pass's -- "3 6 6" for "3 2 6")
             out('a list assignment to an array or hash a reference is taken of, in a loop')
-                if $b->{fn}{fresh_pass} && grep { blessed($_) && $_->operation eq 'Ref' } ( $t->consumers // [] )->@*;
+                if $b->{fn}{fresh_pass} && ( $t->can('shared') && $t->shared || grep { blessed($_) && $_->operation eq 'Ref' } ( $t->consumers // [] )->@* );
             my $rest = $b->emit(op => 'ArgsFrom', type => '%Array*', inputs => [ $list, $b->emit(op => 'Const', type => 'i64', attr => { value => $i }) ]);
             # AN ODD LIST INTO A HASH: the last key's value undef, as perl's --
             # which warns of it where warnings may be on, and chalk raises none:
