@@ -653,6 +653,13 @@ sub call_targets ($b, $c) {
     return @t;
 }
 
+# _names_a_place($arg) -> an argument that is the caller's own variable: a
+# place, B::SoN's list of them (an AliasList), or a merge of such lists.
+sub _names_a_place ($n) {
+    return $n->can('place') && $n->place || $n->operation eq 'AliasList'
+        || $n->operation eq 'Phi' && !$n->memory && scalar grep { blessed($_) && $_->operation eq 'AliasList' } $n->inputs->@*;
+}
+
 # _hands_args_on(@nodes) -> a call among them hands its @_ on (`&g`, `g(@_)`, `g($_[0])`).
 sub _hands_args_on (@n) {
     return scalar grep {
@@ -1299,8 +1306,9 @@ sub func ($b, $sub, $name, %o) {
     $list ||= !$is_method && !$declared && grep {
         my $k = $_;
         $k->operation eq 'Call' && $k->is_sub_call
-            && ( grep { blessed($_) && ( $_->can('place') && $_->place || _of_no_args( _element_ref_read($_) ) ) } $k->inputs->@* )
-            && grep { refaddr($_) == refaddr($sub) } $b->call_targets($k)
+            && ( grep { blessed($_) && ( _names_a_place($_) || _of_no_args( _element_ref_read($_) ) ) } $k->inputs->@* )
+            # (a method named at run time may be any sub)
+            && ( ( $k->dispatch_kind // '' ) eq 'dynamic_method' || grep { refaddr($_) == refaddr($sub) } $b->call_targets($k) )
     } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} );
     # A SUB A CALL PASSES A LIST (`f(@$r)`): its count is the list's, known at
     # run time only -- @_ as that one array too.
@@ -1564,7 +1572,7 @@ sub func ($b, $sub, $name, %o) {
              # (a method's or a code value's in the caller's context: B::SoN
              # gives it no want. One folded from `my $c = $o->m; return $c`
              # has want=scalar: called so, its scalar returned)
-             || ( $ret->inputs->[0]->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/
+             || ( $ret->inputs->[0]->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method|indirect)\z/
                 && ( ( $ret->inputs->[0]->can('want') ? $ret->inputs->[0]->want : undef ) // 'caller' ) eq 'caller' )
         ? $ret->inputs->[0] : undef;
     # A MERGE RETURNED, ONE WAY A CALL (`if ($x) { return g() } return 7`),
