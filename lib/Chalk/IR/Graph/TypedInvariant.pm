@@ -402,6 +402,7 @@ sub check_nodes ($class, $nodes) {
             next;
         }
 
+        next if $node->can('integer') && $node->integer;    # (`use integer`: any operand, read as an IV)
         my $required = $OP_REQUIRED_REPR{$op};
         next unless defined $required;
 

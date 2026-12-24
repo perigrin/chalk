@@ -314,6 +314,9 @@ sub loop_type ($b, $phi) { return $b->phi_type($phi) }
 # The T2 type a T1 value is, decided once.
 sub type_of ($b, $v) {
     my $op = $v->operation;
+    # ARITHMETIC UNDER `use integer` is an IV; a comparison an i1; -"abc" a string still.
+    return $CMP{$op} ? 'i1' : $op eq 'Negate' && $b->type_of( $v->inputs->[0] ) =~ /\A%(?:Slot|Str)\z/ ? '%Slot' : 'i64'
+        if $v->can('integer') && $v->integer;
     return $b->type_of( $v->inputs->[0] ) if $op eq 'Copy' || $op eq 'ReadOnly';   # (B::SoN's new scalar of its input's value)
     return '%Array*' if $op eq 'AliasList';   # (B::SoN's element scalars of an array: an array of its cells)
     return '%Slot' if $op eq 'EnvRead' || $op eq 'DefinedOr' || $op eq 'RegexCapture' || $op eq 'Wantarray';   # may be undef (a capture: its group took no part)
@@ -534,7 +537,33 @@ sub value ($b, $v) {
     return $t;
 }
 
+# integer_value($v) -> arithmetic, negation or a comparison under `use integer`
+# (pp_i_add & co.): each operand its SvIV, the result wrapped.
+sub integer_value ($b, $v) {
+    my $op = $v->operation;
+    my $iv = sub ($x) { $x->type eq 'i64' ? $x : $b->emit(op => 'SlotIV', type => 'i64', inputs => [ $b->as($x, '%Slot') ]) };
+    if ($op eq 'Negate') {
+        my $x = $b->value( $v->inputs->[0] );
+        return $b->emit(op => 'SlotNegInteger', type => '%Slot', inputs => [ $b->as($x, '%Slot') ]) if $b->type_of($v) eq '%Slot';
+        return $b->emit(op => 'Arith', type => 'i64', attr => { op => 'sub' }, inputs => [ $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }), $iv->($x) ]);
+    }
+    my @in = map { $iv->( $b->value($_) ) } $b->num_operands($v);
+    return $b->emit(op => 'Arith', type => 'i64', inputs => \@in, attr => { op => $ARITH{$op} }) if $ARITH{$op};
+    return $b->emit(op => 'Cmp', type => 'i1', inputs => \@in, attr => { op => $CMP{$op} }) if $CMP{$op};
+    if ($op eq 'NumCmp') {
+        my ( $gt, $lt ) = map { $b->as( $b->emit(op => 'Cmp', type => 'i1', inputs => \@in, attr => { op => $_ }), 'i64' ) } qw(gt lt);
+        return $b->emit(op => 'Arith', type => 'i64', inputs => [ $gt, $lt ], attr => { op => 'sub' });
+    }
+    out("a $op under `use integer`") unless $op eq 'Divide' || $op eq 'Modulo';
+    my $msg = ( $op eq 'Divide' ? 'Illegal division by zero' : 'Illegal modulus zero' ) . ' at ' . ( $v->file // '-' ) . ' line ' . ( $v->line // 0 ) . ".\n";
+    $b->{strs}{$msg} //= scalar keys $b->{strs}->%*;
+    my $r = $b->emit(op => 'IntegerDivide', type => 'i64', inputs => \@in, attr => { fn => $op eq 'Divide' ? 't2_i_divide' : 't2_i_modulo', msg => $msg, id => $b->{strs}{$msg} });
+    $b->after_call;   # (a zero divisor is a die: an eval's to catch)
+    return $r;
+}
+
 sub _value ($b, $v) {
+    return $b->integer_value($v) if $v->can('integer') && $v->integer;
     # A COPY (B::SoN): its input's value. It is no place, so a call or an
     # alias list makes a fresh cell of it (arg_alias), not the input's.
     # (PERL'S IMMORTAL yes, no or undef, B::SoN's ReadOnly: its input's

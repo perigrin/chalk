@@ -146,6 +146,14 @@ my %_CONST_TYPE_REPR = (
     integer => 'Int', int => 'Int', number => 'Num', float => 'Num',
     string => 'Str', boolean => 'Boolean', bool => 'Boolean', undef => 'Undef',
 );
+# _computed_repr($node) -> its row of %_COMPUTED_REPR, or ''; + - * / % under
+# `use integer` give an Int whatever they take.
+sub _computed_repr ($node) {
+    my $op = $node->operation;
+    return 'Int' if $op =~ /\A(?:Add|Subtract|Multiply|Divide|Modulo)\z/ && _under_integer($node);
+    return $_COMPUTED_REPR{$op} // '';
+}
+
 my %_SEED_REPR = (
     RegexMatch => 'Boolean',
 );
@@ -474,8 +482,12 @@ sub integer_intervals (@returns) {
 # and + - * unary minus ++ -- % a merge a coercion & length count over
 # values T1 stamps Int.
 my %IV_OPS = map { ( $_ => 1 ) } qw(Add Subtract Multiply Negate Increment Decrement Modulo Phi Coerce BitAnd Length Count);
+# _under_integer($n) -> $n is arithmetic under `use integer`.
+sub _under_integer ($n) { return $n->can('integer') && $n->integer ? 1 : 0 }
+
 sub _iv_modelled ($n) {
     return 0 unless blessed($n) && $n->isa('Chalk::IR::Node');
+    return 0 if _under_integer($n);    # (it wraps)
     my $op = $n->operation;
     return defined _iv_const($n) ? 1 : 0 if $op eq 'Constant';
     return 0 unless $IV_OPS{$op} && ( $n->stamp // '' ) eq 'Int';    # static type
@@ -733,6 +745,7 @@ sub _iv_guard ( $L, $p, $st ) {
     return undef unless blessed($t);
     my $neg = 0;
     while ( $t->operation eq 'Not' && blessed( $t->inputs->[0] ) ) { $neg = !$neg; $t = $t->inputs->[0] }
+    return undef if _under_integer($t);    # (it compares what each truncates to)
     my $c = $IV_CMP{ $t->operation } // return undef;
     $c = $IV_NOT{$c} if $neg;
     my ( $a, $b ) = map { _iv_uncoerce($_) } $t->inputs->@[ 0, 1 ];
@@ -3286,7 +3299,7 @@ sub _propagate_computed_reprs ($graphs) {
                 # forward inference -- the node is retyped from its own inputs,
                 # never from a consumer's requirement.
                 if (_is_narrowed($node->stamp)
-                    && ($_COMPUTED_REPR{ $node->operation } // '') eq 'join') {
+                    && _computed_repr($node) eq 'join') {
                     my $inputs = $node->can('inputs') ? $node->inputs : undef;
                     my @operand_reprs =
                         map  { $_->stamp }
@@ -3404,7 +3417,7 @@ sub _propagate_computed_reprs ($graphs) {
                     next;
                 }
 
-                my $rule = $_COMPUTED_REPR{$op} // next;
+                my $rule = _computed_repr($node) || next;
                 if ($rule ne 'join') {
                     my $prev = $node->stamp;
                     next if defined $prev && $prev eq $rule;

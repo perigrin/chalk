@@ -1306,6 +1306,58 @@ ok:
   %res = select i1 %fix, i64 %r2, i64 %r
   ret i64 %res
 }
+; t2_i_divide(x, y, msg, n): perl\'s / toward zero under `use integer` (pp_i_divide);
+; by -1 apart, where the instruction would overflow. Zero dies, naming where.
+define internal i64 @t2_i_divide(i64 %x, i64 %y, i8* %msg, i64 %n) {
+entry:
+  %z = icmp eq i64 %y, 0
+  br i1 %z, label %die, label %ok
+die:
+  %m = call %Str @t2_str(i8* %msg, i64 %n)
+  call void @t2_die_unwind(%Str %m)
+  ret i64 0
+ok:
+  %m1 = icmp eq i64 %y, -1
+  %y1 = select i1 %m1, i64 1, i64 %y
+  %q = sdiv i64 %x, %y1
+  %neg = sub i64 0, %x
+  %r = select i1 %m1, i64 %neg, i64 %q
+  ret i64 %r
+}
+; t2_i_modulo(x, y, msg, n): perl\'s % with the left side\'s sign under `use integer` (pp_i_modulo);
+; by -1 apart, where the instruction would overflow. Zero dies, naming where.
+define internal i64 @t2_i_modulo(i64 %x, i64 %y, i8* %msg, i64 %n) {
+entry:
+  %z = icmp eq i64 %y, 0
+  br i1 %z, label %die, label %ok
+die:
+  %m = call %Str @t2_str(i8* %msg, i64 %n)
+  call void @t2_die_unwind(%Str %m)
+  ret i64 0
+ok:
+  %m1 = icmp eq i64 %y, -1
+  %y1 = select i1 %m1, i64 1, i64 %y
+  %q = srem i64 %x, %y1
+  %neg = sub i64 0, %x
+  %r = select i1 %m1, i64 0, i64 %q
+  ret i64 %r
+}
+; t2_slot_i_negate(x): perl\'s -x under `use integer` (pp_i_negate): a string\'s
+; where t2_slot_neg\'s is one, else its SvIV\'s, wrapped.
+define internal %Slot @t2_slot_i_negate(%Slot %x) {
+entry:
+  %n = call %Slot @t2_slot_neg(%Slot %x)
+  %t = extractvalue %Slot %n, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %str, label %int
+str:
+  ret %Slot %n
+int:
+  %i = call i64 @t2_slot_i64(%Slot %x)
+  %r = sub i64 0, %i
+  %s = call %Slot @t2_slot(i8 1, i64 %r)
+  ret %Slot %s
+}
 ; t2_slot_mod(x, y, msg, n): perl\'s % (pp_modulo) on what the operands hold:
 ; integers (an IV, a UV, an NV that is one below 2**64 truncated) by their
 ; sizes in UVs, the result\'s sign the right side\'s -- a UV where it is past

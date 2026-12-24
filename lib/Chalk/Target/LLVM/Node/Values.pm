@@ -80,6 +80,14 @@ class Chalk::Target::LLVM::Node::Mod :isa(Chalk::Target::LLVM::Node) {
         return $self->name . ' = call i64 @t2_mod(' . $self->_args($self->inputs->@*) . ', ' . $self->_cstr($a{msg}, $a{id}) . ')';
     }
 }
+class Chalk::Target::LLVM::Node::SlotIV :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i64 @t2_slot_i64') } }
+class Chalk::Target::LLVM::Node::SlotNegInteger :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_slot_i_negate') } }
+class Chalk::Target::LLVM::Node::IntegerDivide :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my %a = $self->attr->%*;
+        return $self->name . " = call i64 \@$a{fn}(" . $self->_args($self->inputs->@*) . ', ' . $self->_cstr($a{msg}, $a{id}) . ')';
+    }
+}
 class Chalk::Target::LLVM::Node::Div :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my %a = $self->attr->%*;
