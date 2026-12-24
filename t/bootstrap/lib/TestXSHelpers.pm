@@ -5,11 +5,19 @@ use utf8;
 
 package TestXSHelpers;
 
-use Exporter 'import';
-our @EXPORT_OK = qw(setup_xs_grammar parse_file_ir fork_test);
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        setup_xs_grammar => \&setup_xs_grammar, parse_file_ir => \&parse_file_ir, fork_test => \&fork_test,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 
 use Chalk::Test::Temp;
 use Test::Chalk;
+our $TODO;
 
 use TestPipeline qw(perl_pipeline build_perl_ir_parser);
 use Chalk::IR::NodeFactory;

@@ -5,8 +5,15 @@ use utf8;
 
 package OracleCache;
 
-use Exporter 'import';
-our @EXPORT_OK = qw(get_or_generate cache_dir);
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        get_or_generate => \&get_or_generate, cache_dir => \&cache_dir,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 
 use Digest::SHA qw(sha256_hex);
 use File::Path qw(make_path);

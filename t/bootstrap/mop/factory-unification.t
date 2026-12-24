@@ -61,7 +61,6 @@ subtest 'set_factory(undef) restores allocate-fresh behavior' => sub {
 # into SA, so the parse Context carries the SAME factory instance.
 subtest 'real parse: $ctx->factory == Actions $typed' => sub {
     require TestPipeline;
-    TestPipeline->import(qw(perl_pipeline build_perl_ir_parser));
     require Chalk::Bootstrap::BNF::Target::Perl;
 
     Chalk::Bootstrap::Semiring::SemanticAction::set_factory(undef);

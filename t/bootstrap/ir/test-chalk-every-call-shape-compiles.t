@@ -74,9 +74,9 @@ my %KIND = (
     'op:ftdir'        => sub ( $e, $n ) { ( '', q{-d 't'} ) },
     'op:ftis'         => sub ( $e, $n ) { ( '', q{-e 't'} ) },
     'op:fteexec'      => sub ( $e, $n ) { ( '', q{-x 't'} ) },
-    'op:refaddr'      => sub ( $e, $n ) { ( "use Scalar::Util (); my \$ra$n = [];", "Scalar::Util::refaddr(\$ra$n) == Scalar::Util::refaddr(\$ra$n)" ) },
-    'op:reftype'      => sub ( $e, $n ) { ( 'use Scalar::Util ();', 'Scalar::Util::reftype([])' ) },
-    'op:blessed'      => sub ( $e, $n ) { ( 'use Scalar::Util ();', 'Scalar::Util::blessed([])' ) },
+    'op:refaddr'      => sub ( $e, $n ) { ( "my \$ra$n = [];", "builtin::refaddr(\$ra$n) == builtin::refaddr(\$ra$n)" ) },
+    'op:reftype'      => sub ( $e, $n ) { ( '', 'builtin::reftype([])' ) },
+    'op:blessed'      => sub ( $e, $n ) { ( '', 'builtin::blessed([])' ) },
     '-'               => sub ( $e, $n ) { ( '', '' ) },
 );
 

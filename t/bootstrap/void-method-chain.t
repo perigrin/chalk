@@ -4,6 +4,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
+our $TODO;
 use Chalk::Test::Temp;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";

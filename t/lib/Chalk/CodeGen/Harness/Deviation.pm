@@ -4,8 +4,16 @@ package Chalk::CodeGen::Harness::Deviation;
 use v5.42.0;
 use File::Basename qw(dirname);
 use File::Spec;
-use Exporter 'import';
-our @EXPORT_OK = qw(ground_of read_declared judge declared_path declared);
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        ground_of => \&ground_of, read_declared => \&read_declared, judge => \&judge,
+        declared_path => \&declared_path, declared => \&declared,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 
 # THE RULE (perigrin; widened 2026-11-16 -- docs/plans/
 # 2026-09-04-legal-deviation-a-third-verdict.md). chalk's output may differ

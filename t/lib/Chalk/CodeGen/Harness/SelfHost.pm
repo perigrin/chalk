@@ -2,10 +2,21 @@
 # ABOUTME: chalk's T2 and lli, its TAP against perl's; the baseline and the gain or loss against it.
 package Chalk::CodeGen::Harness::SelfHost;
 use v5.42.0;
-use Exporter 'import';
-our @EXPORT_OK = qw(test_files ratchet_files modules_loaded run_one cache_dir work_list run_order compare read_baseline write_baseline $BASELINE);
 
 our $BASELINE = 't/data/self-host-baseline.tsv';
+
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        test_files => \&test_files, ratchet_files => \&ratchet_files, modules_loaded => \&modules_loaded,
+        run_one => \&run_one, cache_dir => \&cache_dir, work_list => \&work_list, run_order => \&run_order,
+        compare => \&compare, read_baseline => \&read_baseline, write_baseline => \&write_baseline,
+        '$BASELINE' => \$BASELINE,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 my $INC = '-Ilib -It/lib' . ( -d 't/bootstrap/lib' ? ' -It/bootstrap/lib' : '' );
 

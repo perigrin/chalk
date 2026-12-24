@@ -3,8 +3,15 @@
 package Chalk::Test::ConformanceParts;
 use 5.42.0;
 use File::Find ();
-use Exporter 'import';
-our @EXPORT_OK = qw(lib_pm_files part_files);
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        lib_pm_files => \&lib_pm_files, part_files => \&part_files,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 
 # Every .pm under lib/ (hidden paths left out), sorted.
 sub lib_pm_files () {

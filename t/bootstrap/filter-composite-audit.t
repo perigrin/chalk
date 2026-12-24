@@ -411,7 +411,7 @@ subtest 'all_abstain when all components return same-value slots' => sub {
 subtest 'real parse captures disagreement on push @arr, $obj->method()' => sub {
     local $ENV{CHALK_AUDIT_FILTER} = '1';
 
-    eval { require TestPipeline; TestPipeline->import(qw(perl_pipeline build_perl_ir_parser)) };
+    eval { require TestPipeline };
     if ($@) {
         die 'TestPipeline not available', "\n";
         return;

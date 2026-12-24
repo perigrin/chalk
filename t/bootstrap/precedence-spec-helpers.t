@@ -4,6 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
+our $TODO;
 use lib 't/bootstrap/lib';
 use PrecedenceSpecHelpers qw(parse_expr shape_of isa_with_shape);
 

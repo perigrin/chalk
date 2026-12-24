@@ -42,7 +42,6 @@ subtest 'factory threads through full parse pipeline' => sub {
     require lib;
     lib->import('t/bootstrap/lib');
     require TestPipeline;
-    TestPipeline->import(qw(perl_pipeline build_perl_ir_parser));
     require Chalk::Bootstrap::BNF::Target::Perl;
 
     my $raw_ir = TestPipeline::perl_pipeline();
