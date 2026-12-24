@@ -163,7 +163,8 @@ class Chalk::IR::Loader::WireInvariant {
         }
         for my $n ( grep { ( $_->{fields} // {} )->{place} || ( $_->{fields} // {} )->{vivify} && $_->{op} ne 'Slice' } @nodes ) {
             my $f = $n->{fields};
-            $gap->( 'L10', $n, 'is a place of no access kind' ) unless $n->{op} =~ /\A(?:LexicalAccess|EntryDef|Subscript|FieldAccess|CellRead|Lvalue)\z/;
+            $gap->( 'L10', $n, 'is a place of no access kind' ) unless $n->{op} =~ /\A(?:LexicalAccess|EntryDef|Subscript|FieldAccess|CellRead|Lvalue)\z/
+                || $n->{op} eq 'PostfixDeref' && ( $f->{sigil} // '' ) eq '$';
             # (a magic lvalue: a substr [variable, offset, length] or $#a [array] -- SoN::Verify's V17)
             $gap->( 'L10', $n, 'is a magic lvalue of no kind T2 knows (' . ( $f->{kind} // 'none' ) . ', ' . scalar( ( $n->{inputs} // [] )->@* ) . ' inputs)' )
                 if $n->{op} eq 'Lvalue' && !( $f->{place} && ( ( $f->{kind} // '' ) eq 'substr' && scalar( ( $n->{inputs} // [] )->@* ) == 3 || ( $f->{kind} // '' ) eq 'arylen' && scalar( ( $n->{inputs} // [] )->@* ) == 1 ) );

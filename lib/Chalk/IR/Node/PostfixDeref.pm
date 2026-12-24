@@ -18,6 +18,9 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
     field $line    :param :reader = undef;
     field $strict  :param :reader = 0;
     field $package :param :reader = undef;   # (without strict refs a string names its variable)
+    # A PLACE, as Access's: `$$r` handed to a call is the scalar $r refers to,
+    # not a read of it.
+    field $place   :param :reader = false;
 
     method operation() { 'PostfixDeref' }
 
@@ -110,7 +113,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
     sub identity_kind { 'hash_consed' }
 
     method content_hash() {
-        return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()),
+        return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ($place ? 'place' : ()),
             ( defined $line ? ( 'site', $eval_id // '', $file, $line, $strict ? 'strict' : '' ) : () ),
             $self->_serialize_inputs());
     }
