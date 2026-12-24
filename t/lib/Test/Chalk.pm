@@ -699,7 +699,7 @@ sub _cmp_shown ( $v, $op ) {
 # _blessed($ref) -- true for an object: a reference whose ref() is not one of
 # perl's own types.
 # shortcut: an object blessed into a class named like a type (`bless [], 'HASH'`)
-# reads as a plain reference; use Scalar::Util's blessed once T2 provides it.
+# reads as a plain reference; use builtin's blessed once T2 provides it.
 sub _blessed ( $r ) {
     my $t = ref $r;
     return 0 if $t eq 'SCALAR' || $t eq 'ARRAY' || $t eq 'HASH' || $t eq 'CODE' || $t eq 'REF' || $t eq 'GLOB' || $t eq 'LVALUE' || $t eq 'FORMAT' || $t eq 'IO' || $t eq 'VSTRING';

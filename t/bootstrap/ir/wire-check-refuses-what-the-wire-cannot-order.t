@@ -46,12 +46,12 @@ for my $case (
     # memory version it reads at and makes the bless the next one, and the
     # rule that refused it is gone. Perl's answer.
     [ q{my $o = {}; my $c = ref($o); bless $o, "K"; my $d = ref($o); print "$c $d\n";}, undef, 'W4: ref either side of a bless' ],
-    [ q{use Scalar::Util qw(blessed); my $o = {}; my $a = blessed($o) // "u"; bless $o, "K"; my $b = blessed($o) // "u"; print "$a $b\n";}, undef, 'W4: blessed either side of a bless' ],
+    [ q{use builtin qw(blessed); my $o = {}; my $a = blessed($o) // "u"; bless $o, "K"; my $b = blessed($o) // "u"; print "$a $b\n";}, undef, 'W4: blessed either side of a bless' ],
     [ q{sub mk { return bless {}, "A" } sub re { bless $_[0], "B"; return } my $o = mk(); my $a = ref($o); re($o); print "$a ", ref($o), "\n";}, undef, 'W4: the bless in a sub' ],
     [ q{package A; sub new { return bless {}, shift } package main; my $o = A->new; print ref($o), "\n";}, undef, 'W4: ref of an object blessed once, fresh' ],
-    [ q{use Scalar::Util qw(blessed); my $x = 1; my $r = \$x; print blessed($r) // "u", " ", ref($r), "\n"; bless $r, "S"; print blessed($r), "\n";},
+    [ q{use builtin qw(blessed); my $x = 1; my $r = \$x; print blessed($r) // "u", " ", ref($r), "\n"; bless $r, "S"; print blessed($r), "\n";},
         undef, 'W4: a read printed after the bless' ],
-    [ q{use Scalar::Util qw(blessed); my $x = 1; my $r = \$x; my $b = blessed($r) // "u"; my $k = ref($r); bless $r, "S"; print "$b $k ", blessed($r), "\n";},
+    [ q{use builtin qw(blessed); my $x = 1; my $r = \$x; my $b = blessed($r) // "u"; my $k = ref($r); bless $r, "S"; print "$b $k ", blessed($r), "\n";},
         undef, 'W4: a read taken before the bless and printed after it' ],
     [ q{package C; sub new { my $c = shift; my $s = {}; bless $s, $c; $s } package main; my $o = C->new; print ref($o), "\n";}, undef, 'W4: ref of what a constructor blessed as a statement' ],
     # W5

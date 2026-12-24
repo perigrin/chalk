@@ -5,7 +5,6 @@ use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Scalar::Util qw(refaddr);
 use Chalk::IR::Loader;
 
 # B::SoN reads `$n->{inputs}` three times at one memory version in WireInvariant's

@@ -25,12 +25,12 @@ for my $case (
     # printed as a list was "used both as a list and as a scalar" (RefType's
     # second input), a pinned `%{$r}` "a hash read whole taken as a scalar".
     [ q{sub f { (1, 2) } my $x = []; print f(); print ref($x), "\n";}, 'ref() after a call printed as a list' ],
-    [ q{use Scalar::Util qw(blessed); sub f { (1, 2) } my $x = bless [], "K"; print f(); print blessed($x), "\n";}, 'blessed() after a call printed as a list' ],
+    [ q{use builtin qw(blessed); sub f { (1, 2) } my $x = bless [], "K"; print f(); print blessed($x), "\n";}, 'blessed() after a call printed as a list' ],
     [ q{my $r = { a => 1 }; my %c = %{$r}; print ref($r), " ", scalar(keys %c), "\n";}, 'ref() after a hash copied through its reference' ],
     # READ BEFORE THE BLESS, PRINTED AFTER: the read is made at its version,
     # no later than the bless that replaces it.
     [ q{my $h = {}; my $r = ref($h); bless $h, "K"; print $r, " ", ref($h), "\n";}, 'ref() taken before a bless and printed after it' ],
-    [ q{use Scalar::Util qw(blessed); my $h = {}; my $b = blessed($h); bless $h, "K"; print $b // "u", " ", blessed($h), "\n";}, 'blessed() taken before a bless and printed after it' ],
+    [ q{use builtin qw(blessed); my $h = {}; my $b = blessed($h); bless $h, "K"; print $b // "u", " ", blessed($h), "\n";}, 'blessed() taken before a bless and printed after it' ],
     [ q{my $h = {}; bless $h, "A"; my $r = ref($h); bless $h, "B"; print $r, " ", ref($h), "\n";}, 'ref() between two blesses' ],
     [ q{sub k { bless $_[0], "K"; return } my $h = {}; my $r = ref($h); k($h); print $r, " ", ref($h), "\n";}, 'ref() taken before a call that blesses' ],
     [ q{my @o = ({}, {}); for my $i (0 .. 1) { my $r = ref($o[$i]); bless $o[$i], "K$i"; print $r, " ", ref($o[$i]), "\n"; }}, 'ref() before a bless, in a loop' ],

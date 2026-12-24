@@ -16,7 +16,7 @@ mkdir "$dir/lib" or die $!;
 sub write_file ( $path, $src ) { open my $fh, '>', $path or die "$path: $!"; print {$fh} $src; close $fh }
 write_file( "$dir/lib/UrMod.pm", "package UrMod;\nsub f { return \$_[0] * 2 }\n1;\n" );
 write_file( "$dir/lib/UrExp.pm",
-    "package UrExp;\nuse Exporter 'import';\nour \@EXPORT_OK = qw(g);\nsub g { return \$_[0] + 1 }\n1;\n" );
+    "package UrExp;\nno warnings;\nsub import { builtin::export_lexically( g => \\&g ) }\nsub g { return \$_[0] + 1 }\n1;\n" );
 
 for my $case (
     [ "use lib '$dir/lib';\nuse UrMod;\nprint UrMod::f(21), \"\\n\";\n", 'a used module\'s sub, by its full name' ],

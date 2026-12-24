@@ -4,7 +4,6 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
-use POSIX ();
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
@@ -23,7 +22,7 @@ sub tap ($src) {
 my $dir = Chalk::Test::Temp->dir;
 open my $f, '>', "$dir/plain" or die $!; print $f "x\n"; close $f;
 open my $x, '>', "$dir/run" or die $!; print $x "#!/bin/sh\n"; close $x; chmod 0755, "$dir/run";
-POSIX::mkfifo("$dir/fifo", 0600) or die "mkfifo: $!";
+system( 'mkfifo', "$dir/fifo" ) == 0 or die "mkfifo: $?";
 
 my $show = q{sub sh ($v) { defined $v ? ( $v ? "1" : "''" ) : "u" }};
 for my $src (

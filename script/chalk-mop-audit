@@ -6,7 +6,6 @@ use utf8;
 
 use File::Find ();
 use Time::HiRes qw(time);
-use Scalar::Util qw(blessed reftype);
 
 use lib 'lib';
 use lib 't/bootstrap/lib';

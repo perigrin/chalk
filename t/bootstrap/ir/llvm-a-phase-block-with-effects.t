@@ -44,12 +44,12 @@ is(eval { through_llvm(q{END { print "end\n" } BEGIN { print "begin\n" } print "
 
 # A `use` IS A BEGIN BLOCK TOO, of a require and an import, and the program
 # around it still lowers.
-is(eval { through_llvm(q{use strict; no warnings 'once'; use List::Util qw(sum); print "ok\n";}) } // "died: $@",
+is(eval { through_llvm(q{use strict; no warnings 'once'; use builtin qw(blessed); print "ok\n";}) } // "died: $@",
     "ok\n", 'a program with use and no statements still lowers');
 
 # A `use` WITH A VERSION calls VERSION, and loaded before the guard: it is a
 # `use` still (review of 59e7b915, I4).
-is(eval { through_llvm(q{use Scalar::Util 1.0 (); print "ok\n";}) } // "died: $@",
+is(eval { through_llvm(q{use strict 1.0 (); print "ok\n";}) } // "died: $@",
     "ok\n", 'a use with a version still lowers');
 is(eval { through_llvm(q{use v5.42; print "ok\n";}) } // "died: $@",
     "ok\n", 'a use of a perl version still lowers');

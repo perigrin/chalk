@@ -1,5 +1,5 @@
-# ABOUTME: Chalk recognizes its own source: control-flow snippets, then every .pm under lib/Chalk.
-# ABOUTME: Tests conditionals, loops, full program structures, and real .pm file recognition.
+# ABOUTME: Chalk recognizes the shapes of its own source: 58 snippets of control flow and whole programs.
+# ABOUTME: Every .pm file under lib/ is parsed by t/grammar-conformance/part-N.t, not here.
 use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';

@@ -19,10 +19,10 @@ my $why;
 }
 
 my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
-print $fh qq{use List::Util qw(sum);\nmy \$i = \$ENV{X} // 2;\nprint sum(\$i, 1), "\\n";\n};
+print $fh qq{use mro;\nprint scalar( mro::get_linear_isa("main")->@* ), "\\n";\n};
 close $fh;
 my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
 my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
 Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
-like($why, qr/main::sum is XS/, 'T2 refuses the XS call by name');
+like($why, qr/mro::get_linear_isa is XS/, 'T2 refuses the XS call by name');
 done_testing;

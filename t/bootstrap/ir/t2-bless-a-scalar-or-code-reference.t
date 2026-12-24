@@ -23,7 +23,7 @@ sub run ($cmd) {
 for my $case (
     [ q{package C; sub v { ${$_[0]} } package main; my $x = 5; my $o = bless \$x, "C"; print ref($o), " ", $o->v, "\n";}, 'a blessed scalar reference: its class, a method reading through it' ],
     [ q{package K; sub run { $_[0]->() } package main; my $o = bless sub { 42 }, "K"; print ref($o), " ", $o->run, "\n";}, 'a blessed code reference' ],
-    [ q{use Scalar::Util qw(blessed); my $x = 1; my $r = \$x; print blessed($r) // "u", " ", ref($r), "\n"; bless $r, "S"; print blessed($r), "\n";}, 'blessed before and after a bless of a scalar reference' ],
+    [ q{use builtin qw(blessed); my $x = 1; my $r = \$x; print blessed($r) // "u", " ", ref($r), "\n"; bless $r, "S"; print blessed($r), "\n";}, 'blessed before and after a bless of a scalar reference' ],
 ) {
     my ($src, $name) = @$case;
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');

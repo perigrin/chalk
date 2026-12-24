@@ -1,4 +1,4 @@
-# ABOUTME: Scalar::Util's refaddr: the referent's address, one number for every
+# ABOUTME: builtin::refaddr: the referent's address, one number for every
 # ABOUTME: reference to it, undef for what is no reference: B::SoN -> chalk -> lli == perl.
 use 5.42.0;
 use lib 'lib', 't/lib';
@@ -20,13 +20,13 @@ sub verdict ($src) {
 }
 
 for my $case (
-    [ q{use Scalar::Util (); my $r = []; my $s = $r; my $t = []; print Scalar::Util::refaddr($r) == Scalar::Util::refaddr($s) ? "same" : "diff", " ", Scalar::Util::refaddr($r) == Scalar::Util::refaddr($t) ? "same" : "diff", "\n";},
+    [ q{my $r = []; my $s = $r; my $t = []; print builtin::refaddr($r) == builtin::refaddr($s) ? "same" : "diff", " ", builtin::refaddr($r) == builtin::refaddr($t) ? "same" : "diff", "\n";},
         'two references to one array, and another array' ],
-    [ q{use Scalar::Util qw(refaddr); my $h = {}; my $c = sub { 1 }; my $x = 1; print join(" ", map { refaddr($_) == refaddr($_) ? "eq" : "ne" } $h, $c, \$x), "\n";},
+    [ q{use builtin qw(refaddr); my $h = {}; my $c = sub { 1 }; my $x = 1; print join(" ", map { refaddr($_) == refaddr($_) ? "eq" : "ne" } $h, $c, \$x), "\n";},
         'a hash, a sub, a scalar' ],
-    [ q{use Scalar::Util qw(refaddr); my $n = 5; my $t = "s"; print defined refaddr($n) ? "d" : "u", defined refaddr($t) ? "d" : "u", defined refaddr(undef) ? "d" : "u", defined refaddr([]) ? "d" : "u", "\n";},
+    [ q{use builtin qw(refaddr); my $n = 5; my $t = "s"; print defined refaddr($n) ? "d" : "u", defined refaddr($t) ? "d" : "u", defined refaddr(undef) ? "d" : "u", defined refaddr([]) ? "d" : "u", "\n";},
         'no reference: undef' ],
-    [ q{use Scalar::Util qw(refaddr); my $o = bless {}, "K"; my $p = $o; print refaddr($o) == refaddr($p) ? "same" : "diff", " ", refaddr($o) == 0+$o ? "num" : "other", "\n";},
+    [ q{use builtin qw(refaddr); my $o = bless {}, "K"; my $p = $o; print refaddr($o) == refaddr($p) ? "same" : "diff", " ", refaddr($o) == 0+$o ? "num" : "other", "\n";},
         'an object: its address, as a number of it' ],
 ) {
     my ( $src, $what ) = @$case;
