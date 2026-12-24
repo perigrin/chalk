@@ -3,11 +3,20 @@
 package Chalk::CodeGen::Harness::AuditProbe;
 use v5.42.0;
 use Chalk::Test::Temp;
-use Exporter 'import';
-our @EXPORT_OK = qw(probes run_probe run_all read_baseline write_baseline $DIR $BASELINE);
 
 our $DIR      = 't/data/audit-probes';
 our $BASELINE = "$DIR/BASELINE.tsv";
+
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        probes => \&probes, run_probe => \&run_probe, run_all => \&run_all, read_baseline => \&read_baseline,
+        write_baseline => \&write_baseline, '$DIR' => \$DIR, '$BASELINE' => \$BASELINE,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->path;

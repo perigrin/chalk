@@ -5,13 +5,19 @@ use utf8;
 
 package TestPipeline;
 
-use Exporter 'import';
-our @EXPORT_OK = qw(
-    build_parser parse_ir bnf_text full_pipeline optimized_pipeline grammars_match
-    perl_bnf_text perl_pipeline build_perl_recognizer
-    build_perl_ir_parser
-    parse_perl_source
-);
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        build_parser => \&build_parser, parse_ir => \&parse_ir, bnf_text => \&bnf_text,
+        full_pipeline => \&full_pipeline, optimized_pipeline => \&optimized_pipeline,
+        grammars_match => \&grammars_match, perl_bnf_text => \&perl_bnf_text, perl_pipeline => \&perl_pipeline,
+        build_perl_recognizer => \&build_perl_recognizer, build_perl_ir_parser => \&build_perl_ir_parser,
+        parse_perl_source => \&parse_perl_source,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 
 use Chalk::Bootstrap::Earley;
 use Chalk::Bootstrap::Semiring::FilterComposite;

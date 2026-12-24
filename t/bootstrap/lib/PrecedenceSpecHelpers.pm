@@ -6,8 +6,15 @@ use utf8;
 package PrecedenceSpecHelpers;
 
 use Test::Chalk;
-use Exporter 'import';
-our @EXPORT_OK = qw(parse_expr shape_of isa_with_shape);
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        parse_expr => \&parse_expr, shape_of => \&shape_of, isa_with_shape => \&isa_with_shape,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 
 use TestPipeline qw(perl_pipeline build_perl_ir_parser);
 use Chalk::IR::NodeFactory;

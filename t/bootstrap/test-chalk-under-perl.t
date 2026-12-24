@@ -78,19 +78,19 @@ same_as_test_more( qq{diag explain { b => [1, 2], a => undef };\nnote explain [ 
 # $TODO: in a TODO block a failure is "not ok ... # TODO why", its diagnostics
 # on stdout, and it is not counted as failed; a pass is "ok ... # TODO why".
 same_as_test_more( qq{our \$TODO;\nTODO: {\n    local \$TODO = 'not yet';\n    ok(0, 'a');\n    is(1, 2, 'b');\n    ok(1, 'c');\n    ok(0);\n    diag('inside');\n}\nok(1, 'd');\ndone_testing;\n}, 'TODO' );
-same_as_test_more( qq{TODO: {\n    local \$TODO = 'later';\n    ok(0, 'x');\n}\nok(0, 'y');\ndone_testing;\n}, 'TODO, then a real failure' );
+same_as_test_more( qq{our \$TODO;\nTODO: {\n    local \$TODO = 'later';\n    ok(0, 'x');\n}\nok(0, 'y');\ndone_testing;\n}, 'TODO, then a real failure' );
 same_as_test_more( qq{TODO: {\n    local our \$TODO = 'ours';\n    ok(0, 'x');\n}\ndone_testing;\n}, 'local our $TODO' );
-same_as_test_more( qq{subtest 's' => sub {\n    TODO: {\n        local \$TODO = 'inner';\n        ok(0, 'i');\n    }\n    ok(1, 'j');\n};\ndone_testing;\n}, 'TODO in a subtest' );
+same_as_test_more( qq{our \$TODO;\nsubtest 's' => sub {\n    TODO: {\n        local \$TODO = 'inner';\n        ok(0, 'i');\n    }\n    ok(1, 'j');\n};\ndone_testing;\n}, 'TODO in a subtest' );
 # Run under a harness: the newline before a failure's diagnostics goes where
 # they go.
 {
     local $ENV{HARNESS_ACTIVE} = 1;
-    same_as_test_more( qq{ok(1);\nTODO: {\n    local \$TODO = 'h';\n    ok(0, 'x');\n}\nok(0, 'y');\ndone_testing;\n}, 'TODO under a harness' );
+    same_as_test_more( qq{our \$TODO;\nok(1);\nTODO: {\n    local \$TODO = 'h';\n    ok(0, 'x');\n}\nok(0, 'y');\ndone_testing;\n}, 'TODO under a harness' );
 }
 
 # $Test::Builder::Level: a helper that raises it is looked through, for the
 # line a failure is reported at and for the $TODO it is in.
-same_as_test_more( qq{package Helper;\nsub check {\n    local \$Test::Builder::Level = \$Test::Builder::Level + 1;\n    main::ok(\$_[0], \$_[1]);\n    main::is(\$_[0], 1, 'is');\n    main::diag('d');\n}\npackage main;\nHelper::check(0, 'here');\nTODO: {\n    local \$TODO = 'via a helper';\n    Helper::check(0, 'todo');\n}\nok(0, 'plain');\ndone_testing;\n}, 'Test::Builder::Level' );
+same_as_test_more( qq{our \$TODO;\nour \@t = (\\&ok, \\&is, \\&diag);\npackage Helper;\nsub check {\n    local \$Test::Builder::Level = \$Test::Builder::Level + 1;\n    \$main::t[0]->(\$_[0], \$_[1]);\n    \$main::t[1]->(\$_[0], 1, 'is');\n    \$main::t[2]->('d');\n}\npackage main;\nHelper::check(0, 'here');\nTODO: {\n    local \$TODO = 'via a helper';\n    Helper::check(0, 'todo');\n}\nok(0, 'plain');\ndone_testing;\n}, 'Test::Builder::Level' );
 
 # is_deeply walks an object by what it is underneath, ignoring its class.
 same_as_test_more( qq{my \$a = bless { t => 'x', k => [1, 2] }, 'Foo';\nis_deeply(\$a, bless({ t => 'x', k => [1, 2] }, 'Foo'), 'same object');\nis_deeply(\$a, bless({ t => 'x', k => [1, 3] }, 'Foo'), 'differs inside');\nis_deeply(\$a, { t => 'x', k => [1, 2] }, 'blessed or not');\nis_deeply([bless([1], 'Bar')], [bless([1], 'Baz')], 'two classes, one shape');\nis_deeply(bless([1], 'Bar'), bless({}, 'Bar'), 'array and hash');\ndone_testing;\n}, 'is_deeply of objects' );

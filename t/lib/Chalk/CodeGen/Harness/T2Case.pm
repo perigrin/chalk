@@ -3,9 +3,16 @@
 package Chalk::CodeGen::Harness::T2Case;
 use v5.42.0;
 use Chalk::Test::Temp;
-use Exporter 'import';
 use Chalk::CodeGen::Harness::Deviation ();
-our @EXPORT_OK = qw(cases case_by_id run_case);
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        cases => \&cases, case_by_id => \&case_by_id, run_case => \&run_case,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 
 my $SON    = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 my $CORPUS = $ENV{SON_CORPUS} // "$SON/../t/corpus/mdtest/pvm";

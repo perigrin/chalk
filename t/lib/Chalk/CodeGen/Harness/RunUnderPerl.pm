@@ -8,7 +8,6 @@ use utf8;
 use Carp         qw(croak);
 use Chalk::Test::Temp;
 use JSON::PP;
-use Scalar::Util qw(looks_like_number);
 use IPC::Open3;
 use Symbol       qw(gensym);
 
@@ -454,7 +453,7 @@ sub _encode_perl_scalar {
         }
         return '{ ' . join(', ', @pairs) . ' }';
     }
-    if (looks_like_number($v) && $v !~ /^0\d/) {
+    if (builtin::created_as_number($v)) {
         return $v + 0;  # emit as numeric literal
     }
     # String: escape for single-quote context

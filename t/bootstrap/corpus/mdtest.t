@@ -5,6 +5,7 @@ use utf8;
 
 use lib 'lib', 't/lib';
 use Test::Chalk;
+our $TODO;
 use Chalk::Test::Temp;
 
 use Chalk::IR::NodeFactory;

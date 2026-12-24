@@ -3,6 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
+our $TODO;
 
 use lib 't/bootstrap/lib';
 

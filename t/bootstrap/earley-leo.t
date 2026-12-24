@@ -4,6 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
+our $TODO;
 use Time::HiRes qw(time);
 
 use Chalk::Grammar::Rule;

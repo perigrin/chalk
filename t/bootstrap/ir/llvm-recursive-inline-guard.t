@@ -4,6 +4,7 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
+our $TODO;
 
 use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::ProgramRunner ();

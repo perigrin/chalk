@@ -29,9 +29,18 @@ no warnings;
 # time, where it is answered (the one top-level value that matters).
 our $VERSION = '1.302210';
 
-use Exporter 'import';
-our @EXPORT = qw(ok is isnt pass fail diag note plan done_testing BAIL_OUT isa_ok can_ok cmp_ok skip is_deeply subtest like unlike
-  explain $TODO ref_ok dies lives);
+# (perl's own lexical import, which B::SoN and T2 compile: every name, to the
+# rest of the file)
+sub import ($class) {
+    builtin::export_lexically(
+        ok => \&ok, is => \&is, isnt => \&isnt, pass => \&pass, fail => \&fail, diag => \&diag, note => \&note,
+        plan => \&plan, done_testing => \&done_testing, BAIL_OUT => \&BAIL_OUT, isa_ok => \&isa_ok,
+        can_ok => \&can_ok, cmp_ok => \&cmp_ok, skip => \&skip, is_deeply => \&is_deeply, subtest => \&subtest,
+        like => \&like, unlike => \&unlike, explain => \&explain, ref_ok => \&ref_ok, dies => \&dies,
+        lives => \&lives,
+    );
+    return;
+}
 
 our $COUNT;     # tests run
 our $FAILED;    # of them, failed
@@ -39,11 +48,9 @@ our $PLANNED;   # the plan's count, once one is printed
 our ( $DIFF_AT, $DIFF_GOT, $DIFF_EXP );   # is_deeply's first difference
 our $INDENT;    # four spaces a subtest deep
 our $SKIP_ALL;  # why the subtest running said plan skip_all
-# $TODO, exported as Test::More exports it, so `local $TODO = 'why'` in a
-# TODO: block compiles under strict. As Test::More, it is read as the CALLING
-# package's $TODO (a `local` replaces the exported alias): while it is true a
+# $TODO is the CALLING package's, as Test::More reads it: a test that has one
+# says `our $TODO;` (a lexical import cannot be localized). While it is true a
 # failure is not counted, and its diagnostics go to STDOUT.
-our $TODO;
 our $TODO_NOW;   # the last test's TODO reason, for its diagnostics
 # A FAILED lives' exception (Test2's pending diagnostic): shown after the
 # next test's diagnostics if that test fails, dropped by the next test or

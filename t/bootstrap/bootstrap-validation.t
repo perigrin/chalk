@@ -3,6 +3,8 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
+use lib 't/bootstrap/lib';
+use TestPipeline qw(full_pipeline optimized_pipeline bnf_text grammars_match);
 
 # Phase 0: Data model and infrastructure
 {
@@ -120,8 +122,6 @@ use Test::Chalk;
 
 # Phase 3: Code generation
 {
-    use lib 't/bootstrap/lib';
-    use TestPipeline qw(full_pipeline optimized_pipeline bnf_text grammars_match);
     use Chalk::Bootstrap::Desugar;
     use Chalk::Bootstrap::BNF::Target::Perl;
 

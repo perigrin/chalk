@@ -2,10 +2,17 @@
 # ABOUTME: its control chain (and of each MOP method's) takes a Start, so T2 can walk back to it.
 package Chalk::CodeGen::Harness::Rooted;
 use v5.42.0;
-use Exporter 'import';
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Graph;
-our @EXPORT_OK = qw(rooted body reader);
+# (perl's own lexical import, which B::SoN and T2 compile)
+sub import ( $class, @names ) {
+    my %sub = (
+        rooted => \&rooted, body => \&body, reader => \&reader,
+    );
+    no warnings 'experimental::builtin';
+    builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
+    return;
+}
 
 # rooted($ret, $mop?) -> $ret
 #
