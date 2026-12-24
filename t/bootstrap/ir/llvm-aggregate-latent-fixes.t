@@ -253,7 +253,7 @@ subtest 'I-B(Array-lvalue): Assign stores ArrayRef value -> ptrtoint needed' => 
     # graph): refused by name, never lowered wrong.
     my $t2_ll = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
     ok(!defined $t2_ll, 'T2 lowers no module for it');
-    like($@, qr/GAP: T2: out of its slices \(\Qa value stamped ArrayRef (Assign)\E\)/, "refused by T2's reason");
+    like($@, qr/GAP: T2: out of its slices \(\QAssign\E\)/, "refused by T2's reason");
 };
 
 # ---------------------------------------------------------------------------

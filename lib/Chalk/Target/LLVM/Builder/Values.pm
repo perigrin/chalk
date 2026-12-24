@@ -446,7 +446,7 @@ sub type_of ($b, $v) {
         && !grep { blessed($_) && $_->operation eq 'Return' && grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@* } ( $v->consumers // [] )->@*;
     my $st = $v->stamp // ''; # static type
     return '%Slot' if $st =~ /\AMaybe\[/;
-    return '%Slot' if $st eq 'GlobRef';   # a handle: a %Slot of tag 11   # T or undef: a %Slot
+    return '%Slot' if $st =~ /\A(?:Glob|Array|Hash|Code|Scalar)Ref\z/;   # a reference (a handle: of tag 11)
     return $SCALAR{$st} // out("a value stamped $st ($op)");
 }
 

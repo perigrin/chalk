@@ -1581,6 +1581,7 @@ sub element_store ($b, $target, $v, $s) {
 sub _stored_through_aliases ($arr) {
     return 0 unless blessed($arr);
     return 1 if $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && ( $arr->stamp // '' ) eq 'Array';   # static type
+    return 1 if $arr->operation eq 'Slice' && !defined $arr->index_count;   # (`@h{...}`, `@a[...]`: its elements)
     return $arr->operation eq 'TernaryExpr' && ( $arr->stamp // '' ) =~ /\A(?:Array|List)\z/ ? 1 : 0;   # static type
 }
 
@@ -1598,10 +1599,10 @@ sub element_place ($b, $c, $i, $kind, @site) {
         # (an argument read from @_ by place, `$_[0]{n} = 1` in a sub handed
         # places: the argument, as the by-value form's is)
         && !( $b->{fn}{argsarr} && blessed( $c->inputs->[0] ) && $c->inputs->[0]->operation eq 'ArgsSource' );
-    # (AN ELEMENT OF A SLICE -- grep's or map's $_ over `@a[0, 1]` -- is the
-    # array's own element in perl; the slice here is a copy: refused)
+    # (AN ITEM OF A LIST SLICE, `(LIST)[...]`, is the list's own in perl; the
+    # slice here is a copy: refused)
     out("a store into a slice's element (perl aliases the array's element)")
-        if blessed($c) && $c->operation eq 'Slice';
+        if blessed($c) && $c->operation eq 'Slice' && defined $c->index_count;
     if ($kind eq 'hash') {
         my $key = $b->as($b->value($i), '%Str');
         my $ref = $b->hash_of($c);

@@ -311,7 +311,11 @@ class Chalk::Grammar::Perl::BuiltinTable {
             readline eof select warn rcatline sselect overload_binop) },
         # IT IS A MEMORY VERSION: a write a later read in the graph may see
         # (a class, %INC, a tie, a handle's buffer, a __WARN__ handler's store).
-        effect_version => { map { ( $_ => 1 ) } qw(bless require dofile tie untie open close readline eof warn rcatline overload_binop) },
+        effect_version => { map { ( $_ => 1 ) } qw(bless require dofile tie untie open close readline eof warn rcatline overload_binop
+            accept alarm bind binmode chdir chmod chown chroot closedir connect dbmclose dbmopen exec fcntl flock fork getc ioctl
+            kill link listen mkdir open_dir opendir pipe_op prtf read readdir recv rename rewinddir rmdir seek seekdir send setpgrp
+            setpriority shutdown sleep socket sockpair ssockopt symlink syscall sysopen sysread sysseek system syswrite truncate
+            umask unlink utime wait waitpid) },
         # IT DIES ON A VALUE OUT OF ITS DOMAIN: log(0), sqrt(-1).
         effect_faults => { map { ( $_ => 1 ) } qw(log sqrt) },
         # WHERE THE STATE ITS VALUE IS OF LIVES: a handle's position, the call
