@@ -1739,9 +1739,10 @@ sub func ($b, $sub, $name, %o) {
         $fn->{listret} = 1;
         $r = $b->as($b->value($tail), '%Slot');
     }
-    elsif ($tail && $b->is_glob_call($tail)) {
-        # A TAIL CALL OF A SUB A GLOB IS GIVEN AT RUN TIME (glob_call): its
-        # wrapper's, by the context handed on, as a method's.
+    elsif ($tail && ( $b->is_glob_call($tail) || ( $tail->name // '' ) =~ /__(?:ANON|EVAL)__/ && !$b->plain_anon($tail) )) {
+        # A TAIL CALL OF A SUB A GLOB IS GIVEN AT RUN TIME (glob_call), or of
+        # a closure with captures (call's code_call): its wrapper's, by the
+        # context handed on, as a method's.
         $fn->{listret} = 1;
         $r = $b->as($b->value($tail), '%Slot');
     }
