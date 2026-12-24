@@ -12,11 +12,11 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 # RE-AUDIT 2026-11-23, section 5: 48 gated refusals were recorded as "no
 # program graph", with no name, so a refusal that changed cause was not seen.
 my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
-print $fh q{my @s; for my $i (1..3) { push @s, sub { $i } } print join(",", map { $_->() } @s), "\n";};
+print $fh q{my @a = (1, 2); my $r = \$#a; print $$r, "\n";};
 close $fh;
 my ( $v, $why ) = run_probe($pl)->@*;
 is $v, 'REFUSED', 'refused';
-like $why, qr/\AB::SoN: GAP: an anonymous sub closing over \$i is not yet lowered/, 'by the GAP B::SoN gave';
+like $why, qr/\AB::SoN: GAP: a reference to an array.s last index/, 'by the GAP B::SoN gave';
 
 # (A PROGRAM PERL DOES NOT COMPILE has no graph either -- st3 uses `isa` with
 # no feature for it. Audit 2: still "no program graph". Said by perl.)

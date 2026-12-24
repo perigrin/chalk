@@ -34,7 +34,13 @@ use Encode ();
 # array element (:65), a `my` from @_ (:89), $@ (:145), a string after a
 # call (:164). The oracle proved them on `length` always being an Int, which
 # is not perl's; T1 proves Int only for an operand that cannot be undef.
-my $LOST_ALLOWED = 17;
+#
+# RE-RECORDED 2026-12-24, the losses above in it: the wires changed (a class's
+# constructor, field setup and a module's start-up are graphs; nodes renamed),
+# the interval arithmetic did not. The 396 new answers, read one by kind:
+# constants, counts, indexes a count bounds, `& N`, `% N`, a length of a
+# defined string, `time() * 0`.
+my $LOST_ALLOWED = 0;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";

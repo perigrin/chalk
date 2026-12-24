@@ -550,7 +550,7 @@ sub subtest ( $name, $code ) {
     $FAILED  = $failed;
     $PLANNED = $planned;
     $INDENT  = $indent;
-    my $r = _ok( !$bad && $n > 0 && $extra == 0, $name, $file, $line );
+    my $r = _ok( $ran && !$bad && $n > 0 && $extra == 0, $name, $file, $line );
     _held();
     die $err unless $ran;
     return $r;

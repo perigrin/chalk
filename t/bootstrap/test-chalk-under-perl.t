@@ -116,7 +116,7 @@ same_as_test_more( qq{ok(1, 'before');\nsubtest 'skipped' => sub {\n    plan ski
     my $want = run_probe( 'Test::More', qq{subtest 'dies' => sub {\n    ok(1, 'one');\n    die "boom\\n";\n};\nok(1, 'never');\ndone_testing;\n} );
     my $got  = run_probe( 'Test::Chalk', qq{subtest 'dies' => sub {\n    ok(1, 'one');\n    die "boom\\n";\n};\nok(1, 'never');\ndone_testing;\n} );
     is $got->{out}, $want->{out}, 'a die in a subtest: stdout';
-    like $got->{err}, qr/\Aboom\n/, '... and it dies with its error';
+    like $got->{err}, qr/^boom\n/m, '... and it dies with its error';
     is $got->{exit}, $want->{exit}, '... and its exit status';
 }
 

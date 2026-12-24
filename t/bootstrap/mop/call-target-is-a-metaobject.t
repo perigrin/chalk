@@ -109,16 +109,8 @@ subtest 'resolved_graph is gone from lib/' => sub {
         or diag "offenders: @offenders";
 };
 
-# A CALLEE WITH A GRAPH BUT NO METAOBJECT is a disagreement between the two
-# halves of the wire, and it is reachable: the producer writes the graph
-# UNCONDITIONALLY and only then calls _record_sub, which returns early for a
-# `method` CV and for a `:reader` accessor. Measured -- `Widget::go($w)` on a
-# class method gives resolved_graph=SET, target=UNDEF.
-#
-# The backend now resolves THROUGH the metaobject, so without this the failure
-# surfaced there as "an unknown or builtin sub" -- actively wrong, since the sub
-# is neither. The loader has both facts in hand and says what is really true.
-subtest 'a graph without a metaobject is a loud disagreement' => sub {
+# A METHOD CALLED BY ITS SUB'S NAME (`Widget::go($w)`) names its Method.
+subtest 'a method called as a sub is its Method' => sub {
     my $src = <<'PERL';
 use feature 'class';
 no warnings 'experimental::class';
@@ -134,12 +126,10 @@ PERL
     my $json = qx{$PERL -I$SON -MO=SoN,sereal $file 2>$dir/mcall.err};
     ok length $json, 'producer emitted JSON' or return;
 
-    my $err = '';
-    eval { Chalk::IR::Loader->load($json); 1 } or $err = $@ // '';
-    like $err, qr/^GAP:/, 'refuses loudly rather than mislabelling the callee';
-    like $err, qr/which IS in the MOP, but no sub/,
-        'and names the real cause -- the class is known, the sub is not'
-        or diag $err;
+    my ($graphs) = Chalk::IR::Loader->load($json);
+    my $call = direct_call($graphs, 'Widget::go') or return fail 'found the Call';
+    isa_ok $call->target, 'Chalk::MOP::Method';
+    is $call->target->name, 'go', 'its metaobject';
 };
 
 done_testing;

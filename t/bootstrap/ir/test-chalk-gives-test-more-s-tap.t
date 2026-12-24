@@ -59,17 +59,9 @@ same_as_test_more( qq{my \$r = [];\nisa_ok(\$r, 'ARRAY');\nisa_ok(\$r, 'HASH');\
 same_as_test_more( $classes . qq{isa_ok('Foo', 'Foo');\nisa_ok('Foo', 'Bar');\ndone_testing;\n}, 'isa_ok a class' );
 same_as_test_more( $classes . qq{can_ok('Foo', 'bar');\ncan_ok(Foo->new, 'bar', 'new');\ncan_ok('Foo', 'baz');\ncan_ok('Foo', 'x', 'new', 'y');\ndone_testing;\n}, 'can_ok' );
 same_as_test_more( qq{my \$one = 1;\ncmp_ok(\$one, '==', 1, 'eq num');\ncmp_ok(\$one, '==', 2, 'ne num');\ncmp_ok(\$one, '<', 0);\ncmp_ok('a', 'eq', 'b');\ncmp_ok('a', 'lt', 'b');\ncmp_ok(3, '!=', 3);\ncmp_ok('a', 'ne', 'a');\ncmp_ok(2, '>=', 3, 'ge');\ncmp_ok(undef, '==', 0);\ncmp_ok('x', 'eq', undef);\ncmp_ok(2, '>', 1);\ncmp_ok(1, '<=', 1);\ncmp_ok('b', 'gt', 'a');\ncmp_ok('a', 'le', 'a');\ncmp_ok('b', 'ge', 'c');\ndone_testing;\n}, 'cmp_ok' );
-# skip LEAVES ITS CALLER'S SKIP: BLOCK (`last SKIP` from inside the sub), which
-# nothing compiles yet: refused by name -- the producer once dropped it, and
-# the skipped tests ran.
-{
-    my ( $fh, $tc ) = Chalk::Test::Temp->file('.t');
-    print $fh "use lib 't/lib';\nuse Test::Chalk;\nSKIP: {\n    skip 'no reason', 2 if \$ENV{NOPE} // 1;\n    ok(0);\n}\ndone_testing;\n";
-    close $fh;
-    my $r = Chalk::CodeGen::Harness::TapDiff->compare($tc);
-    is $r->{verdict}, 'REFUSED', 'skip: refused';
-    like $r->{why} // '', qr/Test::Chalk::skip, which the program calls, is refused in its module: GAP: a `last` with no loop of its sub to leave/, '... by name';
-}
+# skip LEAVES ITS CALLER'S SKIP: BLOCK (`last SKIP` from inside the sub): what
+# is left of the block does not run.
+same_as_test_more( qq{SKIP: {\n    skip 'no reason', 2 if \$ENV{NOPE} // 1;\n    ok(0);\n}\nok(1, 'after');\ndone_testing;\n}, 'skip' );
 
 
 # THE HARD TIER. is_deeply: Test::More's _deep_check, path and all (a hash's

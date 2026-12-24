@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use JSON::PP ();   # the fixture is JSON text; the loader takes the decoded wire
+use Chalk::Test::Temp;
 use Chalk::IR::Loader;
 use Chalk::Target::LLVM;
 
@@ -29,13 +29,21 @@ use Chalk::Target::LLVM;
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 
-my $wire = do {
-    open my $fh, '<', 't/bootstrap/ir/data/method-call-abi-boundary.json'
-        or die "fixture missing: $!", "\n";
-    local $/; <$fh>;
-};
+my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
+plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
+my ( $src, $file ) = Chalk::Test::Temp->file('.pl');
+print $src <<'PERL';
+use v5.42;
+use experimental 'class';
+class Counter { field $n :param = 0; method inc { $n = $n + 1 } method val { $n } }
+my $c = Counter->new( n => 10 );
+$c->inc;
+print $c->val, "\n";
+PERL
+close $src;
+my $wire = qx($^X -I$SON -MO=-q,SoN,sereal,not_package=SoN $file 2>/dev/null);
 
-my $graphs = Chalk::IR::Loader->load( JSON::PP->new->utf8->decode($wire) );
+my $graphs = Chalk::IR::Loader->load($wire);
 my $driver = $graphs->{'main::__PROGRAM__'} or die 'no driver', "\n";
 my $mop    = $driver->mop                   or die 'no mop', "\n";
 my ($ret)  = $driver->returns->@*;

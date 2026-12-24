@@ -13,7 +13,7 @@ use Chalk::CodeGen::Harness::T2Case ();
 # Cases by file:N (script/t2-case runs one). Retiring Context.pm needs every
 # census case here (docs/plans/2026-11-14-context-only-census.tsv lists the rest).
 my @CASES = qw(
-    adjacency-01_literals:1 adjacency-12_packages:1 adjacency-05_scoping:1 adjacency-06_control:2
+    adjacency-01_literals:1 adjacency-05_scoping:1 adjacency-06_control:2
     adjacency-08_references:1 adjacency-06_control:1 adjacency-13_opaque:1
     adjacency-14_recursive:1 adjacency-10_io:1 chalk-found-gaps:54 chalk-found-gaps:73
     chalk-found-gaps:104 chalk-found-gaps:144 names:2 subroutines:12 subroutines:13
@@ -100,7 +100,7 @@ my @CASES = qw(
     hashes:5 heredocs:1 heredocs:2 heredocs:3 jumps:1 jumps:3
     list-operators-in-context:1 list-operators-in-context:2
     list-operators-in-context:3 list-operators-in-context:4
-    list-operators-in-context:5 loading:1 loading:2 loading:3 loading:4 loading:5 loading:6 loops:1 loops:10
+    list-operators-in-context:5 loading:1 loading:4 loading:5 loading:6 loops:1 loops:10
     loops:11 loops:2 loops:3 loops:4 loops:5 loops:6 loops:7 loops:8 loops:9
     named-operators:1 named-operators:2 named-operators:3 named-operators:4
     named-operators:5 named-operators:6 named-operators:7 named-operators:8

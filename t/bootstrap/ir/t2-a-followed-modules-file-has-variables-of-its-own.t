@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use File::Temp qw(tempdir);
+use Chalk::Test::Temp;
 use Chalk::CodeGen::Harness::LLI;
 use Chalk::CodeGen::Harness::TapDiff;
 
@@ -13,7 +13,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 # chalk's own BuiltinTable.pm: `for ( [...], ... ) { my ( $col, $rows ) = @$_; ... }`.
 # $col and $rows, untagged, were taken for the program's own, and every
 # program loading that module was refused.
-my $dir = tempdir( CLEANUP => 1 );
+my $dir = Chalk::Test::Temp->dir;
 sub put ( $name, $src ) { open my $o, '>', "$dir/$name" or die $!; print $o $src; close $o; return "$dir/$name" }
 put( 'OwnTable.pm', <<'M' );
 package OwnTable;

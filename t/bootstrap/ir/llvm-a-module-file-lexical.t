@@ -35,7 +35,7 @@ sub through_llvm ($src) {
     return $out;
 }
 
-# A MODULE'S FILE LEXICAL (`my $DEFAULT = '/usr/bin/lli'` in Harness::LLI)
+# A MODULE'S FILE LEXICAL (`my $DEFAULT = ...` in Harness::LLI)
 # is a location its subs share, its value at CHECK stored by the start-up
 # block; B::SoN names it by the module's file. chalk kept a file lexical in
 # one global per NAME, so a module's `$x` and the program's were one.
