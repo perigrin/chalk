@@ -320,7 +320,7 @@ class Chalk::CodeGen::Harness::Comparator {
     # two arrayrefs element-by-element applying FP tolerance and dualvar policy.
     #
     # dualvar_policy:
-    #   'numeric-first' — if both values look numeric (looks_like_number), compare
+    #   'numeric-first' — if both values are numbers as perl prints them, compare
     #               the numeric face with abs(a-b) <= fp_tolerance.  If either
     #               value is non-numeric, fall back to exact string comparison.
     #               This is the token the oracle (RunUnderPerl) always emits.
@@ -331,8 +331,7 @@ class Chalk::CodeGen::Harness::Comparator {
     #               No FP tolerance is applied: "3.0" ne "3" => not equal.
     #   (other)   — exact string (eq) comparison, no FP tolerance.
     sub _return_values_equal ($a, $b, $fp_tolerance, $dualvar_policy) {
-        use Scalar::Util qw(looks_like_number);
-
+        no warnings "numeric";
         $a //= [];
         $b //= [];
         return false if scalar(@$a) != scalar(@$b);
@@ -349,8 +348,9 @@ class Chalk::CodeGen::Harness::Comparator {
             my $policy = $dualvar_policy // 'string';
 
             if ( $policy eq 'numeric-first' ) {
-                # Numeric face when both look numeric; string fallback otherwise.
-                if ( looks_like_number($va) && looks_like_number($vb) ) {
+                # Numeric face when both are numbers as perl prints them (0+ gives the
+                # same text: "abc" and "3.0" do not); string fallback otherwise.
+                if ( 0+$va eq $va && 0+$vb eq $vb ) {
                     my $na = $va + 0;
                     my $nb = $vb + 0;
                     return false if abs($na - $nb) > ( $fp_tolerance // 1e-9 );
