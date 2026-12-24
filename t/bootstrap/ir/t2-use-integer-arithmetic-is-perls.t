@@ -1,5 +1,5 @@
-# ABOUTME: arithmetic, negation and comparison under `use integer` through T2 answer as perl:
-# ABOUTME: operands truncated to IVs, results wrapped, / toward zero, % with the left side's sign.
+# ABOUTME: arithmetic, negation, comparison and bitwise ops under `use integer` through T2 answer as perl:
+# ABOUTME: operands truncated to IVs, results wrapped, / toward zero, % and >> with the left side's sign.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -31,6 +31,20 @@ for my $kind ( sort keys %in ) {
             . join '', map { "print '$_: ', $_, \"\\n\";\n" } @e );
     }
 }
+
+# A BITWISE OP under it is signed, and >> keeps the sign.
+my @b = ( map( { my $op = $_; map { "\$x $op $_" } "-1", "5", "-2.9" } qw(& | ^) ), "~\$x", "~~\$x",
+    map( { my $op = $_; map { "\$x $op $_" } 0, 1, 63, 64, 200, -1, -64 } qw(<< >>) ), "(\$x >> 1) + 1", "(\$x & -8) >> 2", "(\$x | 1) < 0 ? 1 : 0" );
+for my $kind ( sort keys %in ) {
+    for my $v (@v) {
+        same( "bitwise, $kind $v", "use feature 'bitwise'; no warnings;\nmy \$x = " . $in{$kind}->($v) . ";\nuse integer;\n"
+            . join '', map { "print '$_: ', $_, \"\\n\";\n" } @b );
+    }
+}
+same( 'a string bitwise op is itself', q{use feature "bitwise"; use integer; my $s = $ENV{CHALK_NO_SUCH} // "ab"; print $s |. "  ", "\n";} );
+same( 'the dual op on two strings is the string one', q{use integer; my %h = (a => "ab", b => "  "); my $s = $h{a}; my $t = $h{b}; my $r = $s | $t; print "$r\n";} );
+same( 'only the bitwise ops in its scope', q{my $x = $ENV{CHALK_NO_SUCH} // -8; print $x >> 1, " ", do { use integer; $x >> 1 }, " ", ~0, "\n";} );
+same( 'a bitwise op= and a loop', q{use integer; my $t = $ENV{CHALK_NO_SUCH} // -1000; for my $i (1 .. 3) { $t >>= 1; $t ^= $i } print "$t\n";} );
 
 same( '-"abc" is a string', q{use integer; my $s = $ENV{CHALK_NO_SUCH} // "abc"; print -$s, "\n";} );
 same( 'a zero divisor', q{use integer; my $x = $ENV{CHALK_NO_SUCH} // 7; print eval { $x / 0.5 } // $@; print eval { $x % 0.5 } // $@;} );

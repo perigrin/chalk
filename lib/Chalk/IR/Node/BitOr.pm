@@ -17,6 +17,6 @@ class Chalk::IR::Node::BitOr :isa(Chalk::IR::Node::BinOp) {
     field $flavor :param :reader = undef;
 
     method content_hash() {
-        return join('|', $self->operation, ( $flavor // () ), $self->_serialize_inputs());
+        return join('|', $self->operation, ( $flavor // () ), $self->_serialize_inputs(), ( $self->integer ? 'integer' : () ));
     }
 }

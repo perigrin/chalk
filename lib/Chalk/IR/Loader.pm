@@ -926,7 +926,7 @@ sub _deserialize_graph ($method_data) {
             $args{to_repr}   = $fields->{to_repr};
         }
 
-        $args{integer} = 1 if $fields->{integer};    # (arithmetic under `use integer`)
+        $args{integer} = 1 if $fields->{integer};    # (one under `use integer`)
         # A PLACE: the storage an alias is bound to (aliases-as-places).
         if ( $fields->{place} ) {
             $args{place}  = true;

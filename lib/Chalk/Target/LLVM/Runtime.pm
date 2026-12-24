@@ -9150,6 +9150,39 @@ define internal %Slot @t2_bitop_made(%Slot %a, %Slot %b, i1 %fa, i1 %fb, i64 %op
   %r = call %Slot @t2_bitop(%Slot %a, %Slot %b, i64 %op, i64 %mode, i1 %inner)
   ret %Slot %r
 }
+; t2_bit_signed(r): a bitwise op\'s result under `use integer`: a number is an
+; IV of the same bits; a string (the dual op on two) is itself.
+define internal %Slot @t2_bit_signed(%Slot %r) {
+entry:
+  %t = extractvalue %Slot %r, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %str, label %num
+str:
+  ret %Slot %r
+num:
+  %i = call i64 @t2_slot_i64(%Slot %r)
+  %s = call %Slot @t2_slot(i8 1, i64 %i)
+  ret %Slot %s
+}
+; t2_i_shift(a, n, left, inner): perl\'s << and >> under `use integer`, on an IV:
+; >> keeps the sign, by 64 or more gives -1 of a negative one, else 0.
+define internal %Slot @t2_i_shift(%Slot %a, %Slot %b, i1 %left, i1 %inner) {
+entry:
+  %x = call i64 @t2_slot_i64(%Slot %a)
+  %n0 = call i64 @t2_slot_i64(%Slot %b)
+  %nneg = icmp slt i64 %n0, 0
+  %nn = sub i64 0, %n0
+  %n = select i1 %nneg, i64 %nn, i64 %n0
+  %l0 = xor i1 %left, %nneg
+  %big = icmp uge i64 %n, 64
+  %ns = select i1 %big, i64 63, i64 %n
+  %rl0 = shl i64 %x, %ns
+  %rl = select i1 %big, i64 0, i64 %rl0
+  %rr = ashr i64 %x, %ns
+  %r = select i1 %l0, i64 %rl, i64 %rr
+  %s = call %Slot @t2_slot(i8 1, i64 %r)
+  ret %Slot %s
+}
 ; t2_shift(a, n, left, inner): perl\'s << and >> on a UV: a negative count
 ; shifts the other way, one of 64 or more gives 0.
 define internal %Slot @t2_shift(%Slot %a, %Slot %b, i1 %left, i1 %inner) {

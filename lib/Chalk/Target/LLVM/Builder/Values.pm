@@ -12,6 +12,7 @@ my %ARITH  = (Add => 'add', Subtract => 'sub', Multiply => 'mul');
 my %SCMP   = (StrEq => 'eq', StrNe => 'ne', StrLt => 'lt', StrGt => 'gt', StrLe => 'le', StrGe => 'ge');
 # t2_strcase's mode, by the case T1 says a case function changes to (Call::case_change).
 my %CASE_MODE = (upper => 0, lower => 1, upper_first => 2, lower_first => 3);
+my $BIT    = qr/\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
 my %CMP    = (NumLt => 'lt', NumGt => 'gt', NumLe => 'le', NumGe => 'ge', NumEq => 'eq', NumNe => 'ne');
 
 # T2'S BUILTINS, by what T1 says they are -- never by name. Perl's facts
@@ -316,7 +317,7 @@ sub type_of ($b, $v) {
     my $op = $v->operation;
     # ARITHMETIC UNDER `use integer` is an IV; a comparison an i1; -"abc" a string still.
     return $CMP{$op} ? 'i1' : $op eq 'Negate' && $b->type_of( $v->inputs->[0] ) =~ /\A%(?:Slot|Str)\z/ ? '%Slot' : 'i64'
-        if $v->can('integer') && $v->integer;
+        if $v->can('integer') && $v->integer && $op !~ $BIT;
     return $b->type_of( $v->inputs->[0] ) if $op eq 'Copy' || $op eq 'ReadOnly';   # (B::SoN's new scalar of its input's value)
     return '%Array*' if $op eq 'AliasList';   # (B::SoN's element scalars of an array: an array of its cells)
     return '%Slot' if $op eq 'EnvRead' || $op eq 'DefinedOr' || $op eq 'RegexCapture' || $op eq 'Wantarray';   # may be undef (a capture: its group took no part)
@@ -563,7 +564,7 @@ sub integer_value ($b, $v) {
 }
 
 sub _value ($b, $v) {
-    return $b->integer_value($v) if $v->can('integer') && $v->integer;
+    return $b->integer_value($v) if $v->can('integer') && $v->integer && $v->operation !~ $BIT;
     # A COPY (B::SoN): its input's value. It is no place, so a call or an
     # alias list makes a fresh cell of it (arg_alias), not the input's.
     # (PERL'S IMMORTAL yes, no or undef, B::SoN's ReadOnly: its input's
@@ -1398,7 +1399,7 @@ sub bitwise ($b, $v) {
     # (the operands that may be strings another bitwise op also reads)
     my @shared = grep { $b->type_of( $leaf[$_] ) =~ /\A%(?:Slot|Str)\z/ && $b->_bit_readers( $leaf[$_] ) > 1 } 0 .. $#leaf;
     if ($op =~ /Shift\z/) {
-        my $r = $b->emit(op => 'Shift', type => '%Slot', inputs => \@x, attr => { left => $op eq 'LeftShift', inner => $inner });
+        my $r = $b->emit(op => 'Shift', type => '%Slot', inputs => \@x, attr => { left => $op eq 'LeftShift', inner => $inner, integer => $v->integer });
         $b->bit_numified( $v, $leaf[$_], $x[$_], $b->emit(op => 'Const', type => 'i1', attr => { value => 1 }) ) for @shared;
         return $r;
     }
@@ -1422,7 +1423,8 @@ sub bitwise ($b, $v) {
                              : $b->emit(op => 'BitNumeric', type => 'i1', inputs => [ @x, @f ], attr => { op => $BITOP{$op} });
         $b->bit_numified( $v, $leaf[$_], $x[$_], $num ) for @shared;
     }
-    return $r;
+    # (under `use integer` a number is signed; its operands' bits are the same)
+    return $v->integer ? $b->emit(op => 'BitSigned', type => '%Slot', inputs => [$r]) : $r;
 }
 
 # bit_flag($op, $leaf) -> the i1 that says an earlier bitwise op made $leaf (a
@@ -1447,8 +1449,6 @@ sub bit_numified ($b, $v, $leaf, $x, $num) {
     my $was = $b->{fn}{bitflag}{$k} // $b->emit(op => 'Const', type => 'i1', attr => { value => 0 });
     $b->{fn}{bitflag}{$k} = $b->emit(op => 'BitNumified', type => 'i1', inputs => [ $was, $num, $x ]);
 }
-
-my $BIT = qr/\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
 
 # _value_users($n) -> the nodes that take $n's value (not as their memory).
 sub _value_users ($n) {

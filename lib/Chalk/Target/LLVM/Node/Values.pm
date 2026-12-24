@@ -108,6 +108,7 @@ class Chalk::Target::LLVM::Node::BitOp :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::BitNumeric :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = call i1 @t2_bit_numeric(' . $self->_args( $self->inputs->@* ) . ', i64 ' . $self->attr->{op} . ')' }
 }
+class Chalk::Target::LLVM::Node::BitSigned :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_bit_signed') } }
 class Chalk::Target::LLVM::Node::BitNumified :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_bit_numified') } }
 class Chalk::Target::LLVM::Node::BitOpMade :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
@@ -118,7 +119,7 @@ class Chalk::Target::LLVM::Node::BitOpMade :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::Shift :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my %a = $self->attr->%*;
-        return $self->name . ' = call %Slot @t2_shift(' . $self->_args($self->inputs->@*) . ', i1 ' . ( $a{left} ? 1 : 0 ) . ', i1 ' . ( $a{inner} ? 1 : 0 ) . ')';
+        return $self->name . ' = call %Slot @t2_' . ( $a{integer} ? 'i_' : '' ) . 'shift(' . $self->_args($self->inputs->@*) . ', i1 ' . ( $a{left} ? 1 : 0 ) . ', i1 ' . ( $a{inner} ? 1 : 0 ) . ')';
     }
 }
 class Chalk::Target::LLVM::Node::SlotNeg :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_slot_neg') } }
