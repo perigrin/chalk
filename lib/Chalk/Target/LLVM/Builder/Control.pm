@@ -301,7 +301,9 @@ sub walk ($b, $ctl) {
         # A CELL MADE WHERE IT STANDS (B::SoN places a MakeCell on the chain, a
         # memory version): made where its value is first asked for (Values.pm),
         # by the version it was made at -- making a cell writes nothing.
-        elsif ($op eq 'MakeCell') { $ctl = $s }
+        # (A FOREACH'S VARIABLE's is the element: taken here, at the top of the
+        # pass, whatever a callee makes of the array before a closure is made)
+        elsif ($op eq 'MakeCell') { $b->value($s) if $s->of_element; $ctl = $s }
         # A STORE THROUGH A CELL (a captured variable written): what it is
         # given, then the store into the variable's storage.
         elsif ($op eq 'CellWrite') {

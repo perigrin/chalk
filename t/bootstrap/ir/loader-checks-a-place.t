@@ -24,6 +24,16 @@ sub refused ($g) { return eval { Chalk::IR::Loader::WireInvariant->new->check( '
 
 is( refused( good() ), '', 'a place passed to a call and listed in an alias list: loads' );
 
+# A FOREACH'S VARIABLE A CLOSURE CAPTURES: its cell is made over the element's
+# place -- and over no other place, whose variable has a cell of its own.
+sub cell_of ( $g, $place ) {
+    $g->{nodes}[8] = { id => 8, op => 'MakeCell', inputs => [$place], control_in => 7, mem_in => 7, mem_out => 1, fields => { cell_name => '$e', captured_written => 1 } };
+    push $g->{nodes}->@*, { id => 9, op => 'Return', inputs => [], control_in => 8, mem_in => 8 };
+    return $g;
+}
+is( refused( cell_of( good(), 6 ) ), '', 'a cell made over an element: loads' );
+like( refused( cell_of( good(), 2 ) ), qr/GAP: wire invariant L10: .*is a place MakeCell/, 'a cell made over a package variable: refused' );
+
 for my $case (
     [ 'a place that reads memory', sub ($n) { $n->[2]{mem_in} = 1 } ],
     [ 'a place on the control chain', sub ($n) { $n->[6]{control_in} = 0 } ],

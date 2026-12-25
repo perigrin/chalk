@@ -177,6 +177,8 @@ class Chalk::IR::Loader::WireInvariant {
                         || $x->{op} eq 'ArrayLiteral' && !defined $xf->{symbol}
                         # (the element a grep keeps: grep returns its scalar)
                         || $x->{op} eq 'ListAppend' && ( $xf->{collector} // '' ) eq 'grep' && $u->[1] == 1 && $n->{op} eq 'Subscript'
+                        # (a foreach's variable a closure captures: its cell is the element)
+                        || $x->{op} eq 'MakeCell' && $n->{op} eq 'Subscript'
                         # (an arm of a ?: that is itself such an item: the arm's alias)
                         || $u->[1] > 0 && $choice_of_items->($x);
             }

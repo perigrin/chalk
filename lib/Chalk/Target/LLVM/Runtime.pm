@@ -5264,6 +5264,52 @@ define internal %Slot @t2_arylen_alias(%Array* %a) {
 ; t2_elv_a_viv(a, i) / t2_elv_h_viv(h, k) -> an element alias, the element
 ; made to exist first (undef): perl\'s foreach, map or grep binds its item so
 ; (`for ($a[2]) {}` grows @a to 3). One before an array\'s start dies.
+@msg_elemcell = private unnamed_addr constant [113 x i8] c"chalk: refused at run time: a closure over a foreach variable whose element does not exist or is read-only (T2)\0A\00"
+; t2_elem_cell(alias, written) -> the scalar an alias of a list\'s item names. A
+; temporary among them (a constant, a value) is a cell of its own, unless a closure
+; stores it (perl\'s literal is read-only); an element not there is a stop.
+define internal %Slot* @t2_elem_cell(%Slot %s, i1 %w) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  %p = extractvalue %Slot %s, 1
+  %is = icmp eq i8 %t, 9
+  br i1 %is, label %cell, label %notcell
+cell:
+  %c = inttoptr i64 %p to %Slot*
+  ret %Slot* %c
+notcell:
+  %el = icmp eq i8 %t, 10
+  br i1 %el, label %elv, label %stop
+elv:
+  %e = inttoptr i64 %p to %Elv*
+  %kp = getelementptr %Elv, %Elv* %e, i32 0, i32 0
+  %k = load i8, i8* %kp
+  %arrk = icmp eq i8 %k, 0
+  %nw = xor i1 %w, true
+  %try = and i1 %arrk, %nw
+  br i1 %try, label %arr, label %stop
+arr:
+  %cp = getelementptr %Elv, %Elv* %e, i32 0, i32 1
+  %cs = load %Slot, %Slot* %cp
+  %ai = extractvalue %Slot %cs, 1
+  %a = inttoptr i64 %ai to %Array*
+  %xp = getelementptr %Elv, %Elv* %e, i32 0, i32 2
+  %xs = load %Slot, %Slot* %xp
+  %i = extractvalue %Slot %xs, 1
+  %ex = call i1 @t2_aexists(%Array* %a, i64 %i)
+  %m = call %Meta* @t2_meta(%Array* %a)
+  %al = icmp eq %Meta* %m, @t2_meta_alias
+  %ok = and i1 %ex, %al
+  br i1 %ok, label %temp, label %stop
+temp:
+  %v = call %Slot @t2_aget_d(%Array* %a, i64 %i)
+  %n = call %Slot* @t2_cell_new()
+  store %Slot %v, %Slot* %n
+  ret %Slot* %n
+stop:
+  call void @t2_stop(i8* getelementptr ([113 x i8], [113 x i8]* @msg_elemcell, i64 0, i64 0), i64 112)
+  unreachable
+}
 define internal %Slot @t2_elv_a_viv(%Array* %a, i64 %i) {
 entry:
   %ex = call i1 @t2_aexists(%Array* %a, i64 %i)

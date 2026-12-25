@@ -760,6 +760,10 @@ sub _value ($b, $v) {
             $c;
         };
     }
+    # A FOREACH'S VARIABLE A CLOSURE CAPTURES is the element itself: the cell
+    # is the array's own scalar, taken where the closure is made.
+    return $b->emit(op => 'ElemCell', type => '%Slot*', inputs => [ $b->arg_alias( $v->inputs->[0] ) ], attr => { written => $v->captured_written })
+        if $op eq 'MakeCell' && $v->of_element;
     # A FILE'S SCALAR A SUB'S CLOSURE CAPTURES: the file's one storage.
     return $b->location( $v->inputs->[0] ) if $op eq 'MakeCell' && blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'LexicalAccess' && $v->inputs->[0]->file && ( $v->inputs->[0]->sigil // '' ) eq '$';
     if ($op eq 'MakeCell') {

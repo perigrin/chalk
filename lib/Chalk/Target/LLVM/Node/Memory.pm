@@ -60,6 +60,10 @@ class Chalk::Target::LLVM::Node::LvRef :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::SCell :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { my ($nm, $p) = ($self->name, $self->inputs->[0]->name); "$nm.p = extractvalue %Slot $p, 1\n  $nm = inttoptr i64 $nm.p to %Slot*" }
 }
+# The scalar an alias of a list's item names, for a closure's cell (t2_elem_cell).
+class Chalk::Target::LLVM::Node::ElemCell :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { $self->name . ' = call %Slot* @t2_elem_cell(%Slot ' . $self->inputs->[0]->name . ', i1 ' . ( $self->attr->{written} ? 'true' : 'false' ) . ')' }
+}
 # A package variable, by its global.
 class Chalk::Target::LLVM::Node::GLoad :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = load %Slot, %Slot* ' . $self->attr->{global} }

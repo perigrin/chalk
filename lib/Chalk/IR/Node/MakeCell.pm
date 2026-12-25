@@ -37,6 +37,10 @@ class Chalk::IR::Node::MakeCell :isa(Chalk::IR::Value) {
     # body): each pass's cell is that pass's variable.
     field $fresh_each_pass :param :reader = 0;
 
+    # The cell of a foreach's variable: the element itself, the array's own
+    # scalar (its input the element's place), taken where the pass begins.
+    method of_element() { my $v = $self->inputs->[0]; return blessed($v) && $v->operation eq 'Subscript' && $v->place ? 1 : 0 }
+
     method operation() { 'MakeCell' }
     method staleness_kind() { 'opaque' }
 
