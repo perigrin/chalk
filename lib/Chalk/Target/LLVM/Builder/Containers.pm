@@ -1601,6 +1601,8 @@ sub element_place ($b, $c, $i, $kind, @site) {
     out("a store into a slice's element (perl aliases the array's element)")
         if blessed($c) && $c->operation eq 'Slice' && defined $c->index_count;
     if ($kind eq 'hash') {
+        my $local = grep { $_->can('local') && $_->local } @site;
+        my @was = $local ? $b->saved_by_local( $c, $i ) : ();   # (first: making the place may settle reads)
         my $key = $b->as($b->value($i), '%Str');
         my $ref = $b->hash_of($c);
         return sub ($val) {
@@ -1609,6 +1611,7 @@ sub element_place ($b, $c, $i, $kind, @site) {
             # hash reads in place: made early, one could run above its guard.)
             $b->hash_reads_settled('a hash store');
             $b->reads_before($_) for $b->{fn}{passed}->@*;
+            $b->local_elem( \@was, $ref, $key, 1 ) if $local;
             $b->emit(op => 'HSet', type => 'void', inputs => [ $ref, $key, $val ]);
             return;
         };

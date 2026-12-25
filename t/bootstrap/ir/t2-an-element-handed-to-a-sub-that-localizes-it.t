@@ -1,5 +1,5 @@
 # ABOUTME: `f($r->{a})` where f does `local $r->{a}`: its $_[0] stays the scalar saved, not the new one perl puts there.
-# ABOUTME: T2 keeps one cell for both, so it refuses that by name, and never prints the wrong one.
+# ABOUTME: (A `local` binds the element's slot to another scalar; the argument is the first.)
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -22,13 +22,12 @@ sub ran ($src) {
 my $r = ran( <<'EOP' );
 my $r = { a => 1 }; sub f { local $r->{a}; $r->{a} = "in"; return $_[0] . $r->{a} } print f($r->{a}), " $r->{a}\n";
 EOP
-is $r->{verdict}, 'REFUSED', q{the element localized, and its argument read after};
-like $r->{why}, qr{a local of a hash element}, q{by name};
+is $r->{verdict}, 'SAME', q{the element localized, and its argument read after} or diag $r->{why};
 
 $r = ran( <<'EOP' );
 my %h = (a => 1); sub f { local $h{a} = 5; $h{a}++; return $_[0] . $h{a} } print f($h{a}), " $h{a}\n";
 EOP
-is $r->{verdict}, 'REFUSED', q{the same of a `my` hash};
+is $r->{verdict}, 'SAME', q{the same of a `my` hash} or diag $r->{why};
 
 $r = ran( <<'EOP' );
 use v5.42; sub g ($r) { local $r->{k} = 9; $r->{k} } sub all ($x, @y) { return $x ? g($x) : "n" } sub f { my %g = (a => { k => 1 }, b => { k => 2 }); my $o = ""; for my $k (sort keys %g) { $o .= all($g{$k}) . $g{$k}{k} } my $w = \%g; $o . join ",", sort keys %$w } print f(), "\n";

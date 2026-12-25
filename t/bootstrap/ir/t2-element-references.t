@@ -33,6 +33,8 @@ sub lower ($src) {
 }
 
 for my $case (
+    [ q{our %h = (a => 1); my $r = \$h{a}; { local $h{a} = 7; print "$h{a} $$r\n"; } print "$h{a} $$r\n";},
+      'a local of a hash element leaves a reference to it the scalar it had' ],
     [ q{my @a = (1, 2); $a[1] = 3; my $r = \$a[0]; print $$r, "\n"; $$r = 5; print "@a\n"; $a[0] = 7; print $$r, " ", ref($r), "\n";},
       'a reference to an element: read, stored through both ways' ],
     [ q{my @c = (1, 2); my $p = \$c[0]; @c = (7, 8); print "$$p @c\n";},
@@ -105,13 +107,11 @@ for my $case (
 }
 
 # A LITERAL A SUB TAKES A REFERENCE TO, where a store may go through it:
-# perl's is read-only. A `local` of a hash element where a reference to one
-# is taken: perl's local puts a new element there, which T2's does not. A
-# reference to an element of %SIG: its values are a metaobject's. Refused by
-# name.
+# perl's is read-only. A reference to an element of %SIG: its values are a
+# metaobject's. Refused by name.
 for my $case (
     [ q{sub k { \$_[0] } my $r = k(3); $$r = 4; print "$$r\n";}, 'a literal argument (read-only) stored through', qr/a literal passed where a sub takes a reference/ ],
-    [ q{our %h = (a => 1); my $r = \$h{a}; { local $h{a} = 7; print "$h{a} $$r\n"; } print "$h{a} $$r\n";}, 'a local of a hash element', qr/a local of a hash element in a program that takes a reference to one/ ],
+
     [ q{my $r = \$SIG{__WARN__}; $$r = sub { print "w\n" }; warn "x";}, 'an element of %SIG', qr/a reference to an element of a hash whose values are perl's or a metaobject's/ ],
 ) {
     my ($src, $name, $re) = @$case;

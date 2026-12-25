@@ -480,7 +480,7 @@ sub index_readers ($b, @nodes) {
 sub assign ($b, $s) {
     return $b->list_assign($s) if $s->can('targets') && defined $s->targets;
     my ($target, $v) = $s->inputs->@[0, 1];
-    $b->local_elem($target) if $s->can('local') && $s->local;
+    out('a local') if $s->can('local') && $s->local && !( blessed($target) && $target->operation eq 'Subscript' && ( $target->kind // '' ) eq 'hash' );
     return $b->element_store($target, $v, $s) if blessed($target) && $target->operation eq 'Subscript';
     # $$r = v: into the variable r refers to; perl's die where r is none.
     if (blessed($target) && $target->operation eq 'PostfixDeref' && ( $target->sigil // '' ) eq '$') {
@@ -557,87 +557,63 @@ sub lvalue_sub_store ($b, $c, $v) {
     $b->emit(op => 'Store', type => 'void', inputs => [ $val, $ptr ]);
 }
 
-# local_elem($Subscript): `local $r->{k} = ...` -- what the element held and
-# whether it existed, saved before the store (the reads B::SoN gives its
-# ElemRestores, made now); the one on each way out of the scope puts them back.
-# A die unwinding past it would skip the restore: refused where one may.
-sub local_elem ($b, $t) {
-    out('a local') unless blessed($t) && $t->operation eq 'Subscript' && ( $t->can('kind') ? $t->kind // '' : '' ) eq 'hash';
-    my @was = $b->_saved_by_local( $t->inputs->@[0, 1] );
-    out('a local of an element not read before it') unless @was;
-    $b->save_elem(@was);
+# A `local` OF A HASH'S ELEMENT BINDS THE SLOT, as one of a package scalar binds
+# the name: the scalar there is saved, a new one put in its place, and each way
+# out of the scope -- a die's too -- puts the old one back, or takes the element
+# out where there was none. A reference to either scalar keeps it. What is saved
+# (t2_hlocal: the hash, the key, the scalar) stays in a slot of the function's
+# frame, empty while the element is not localized: a restore no `local` ran
+# before (`local $h{k} = 1 if $c`) does nothing.
+
+# local_elem([@reads], $hash, $key, $fresh): the element saved, and a new
+# scalar put there unless a delete of it follows. @reads: saved_by_local's.
+sub local_elem ($b, $was, $h, $key, $fresh) {
+    my @was = $was->@* or out('a local of an element nothing restores');
+    my $held = ( grep { defined } map { $b->{fn}{elem_locals}{ refaddr($_) } } @was )[0]
+        // $b->emit_entry(op => 'Alloca', type => '%Slot*', attr => { name => 'an element localized' });
+    $b->{fn}{elem_locals}{ refaddr($_) } = $held for @was;
+    $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'HLocal', type => '%Slot', inputs => [ $h, $key ], attr => { fresh => $fresh }), $held ]);
 }
 
-# delete_local($Delete): `delete local $h{k}` -- the element saved likewise.
-sub delete_local ($b, $d) {
-    my @was = ( $d->kind // '' ) eq 'hash' ? $b->_saved_by_local( $d->inputs->@[0, 1] ) : ();
-    $b->save_elem(@was) if @was;
+# elem_restore($ElemRestore): what its `local` saved put back -- found from the
+# read of the element B::SoN gives the restore, through the joins of a `local`
+# under a condition.
+sub elem_restore ($b, $s) {
+    my ( %seen, %held );
+    my @todo = $s->inputs->[2];
+    while ( my $n = shift @todo ) {
+        next if !blessed($n) || $seen{ refaddr($n) }++;
+        if ( $n->operation eq 'Phi' ) { push @todo, $n->inputs->@*; next }
+        my $held = $b->{fn}{elem_locals}{ refaddr($n) } or next;
+        $held{ refaddr($held) } = $held;
+    }
+    out('a restore of an element not saved before its local') unless %held;
+    $b->hash_reads_settled('a local\'s restore');
+    $b->reads_before($_) for $b->{fn}{passed}->@*;
+    $b->emit(op => 'HLocalEnd', type => 'void', inputs => [$_]) for values %held;
 }
 
-# _saved_by_local($container, $index): this statement's reads of the element
+# saved_by_local($container, $index): this statement's reads of the element
 # that a later ElemRestore puts back (through the joins of a local under a
-# condition), or none.
-sub _saved_by_local ($b, $c, $k) {
-    my $at = $b->{fn}{stmt}->mem_in;
+# condition), or none -- each made now, before the store: what a value reads
+# there too (`local $h{n} = $h{n} + 1`) is what the element held.
+sub saved_by_local ($b, $c, $k) {
+    # (the version the statement follows, or one before it with only reads
+    # placed as versions between: `local $h{k} = $r->{pass}`)
+    my %at;
+    for ( my $m = $b->{fn}{stmt}->mem_in; blessed($m) && !$at{ refaddr($m) }; $m = $m->mem_in ) {
+        $at{ refaddr($m) } = 1;
+        last unless $m->operation =~ /\A(?:Subscript|Exists|PostfixDeref)\z/;
+    }
     my $restored = sub ($n, $seen = {}) {
         return 0 if $seen->{ refaddr($n) }++;
         return !!grep { $_->operation eq 'ElemRestore' || $_->operation eq 'Phi' && __SUB__->( $_, $seen ) } grep { blessed($_) } ( $n->consumers // [] )->@*;
     };
-    return grep { $_->operation =~ /\A(?:Subscript|Exists)\z/ && ( $_->kind // '' ) eq 'hash' && blessed( $_->memory_operand ) && refaddr( $_->memory_operand ) == refaddr($at)
+    my @was = grep { $_->operation =~ /\A(?:Subscript|Exists)\z/ && ( $_->kind // '' ) eq 'hash' && blessed( $_->memory_operand ) && $at{ refaddr( $_->memory_operand ) }
                   && refaddr( $_->inputs->[0] ) == refaddr($c) && refaddr( $_->inputs->[1] ) == refaddr($k) && $restored->($_) }
         +($b->{fn}{own_nodes} // [])->@*;
-}
-
-# save_elem(@reads): refused where what perl's local does would show.
-sub save_elem ($b, @was) {
-    out('a local of an element where a die may unwind past it') if $b->{has_eval};
-    # (PERL'S local PUTS A NEW ELEMENT THERE, and the restore the old one back:
-    # a reference to the element taken before it keeps the old one. T2 saves
-    # and stores the value, into the cell such a reference holds -- refused
-    # where the program takes a reference to a hash element or hands one to a sub,
-    # or a sub takes one into its @_, which may be one.)
-    out('a local of a hash element in a program that takes a reference to one (perl\'s local puts a new element there)')
-        if $b->{hash_elem_refs} //= ( $b->refs_into_args || scalar grep { $_->operation eq 'Ref' ? $_->is_hash_element_ref : _hands_on_a_hash_element($_) } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) ? 1 : 0;
-    $b->value($_) for @was;   # (reads at the version the store replaces: made now, before it)
-}
-
-# _hands_on_a_hash_element($node) -> a sub call one of whose arguments is a
-# hash element's scalar: its place, or one a list holds for it (an AliasList).
-sub _hands_on_a_hash_element ($n) {
-    return 0 unless $n->operation eq 'Call' && $n->is_sub_call;
-    my ( %seen, @todo );
-    my $within = sub ($x) { grep { blessed($_) } $x->inputs->@* };
-    return 1 if grep { $_->operation eq 'Subscript' && $_->place && ( $_->kind // '' ) eq 'hash' } $within->($n);
-    @todo = grep { $_->operation =~ m{\A(?:AliasList|Phi)\z} } $within->($n);
-    while ( my $at = shift @todo ) {
-        next if $seen{ refaddr($at) }++;
-        return 1 if $at->operation =~ m{\A(?:Subscript|Slice)\z} && ( $at->kind // '' ) eq 'hash';
-        push @todo, $within->($at) if $at->operation =~ m{\A(?:AliasList|ArrayLiteral|Phi|TernaryExpr)\z};
-    }
-    return 0;
-}
-
-# elem_restore($ElemRestore): the element put back where the scope ends --
-# its saved value stored, or (it did not exist) its key deleted.
-sub elem_restore ($b, $s) {
-    my ($c, $k, $old, $ex) = $s->inputs->@*;
-    out('a restore of an element not saved before its local')
-        unless $b->{fn}{memo}{ refaddr($old) } && $b->{fn}{memo}{ refaddr($ex) };
-    my $was = $b->truth( $b->{fn}{memo}{ refaddr($ex) } );
-    my $sv = $b->as( $b->{fn}{memo}{ refaddr($old) }, '%Slot' );
-    my $key = $b->as( $b->value($k), '%Str' );
-    my $h = $b->hash_of($c);
-    $b->hash_reads_settled('a local\'s restore');
-    $b->reads_before($_) for $b->{fn}{passed}->@*;
-    my $from = $b->{fn}{cur};
-    my $put = $b->new_block('restore');
-    $b->emit(op => 'HSet', type => 'void', inputs => [ $h, $key, $sv ]);
-    my $del = $b->new_block('unset');
-    $b->emit(op => 'HDelete', type => '%Slot', inputs => [ $h, $key ]);
-    my $j = $b->new_block('restored');
-    $from->{term} = [ 'condbr', $was, $put, $del ];
-    $put->{term} = [ 'br', $j ];
-    $del->{term} = [ 'br', $j ];
+    $b->value($_) for @was;
+    return @was;
 }
 
 # store_field($FieldAccess, $val): a scalar field given $val, in its object.

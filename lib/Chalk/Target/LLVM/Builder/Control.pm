@@ -334,8 +334,12 @@ sub walk ($b, $ctl) {
         }
         # A delete (or an exists) on the chain: made where it stands.
         elsif ($op =~ /\A(?:Delete|Exists)\z/ && ( $s->can('kind') ? $s->kind // '' : '' ) =~ /\Ahash(?:_slice)?\z/) {
-            $b->delete_local($s) if $op eq 'Delete';
+            my @was = $op eq 'Delete' ? $b->saved_by_local( $s->inputs->@[ 0, 1 ] ) : ();   # (`delete local`: one a restore puts back)
             $b->hash_reads_settled('a delete') if $op eq 'Delete';
+            if (@was) {
+                out('a delete local of a slice') if $s->kind ne 'hash';
+                $b->local_elem( \@was, $b->hash_of( $s->inputs->[0] ), $b->as( $b->value( $s->inputs->[1] ), '%Str' ), 0 );
+            }
             $b->value($s);
             push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
@@ -860,7 +864,7 @@ sub close_eval ($b, $r, $end) {
     out('an eval whose body returns') if grep { !defined $pred_of[$_] && !( !$body && defined $end && blessed( $ways[$_] ) && refaddr( $ways[$_] ) == refaddr($end) ) } 0 .. $#ways;
     my @phis = grep { $_->operation eq 'Phi' && blessed( $_->region ) && refaddr( $_->region ) == refaddr($r) && !$_->memory } ( $r->consumers // [] )->@*;
     my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ } @phis;
+    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     # NO WAY TO ITS END: what follows never runs -- a block of its own.
     unless (@preds) {
         my $join = $b->new_block('evaljoin');
@@ -998,7 +1002,7 @@ sub if_stmt ($b, $if) {
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($region)
                       && !$_->memory } ( $region->consumers // [] )->@*;
     my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ } @phis;
+    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     # Each Region input is an arm's end; the phi's input of the same place is
     # that arm's value -- made in the arm, where it is live.
     my @arm_of = map { my $in = $_; ( grep { refaddr($end{$_}) == refaddr($in) } 0, 1 )[0] } $region->inputs->@*;
@@ -1132,7 +1136,7 @@ sub join_jumps ($b, $ctl) {
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($r)
                       && !$_->memory } ( $r->consumers // [] )->@*;
     my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ } @phis;
+    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     my @made;
     for my $p (@phis) {
         my $ty = $b->phi_type($p);
@@ -1272,7 +1276,7 @@ sub loop ($b, $L) {
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($L)
                       && !$_->memory } ( $L->consumers // [] )->@*;
     my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ } @phis;
+    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     # THE TEST IS AN If: its condition an ordinary value; the effects before
     # it (`while (my $n = shift @w)`: the shift) a chain walked each pass,
     # which stops at the If.
@@ -1701,7 +1705,7 @@ sub loop_breaks ($b, $L) {
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($L)
                       && !$_->memory } ( $L->consumers // [] )->@*;
     my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ } @phis;
+    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     out('a loop phi with other than two ways in') if grep { scalar( $_->inputs->@* ) != 2 } @phis;
     $b->reads_before($_) for $b->{fn}{passed}->@*;
     $b->agg_settle;
@@ -1882,6 +1886,13 @@ sub leaves_restore ($b, $lx, $x) {
 # merge_at($Region, $name, $base, @arms) -> (block, memo): a block the arms (each
 # {block, memo, end}, end a way into the Region) go on to, the Region's phis
 # made there from each arm's value -- and the memo after it.
+# (_only_restores($Phi): what a `local` under a condition saved, joined for its
+# restore, which puts back what the frame holds: elem_restore)
+sub _only_restores ($p, $seen = {}) {
+    return 1 if $seen->{ refaddr($p) }++;
+    my @c = grep { blessed($_) } ( $p->consumers // [] )->@*;
+    return @c && !grep { !( $_->operation eq 'ElemRestore' || $_->operation eq 'Phi' && _only_restores( $_, $seen ) ) } @c;
+}
 sub merge_at ($b, $r, $name, $base, @preds) {   # $base: the memo where every arm began
     my @ways = grep { blessed($_) } $r->inputs->@*;
     # (one entry per way: a list slice of no match would be no entry, and the
@@ -1891,7 +1902,7 @@ sub merge_at ($b, $r, $name, $base, @preds) {   # $base: the memo where every ar
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($r)
                       && !$_->memory } ( $r->consumers // [] )->@*;
     my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ } @phis;
+    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     my @made;
     for my $p (@phis) {
         my $ty = $b->phi_type($p);

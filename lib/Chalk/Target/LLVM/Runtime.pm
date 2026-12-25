@@ -5939,6 +5939,116 @@ have:
   %r = call %Slot @t2_aget_d(%Array* %a, i64 %j)
   ret %Slot %r
 }
+; A `local` OF h\'s ELEMENT k. What it saves: the hash, the key and the
+; element\'s scalar (its cell; undef where there was no element). A tied hash\'s
+; element (%SIG\'s, a MOP object\'s) is its class\'s to keep: its value is saved.
+%HLocal = type { %Slot, %Str, %Slot }
+define internal i1 @t2_hlocal_plain(%Slot %h) {
+  %a = call %Array* @t2_harr(%Slot %h)
+  %m = call %Meta* @t2_meta(%Array* %a)
+  %d = icmp eq %Meta* %m, @t2_meta_default
+  %c = icmp eq %Meta* %m, @t2_meta_hcells
+  %r = or i1 %d, %c
+  ret i1 %r
+}
+; t2_hbind(h, k, cell): h\'s element k is the scalar cell -- the slot bound
+; to it, not a value stored.
+define internal void @t2_hbind(%Slot %h, %Str %k, %Slot %cell) {
+entry:
+  call void @t2_hcells(%Slot %h)
+  %a = call %Array* @t2_harr(%Slot %h)
+  %i = call i64 @t2_hfind(%Array* %a, %Str %k)
+  %miss = icmp slt i64 %i, 0
+  br i1 %miss, label %add, label %put
+add:
+  %ks = call %Slot @t2_box_str(%Str %k)
+  call void @t2_apush_d(%Array* %a, %Slot %ks)
+  call void @t2_apush_d(%Array* %a, %Slot %cell)
+  ret void
+put:
+  %j = add i64 %i, 1
+  %ep = getelementptr %Array, %Array* %a, i32 0, i32 2
+  %els = load %Slot*, %Slot** %ep
+  %p = getelementptr %Slot, %Slot* %els, i64 %j
+  store %Slot %cell, %Slot* %p
+  ret void
+}
+; t2_hlocal(h, k, fresh) -> the save, as an integer slot (never undef: a slot
+; that holds none is). fresh: a new scalar is put there.
+define internal %Slot @t2_hlocal(%Slot %h, %Str %k, i1 %fresh) {
+entry:
+  %szp = getelementptr %HLocal, %HLocal* null, i64 1
+  %sz = ptrtoint %HLocal* %szp to i64
+  %m = call i8* @malloc(i64 %sz)
+  %l = bitcast i8* %m to %HLocal*
+  %hp = getelementptr %HLocal, %HLocal* %l, i32 0, i32 0
+  store %Slot %h, %Slot* %hp
+  %kp = getelementptr %HLocal, %HLocal* %l, i32 0, i32 1
+  store %Str %k, %Str* %kp
+  %op = getelementptr %HLocal, %HLocal* %l, i32 0, i32 2
+  store %Slot zeroinitializer, %Slot* %op
+  %ex = call i1 @t2_hexists(%Slot %h, %Str %k)
+  %plain = call i1 @t2_hlocal_plain(%Slot %h)
+  br i1 %ex, label %have, label %bind
+have:
+  br i1 %plain, label %cell, label %value
+cell:
+  %c = call %Slot @t2_helem_ref(%Slot %h, %Str %k)
+  store %Slot %c, %Slot* %op
+  br label %bind
+value:
+  %v = call %Slot @t2_hget(%Slot %h, %Str %k)
+  %vc = call %Slot @t2_fresh(%Slot %v)
+  store %Slot %vc, %Slot* %op
+  br label %bind
+bind:
+  %new = and i1 %plain, %fresh
+  br i1 %new, label %put, label %done
+put:
+  %f = call %Slot @t2_fresh(%Slot zeroinitializer)
+  call void @t2_hbind(%Slot %h, %Str %k, %Slot %f)
+  br label %done
+done:
+  %i = ptrtoint i8* %m to i64
+  %s = call %Slot @t2_slot(i8 1, i64 %i)
+  ret %Slot %s
+}
+; t2_hlocal_end(held): what held saves put back, and held emptied.
+define internal void @t2_hlocal_end(%Slot* %held) {
+entry:
+  %s = load %Slot, %Slot* %held
+  %t = extractvalue %Slot %s, 0
+  %none = icmp eq i8 %t, 0
+  br i1 %none, label %done, label %go
+go:
+  store %Slot zeroinitializer, %Slot* %held
+  %i = extractvalue %Slot %s, 1
+  %l = inttoptr i64 %i to %HLocal*
+  %hp = getelementptr %HLocal, %HLocal* %l, i32 0, i32 0
+  %h = load %Slot, %Slot* %hp
+  %kp = getelementptr %HLocal, %HLocal* %l, i32 0, i32 1
+  %k = load %Str, %Str* %kp
+  %op = getelementptr %HLocal, %HLocal* %l, i32 0, i32 2
+  %o = load %Slot, %Slot* %op
+  %ot = extractvalue %Slot %o, 0
+  %gone = icmp eq i8 %ot, 0
+  br i1 %gone, label %del, label %back
+del:
+  %d = call %Slot @t2_hdelete(%Slot %h, %Str %k)
+  br label %done
+back:
+  %plain = call i1 @t2_hlocal_plain(%Slot %h)
+  br i1 %plain, label %bind, label %set
+bind:
+  call void @t2_hbind(%Slot %h, %Str %k, %Slot %o)
+  br label %done
+set:
+  %v = call %Slot @t2_alias_val(%Slot %o)
+  call void @t2_hset(%Slot %h, %Str %k, %Slot %v)
+  br label %done
+done:
+  ret void
+}
 ; the hash entries of a hash of cells (t2_vt_hcells)
 define internal %Slot @t2_hc_hget(%Slot %h, %Str %k) {
   %r = call %Slot @t2_hget_d(%Slot %h, %Str %k)

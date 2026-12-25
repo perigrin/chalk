@@ -8,6 +8,11 @@ no warnings 'experimental::class';
 class Chalk::Target::LLVM::Node::HNew :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Slot @t2_hnew()' } }
 class Chalk::Target::LLVM::Node::HSet :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_hset') } }
 class Chalk::Target::LLVM::Node::HGet :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_hget') } }
+# A `local` of an element (t2_hlocal, t2_hlocal_end).
+class Chalk::Target::LLVM::Node::HLocal :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { my @in = $self->inputs->@*; $self->name . ' = call %Slot @t2_hlocal(%Slot ' . $in[0]->name . ', %Str ' . $in[1]->name . ', i1 ' . ( $self->attr->{fresh} ? 'true' : 'false' ) . ')' }
+}
+class Chalk::Target::LLVM::Node::HLocalEnd :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_hlocal_end') } }
 class Chalk::Target::LLVM::Node::HExists :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_hexists') } }
 class Chalk::Target::LLVM::Node::HDelete :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_hdelete') } }
 class Chalk::Target::LLVM::Node::HFromArray :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_hfroma') } }
