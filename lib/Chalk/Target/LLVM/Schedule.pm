@@ -131,13 +131,18 @@ class Chalk::Target::LLVM::Schedule {
 
     # _met($p, $at) -> $p where it is on every way to $at, else where the ways
     # of the innermost branch it is in meet above $at; $p where none do.
-    method _met ( $p, $at ) {
+    method _met ( $p, $at ) { return ( $self->way_to( $p, $at ) // [ undef, $p ] )->[1] }
+
+    # way_to($p, $at) -> [the Proj $p is under, the Region its branch's ways
+    # meet at] of the innermost branch with $p on one way, that meets above
+    # $at; undef where $p is on every way to $at, or none does.
+    method way_to ( $p, $at ) {
         for ( my $d = $p; $d && !$self->dominates( $d, $at ); $d = $self->idom($d) ) {
             my $if = $self->idom($d) // last;
             my ($r) = $if->operation eq 'If' ? grep { $self->dominates( $_, $at ) } ( $joins{ refaddr($if) } // [] )->@* : ();
-            return $r if $r;
+            return [ $d, $r ] if $r;
         }
-        return $p;
+        return undef;
     }
 
     # _use_point($user, $i) -> where user's input $i is used: before a point,
@@ -198,6 +203,10 @@ class Chalk::Target::LLVM::Schedule {
         my @u = ( $uses{ refaddr($n) } // [] )->@* or return 0;
         return !grep { my ( $u, $i ) = @$_; !( $u->_is_choice && $i > 0 || !$self->is_point($u) && $u->operation ne 'Phi' && $self->_in_arm($u) ) } @u;
     }
+
+    # arm_works($choice) -> true where an arm makes a read that may die, and
+    # nothing else makes it.
+    method arm_works ($n) { return scalar( () = $self->_arm_versions($n) ) ? 1 : 0 }
 
     # _arm_versions($choice) -> the memory versions of the reads its arms make
     # that may die: made only where the choice is, so it stands where they may.
