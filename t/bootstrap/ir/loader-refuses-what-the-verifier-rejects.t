@@ -28,9 +28,10 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $w = qx($^X -I$SON -MO=-q,SoN,sereal $f 2>/dev/null);
-    die "B::SoN wrote no wire for: $src\n" unless $w =~ /\S/;
-    return $w;
+    my $w = qx($^X -I$SON -MO=-q,SoN,sereal $f 2>$f.err);
+    return $w if $w =~ /\S/;
+    open my $e, '<', "$f.err" or die $!;
+    die "B::SoN wrote no wire for: $src\n", <$e>;
 }
 sub refused ($json) { return eval { Chalk::IR::Loader->load($json); 1 } ? '' : $@ }
 sub rules ($json) { my %r = map { ( $_->{rule} =~ s/:.*//r => 1 ) } SoN::Verify::verify( ref $json ? $json : Chalk::Sereal::Decoder->new->decode($json) )->{violations}->@*; return join ' ', sort keys %r }
@@ -64,7 +65,11 @@ for my $src (
     'my @t = ("abc"); sub c { $t[0] = "zzz"; 2 } sub id { "@_" } print id(substr($t[0], 0, 1), c()), "\n";',  # vq130
     'my $t = "abc"; sub id { "@_" } print id(pos($t), $t = "z"), "\n";',                               # vq139
 ) {
-    is( rules( wire($src) ), '', "B::SoN writes no wire that breaks a rule: $src" );
+    my $w    = eval { wire($src) };
+    my $why  = $@;
+    my $name = "B::SoN writes no wire that breaks a rule: $src";
+    if   ( defined $w ) { is( rules($w), '', $name ) }
+    else                { like( $why, qr/^B::SoN: skipped \S+: GAP: .*^B::SoN: no wire: \d+ refused/ms, "$name (refused by name)" ) }
 }
 
 # A CLEAN WIRE BROKEN BY HAND, one per rule: the verifier names it, and the

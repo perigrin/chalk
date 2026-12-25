@@ -6,6 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 our $TODO;
 use Chalk::Sereal::Decoder ();
+use Chalk::Test::Temp ();
 
 # -----------------------------------------------------------------------
 # Configuration
@@ -28,10 +29,18 @@ unless (-f $chalk_script) {
 # Helpers
 # -----------------------------------------------------------------------
 
-sub run_bson ($file, $package) {
-    my $cmd = "$perl -Ilib -I$son_lib -MO=SoN,sereal,package=$package $file 2>/dev/null";
-    my $output = `$cmd`;
-    return ($? >> 8, $output);
+# Chalk's lib is one program: a module alone calls methods nothing it loads
+# has. So B::SoN compiles it once, and each file's class is read out of that.
+sub lib_methods () {
+    my $program = Chalk::Test::Temp->dir . '/chalk-lib.pl';
+    open my $out, '>', $program or die $!;
+    print $out "use $_ ();\n" for map { s{\Alib/}{}r =~ s{\.pm\z}{}r =~ s{/}{::}gr } sort split /\n/, `find lib -name '*.pm'`;
+    close $out or die $!;
+    my $wire = `$perl -Ilib -I$son_lib -MO=-q,SoN,sereal,not_package=SoN $program 2>$program.err`;
+    my $exit = $? >> 8;
+    diag(`grep -a '^B::SoN:' $program.err`) if $exit;
+    my $data = $exit ? undef : decode_wire($wire);
+    return ( $exit, $data ? $data->{methods} : {} );
 }
 
 sub run_chalk ($file) {
@@ -44,9 +53,8 @@ sub decode_wire ($str) {
     return eval { Chalk::Sereal::Decoder->new->decode($str) };
 }
 
-sub method_names ($wire) {
-    my $data = decode_wire($wire);
-    return () unless defined $data && ref $data->{methods} eq 'HASH';
+sub method_names ($data) {
+    return () unless ref $data->{methods} eq 'HASH';
     return sort keys $data->{methods}->%*;
 }
 
@@ -205,33 +213,35 @@ my %chalk_exclusive_ops;
 # Run comparisons
 # -----------------------------------------------------------------------
 
+my ($bson_exit, $lib_methods) = lib_methods();
+is($bson_exit, 0, "B::SoN compiles chalk's lib");
+
 for my $tc (@test_cases) {
     my ($file, $pkg) = $tc->@*;
 
     subtest "$file" => sub {
-        my ($bson_exit, $bson_wire) = run_bson($file, $pkg);
+        my %bson = map { $_ => $lib_methods->{$_} } grep { /\A\Q$pkg\E::[^:]+\z/ } keys $lib_methods->%*;
         my ($chalk_exit, $chalk_wire) = run_chalk($file);
 
-        is($bson_exit, 0, "B::SoN exits 0");
+        ok(scalar(%bson), "B::SoN has the subs of $pkg");
 
         TODO: {
             local $TODO = "not all files parse cleanly yet" if $chalk_exit != 0;
             is($chalk_exit, 0, "Chalk exits 0");
         }
 
-        return if $bson_exit != 0 || $chalk_exit != 0;
+        return if !%bson || $chalk_exit != 0;
 
-        my $bson_data  = decode_wire($bson_wire);
+        my $bson_data  = { methods => \%bson };
         my $chalk_data = decode_wire($chalk_wire);
 
-        ok(defined $bson_data,  'B::SoN valid wire');
         ok(defined $chalk_data, 'Chalk valid wire');
 
-        return unless defined $bson_data && defined $chalk_data;
+        return unless defined $chalk_data;
 
         # Method sets
-        my @bson_methods  = method_names($bson_wire);
-        my @chalk_methods = method_names($chalk_wire);
+        my @bson_methods  = method_names($bson_data);
+        my @chalk_methods = method_names($chalk_data);
         my %bson_set  = map { $_ => 1 } @bson_methods;
         my %chalk_set = map { $_ => 1 } @chalk_methods;
         my @common     = grep { $bson_set{$_} } @chalk_methods;
