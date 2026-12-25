@@ -9222,7 +9222,7 @@ entry:
 ; $fh, ">", \my $buf) writes into $buf. A handle is { i8* data, i64 len, i64
 ; pos, %Slot* target } (malloc\'d), held in a %Slot (tag 11, its address);
 ; undef where none is open. DATA is one, on the program\'s __DATA__ text.
-; A FILE HANDLE (open "+>" of a path) is one with no data and no target and
+; A FILE HANDLE (open of a path) is one with no data and no target and
 ; a file descriptor, the fifth field: -1 for every other handle, and for one
 ; whose open failed or that is closed.
 ; shortcut: a print to a file is written at once, where perl buffers it to
@@ -9262,13 +9262,31 @@ define internal %Slot @t2_fh_new(i8* %d, i64 %n, %Slot* %t) {
   %s = call %Slot @t2_slot(i8 11, i64 %i)
   ret %Slot %s
 }
-; open "+>" of a path: read and write, made or emptied (O_RDWR|O_CREAT|O_TRUNC,
-; 0666 under the umask, as perl). A handle whatever came of it, as perl
+; what an open is given as a path. A reference is a handle on its scalar, to
+; perl: a stop here, not a file of that name.
+@msg_fh_path = private unnamed_addr constant [55 x i8] c"an open of a reference as a path: stopped (chalk, T2)\0A\00"
+define internal %Str @t2_fh_path(%Slot %p) {
+entry:
+  %t = extractvalue %Slot %p, 0
+  switch i8 %t, label %path [ i8 5, label %no
+                              i8 6, label %no
+                              i8 8, label %no
+                              i8 9, label %no
+                              i8 11, label %no ]
+no:
+  call void @t2_stop(i8* getelementptr ([55 x i8], [55 x i8]* @msg_fh_path, i64 0, i64 0), i64 54)
+  unreachable
+path:
+  %s = call %Str @t2_slot_str(%Slot %p)
+  ret %Str %s
+}
+; open of a path to write (flags: open(2)\'s; a file made is 0666 under the
+; umask, as perl\'s). A handle whatever came of it, as perl
 ; makes the glob first; t2_fh_opened says whether the file is open (1), or
 ; not (undef, errno set for $!).
-define internal %Slot @t2_fh_fopen(%Str %s) {
+define internal %Slot @t2_fh_fopen(%Str %s, i32 %flags) {
   %c = call i8* @t2_cstr(%Str %s)
-  %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 578, i32 438)
+  %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 %flags, i32 438)
   %h = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4

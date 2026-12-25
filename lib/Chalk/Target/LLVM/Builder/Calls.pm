@@ -2065,19 +2065,21 @@ sub io_value ($b, $v) {
         my $m = $mode->operation eq 'Constant' ? $mode->value // '' : '';
         my $h;
         my $ok;
+        # (perl opens a nameless file for a literal undef)
+        out('an open of undef') if $to->operation eq 'Constant' && !defined $to->value;
+        my $path = sub { $b->emit(op => 'FhPath', type => '%Str', inputs => [ $b->as( $b->value($to), '%Slot' ) ]) };
         if ( $m eq '<' && $to->operation eq 'Constant' && ( $to->const_type // '' ) eq 'ref' ) {
-            out('an open of a reference to an undefined constant') unless defined $to->value;
             $h = $b->emit(op => 'FhROpen', type => '%Slot', inputs => [ $b->const_str( $to->value ) ]);
         }
         # A FILE, read ("<" of a path: TapDiff's _slurp): the handle whatever
         # came of it, the open's value 1 or undef.
         elsif ( $m eq '<' && $to->operation ne 'Ref' ) {
-            $h = $b->emit(op => 'FhFROpen', type => '%Slot', inputs => [ $b->as( $b->value($to), '%Str' ) ]);
+            $h = $b->emit(op => 'FhFROpen', type => '%Slot', inputs => [ $path->() ]);
             $ok = $b->emit(op => 'FhOpened', type => '%Slot', inputs => [$h]);
         }
-        elsif ($m eq '>' || $m eq '>>') {
-            my $var = $to->operation eq 'Ref' ? $to->inputs->[0] : undef;
-            out('an open for writing of a file (or of what is not a `my` scalar)')
+        elsif ( $to->operation eq 'Ref' && ( $m eq '>' || $m eq '>>' ) ) {
+            my $var = $to->inputs->[0];
+            out('an open for writing of what is not a `my` scalar')
                 unless blessed($var) && $var->operation eq 'LexicalAccess' && ( $var->sigil // '' ) eq '$' && $var->is_location;
             # B::SoN versions no memory at a print to a handle: a read of the
             # variable before the close is one node with any read after the
@@ -2093,10 +2095,11 @@ sub io_value ($b, $v) {
                    grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' } +($b->{fn}{own_nodes} // [])->@*;
             $h = $b->emit(op => 'FhWOpen', type => '%Slot', inputs => [ $b->location($var) ], attr => { trunc => $m eq '>' });
         }
-        # A FILE, read and write ("+>" of a path: Chalk::Test::Temp->file):
-        # the handle whatever came of it, the open's value 1 or undef.
-        elsif ( $m eq '+>' && $to->operation ne 'Ref' ) {
-            $h = $b->emit(op => 'FhFOpen', type => '%Slot', inputs => [ $b->as( $b->value($to), '%Str' ) ]);
+        # A FILE, written, added to, or read and written (a path): the handle
+        # whatever came of it, the open's value 1 or undef. (open(2)'s flags:
+        # O_CREAT|O_TRUNC, or O_CREAT|O_APPEND, with O_WRONLY or O_RDWR.)
+        elsif ( $to->operation ne 'Ref' && ( my $flags = { '>' => 577, '>>' => 1089, '+>' => 578 }->{$m} ) ) {
+            $h = $b->emit(op => 'FhFOpen', type => '%Slot', inputs => [ $path->() ], attr => { flags => $flags });
             $ok = $b->emit(op => 'FhOpened', type => '%Slot', inputs => [$h]);
         }
         else { out('an open in a mode other than <, > or >>, or +> of a path (or < of a reference to other than a constant string)') }
