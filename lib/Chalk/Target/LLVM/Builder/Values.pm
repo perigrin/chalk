@@ -628,7 +628,9 @@ sub _value ($b, $v) {
         out('an alias list of what a call hands on') if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call' && !$v->is_of_new_scalars;
         # (a slice's: the elements it names, aliased)
         # (and one item's, or a choice's: a list written out of their places)
-        return do { local $b->{fn}{alias_strict} = 1; $b->alias_list( $v->inputs->[0] ) }
+        # (handed only to subs that copy their arguments, their values will do)
+        my $strict = !$v->consumers->@* || grep { !( blessed($_) && $_->operation eq 'Call' && $_->is_sub_call && !$b->takes_aliases($_) ) } $v->consumers->@*;
+        return do { local $b->{fn}{alias_strict} = $strict; local $b->{fn}{alias_writes} = $strict; $b->alias_list( $v->inputs->[0] ) }
             if blessed( $v->inputs->[0] ) && ( $v->inputs->[0]->operation =~ /\A(?:Slice|TernaryExpr)\z/
                 || $v->inputs->[0]->operation eq 'ArrayLiteral' && !defined $v->inputs->[0]->symbol );
         my $a = $b->emit(op => 'NewArgs', type => '%Array*');

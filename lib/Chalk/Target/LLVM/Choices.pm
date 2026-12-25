@@ -1,5 +1,5 @@
 # ABOUTME: Chalk::Target::LLVM::Choices: T2's first pass. A `?:`, `&&`, `||` or `//` with an arm perl may not run is a value
-# ABOUTME: on the wire (Perl, a target too, has them); LLVM has only branches. In shadow: it lowers nothing yet.
+# ABOUTME: on the wire (Perl, a target too, has them); LLVM has only branches, so T2 makes it one before it builds.
 use 5.42.0;
 use utf8;
 use experimental 'class';
@@ -14,6 +14,8 @@ use Chalk::Target::LLVM::Schedule;
 # branch (a call, a store). There B::SoN's branch is the choice's own.
 class Chalk::Target::LLVM::Choices {
     field $nodes :param;
+    # which calls take their arguments' variables, not only their values
+    field $takes_aliases :param = sub ($call) { 0 };
     field $factory = Chalk::IR::NodeFactory->new;
     field $s;
 
@@ -24,7 +26,7 @@ class Chalk::Target::LLVM::Choices {
         while (1) {
             $s = Chalk::Target::LLVM::Schedule->new( nodes => \@at );
             my ( $c, @new );
-            for my $n ( grep { $_->_is_choice && !$_->is_pinned && $s->uses($_) } @at ) {
+            for my $n ( grep { $_->_is_choice && !$_->is_pinned && $s->uses($_) && !$self->_names_a_variable($_) } @at ) {
                 @new = $self->_to_branch($n) or next;
                 $c = $n;
                 last;
@@ -32,6 +34,28 @@ class Chalk::Target::LLVM::Choices {
             return @at unless $c;
             @at = ( ( grep { refaddr($_) != refaddr($c) } @at ), @new );
         }
+    }
+
+    # _names_a_variable($value) -> true where a use of it is of the variable it
+    # picks (a store's target, a reference, an alias), which a merge, a value,
+    # is not. Such a choice stays one.
+    method _names_a_variable ($v) {
+        for ( $s->uses($v) ) {
+            my ( $u, $i ) = @$_;
+            my $op = $u->operation;
+            return 1 if $op eq 'Ref' || $op eq 'Lvalue' || $op eq 'Assign' && $i == 0;
+            # (a grep hands on its items, a map copies)
+            return 1 if $op eq 'ListAppend' && ( $u->collector // '' ) eq 'grep';
+            if ( $op eq 'Call' ) { return 1 if $u->is_sub_call && $takes_aliases->($u); next }
+            # (an element of the list it is in, as a loop's item is)
+            return 1 if $op eq 'Subscript' && $i == 0 && $v->operation eq 'ArrayLiteral' && $self->_names_a_variable($u);
+            if ( $op eq 'AliasList' ) {
+                return 1 if $self->_names_a_variable($u) || grep { $_->[0]->operation ne 'Call' } $s->uses($u);
+                next;
+            }
+            return 1 if ( $u->_is_choice || $op eq 'ArrayLiteral' && ( $u->stamp // '' ) ne 'ArrayRef' ) && $self->_names_a_variable($u);   # static type
+        }
+        return 0;
     }
 
     # _to_branch($choice) -> the nodes made for it; () where it is a value.
@@ -45,7 +69,9 @@ class Chalk::Target::LLVM::Choices {
         return $s->arm_works($c) ? $self->_split( $c, $at ) : ();
     }
 
-    # _made_in($value) -> the points and merges $value rests on.
+    # _made_in($value) -> the points and merges $value rests on. Of a choice in
+    # it, only its test: what its arms rest on is that choice's branch, and
+    # once it is a merge, $value rests on the merge.
     method _made_in ($v) {
         my ( @p, %seen );
         my @todo = grep { blessed($_) } $v;
@@ -53,6 +79,7 @@ class Chalk::Target::LLVM::Choices {
             next if $seen{ refaddr($x) }++;
             if    ( $s->is_point($x) )         { push @p, $x }
             elsif ( $x->operation eq 'Phi' )   { push @p, $x->region }
+            elsif ( $x->_is_choice )           { push @todo, $x->inputs->[0] }
             else                               { push @todo, grep { blessed($_) } $x->inputs->@*, $x->memory_operand }
         }
         return @p;

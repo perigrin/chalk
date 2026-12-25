@@ -78,4 +78,13 @@ for my $c (
     placed( $s, 'while (a && b)' );
 }
 
+# A CHOICE IN ANOTHER'S ARM has its own branch, which is not the outer one's.
+{
+    my ( $got, $s, @n ) = of('sub f ($r) { my $f = $r->{f} // []; return ref($f) ? "ref" : "plain $f" } print f( { f => "s" } );');
+    my ($default) = grep { $_->operation eq 'ArrayLiteral' } @n;
+    is join( ' ', map { $_->operation } map { $_->inputs->@* } grep { $_->operation eq 'Phi' && !$_->memory && grep { refaddr($_) == refaddr($default) } $_->inputs->@* } @n ),
+        'Subscript ArrayLiteral', 'the // is the merge of its branch';
+    is scalar( grep { $_->operation eq 'Phi' && !$_->memory && grep { $_->operation eq 'Constant' } $_->inputs->@* } @n ), 0, 'the ?: whose arm reads it is not';
+}
+
 done_testing;

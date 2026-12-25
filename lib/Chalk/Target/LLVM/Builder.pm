@@ -26,6 +26,7 @@ use Chalk::Regex::Graph;   # a constant regex as its own graph
 use Chalk::MOP::Sub;
 use Chalk::IR::Loader ();
 use Chalk::IR::Graph;   # program_nodes, own_nodes, component: whose nodes are whose
+use Chalk::Target::LLVM::Choices;
 use Chalk::IR::Analysis ();   # integer_intervals, int_is_iv: T1's integer intervals
 
 
@@ -75,6 +76,7 @@ sub build ($b, $ret) {
                : out('no way back to Start from ' . $start->operation);
     }
     $b->{fn}{ret} = $ret;
+    $b->_branch_choices($ret);
     # T1'S INTEGER INTERVALS, which an integer + - * asks before it is an i64
     # op (Chalk::IR::Analysis::integer_intervals: run in T1; here where it has
     # not, a graph made without it).
@@ -404,6 +406,30 @@ sub _value_read ($b, $n) {
 sub const_str ($b, $c) {
     $b->{strs}{$c} //= scalar keys $b->{strs}->%*;
     return $b->emit(op => 'ConstStr', type => '%Str', attr => { value => $c, id => $b->{strs}{$c} });
+}
+
+# _branch_choices($ret) -- every choice of the program whose arm works made a
+# branch (Chalk::Target::LLVM::Choices), graph by graph.
+sub _branch_choices ($b, $ret) {
+    my $mop = $b->{mop};
+    my $takes = sub ($call) { $b->takes_aliases($call) };
+    my @cls   = $mop ? $mop->classes : ();
+    my @graph = map { $_->can('graph') ? $_->graph : () }
+        ( map { ( $_->subs, $_->methods, $_->adjust_blocks, grep { defined } $_->constructor, $_->field_setup, map { $_->initializer } $_->fields ) } @cls );
+    push @graph, map { $_->[1] } @Chalk::IR::Loader::PHASE_GRAPHS;
+    my @main = Chalk::IR::Graph::own_nodes($ret);
+    my %seen;
+    my $anon = sub (@n) { map { blessed( $_->sub ) && $_->sub->can('graph') ? $_->sub->graph : $_->graph } grep { $_->operation eq 'AnonSub' } @n };
+    push @graph, $anon->(@main);
+    Chalk::Target::LLVM::Choices->new( nodes => \@main, takes_aliases => $takes )->branched;
+    while ( my $g = shift @graph ) {
+        next if !blessed($g) || $seen{ refaddr($g) }++;
+        my @n = $g->component;
+        push @graph, $anon->(@n);
+        my %kept = map { ( refaddr($_) => 1 ) } Chalk::Target::LLVM::Choices->new( nodes => \@n, takes_aliases => $takes )->branched;
+        $g->unmerge($_) for grep { !$kept{ refaddr($_) } } @n;
+    }
+    return;
 }
 
 # _all_nodes($mop, $ret) -> the program's nodes and every package sub's.
