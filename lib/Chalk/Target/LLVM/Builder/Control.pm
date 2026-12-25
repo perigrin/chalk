@@ -42,7 +42,7 @@ sub walk ($b, $ctl) {
         $b->{fn}{stmt} = $s;   # (a die lowering it goes to its way out: exc_block)
         # (WHERE EACH STATEMENT STANDS: its turn and its block -- hash_reads_settled
         # makes a waiting read at the store right after the read's own version)
-        $b->{fn}{at}{ refaddr($s) } = [ ++$b->{fn}{seq}, refaddr( $b->{fn}{cur} // 0 ), $b->{fn}{depth} // 0 ];
+        $b->{fn}{at}{ refaddr($s) } = [ ++$b->{fn}{seq}, ( $b->{fn}{cur} // {} )->{line} // refaddr( $b->{fn}{cur} // 0 ), $b->{fn}{depth} // 0 ];
         $b->{fn}{by_turn}[ $b->{fn}{seq} ] = $s;
         # A STATEMENT A READ TAKES AS ITS MEMORY must be a version T2 orders
         # reads by (is_memory_version): a new store kind missing there let reads after
@@ -172,6 +172,13 @@ sub walk ($b, $ctl) {
                 $b->value($s);
             }
             else { $b->value($s) }
+            # (B::SoN'S COPY BESIDE A DEREF PERL MAY DIE IN is taken here, past
+            # its die: left to its first use, or to a store after, it died
+            # there -- past the end of the eval that caught this one.)
+            if ( $op eq 'PostfixDeref' && defined $s->line ) {
+                $b->value($_) for grep { $_->operation eq 'PostfixDeref' && !$_->is_pinned && $_->copy && ( $_->sigil // '' ) eq ( $s->sigil // '' )
+                                         && refaddr( $_->inputs->[0] ) == refaddr( $s->inputs->[0] ) } +( $b->{fn}{readers}{ refaddr( $s->mem_in ) } // [] )->@*;
+            }
             push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
@@ -635,6 +642,9 @@ sub walk ($b, $ctl) {
         # and not at its value's first use. It reads no memory: nothing waits
         # on it.
         elsif ($op eq 'Divide' || $op eq 'Modulo') { $b->value($s); $ctl = $s }
+        # A GROUP OF THE MATCH AN `&&` RAN IN ITS OWN BLOCK, read there to be
+        # carried out to where the && is known true (B::SoN's _pin_arm_captures)
+        elsif ($op eq 'RegexCapture') { $b->carried_capture($s); $ctl = $s }
         # A SHIFT OF @_ BOUND TO AN ARGUMENT is on the chain for its order; its
         # value is the argument. A direct call is made where it stands, and so
         # is a method named by a value (`$o->$m()`): what it does, it does here.
@@ -800,7 +810,8 @@ sub close_eval ($b, $r, $end) {
         push @preds, $body = { block => $b->{fn}{cur}, memo => $b->{fn}{memo}, stood => $b->{fn}{stood}, passed => $b->{fn}{passed}, end => $end };
     }
     my ( $catch, @cpreds );
-    local $b->{fn}{died_here} = { ( $b->{fn}{died_here} // {} )->%* };   # (on the way out, to the catch's end)
+    my $died_outside = $b->{fn}{died_here};
+    local $b->{fn}{died_here} = { ( $died_outside // {} )->%* };   # (on the way out, to the catch's end)
     for my $e ( $f->{excs}->@* ) {
         local $b->{fn}{memo}   = $e->{memo};
         local $b->{fn}{stood}  = $e->{stood};
@@ -866,6 +877,7 @@ sub close_eval ($b, $r, $end) {
             my $pr = $preds[ $pred_of[$k] ];
             local $b->{fn}{cur}  = $pr->{block};
             local $b->{fn}{memo} = $pr->{memo};
+            local $b->{fn}{died_here} = $died_outside if $body && $pr == $body;   # (its own end: nothing died)
             # (in list context a caught die gives the empty list; in a merge
             # a sub returns, in its caller's context: the empty list or undef
             # -- audit 8, R15, trd1138)
@@ -1104,7 +1116,17 @@ sub join_jumps ($b, $ctl) {
     # its caller records (loop_jump, if_stmt) -- the merge is made at its last.
     return undef if grep { !defined } @pred_of;
     delete $b->{fn}{jumps}{ refaddr($r) };
-    out('an early exit joined where an arm died') if grep { $_->{block}{dead} } @preds;
+    # (A WAY THAT DIED, `for (...) { return $k if ... } die "none\n"`, comes in
+    # nowhere: the merge is of the others, with what all of them had made)
+    if ( grep { $_->{block}{dead} } @preds ) {
+        my ( $one, @more ) = grep { !$_->{block}{dead} } @preds;
+        return undef unless $one;
+        my %memo = map { ( $_ => $one->{memo}{$_} ) }
+            grep { my $k = $_; !grep { refaddr( $_->{memo}{$k} // $r ) != refaddr( $one->{memo}{$k} ) } @more } keys $one->{memo}->%*;
+        ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $r, 'join', \%memo, $one, @more );
+        push $b->{fn}{passed}->@*, $r->memory_phis;
+        return $r;
+    }
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($r)
                       && !$_->memory } ( $r->consumers // [] )->@*;
     my %seen;
@@ -1301,8 +1323,10 @@ sub loop ($b, $L) {
     $b->reads_before($_) for @mphis;
     push $b->{fn}{passed}->@*, @mphis;
     # (the effect, walked here: each pass, before the test -- in the loop)
+    my $pass = $b->new_pass;
     if (@effect) {
         local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
+        local $b->{fn}{fresh_pass} = $pass;
         my $e = $b->walk($L);
         out('a loop condition whose effect does not end in the header') if $b->{fn}{cur}{dead} || !defined $e
             || refaddr($e) != refaddr( $if->inputs->[0] );
@@ -1311,7 +1335,7 @@ sub loop ($b, $L) {
     my $head_end = $b->{fn}{cur};
     my $body = $b->new_block('body');
     my ($region) = grep { $_->operation eq 'Region' } ( $exitp->consumers // [] )->@*;
-    my $lx = { exit => $region // $exitp, exits => [], latches => [], outer => $b->{fn}{loopx}, restores => $save ? 1 : 0, loop => $L };
+    my $lx = { exit => $region // $exitp, exits => [], latches => [], outer => $b->{fn}{loopx}, restores => $save ? 1 : 0, loop => $L, pass => $pass };
     my $head_memo = { $b->{fn}{memo}->%* };
     {
         # A value made in the body is the body's: not seen after the loop.
@@ -1320,7 +1344,7 @@ sub loop ($b, $L) {
         # (so is a memory version it passed: a read at one is not made after the loop)
         local $b->{fn}{passed} = [ $b->{fn}{passed}->@* ];
         local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
-        local $b->{fn}{fresh_pass} = { depth => $b->{fn}{depth}, arms => scalar( ( $b->{fn}{arms} // [] )->@* ), made => {}, outer => $b->{fn}{fresh_pass} };   # (a pass's own variables: fresh_cell)
+        local $b->{fn}{fresh_pass} = $pass;
         local $b->{fn}{lscope} = scope_key($bodyp);
         local $b->{fn}{scope_in} = [ 'loop', $pre_memo ];
         local $b->{fn}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $cond[0], 0 );   # (a body runs where its condition held)
@@ -1698,12 +1722,13 @@ sub loop_breaks ($b, $L) {
     my @mphis = $L->memory_phis;
     $b->reads_before($_) for @mphis;
     push $b->{fn}{passed}->@*, @mphis;
-    my $lx = { exit => $R, exits => [], latches => [], outer => $b->{fn}{loopx}, loop => $L };
+    my $lx = { exit => $R, exits => [], latches => [], outer => $b->{fn}{loopx}, loop => $L, pass => $b->new_pass };
     my $outer_memo = $b->{fn}{memo};
     my ($head_memo, $returns);
     {
         local $b->{fn}{memo}  = { $b->{fn}{memo}->%* };
         local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
+        local $b->{fn}{fresh_pass} = $lx->{pass};
         local $b->{fn}{lscope} = scope_key($L);
         local $b->{fn}{scope_in} = [ 'loop', $pre_memo ];
         local $b->{fn}{loopx} = $lx;
@@ -1743,8 +1768,9 @@ sub loop_breaks ($b, $L) {
 # head phis' back edges, and it goes back to the head.
 sub go_round ($b, $lx, $head, $head_memo, $phis, $t2) {
     # (what is made here is the body's: in it, each pass -- a `\$x` or a cell
-    # made for a back edge is refused there as in the body)
+    # made for a back edge is the pass's there, as in the body)
     local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
+    local $b->{fn}{fresh_pass} = $lx->{pass};
     my @lat = grep { !$_->{block}{dead} } $lx->{latches}->@*;
     # A LOOP NO WAY GOES ROUND (every pass dies: `for (1) { die }`) has no
     # latch: its head phis keep their one way in.

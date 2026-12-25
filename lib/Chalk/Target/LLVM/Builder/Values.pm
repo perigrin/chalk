@@ -95,6 +95,7 @@ sub phi_type ($b, $phi) {
     # arrays of their own: the one the way taken holds, by pointer (an
     # array's %Array*, a hash's %Slot) -- a push after the join writes it.
     if ( my $k = $b->agg_versions($phi) ) { return $k eq '@' ? '%Array*' : '%Slot' }
+    $st = 'List' if $st !~ /\A(?:Array|List|Hash)\z/ && _is_list($phi);   # (one way a list, one a scalar: B::SoN stamps it Unknown)
     return '%Slot' if $st =~ /\A(?:Str|Unknown|None|Scalar)\z/ || $st =~ /\AMaybe\[/;   # a Maybe: T or undef
     # A LIST A LOOP BUILDS (map, grep): one array, its back edge a ListAppend
     # to it. Another array phi (`@p = ()` in a loop) is not this.
@@ -140,12 +141,16 @@ sub phi_type ($b, $phi) {
         # call perl made in scalar context (a list-giving sub's count), a
         # negation (`$place->($n) && !$g->(...)`, WireReads.pm)
         return '%Slot' unless grep { !blessed($_) || _is_list($_) && !( $_->operation eq 'Call' && _scalar_call($_) ) } $phi->inputs->@*;
+        # A LIST OR A SCALAR BY ITS ARM, that only what takes a list at once
+        # does (`my @i = $f->($n) ? $n->inputs->@* : ($n)`): a run of their
+        # items, as in a list written out.
+        return '%Array*' if $b->{fn}{items_phi}{ refaddr($phi) } //= _items_of_a_list( $phi, 1 );
         out("a phi stamped $st");
     }
     return $b->number_phi_type( $phi, $st ) if $st eq 'Int' || $st eq 'Num';
     # A MERGE OF REFERENCES (`return [0, 0] if $x; return [$a, $b]`): each way
     # in one value, a reference (a merge among them typed by this rule itself).
-    return '%Slot' if $st =~ /\A(?:Array|Hash)?Ref\z/   # static type
+    return '%Slot' if $st =~ /\A(?:Array|Hash|Code)?Ref\z/   # static type
         && !grep { !blessed($_) || _is_list($_) || $_->operation ne 'Phi' && $b->type_of($_) ne '%Slot' } $phi->inputs->@*;
     return $SCALAR{$st} // out("a phi stamped $st");
 }
@@ -251,10 +256,15 @@ sub agg_versions ($b, $phi) {
 # on no memory chain: a reference taken to it or an element -- written
 # through that, nothing orders a read. (A store to an element is on the
 # chain, as is a builtin that changes the array it is given first: B::SoN
-# gives each the memory it runs at.)
+# gives each the memory it runs at.) Nor where every read of it says the
+# version it is at (a foreach over a grep's list: its elements, by alias).
 sub _written_off_memory ($n) {
     my $is = sub ($x) { blessed($x) && refaddr($x) == refaddr($n) };
-    for my $c (grep { blessed($_) } ( $n->consumers // [] )->@*) {
+    my @use = grep { blessed($_) } ( $n->consumers // [] )->@*;
+    # (an element whose place alone is taken is no read; a merge's own reads are asked of it)
+    return 0 unless grep { !( $_->operation =~ /\A(?:Subscript|Exists|Count)\z/ && blessed( $_->mem_in ) || $_->operation =~ /\A(?:ListAppend|Phi)\z/
+        || $_->operation eq 'Subscript' && !grep { blessed($_) && $_->operation ne 'Ref' } ( $_->consumers // [] )->@* ) } @use;
+    for my $c (@use) {
         my $op = $c->operation;
         return 1 if $op eq 'Ref' && $is->( $c->inputs->[0] );
         return 1 if $op eq 'Subscript' && $is->( $c->inputs->[0] )
@@ -301,12 +311,22 @@ sub _fresh_arrays ($phi, $seen, $pad) {
 
 # _items_of_a_list($Phi) -> true for a merge (not a loop's) of lists that only
 # lists written out hold (`(($c ? @$r : ()), g())`): a run of their items.
-sub _items_of_a_list ($phi) {
+# (With $any: or that whatever takes a list at once does -- a `my` array made
+# of it, a call, a list assign; not one written in place or read later by index.)
+sub _items_of_a_list ($phi, $any = 0) {
     my @uses = grep { blessed($_) } ( $phi->consumers // [] )->@*;
-    return ( $phi->stamp // '' ) =~ /\A(?:List|Array)\z/ && @uses   # static type
+    return ( ( $phi->stamp // '' ) =~ /\A(?:List|Array)\z/ || $any ) && @uses   # static type
         && !( blessed( $phi->region ) && $phi->region->operation eq 'Loop' )
-        && !grep { !( $_->operation eq 'ArrayLiteral' && !defined $_->symbol ) } @uses;
+        && !grep { !( $_->operation eq 'ArrayLiteral' && ( $any || !defined $_->symbol )
+            || $any && ( $_->operation =~ /\A(?:HashLiteral|Print)\z/
+                || $_->operation eq 'Coerce' && !grep( { blessed($_) && $_->operation ne 'Print' } ( $_->consumers // [] )->@* )
+                || $_->operation eq 'Assign' && defined $_->targets && !_at_first( $_, $phi )
+                || $_->operation eq 'Call' && !_at_first( $_, $phi ) || $_->operation eq 'Call' && $_->is_sub_call && ( $_->dispatch_kind // '' ) eq 'direct' ) ) } @uses;
 }
+
+# _at_first($n, $v) -> $v is $n's first operand: an array a builtin changes, a
+# method's invocant, a list assign's target.
+sub _at_first ( $n, $v ) { return blessed( $n->inputs->[0] ) && refaddr( $n->inputs->[0] ) == refaddr($v) ? 1 : 0 }
 
 # phi_input($Phi, $in, $ty) -> the value a merge takes from one way in, made
 # at that way's end: an array's list (a `my` array's merge: copied into it).
@@ -314,10 +334,11 @@ sub phi_input ($b, $p, $in, $ty) {
     local $b->{fn}{at_way} = 1;   # (a whole aggregate it is: made at its way's end, where it stands)
     if ( my $want = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
     return $b->emit(op => 'Undef', type => '%Slot') if ( $b->{fn}{unread_phi} // 0 ) == refaddr($p);
+    local $b->{fn}{carrying} = blessed($in) && ( $b->{fn}{carried} // {} )->{ refaddr($in) };   # (carried_capture)
     return $b->as($b->value($in), $ty) unless $ty eq '%Array*';
     # (its items as they stand, aliased, as perl's stack has them: the array
     # itself would be seen as a later item's call leaves it)
-    return $b->items_now($in) if _items_of_a_list($p);
+    return $b->items_now($in) if _items_of_a_list($p) || $b->{fn}{items_phi}{ refaddr($p) };
     my $pad = ( $b->{fn}{phi_store} // {} )->{ refaddr($p) } or return $b->as_list($in);
     my $var = $b->array_var($pad);
     my $l = $b->as_list($in);
@@ -546,6 +567,10 @@ sub value ($b, $v) {
     out('a read through a reference an arm made, read again past a call or a store')
         if $b->{fn}{arm_settled} && $b->{fn}{arm_settled}{ refaddr($v) } && !$b->{fn}{memo}{ refaddr($v) };
     $b->not_died_here($v);
+    if ( my $m = ( $b->{fn}{carried} // {} )->{ refaddr($v) } ) {
+        out('a capture read where its match may have failed (perl reads the last match that succeeded)')
+            unless $b->{fn}{carrying} || ( $b->{fn}{rx_ok} // {} )->{$m};
+    }
     # (THE NAME OF A PACKAGE AGGREGATE A `local` SWAPS, read as the place --
     # no memory version: which aggregate it holds is the one there where the
     # read is made, each time, never the first read's -- fifth final audit, Q7)
@@ -721,8 +746,10 @@ sub _value ($b, $v) {
         # loop renews each pass -- B::SoN's fresh_each_pass. Where its version
         # is not placed yet -- a loop's merge, the cell first asked for in a
         # later loop -- the depth is where it is used, not made: WireReads' %cons)
-        out('an aggregate captured in a loop body or an arm') if $depth && ( $at || $v->fresh_each_pass );
-        my $key = 'cell' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
+        out('an aggregate captured in a loop body') if $depth && $v->fresh_each_pass && !$b->fresh_var($pad);
+        my $id = $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
+        return $b->fresh_cell( $pad, $pad->sigil . $id ) if $b->fresh_var($pad);
+        my $key = 'cell' . $id;
         return $b->{fn}{locs}{$key} //= do {
             my $agg = $pad->sigil eq '@' ? $b->array_var($pad) : $b->hash_var($pad);
             my $c = $b->emit_entry_end(op => 'HeapCell', type => '%Slot*', attr => { name => $pad->name });
@@ -731,6 +758,8 @@ sub _value ($b, $v) {
             $c;
         };
     }
+    # A FILE'S SCALAR A SUB'S CLOSURE CAPTURES: the file's one storage.
+    return $b->location( $v->inputs->[0] ) if $op eq 'MakeCell' && blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'LexicalAccess' && $v->inputs->[0]->file && ( $v->inputs->[0]->sigil // '' ) eq '$';
     if ($op eq 'MakeCell') {
         # THE CELL IS THE VARIABLE'S OWN STORAGE (the maker reads and writes it
         # as the closure does). A variable a loop renews, captured in it, is a
@@ -738,11 +767,20 @@ sub _value ($b, $v) {
         # (A LEXICAL SUB perl captures, `&_f`, that no closure reads -- each
         # calls it directly, as a named sub: a cell that holds nothing)
         my $nm = $v->can('cell_name') ? $v->cell_name // '' : '';
-        if ( !_cell_variable($v) && $nm =~ /\A&/
+        my $var = _cell_variable( $b, $v );
+        if ( !$var && $nm =~ /\A&/
             && !grep { $_->operation eq 'CellParam' && ( $_->name // '' ) eq $nm } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) {
             return $b->emit_entry_end(op => 'HeapCell', type => '%Slot*', attr => { name => $nm });
         }
-        my $var = _cell_variable($v) // out('a captured variable that is not one kept in memory');
+        # (A METHOD'S $self it reads nowhere itself: the invocant, in a cell)
+        if ( !$var && $nm eq '$self' && $b->{fn}{self} ) {
+            return $b->{fn}{locs}{'cell$self'} //= do {
+                my $c = $b->emit_entry_end(op => 'HeapCell', type => '%Slot*', attr => { name => $nm });
+                $b->emit_entry_end(op => 'Store', type => 'void', inputs => [ $b->{fn}{self}, $c ]);
+                $c;
+            };
+        }
+        out('a captured variable that is not one kept in memory') unless $var;
         # WHERE THE CELL IS MADE, not where it is first used: the aggregate
         # arm's rule. A closure made at the top and called in an arm or a
         # loop (`if (...) { $add->(5) }`) asked for its cell there, and was
@@ -751,7 +789,7 @@ sub _value ($b, $v) {
         my $at = blessed($ver) ? $b->{fn}{at}{ refaddr($ver) } : undef;
         my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{fn}{depth};
         # (one its loop renews each pass is the pass's own cell: fresh_cell)
-        out('a variable captured in a loop body or an arm') if $depth && !( $v->fresh_each_pass && $b->fresh_var($var) );
+        out('a variable captured in a loop body') if $depth && $v->fresh_each_pass && !$b->fresh_var($var);
         return $b->location($var);
     }
     if ($op eq 'CellParam') {
@@ -903,10 +941,7 @@ sub _value ($b, $v) {
         return $b->as($r, $ty);
     }
     if ($op eq 'Call' && $v->changes_case) {
-        # ASCII CASE: past ASCII perl's case is a character's (refused there).
-        $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }
-            _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
-        out('a case change where a string goes past ASCII') if $b->{past_ascii};
+        # ASCII CASE: past ASCII perl's case is a character's (a stop there, t2_strcase).
         my @a = grep { blessed($_) } $v->inputs->@*;
         out('a case change of other than one argument') unless @a == 1;
         my $m = $b->emit(op => 'Const', type => 'i64', attr => { value => $CASE_MODE{ $v->case_change } });
@@ -1148,9 +1183,10 @@ sub _value ($b, $v) {
         out("a $kind of a list") if _is_list( $v->inputs->[0] );
         out('a chomp in a program that writes $/') if $kind eq 'chomp' && grep { $_->operation =~ /\A(?:EntryWrite|LocalAlias)\z/
             && grep { blessed($_) && $_->can('symbol') && ( $_->symbol // '' ) eq '/' } ( $_, $_->inputs->@* ) } _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
-        out('a chop where a string goes past ASCII') if $kind eq 'chop' && $b->past_ascii;
+
         out("a $kind T2 does not have") unless $kind =~ /\A(?:chomp|chop)\z/;
         my $s = $b->as( $b->value( $v->inputs->[0] ), '%Str' );
+        $s = $b->ascii_str( $s, 'a chop' ) if $kind eq 'chop';
         # chop's value is the character it took off; chomp's, how many
         return $b->as( $b->emit(op => 'ChopChar', type => '%Str', inputs => [$s]), $ty ) if $op eq 'ChompValue' && $kind eq 'chop';
         return $b->as( $b->emit(op => $op eq 'Chomp' ? 'Chomp' : 'ChompN', type => $op eq 'Chomp' ? '%Str' : 'i64', inputs => [$s], attr => { chop => $kind eq 'chop' }), $ty );
@@ -1227,7 +1263,7 @@ sub number_value ($b, $v, $ty) {
     my $node = $NUMBER_NODE{ $v->number_kind };
     if ( $node eq 'HexOct' ) {
         my $s = $b->as( $b->value( $a[0] ), '%Str' );
-        out("a $name where a string goes past ASCII") if $b->past_ascii;
+        $s = $b->ascii_str( $s, "a $name" );
         return $b->as( $b->emit(op => 'HexOct', type => '%Slot', inputs => [$s],
             attr => { oct => $v->numeral_base == 8, warn => $Chalk::IR::Loader::USED_MODULES{warnings} ? 1 : 0 }), $ty );
     }
@@ -1348,14 +1384,13 @@ sub builtin_value ($b, $v, $ty) {
     if ($kind eq 'reversed') {
         # IN SCALAR CONTEXT (a list's is an array): its list joined, its bytes last first.
         out('a reverse of $_') unless @a;
-        out('a reverse past ASCII') if $b->past_ascii;
         my $arr = $b->emit(op => 'NewArray', type => '%Array*');
         for my $e (@a) {
             if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $arr, $b->array_of($e) ]) }
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->value($e), '%Slot' ) ]) }
         }
         my $s = $b->emit(op => 'Join', type => '%Str', inputs => [ $b->const_str(''), $arr ]);
-        return $b->as( $b->emit(op => 'StrRev', type => '%Str', inputs => [$s]), $ty );
+        return $b->as( $b->emit(op => 'StrRev', type => '%Str', inputs => [ $b->ascii_str( $s, 'a reverse' ) ]), $ty );
     }
     return $b->sprintf_value($v, $ty, @a) if $kind eq 'formatted';
     return $b->format_write($v, $ty, @a) if $kind eq 'format_line';
@@ -1642,6 +1677,15 @@ sub past_ascii ($b) {
     return $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/
                                               || $_->operation eq 'Call' && $_->decodes_utf8 }
         _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
+}
+
+# ascii_str($str, $what) -> $str, a %Str whose bytes $what takes for its
+# characters: one past ASCII is a stop where it is met.
+sub ascii_str ($b, $s, $what) {
+    return $s unless $b->past_ascii;
+    $b->emit(op => 'StopUnless', type => 'void', inputs => [ $b->emit(op => 'IsAscii', type => 'i1', inputs => [$s]),
+        $b->const_str("$what of a string past ASCII: stopped (chalk, T2)\n") ]);
+    return $s;
 }
 
 # sprintf_value($Call, $ty, $format, @args) -> sprintf of a constant format:

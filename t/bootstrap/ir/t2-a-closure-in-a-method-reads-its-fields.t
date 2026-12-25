@@ -1,5 +1,5 @@
 # ABOUTME: a sub made in a method that reads the method's fields, called directly there, reads them
-# ABOUTME: of the object the method was called on; one handed out as a code value is refused by name.
+# ABOUTME: of the object the method was called on, one handed out as a code value too.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -45,19 +45,15 @@ class Q {
 }
 my $g = Q->new(v => 3)->getter;
 print $g->(), "\\n";
-~, 'a closure reading a field handed out as a code value', q~reads a field of its method\'s object, as a code value~ ],
+~, 'a closure reading a field handed out as a code value' ],
 ) {
-    my ($src, $name, $refuse) = @$case;
+    my ($src, $name) = @$case;
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
     my ($units, undef, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     my $u = $units->[0] // {};
-    if (length $refuse) {
-        ok(!$err && ( $u->{path} // '' ) ne 't2' && ( $u->{path_why} // '' ) =~ /$refuse/, "$name: refused by name") or diag $err // $u->{path_why} // 'lowered';
-        next;
-    }
     my $ll = !$err && $u->{ok} && ( $u->{path} // '' ) eq 't2' ? $u->{ll} : undef;
     ok(defined $ll, "$name: lowered through T2") or diag $err // $u->{path_why} // $u->{err};
     next unless defined $ll;

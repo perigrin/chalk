@@ -46,6 +46,7 @@ sub after_call ($b) {
         $go = $back;
     }
     my $cont = $b->new_block('cont');
+    $cont->{line} = $here->{line} // refaddr($here);   # (the same straight run of statements: hash_reads_settled)
     $here->{term} = [ 'condbr', $d, $go, $cont ];
     $b->{fn}{cur} = $cont;
 }
@@ -283,8 +284,7 @@ sub call ($b, $c) {
     # count into a slurpy hash (perl's "Too few arguments", "Odd name/value"):
     # refused by name where the call's count is known, as it was before.
     if (defined $fn->{maxargs}) {
-        out('a call of a sub with optional parameters passing a list (its count unknown)') if grep { _is_list($_) && !$b->_one_value_call($_) } @args;
-        out('a call of a signature with too many arguments (perl dies)') if @args > $fn->{maxargs};
+        out('a call of a signature with too many arguments (perl dies)') if @args > $fn->{maxargs} && !grep { _is_list($_) && !$b->_one_value_call($_) } @args;
     }
     if (defined $fn->{minargs} && !grep { _is_list($_) && !$b->_one_value_call($_) } @args) {
         out('a call of a signature with too few arguments (perl dies)') if @args < $fn->{minargs};
@@ -294,21 +294,27 @@ sub call ($b, $c) {
         # @_ BUILT HERE: the caller's arguments, aliased.
         my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
         $b->hash_reads_settled('a call');
+        $b->list_arity($c, $fn, $arr) if defined $fn->{maxargs} && grep { _is_list($_) && !$b->_one_value_call($_) } @args;
         $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $arr, @self ], attr => { fn => $fn->{name} }, site => $c);
     }
-    out('a call of a sub with a signature of another arity (perl dies)')
-        if $fn->{signature} && @args != $fn->{nargs};
-    # A LIST A CALL RETURNS AMONG THE ARGUMENTS (`ack($m - 1, ack($m, $n - 1))`):
+    # A LIST AMONG THE ARGUMENTS (`f($x, @$pair)`, `ack($m - 1, ack($m, $n - 1))`):
     # its count is known only when it runs, so the arguments are flattened
-    # into one list and the sub's scalars taken from it by position (trr04).
-    if ( !$fn->{signature} && grep { $b->_returns_a_list($_) } @args ) {
+    # into one list, a signature's arity checked there (perl's die), and the
+    # sub's scalars taken from it by position (trr04). (A call of a sub not
+    # known here, one place for it: one value, or a stop -- scalar_arg.)
+    my @lists = grep { _is_list($_) && !$b->_one_value_call($_) && !( $_->operation eq 'Call' && $b->_constructs($_) ) } @args;
+    out('a call of a sub with a signature of another arity (perl dies)')
+        if $fn->{signature} && @args != $fn->{nargs} && !@lists;
+    if ( grep { $_->operation ne 'Call' || $b->_returns_a_list($_) || $fn->{signature} && @args != $fn->{nargs} } @lists ) {
+        my %list = map { ( refaddr($_) => 1 ) } @lists;
         my $l = $b->emit(op => 'NewArray', type => '%Array*');
         for my $a (@args) {
-            if ( $b->_returns_a_list($a) ) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $l, $b->array_of($a) ]) }
+            if ( $list{ refaddr($a) } ) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $l, $b->array_of($a) ]) }
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $l, $b->scalar_arg($a) ]) }
         }
         $b->hash_reads_settled('a call');
+        $b->list_arity($c, $fn, $l) if $fn->{signature};
         my @pass = map { $b->emit(op => 'AGet', type => '%Slot', inputs => [ $l, $b->emit(op => 'Const', type => 'i64', attr => { value => $_ }) ]) } 0 .. $fn->{nargs} - 1;
         push @pass, @self;
         $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
@@ -321,6 +327,17 @@ sub call ($b, $c) {
     push @pass, @self;
     $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
     return $b->emit_call(op => 'Call', type => '%Slot', inputs => \@pass, attr => { fn => $fn->{name} }, site => $c);
+}
+
+# list_arity($call, $fn, $args): a signature's arity checked where the call
+# passes a list, its count known only as it runs: perl's die, at the call.
+sub list_arity ($b, $c, $fn, $args) {
+    my ( $min, $max ) = $fn->{arity}->@*;
+    # (a closure's name is its package's, Foo::__ANON__ -- _anon_name)
+    my $name = $fn->{pname} =~ /::__ANON__:/ ? $b->_anon_name( $fn->{pname} ) // out('a closure called with a list, in a package the wire does not name') : $fn->{pname};
+    $b->emit(op => 'CallAt', type => 'void', inputs => [ $b->const_str( ' at ' . ( $c->file // '-' ) . ' line ' . ( $c->line // 0 ) . ".\n" ) ]);
+    $b->emit(op => 'ArgsArity', type => 'i1', inputs => [ $args, $b->const_str($name) ], attr => { min => $min, max => $max });
+    $b->after_call;
 }
 
 # A GLOB'S CODE SLOT WRITTEN AT RUN TIME (`*name = sub {...}`, `*name =
@@ -431,6 +448,12 @@ sub make_mop ($b) {
     # perl's die ("Can't locate object method"), unless an AUTOLOAD answers.
     my %defined = map { ( $_->name => 1 ) } map { ( $_->subs, $_->methods ) } @classes;
     $defined{new} = 1 if grep { _is_feature_class($_) } @classes;   # made where it is called
+    # (A new OF A CLASS KNOWN AT RUN TIME, `$class->new`, a method named at
+    # run time or asked for by can(): each class's constructor is in its stash)
+    my $new_looked_up = $dynamic || $called{can} || grep {
+        $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'method' && ( $_->name // '' ) =~ /(?:\A|::)new\z/
+            && !( defined $_->class_name && $cls{ $_->class_name } )
+    } _all_nodes($mop, $b->{fn}{ret});
     out("a method no package defines ($_)") for grep { !$defined{$_} && $defined{AUTOLOAD} } sort keys %called;
     out('an AUTOLOAD') if $defined{AUTOLOAD};
     # UNIVERSAL, at the root of every lookup, first: a package of that name here would be wiped.
@@ -452,6 +475,11 @@ sub make_mop ($b) {
         $b->{mop_classes}{ $cls->name } = 1;
         $b->emit(op => 'MopIsa', type => 'void', inputs => [ $cs, $b->const_str($cls->parent_name) ])
             if defined $cls->parent_name && length $cls->parent_name;
+        if ( $new_looked_up && $cls->constructor ) {
+            my $fn = $b->func( $cls->constructor, $cls->name . '::new' );
+            out('a constructor not taking @_ as a list') unless $fn->{list};
+            $b->emit(op => 'MopDef', type => 'void', inputs => [ $cs, $b->const_str('new') ], attr => { fn => $fn->{name} });
+        }
         # (A SPECIAL CONTAINER'S METAOBJECT CLASS is chalk's runtime's, never the program's own)
         out( 'the program defines ' . $cls->name . ", which is chalk's own (a container's metaobject)" ) if $b->special_classes->{ $cls->name };
         my %sub = map { ( $_->name => $_ ) } grep { ( $called{can} || $dynamic || $called{ $_->name } ) && $_->graph } ( $cls->subs, $cls->methods );
@@ -543,7 +571,7 @@ sub method_call ($b, $c) {
             $b->hash_reads_settled('a call');
             return $b->new_by_wire($cls, $arr, $c);
         }
-        out('a new of a class not named here') if !$cls && grep { _is_feature_class($_) } $b->{mop}->classes;
+
     }
     my @args = $c->inputs->@*;
     # `$o->$m(...)`: the method's name is a value, the input after the invocant.
@@ -1072,6 +1100,18 @@ sub set_want ($b, $c) {
     $b->emit(op => 'SetWant', type => 'void', inputs => [ $w, $void ]);
 }
 
+# _reads_a_field($graph, \%seen) -> true for one that reads a field, itself or
+# in a closure it makes (which needs the object from it).
+sub _reads_a_field ( $g, $seen ) {
+    return 0 if $seen->{ refaddr($g) }++;
+    for my $n ( $g->component ) {
+        return 1 if $n->operation eq 'FieldAccess';
+        my $s = $n->operation eq 'AnonSub' ? $n->sub : $n->operation eq 'Call' && ( $n->name // '' ) =~ /::__ANON__/ ? $n->target : undef;
+        return 1 if blessed($s) && $s->can('graph') && $s->graph && _reads_a_field( $s->graph, $seen );
+    }
+    return 0;
+}
+
 # code_value($AnonSub) -> a code value (%Slot tag 8): its function's wrapper
 # and the cells it captured, in its CellParam order.
 sub code_value ($b, $a) {
@@ -1082,10 +1122,21 @@ sub code_value ($b, $a) {
     out('a closure of no sub') unless blessed($sub) && $sub->can('graph') && $sub->graph;
     out('a closure called directly and as a code value') if $b->{funcs}{ refaddr($sub) } && !$b->{funcs}{ refaddr($sub) }{closure};
     # (its cells by the name of what each captures, for a `my` aggregate's)
-    my %cells = map { my $c = ( $a->inputs->@* )[$_]; blessed($c) && $c->can('cell_name') && defined $c->cell_name ? ( $c->cell_name => $_ ) : () } 0 .. $a->inputs->$#*;
-    my $fn = $b->func($sub, $a->name // 'anon', closure => 1, cells => \%cells);
+    # (one this closure was handed itself, its CellParam, is handed on)
+    my %cells = map {
+        my $c = ( $a->inputs->@* )[$_];
+        my $n = !blessed($c) ? undef : $c->operation eq 'CellParam' ? $c->name : $c->can('cell_name') ? $c->cell_name : undef;
+        defined $n ? ( $n => $_ ) : ()
+    } 0 .. $a->inputs->$#*;
+    my $fn = $b->func($sub, $a->name // 'anon', closure => 1, cells => \%cells, captures => scalar grep { blessed($_) } $a->inputs->@*);
     my @cells = map { $b->value($_) } grep { blessed($_) } $a->inputs->@*;
     out('a closure capturing what is not a cell') if grep { $_->type ne '%Slot*' } @cells;
+    # (ONE READING ITS METHOD'S FIELDS holds the object too, its last cell)
+    if ( $fn->{env_self} ) {
+        my $self = $b->{fn}{self} // out('a closure reading its method\'s fields, made outside a method');
+        push @cells, my $c = $b->emit(op => 'HeapCell', type => '%Slot*', attr => { name => '$self' });
+        $b->emit(op => 'Store', type => 'void', inputs => [ $self, $c ]);
+    }
     my $n = $b->emit(op => 'Const', type => 'i64', attr => { value => scalar @cells });
     my $env = $b->emit(op => 'EnvNew', type => '%Slot**', inputs => [$n]);
     for my $i (0 .. $#cells) {
@@ -1095,7 +1146,7 @@ sub code_value ($b, $a) {
     # ONE CODE VALUE PER SITE for a sub that closes over nothing -- no cell, no
     # field (B::SoN puts every captured lexical in a cell): perl clones only a
     # closure (audit 8 R20).
-    return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [$env], attr => { fn => $fn->{name}, ( !@cells && !$fn->{self_arg} ? ( once => 1 ) : () ) });
+    return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [$env], attr => { fn => $fn->{name}, ( !@cells ? ( once => 1 ) : () ) });
 }
 
 # code_ref($Constant) -> `\&name`: the named sub's one code value (tag 8),
@@ -1281,9 +1332,10 @@ sub func ($b, $sub, $name, %o) {
     # field among it. Called directly (B::SoN resolved it) only from the
     # method that makes it, it is handed that method's object as a last,
     # hidden argument (self_arg): its fields are that object's. As a code
-    # value (one that may be called anywhere) it is refused.
-    my $self_arg = !$is_method && grep { $_->operation eq 'FieldAccess' } $g->component;
-    out("closure $name reads a field of its method's object, as a code value") if $self_arg && $closure;
+    # value (one that may be called anywhere) it holds it (env_self).
+    my $self_arg = !$is_method && _reads_a_field( $g, {} );
+    my $env_self = $self_arg && $closure ? 1 : 0;   # (as a code value: from its cells, code_value)
+    $self_arg = 0 if $env_self;
     out("sub $name reads a field and is no closure of a method") if $self_arg && $name !~ /::__ANON__/;
     use Chalk::Target::LLVM::Builder::Args ();
     my $an = Chalk::Target::LLVM::Builder::Args->new;
@@ -1323,8 +1375,8 @@ sub func ($b, $sub, $name, %o) {
         my $k = $_;
         $k->operation eq 'Call' && $k->is_sub_call
             && ( grep { blessed($_) && ( _names_a_place($_) || _of_no_args( _element_ref_read($_) ) ) } $k->inputs->@* )
-            # (a method named at run time may be any sub)
-            && ( ( $k->dispatch_kind // '' ) eq 'dynamic_method' || grep { refaddr($_) == refaddr($sub) } $b->call_targets($k) )
+            # (a method named at run time may be any sub that has a name: no sort block)
+            && ( ( $k->dispatch_kind // '' ) eq 'dynamic_method' && !$o{nameless} || grep { refaddr($_) == refaddr($sub) } $b->call_targets($k) )
     } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} );
     # A SUB A CALL PASSES A LIST (`f(@$r)`): its count is the list's, known at
     # run time only -- @_ as that one array too.
@@ -1411,7 +1463,7 @@ sub func ($b, $sub, $name, %o) {
     # one as Coerce(CellParam) + 1, with no write -- lowered, $t never changed
     # (0 for 16). Refused.
     out("closure $name uses a capture other than by reading or writing it (an op-assign)")
-        if grep { my $p = $_; grep { blessed($_) && $_->operation !~ /\A(?:CellRead|CellWrite|MakeCell)\z/ } ( $p->consumers // [] )->@* }
+        if grep { my $p = $_; grep { blessed($_) && $_->operation !~ /\A(?:CellRead|CellWrite|MakeCell|AnonSub)\z/ } ( $p->consumers // [] )->@* }
            grep { $_->operation eq 'CellParam' } $g->component;
     out("sub $name captures a variable (a named sub's closure)") if !$closure
         && grep { $_->operation eq 'CellParam' } $g->component;
@@ -1455,7 +1507,7 @@ sub func ($b, $sub, $name, %o) {
         reads_want => ( ( grep { $_->operation eq 'Wantarray' || $_->operation eq 'Call' && ( ( $_->can('want') ? $_->want : undef ) // '' ) eq 'caller' } $g->component ) ? 1 : 0 ),
         signature => $sig, list => $list, listret => $listret, list_copy => ( $ctxlist ? 1 : 0 ), closure => $closure, blocks => [] , minargs => ( $optional ? ( $decl->{mandatory} // 0 ) - $decl->{optional} : $slurpy && $sig ? scalar @positional : undef ),
         maxargs => ( $optional && !$slurpy ? $decl->{mandatory} // 0 : undef ),
-        direct_only => ( $optional || $padded || $self_arg ? 1 : 0 ), self_arg => ( $self_arg ? 1 : 0 ), sig_min => $cmin, sig_max => $cmax,
+        direct_only => ( $optional || $padded || $self_arg ? 1 : 0 ), self_arg => ( $self_arg ? 1 : 0 ), env_self => $env_self, sig_min => $cmin, sig_max => $cmax,
         npos => scalar @positional, slurpy_sigil => ( $slurpy && $sig ? ( $slurpy->can('sigil') ? $slurpy->sigil // '@' : '@' ) : undef ) };
     # (a sub made reads wantarray: set_want takes a call's context from the wire)
     $b->{wantarray_seen} = 1 if grep { $_->operation eq 'Wantarray' } $g->component;
@@ -1519,6 +1571,8 @@ sub func ($b, $sub, $name, %o) {
                : out("no way back to Start in $name");
     }
     $b->new_block('entry');
+    $b->{fn}{self} = $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->emit(op => 'EnvGet', type => '%Slot*', inputs => [ $b->{fn}{env},
+        $b->emit(op => 'Const', type => 'i64', attr => { value => $o{captures} }) ]) ]) if $env_self;
     # THE CALLER'S CONTEXT, read first (a call in the body sets it).
     my $want = $b->emit(op => 'GetWant', type => 'i1');
     my $void = $b->emit(op => 'GetVoid', type => 'i1');
@@ -1806,7 +1860,8 @@ sub _caller_way ($w, $seen = undef) {
     if ( $op eq 'Phi' && !$w->memory && blessed( $w->region ) && $w->region->operation eq 'Region' ) {
         $seen //= {};
         return undef if $seen->{ refaddr($w) }++;
-        return ( grep { defined _caller_way($_, $seen) } $w->inputs->@* ) ? 'merge' : undef;
+        # (or a choice one arm of which is such, `$x ? (keys %h)[0] : 1`)
+        return ( grep { defined _caller_way($_, $seen) || _choices($_) > 1 && _needs_context($_) } $w->inputs->@* ) ? 'merge' : undef;
     }
     # (`()`, or a list written out, `(1, 2)`: its items, or its last item's
     # scalar -- the comma's. A `[...]` is one value, a reference.)
@@ -2079,7 +2134,8 @@ sub io_value ($b, $v) {
     if ($kind eq 'opens') {
         out('an open of other than three arguments') unless @in == 3;
         my ($fh, $mode, $to) = @in;
-        my $m = $mode->operation eq 'Constant' ? $mode->value // '' : '';
+        # (`:raw` is what T2's handles are: bytes, no layer)
+        my $m = $mode->operation eq 'Constant' ? ( $mode->value // '' ) =~ s/\A(<|>|>>|\+>)\s*:raw\z/$1/r : '';
         my $h;
         my $ok;
         # (perl opens a nameless file for a literal undef)

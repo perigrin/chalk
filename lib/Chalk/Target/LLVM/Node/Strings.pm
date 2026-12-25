@@ -8,6 +8,7 @@ no warnings 'experimental::class';
 class Chalk::Target::LLVM::Node::Concat :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_concat') } }
 class Chalk::Target::LLVM::Node::StrCmp :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i64 @t2_strcmp') } }
 class Chalk::Target::LLVM::Node::StrCase :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_strcase') } }
+class Chalk::Target::LLVM::Node::IsAscii :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_is_ascii') } }
 class Chalk::Target::LLVM::Node::StrLen :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = extractvalue %Str ' . $self->inputs->[0]->name . ', 1' }
 }

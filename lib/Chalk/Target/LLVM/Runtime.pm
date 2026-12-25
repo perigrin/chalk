@@ -3901,6 +3901,14 @@ len:
   ret %Slot %r
 }
 @msg_caseascii = private unnamed_addr constant [71 x i8] c"chalk: refused at run time: a case change of a string past ASCII (T2)\0A\00"
+; t2_is_ascii(s) -> true when no byte of s goes past ASCII.
+define internal i1 @t2_is_ascii(%Str %s) {
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  %k = call i8 @t2_utf8_check(i8* %p, i64 %n)
+  %r = icmp eq i8 %k, 0
+  ret i1 %r
+}
 ; t2_strcase(s, mode) -> s in ASCII case: 0 uc, 1 lc, 2 ucfirst, 3 lcfirst.
 define internal %Str @t2_strcase(%Str %s, i64 %mode) {
 entry:

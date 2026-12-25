@@ -353,7 +353,7 @@ sub hash_value ($b, $v, $op) {
                 $idx{$k} //= do { push @envpad, $p; $#envpad };
                 $cmp_env{ refaddr($p) } = $idx{$k};
             }
-            $cmp_fn = do { local $b->{cmp_env} = \%cmp_env; $b->func($sub, $v->sort_cmp_body // 'sort comparator') };
+            $cmp_fn = do { local $b->{cmp_env} = \%cmp_env; $b->func($sub, $v->sort_cmp_body // 'sort comparator', nameless => $v->sort_cmp_body) };
             $cmp_envpads = \@envpad;
             out('a sort comparator reading @_') if $cmp_fn->{list} || $cmp_fn->{nargs};
         }
@@ -679,6 +679,7 @@ sub hash_var ($b, $pad) {
         if $b->{fn}{env} && defined( ( $b->{fn}{cells} // {} )->{ $pad->name } );
     out('a hash a closure shares') if $pad->can('shared') && $pad->shared && !$b->_own_shared($pad) && !$b->_makes_cell_of($pad);
     my $key = '%' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
+    return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->fresh_cell($pad, $key) ]) if $b->fresh_var($pad);
     return $b->{fn}{locs}{$key} //= do {
         my $h = Chalk::Target::LLVM::Node::_n(op => 'HNew', type => '%Slot');
         unshift $b->{fn}{blocks}[0]{nodes}->@*, $h;
@@ -1083,11 +1084,9 @@ sub array_value ($b, $v, $op) {
             my ($n) = $t->operation eq 'Constant' && defined $t->value ? $t->value =~ /\AC(\d+|\*)?\z/ : ();
             out('an unpack template other than a constant C, Cn or C*')
                 unless $t->operation eq 'Constant' && ( $t->value // '' ) =~ /\AC(?:\d+|\*)?\z/;
-            $b->{past_ascii} //= scalar grep { $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'string' && ( $_->value // '' ) =~ /[^\x00-\x7f]/ }
-                _all_nodes($b->{mop}, $b->{fn}{ret});
-            out('an unpack where a string goes past ASCII') if $b->{past_ascii};
+
             $n = !defined $n ? 1 : $n eq '*' ? -1 : $n;
-            return $b->emit(op => 'UnpackC', type => '%Array*', inputs => [ $b->as($b->value($a[1]), '%Str') ], attr => { n => $n });
+            return $b->emit(op => 'UnpackC', type => '%Array*', inputs => [ $b->ascii_str( $b->as($b->value($a[1]), '%Str'), 'an unpack' ) ], attr => { n => $n });
         }
         # glob PATTERN (`<*.x>`), in a list: the files it matches (t2_glob). In
         # scalar context glob is an iterator: not T2's; nor several patterns.
@@ -1247,6 +1246,7 @@ sub array_var ($b, $pad) {
         if $b->{fn}{env} && defined( ( $b->{fn}{cells} // {} )->{ $pad->name } );
     out('an array a closure shares') if $pad->can('shared') && $pad->shared && !$b->_own_shared($pad) && !$b->_makes_cell_of($pad);
     my $key = '@' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
+    return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->fresh_cell($pad, $key) ]) ]) if $b->fresh_var($pad);
     return $b->{fn}{locs}{$key} //= do {
         my $a = Chalk::Target::LLVM::Node::_n(op => 'NewArray', type => '%Array*');
         unshift $b->{fn}{blocks}[0]{nodes}->@*, $a;
@@ -1388,7 +1388,7 @@ sub array_of ($b, $n) {
     # is a list here too: the empty arm is no item, not an undef -- fifth
     # final audit, Q16)
     return $b->list_choice($n) if blessed($n) && $n->operation =~ /\A(?:TernaryExpr|And|Or)\z/
-        && ( _is_list($n) || $b->type_of($n) eq '%Array*' || $n->operation eq 'TernaryExpr' && grep { blessed($_) && _is_list($_) } $n->inputs->@[1, 2] );
+        && ( _is_list($n) || $b->type_of($n) eq '%Array*' );
     # A LIST A LOOP BUILDS (a phi of one, map's ListAppend) is its array.
     return $b->value($n) if blessed($n) && $n->operation =~ /\A(?:Phi|ListAppend)\z/ && $b->type_of($n) eq '%Array*';
     # A HASH IN A LIST is its pairs, key then value (`(0, %h)`, `%$r`, a
@@ -1405,18 +1405,15 @@ sub array_of ($b, $n) {
     # deref for a write B::SoN spells as the element made an array first (`//= []`).
     # (WRITTEN -- push, unshift, ... -- one undef there stops: B::SoN makes it an
     # array first where it can, and a write into a stand-in would be lost)
-    # (an ELEMENT read through an undef one is undef, as perl's; read WHOLE --
-    # a count, a list -- perl dies under strict and reads undef without: refused)
+    # (an ELEMENT read through an undef one is undef, as perl's)
     if (blessed($n) && $n->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($n) }) {
         # (READ WHOLE WHERE B::SoN PINNED IT -- `scalar @{ $h->{l} }` -- an undef
         # there stops, loudly, where perl dies under strict refs or reads
         # nothing without: never a stand-in)
         # (READ WHOLE WHERE B::SoN SAYS PERL MAY DIE: perl's die, or empty)
-        # (KNOWN DEFINED HERE -- past `$x // return`, the If on Not(Defined($x)) --
-        # no array is made in it: one that is no array stops, as perl dies)
-        out('an array through an element read whole') unless $b->{fn}{writing} || $b->{fn}{elem_read} || $b->{fn}{whole_stop} || $whole
-            || grep { $_->operation eq 'Defined' && ( $b->{fn}{rx_ok} // {} )->{ refaddr($_) } } grep { blessed($_) } ( $n->consumers // [] )->@*;
-        my $w = $b->{fn}{writing} || $b->{fn}{whole_stop};
+        # (READ WHOLE WHERE B::SoN SAYS NEITHER -- an array for certain, `@$_` of
+        # `[1, 2], [3, 4]` -- one that is no array stops, loudly)
+        my $w = $b->{fn}{writing} || $b->{fn}{whole_stop} || !$b->{fn}{elem_read};
         local $b->{fn}{elem_read} = 0;
         local $b->{fn}{whole_stop} = 0;
         return $b->whole_deref($whole, $b->value($n)) if $whole && !$b->{fn}{writing};
@@ -1596,13 +1593,9 @@ sub _stored_through_aliases ($arr) {
 # = ...` reads the second index before the first store). @site: the nodes
 # that may carry the store's file and line, the first that does.
 sub element_place ($b, $c, $i, $kind, @site) {
-    # (STORED THROUGH AN ELEMENT B::SoN did not make a hash or array first -- a
-    # reference from elsewhere: refused, not stopped at run time where it is undef)
-    out('a store through an element not made a hash or array first')
-        if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) }
-        # (an argument read from @_ by place, `$_[0]{n} = 1` in a sub handed
-        # places: the argument, as the by-value form's is)
-        && !( $b->{fn}{argsarr} && blessed( $c->inputs->[0] ) && $c->inputs->[0]->operation eq 'ArgsSource' );
+    # (THROUGH AN ELEMENT B::SoN did not make a hash or array first -- one it
+    # knows is there, `my $s = $f{$n} or return; push $s->{l}->@*, 1` -- one
+    # that is neither stops at run time: never a stand-in)
     # (AN ITEM OF A LIST SLICE, `(LIST)[...]`, is the list's own in perl; the
     # slice here is a copy: refused)
     out("a store into a slice's element (perl aliases the array's element)")

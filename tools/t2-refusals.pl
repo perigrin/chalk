@@ -2,7 +2,9 @@
 # ABOUTME: Every reason T2 has not to lower a program, from one load of it: each sub is lowered on its own,
 # ABOUTME: and one that is refused does not stop the rest (lower_program stops at the first).
 #
-#   perl -Ilib -It/lib tools/t2-refusals.pl WIRE     (B::SoN's wire: perl -MO=-q,SoN,sereal,not_package=SoN FILE > WIRE)
+#   perl -Ilib -It/lib tools/t2-refusals.pl WIRE [SUB ...]     (B::SoN's wire: perl -MO=-q,SoN,sereal,not_package=SoN FILE > WIRE)
+#
+# With SUBs (full names), those and what they make or call, and not the main line.
 #
 # Prints `reason<TAB>sub` for each sub refused (its first reason only), then
 # the reasons counted, most subs first. A sub a refused one makes or calls in
@@ -12,7 +14,8 @@ use v5.42.0;
 use Chalk::CodeGen::Pipeline;
 use Chalk::Target::LLVM::Lower;
 
-my $file = shift // die "usage: $0 WIRE\n";
+my $file = shift // die "usage: $0 WIRE [SUB ...]\n";
+my %only = map { ( $_ => 1 ) } @ARGV;
 my $wire = do { open my $h, '<:raw', $file or die "$file: $!\n"; local $/; <$h> };
 STDOUT->autoflush(1);
 
@@ -45,9 +48,9 @@ my $reached = \&Chalk::IR::ReferenceFlow::scalar_deref_reached;
 *{"${B}::build"} = sub ( $t2, $ret ) {
     $loaded = 1;
     *{"${B}::out"} = $out;
-    eval { $build->( $t2, $ret ); 1 } or $note->( '(main line)', $reason->($@) );
+    %only or eval { $build->( $t2, $ret ); 1 } or $note->( '(main line)', $reason->($@) );
     my @subs = map { my $c = $_; map { [ $_, $c->name . '::' . $_->name ] } grep { $_->graph } $c->subs, $c->methods } $t2->{mop}->classes;
-    for my $s ( grep { $_->[1] !~ /__ANON__/ } @subs ) { eval { $t2->func(@$s) } }
+    for my $s ( grep { $_->[1] !~ /__ANON__/ && ( !%only || $only{ $_->[1] } ) } @subs ) { eval { $t2->func(@$s) } }
     my @missed = grep { !$built{ refaddr( $_->[0] ) } } @subs;
     say 'not reached: ' . @missed;
     say 'subs: ' . @subs . ', refused: ' . ( keys %why );

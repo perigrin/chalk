@@ -63,6 +63,6 @@ ok( ( $r->{llvm}{err} // '' ) =~ /stopped \(chalk, T2\)/, 'a decoded string past
 $r = tap(q{my $s = "\xe2\x82\xac"; utf8::decode($s); print length($s), "\n";});
 ok( $r->{verdict} eq 'REFUSED' || ( $r->{llvm}{err} // '' ) =~ /stopped \(chalk, T2\)/, 'a character past 0xFF: refused or stopped, loudly' ) or diag explain $r;
 $r = tap(q{my $s = "\xc3\xa9"; utf8::decode($s); print uc($s) eq "\xc9" ? "upper\n" : "same\n";});
-is $r->{verdict}, 'REFUSED', 'a case change after a decode' or diag explain $r;
+like $r->{llvm}{err}, qr{refused at run time: a case change of a string past ASCII}, 'a case change after a decode: stopped, loudly' or diag explain $r;
 
 done_testing;

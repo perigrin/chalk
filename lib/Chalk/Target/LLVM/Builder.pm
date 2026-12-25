@@ -162,6 +162,8 @@ sub _is_list ($n) {
     # use decides, not its stamp (a call stamped List is a scalar's in `my $n =`).
     return _list_use($n) if $n->operation eq 'Call' && $n->is_sub_call;
     return 0 if _unpacks_one_float($n);
+    # (AN ELEMENT IS ONE VALUE, whatever its stamp: `$_[0]` may be stamped Array)
+    return 0 if $n->operation eq 'Subscript';
     return 1 if ( $n->stamp // '' ) =~ /\A(?:List|Array|Hash)\z/; # static type
     return 1 if $n->operation eq 'Call' && $n->gives_a_list;
     # A MATCH IN LIST CONTEXT (B::SoN stamps it Boolean): by what takes it.
@@ -173,6 +175,12 @@ sub _is_list ($n) {
     return 1 if $n->operation eq 'Phi' && !$n->memory && eval { Chalk::Target::LLVM::Builder::agg_versions(undef, $n) };
     return 1 if $Chalk::Target::LLVM::Builder::LIST_FIELD{ refaddr($n) };
     return 1 if _refs_each_item($n);
+    # (A CHOICE ONE ARM OF WHICH IS A LIST, `my @i = $c ? @$a : $a`: B::SoN
+    # stamps it by both arms, Unknown -- in scalar context the arm is a Count)
+    return 1 if $n->operation eq 'TernaryExpr' && grep { blessed($_) && _is_list($_) } $n->inputs->@[ 1, 2 ];
+    # (or built as a branch: `my @i = $c->op ? $r->m->@* : $s`)
+    return 1 if $n->operation eq 'Phi' && !$n->memory && blessed( $n->region ) && $n->region->operation eq 'Region'
+        && grep { blessed($_) && !( $_->operation eq 'Call' && $_->is_sub_call ) && _is_list($_) } $n->inputs->@*;
     return 0;
 }
 

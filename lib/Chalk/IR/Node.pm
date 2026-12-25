@@ -435,35 +435,27 @@ class Chalk::IR::Node {
 
     # only_in_choices -> true when every use of this value is under a choice:
     # what perl may not read at all. One use under none, and perl reads it. (A
-    # loop's phi chooses nothing its loop does not make. A value listing no use
-    # -- a Coerce print takes -- is one read: not known to be under a choice.)
+    # phi chooses nothing: control does, and its way in is read on that way. A
+    # value listing no use -- a Coerce print takes -- is one read: not known to
+    # be under a choice.)
     method only_in_choices($seen = {}) {
         return 1 if $seen->{ refaddr($self) }++;
         return 0 unless grep { blessed($_) } $consumers->@*;
         for my $c (grep { blessed($_) } $consumers->@*) {
             next if $c->_is_choice;
-            return 0 if $c->is_memory_version || $c->operation =~ /\A(?:Return|Print|If)\z/ || !$c->only_in_choices($seen);
+            return 0 if $c->is_memory_version || $c->operation =~ /\A(?:Return|Print|If|Phi)\z/ || !$c->only_in_choices($seen);
         }
         return 1;
     }
     method _is_choice() {
-        my $op = $self->operation;
-        return $op =~ /\A(?:TernaryExpr|And|Or|DefinedOr)\z/
-            || $op eq 'Phi' && !( blessed( $self->region ) && $self->region->operation eq 'Loop' ) ? 1 : 0;
+        return $self->operation =~ /\A(?:TernaryExpr|And|Or|DefinedOr)\z/ ? 1 : 0;
     }
 
     # choices_over -> the outermost choices this value is under, each itself
-    # under none; an undef among them where one is a phi (its arms are
-    # control's, not made as a value is).
+    # under none.
     method choices_over($seen = {}) {
-        my @over;
-        for my $c (grep { blessed($_) && !$seen->{ refaddr($_) }++ } $consumers->@*) {
-            my $choice = $c->_is_choice;
-            push @over, $choice && $c->operation eq 'Phi' ? undef
-                      : $choice && !$c->only_in_choices   ? $c
-                      : $c->choices_over($seen);
-        }
-        return @over;
+        return map { $_->_is_choice && !$_->only_in_choices ? $_ : $_->choices_over($seen) }
+            grep { blessed($_) && !$seen->{ refaddr($_) }++ } $consumers->@*;
     }
 
     # ---------------------------------------------------------------------

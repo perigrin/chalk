@@ -307,11 +307,8 @@ subtest 'I-B(HashRef-value): ref stored in hash slot + read back -> ptrtoint/int
     my $ret = print_and_return($f, $got_len);
 
     my $ll;
-    # T2 REFUSES IT, by its reason (only the retired fallback lowered this
-    # graph): refused by name, never lowered wrong.
     my $t2_ll = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
-    ok(!defined $t2_ll, 'T2 lowers no module for it');
-    like($@, qr/GAP: T2: out of its slices \(\Qan array through an element read whole\E\)/, "refused by T2's reason");
+    is(defined $t2_ll ? run_ll($t2_ll) : $@, '2', 'the length of the array read back');
 };
 
 # ---------------------------------------------------------------------------
@@ -368,11 +365,8 @@ subtest 'V1: hash element-store of a ref value -> ptrtoint guard' => sub {
     my $ret = print_and_return($f, $got_len, $assign);
 
     my $ll;
-    # T2 REFUSES IT, by its reason (only the retired fallback lowered this
-    # graph): refused by name, never lowered wrong.
     my $t2_ll = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
-    ok(!defined $t2_ll, 'T2 lowers no module for it');
-    like($@, qr/GAP: T2: out of its slices \(\Qan array through an element read whole\E\)/, "refused by T2's reason");
+    is(defined $t2_ll ? run_ll($t2_ll) : $@, '2', 'the length of the array read back');
 };
 
 # ---------------------------------------------------------------------------

@@ -359,6 +359,20 @@ sub regex_fn ($b, $pat, $flags, $flavor = undef, %o) {
     return $b->func( $sub, 'regex_' . scalar keys $b->{rxsub}->%* );
 }
 
+# carried_capture($RegexCapture) -> $N read right after its match, whether it
+# succeeded or not (undef where it did not), kept for the merge after the arm:
+# neither it nor a merge of it is read but where that match is known to have
+# succeeded (value).
+sub carried_capture ($b, $c) {
+    my $m  = $c->inputs->[0];
+    my $rx = $b->regex_result($m);
+    my $none = $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->emit(op => 'NewArray', type => '%Array*') ]);
+    local $b->{fn}{memo}{ 'rx' . refaddr($m) } = $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->emit(op => 'Defined', type => 'i1', inputs => [$rx]), $rx, $none ]);
+    local $b->{fn}{rx_ok} = { ( $b->{fn}{rx_ok} // {} )->%*, refaddr($m) => 1 };
+    $b->{fn}{memo}{ refaddr($c) } = $b->regex_capture($c);
+    $b->{fn}{carried}{ refaddr($_) } = refaddr($m) for $c, grep { $_->operation eq 'Phi' } ( $c->consumers // [] )->@*;
+}
+
 # regex_capture($RegexCapture) -> $N of the match it names: undef where its
 # group took no part. Read only where that match is known to have succeeded
 # (an if's or ?:'s arm on it): elsewhere perl reads the last match that did.
@@ -446,6 +460,18 @@ sub _rx_arm ($ok, $cond, $arm) {
     }
     elsif ( blessed($cond) && $cond->operation eq 'Not' && blessed( $cond->inputs->[0] ) && $cond->inputs->[0]->operation =~ /\A(?:RegexMatch|Match)\z/ ) {
         $ok{ refaddr( $cond->inputs->[0] ) } = 1 if $arm == 1;
+    }
+    # `A && MATCH` BUILT AS A BRANCH: the merge of the match and A, where A was false.
+    elsif ( blessed($cond) && $cond->operation eq 'Phi' && $arm == 0 && blessed( $cond->region ) && $cond->region->operation eq 'Region' ) {
+        my @in  = $cond->inputs->@*;
+        my @ctl = $cond->region->inputs->@*;
+        my @m   = grep { blessed( $in[$_] ) && $in[$_]->operation =~ /\A(?:RegexMatch|Match)\z/ } 0 .. $#in;
+        my $was_false = sub ($k) {
+            my $p = $ctl[$k];
+            return blessed($p) && $p->operation eq 'Proj' && $p->index == 1 && $p->inputs->[0]->operation eq 'If'
+                && blessed( $in[$k] ) && refaddr( $p->inputs->[0]->inputs->[1] ) == refaddr( $in[$k] );
+        };
+        $ok{ refaddr( $in[ $m[0] ] ) } = 1 if @m == 1 && !grep { $_ != $m[0] && !$was_false->($_) } 0 .. $#in;
     }
     elsif ( blessed($cond) && $cond->operation eq 'Defined' ) { $ok{ refaddr($cond) } = 1 if $arm == 0 }
     elsif ( blessed($cond) && $cond->operation eq 'Not' && blessed( $cond->inputs->[0] ) && $cond->inputs->[0]->operation eq 'Defined' ) {

@@ -61,13 +61,10 @@ for my $c (
     else { like($@, qr/GAP:/, "refused by name: $src") }
 }
 
-# T2 REFUSES THESE, each by its reason (only the retired fallback lowered
-# them): refused by name, never a wrong answer.
+# A STORE THROUGH AN ELEMENT'S REFERENCE, copied out of it each pass.
 {
     my $src = q{my @r = ([1], [2]); for my $i (0, 1) { my $row = $r[$i]; $row->[0] *= 10 } print join(",", map { $_->[0] } @r), "\n";};
-    my $got = eval { through_llvm($src) };
-    ok(!defined $got, "T2 lowers no module for it: $src");
-    like($@, qr/\Alower: GAP: T2: out of its slices \(\Qa store through an element not made a hash or array first\E\)/, "refused by T2's reason: $src");
+    is(through_llvm($src), qx($^X -e '$src'), "perl's answer: $src");
 }
 
 done_testing;
