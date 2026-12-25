@@ -1,5 +1,5 @@
-# ABOUTME: T2's first pass (in shadow: it lowers nothing yet): a `?:`, `&&`, `||` or `//` one arm of which may die, or is
-# ABOUTME: made on one way of a branch, is that branch and a merge; one whose arms are only values stays a value.
+# ABOUTME: T2's first pass: a `?:`, `&&`, `||` or `//` is a branch and a merge -- B::SoN's own branch where it made
+# ABOUTME: one -- but where it picks a variable, not a value.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -12,18 +12,22 @@ use Chalk::Target::LLVM::Schedule ();
 use Chalk::Target::LLVM::Choices ();
 
 # of($src) -> [ifs before, ifs after, choices left], the schedule after, its nodes
-sub of ($src) {
+sub of ( $src, $sub = 'main::f' ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
     print $fh "use v5.42; no warnings; $src";
     close $fh;
     my $wire = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
-    my @n    = Chalk::IR::Loader->load($wire)->{'main::f'}->component;
+    my @n    = Chalk::IR::Loader->load($wire)->{$sub}->component;
     my @m    = Chalk::Target::LLVM::Choices->new( nodes => \@n )->branched;
     my $ifs  = sub (@x) { scalar grep { $_->operation eq 'If' } @x };
-    my $left = grep { $_->_is_choice && !$_->is_pinned } @m;
+    my $left = grep { $_->_is_choice && !( $_->operation eq "TernaryExpr" && $_->is_alias_guard ) } @m;
     return ( [ $ifs->(@n), $ifs->(@m), $left ], Chalk::Target::LLVM::Schedule->new( nodes => \@m ), @m );
 }
-sub placed ( $s, $name ) { is_deeply [ map { $_->[1] } $s->problems ], [], "$name: every value has a place" }
+sub placed ( $s, $name, @n ) {
+    is_deeply [ map { $_->[1] } $s->problems ], [], "$name: every value has a place";
+    # (each value of a merge says which arm it comes by)
+    is scalar( grep { $_->operation eq 'Phi' && !$_->memory && $_->region->operation eq 'Region' && !grep { blessed($_) } ( $_->predecessors // [] )->@* } @n ), 0, "$name: each merge says its arms" if @n;
+}
 
 # A LOOP'S ITEM THAT MAY BE MISSING is `exists $a[$i] ? ${ \$a[$i] } : $a[$i]`
 # on the wire, one value: an arm reads through a reference, with no branch.
@@ -39,8 +43,9 @@ sub placed ( $s, $name ) { is_deeply [ map { $_->[1] } $s->problems ], [], "$nam
     placed( $s, 'a missing item' );
 }
 {
-    my ($got) = of('sub f ($c, $d) { my $x = $c ? 1 : $d; return $x + 1 } print f(1, 2);');
-    is "@$got", '0 0 1', 'a choice of values stays one';
+    my ( $got, $s ) = of('sub f ($c, $d) { my $x = $c ? 1 : $d; return $x + 1 } print f(1, 2);');
+    is "@$got", '0 1 0', 'a choice of values';
+    placed( $s, 'a choice of values' );
 }
 # (B::SoN's own branches: no other is made)
 for my $c (
@@ -65,7 +70,7 @@ for my $c (
 }
 {    # an arm that makes the hash it reads an element of
     my ( $got, $s, @n ) = of('sub g (@a) { scalar @a } sub f ($o, $n) { return g( 1, ( $o eq "C" ? $n->{f}{p} : () ) ) } print f("C", {});');
-    is $got->[1], $got->[0], 'an arm that makes a hash: no other branch';
+    is $got->[1], $got->[0] + 1, 'an arm that makes a hash: its // is a branch, and no other';
     my ($phi) = grep { $_->operation eq 'Phi' && !$_->memory } @n;
     my ($false) = grep { $_->operation eq 'Proj' && $_->index == 1 } @n;
     is join( ' ', map { ( $s->dominates( $false, $phi->region->inputs->[$_] ) ? 'false:' : 'true:' ) . $phi->inputs->[$_]->operation } 0 .. $phi->inputs->$#* ),
@@ -78,13 +83,55 @@ for my $c (
     placed( $s, 'while (a && b)' );
 }
 
+# (a call after the choice, which may change what its arm reads: the branch is before it)
+for my $src (
+    'sub g { 1 } sub f ($r, $c) { return join( "|", g(), ( $c ? join( ",", @$r ) : () ), g() ) } print f([1], 1);',
+    'use feature "class"; class C { field $r; method g { 1 } method f { return join( "|", $self->g, ( $r ? join( ",", @$r ) : () ), $self->g ) } } print C->new->f;',
+) {
+    my ( $got, $s, @n ) = of( $src, $src =~ /class C/ ? 'C::f' : 'main::f' );
+    my ($read) = grep { $_->operation eq 'PostfixDeref' } @n;
+    my ($last) = grep { $_->operation eq 'Return' } @n;
+    my ($if)   = grep { $_->operation eq 'If' } @n;
+    is $if ? refaddr( $s->version($if) // 0 ) : 'no branch', refaddr( $read->memory_operand ), 'a branch stands where what its arm reads is current: ' . ( $src =~ /class C/ ? 'a field' : 'a parameter' );
+    placed( $s, 'an arm read before a call' );
+}
+
+# (a field picked into a loop's list: a field has no sigil on the wire, and is a scalar unless stamped an array or a hash)
+{
+    my ( $got, $s, @n ) = of( 'use feature "class"; class C { field $a = 1; field @b = (2); method f ($c) { my $o = ""; for my $x ( 0, ( $c ? $a : $c ) ) { $o .= $x } return $o } } print C->new->f(1);', 'C::f' );
+    placed( $s, 'a field picked', @n );
+}
+# (choices side by side and one in another's arm)
+{
+    my ( $got, $s, @n ) = of('sub f ($c, $d, $r) { return join "|", ( $c ? 1 : 2 ), ( $d ? 3 : 4 ), ( ( $c ? $d : 0 ) ? 5 : ( $d ? $r->{a} : 6 ) ), ( $r->{b} // $r->{c} // "" ) } print f(1, 0, {});');
+    is $got->[2], 0, 'choices side by side, in a test and in an arm: all branches';
+    placed( $s, 'side by side', @n );
+}
+# (one B::SoN pinned, a loop's item: its branch stands in its place, and what followed it follows the merge)
+{
+    my ( $got, $s, @n ) = of('sub f ($r) { my $o = ""; my @a = @$r; for my $x (@a) { $o .= $x; push @a, 9 if @a < 4 } return $o } print f([1, 2]);');
+    is $got->[2], 0, 'a pinned choice of values is a branch';
+    placed( $s, 'a pinned choice', @n );
+}
+
+# WHAT AN ARRAY MADE ONCE HOLDS is made once, though only a loop uses the array.
+{
+    my ( $got, $s, @n ) = of('sub f ($c) { my @s = ( $c // 5, 1 ); my $i = 0; while (@s) { pop @s; $i++ } return $i } print f(undef);');
+    my ($loop) = grep { $_->operation eq 'Loop' } @n;
+    my ($phi)  = grep { $_->operation eq 'Phi' && !$_->memory && $_->region->operation eq 'Region' } @n;
+    ok $phi && $s->dominates( $phi->region, $loop ) && !$s->dominates( $loop, $phi->region ), 'a choice in a `my` array a loop empties is made before the loop';
+    placed( $s, 'a choice in an array a loop empties' );
+}
+
 # A CHOICE IN ANOTHER'S ARM has its own branch, which is not the outer one's.
 {
     my ( $got, $s, @n ) = of('sub f ($r) { my $f = $r->{f} // []; return ref($f) ? "ref" : "plain $f" } print f( { f => "s" } );');
     my ($default) = grep { $_->operation eq 'ArrayLiteral' } @n;
     is join( ' ', map { $_->operation } map { $_->inputs->@* } grep { $_->operation eq 'Phi' && !$_->memory && grep { refaddr($_) == refaddr($default) } $_->inputs->@* } @n ),
         'Subscript ArrayLiteral', 'the // is the merge of its branch';
-    is scalar( grep { $_->operation eq 'Phi' && !$_->memory && grep { $_->operation eq 'Constant' } $_->inputs->@* } @n ), 0, 'the ?: whose arm reads it is not';
+    my ( $first, $then ) = map { my $k = $_; grep { $_->operation eq 'Phi' && !$_->memory && grep { $_->operation eq $k } $_->inputs->@* } @n } qw(ArrayLiteral Constant);
+    ok $s->dominates( $first->region, $then->region->inputs->[0] ), 'the ?: that reads it is a merge of its own, past it';
+    placed( $s, 'a // in a ?:' );
 }
 
 done_testing;

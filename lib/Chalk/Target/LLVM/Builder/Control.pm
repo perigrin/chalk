@@ -1027,29 +1027,6 @@ sub if_stmt ($b, $if) {
         }
         push @made, [ $p, $ty, \@in ];
     }
-    # AN && OR || OF THIS IF'S CONDITION whose other side is made only in the
-    # arm it decides (B::SoN: a sub ending in `if ($c) { X if $d }` returns
-    # `$c && <X's merge>`, that merge the arm's own): the join's phi -- the
-    # arm's value from that arm, the condition's from the other. Made after
-    # the join, the arm's value was not there to read.
-    my $cnode = $if->inputs->[1];
-    for my $lo ( grep { blessed($_) && $_->operation =~ /\A(?:And|Or)\z/ && !$b->{fn}{memo}{ refaddr($_) }
-                        && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($cnode) } ( $cnode->consumers // [] )->@* ) {
-        next if $seen{ refaddr($lo) }++;
-        my $rhs = $lo->inputs->[1];
-        my $arm_of_rhs = $lo->operation eq 'And' ? 0 : 1;   # (&& goes on where the condition is true: the then arm)
-        next unless blessed($rhs) && !$b->{fn}{memo}{ refaddr($rhs) } && $vals{$arm_of_rhs}{memo}{ refaddr($rhs) };
-        my $ty = $b->type_of($lo);
-        my @in;
-        for my $k (@live) {
-            my $arm = $arm_of[$k];
-            local $b->{fn}{cur} = $vals{$arm}{block};
-            local $b->{fn}{memo} = $vals{$arm}{memo};
-            push @in, [ $b->as( $b->value( $arm == $arm_of_rhs ? $rhs : $cnode ), $ty ), $arm ];
-            $vals{$arm}{block} = $b->{fn}{cur};
-        }
-        push @made, [ $lo, $ty, \@in ];
-    }
     # A VARIABLE A LIST ASSIGNMENT IN AN ARM GIVES ITS VALUE (`($lo, $u) =
     # f()` in one arm, `= (1, 2)` in the other): B::SoN gives the variable one
     # node, the assignments' targets and the reads after the join alike, and
@@ -1072,24 +1049,6 @@ sub if_stmt ($b, $if) {
             $vals{$arm}{block} = $b->{fn}{cur};
         }
         push @made, [ $tgt{$k}, '%Slot', \@in, $tgt{$k}->symbol ];
-    }
-    # A STATEMENT AN ARM RAN READ AS A VALUE AFTER THE JOIN by the && or ||
-    # of the if's own condition (`push @p, $v if $c` a sub's last statement:
-    # `$c && push ...`): that && reads it only where the arm ran, so its value
-    # is the arm's, carried to the join (the other way's is never read).
-    my $c1 = $if->inputs->[1];
-    if ( @live == 2 && blessed($c1) ) {
-        my %seen_s;
-        for my $u ( grep { blessed($_) && $_->operation =~ /\A(?:And|Or)\z/ && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($c1) } ( $c1->consumers // [] )->@* ) {
-            my $arm = $u->operation eq 'And' ? 0 : 1;
-            my $st = $u->inputs->[1];
-            next unless blessed($st) && $st->is_pinned && !$seen_s{ refaddr($st) }++ && !$outer_memo->{ refaddr($st) };
-            my $v = $vals{$arm}{memo}{ refaddr($st) } or next;
-            my $ty = $v->type;
-            next if $ty eq '%Array*' || _is_list($st);   # (a list: the choice of lists makes its own, list_choice)
-            my $none = do { local $b->{fn}{cur} = $vals{ 1 - $arm }{block}; my $u0 = $b->emit(op => 'Undef', type => '%Slot'); my $x = $b->as($u0, $ty); $vals{ 1 - $arm }{block} = $b->{fn}{cur}; $x };
-            push @made, [ $st, $ty, [ [ $v, $arm ], [ $none, 1 - $arm ] ] ];
-        }
     }
     my $join = $b->new_block('join');
     $_->{block}{term} = [ 'br', $join ] for grep { !$_->{block}{dead} } values %vals;

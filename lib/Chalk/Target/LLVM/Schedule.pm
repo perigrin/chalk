@@ -49,9 +49,9 @@ class Chalk::Target::LLVM::Schedule {
     method uses ($n) { return ( $uses{ refaddr($n) } // [] )->@* }
 
     # _first_value($n) -> the index of $n's first input that is a value: past
-    # the control ones of a merge or a projection.
+    # the control ones of a merge, a branch or a projection.
     method _first_value ($n) {
-        return $n->operation =~ /\A(?:Region|Loop)\z/ ? scalar $n->inputs->@* : $n->operation =~ /\A(?:Proj|Exc)\z/ ? 1 : 0;
+        return $n->operation =~ /\A(?:Region|Loop)\z/ ? scalar $n->inputs->@* : $n->operation =~ /\A(?:If|Proj|Exc)\z/ ? 1 : 0;
     }
 
     method is_point ($n) { return $n->is_pinned || $n->operation =~ /\A(?:Start|If|Proj|Region|Loop|Exc|Return|Unwind)\z/ ? 1 : 0 }
@@ -165,6 +165,7 @@ class Chalk::Target::LLVM::Schedule {
             $l = $l ? $self->_meet( $l, $p ) : $p;
         }
         return undef unless $l;
+        $l = $self->_out_of_loops( $n, $l ) if $n->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $n->symbol;
         my %want = map { ( $_->operation eq 'MemStart' ? 0 : refaddr($_) ) => 1 }
             grep { defined } $n->memory_operand, $n->_is_choice ? $self->_arm_versions($n) : ();
         return $late{$k} = $l unless %want;
@@ -183,9 +184,35 @@ class Chalk::Target::LLVM::Schedule {
         }
         if ( $self->_may_die($n) ) {
             $problem{$k} = [ $n, 'it may die, and stands before a branch it is under' ] if $past;
-            $problem{$k} //= [ $n, 'it may die, and stands before the choice it is an arm of' ] if refaddr($at) != refaddr($l) && $self->_in_arm($n);
+            $problem{$k} //= [ $n, 'it may die, and stands before the choice it is an arm of' ] if refaddr($at) != refaddr($l) && $self->in_arm($n);
         }
         return $late{$k} = $at;
+    }
+
+    # _out_of_loops($n, $at) -> $at, or the point before the outermost loop above
+    # it that $n rests on nothing in. A `my` array that floats is made once
+    # (B::SoN pins one a loop makes each pass), and a loop may change it.
+    method _out_of_loops ( $n, $at ) {
+        for ( my $p = $at; $p; $p = $self->idom($p) ) {
+            next unless $p->operation eq 'Loop';
+            last if $self->_rests_under( $n, $p );
+            $at = $self->idom($p);
+        }
+        return $at;
+    }
+
+    # _rests_under($n, $point) -> true where $n is made of what is at or below $point.
+    method _rests_under ( $n, $p ) {
+        my %seen;
+        my @todo = ( $n->inputs->@*, $n->memory_operand );
+        while (@todo) {
+            my $x = shift @todo;
+            next if !blessed($x) || $seen{ refaddr($x) }++;
+            my $at = $self->is_point($x) ? $x : $x->operation eq 'Phi' ? $x->region : undef;
+            if ($at) { return 1 if $self->dominates( $p, $at ); next }
+            push @todo, $x->inputs->@*, $x->memory_operand;
+        }
+        return 0;
     }
 
     # is_skippable($point) -> true where it begins an arm that may not run: a
@@ -197,16 +224,12 @@ class Chalk::Target::LLVM::Schedule {
         return $self->dominates( $p, $loop->inputs->[1] );
     }
 
-    # _in_arm($n) -> true where every use of $n is under an arm of a choice: a
+    # in_arm($n) -> true where every use of $n is under an arm of a choice: a
     # value perl may not make. (A choice's first operand it always makes.)
-    method _in_arm ($n) {
+    method in_arm ($n) {
         my @u = ( $uses{ refaddr($n) } // [] )->@* or return 0;
-        return !grep { my ( $u, $i ) = @$_; !( $u->_is_choice && $i > 0 || !$self->is_point($u) && $u->operation ne 'Phi' && $self->_in_arm($u) ) } @u;
+        return !grep { my ( $u, $i ) = @$_; !( $u->_is_choice && $i > 0 || !$self->is_point($u) && $u->operation ne 'Phi' && $self->in_arm($u) ) } @u;
     }
-
-    # arm_works($choice) -> true where an arm makes a read that may die, and
-    # nothing else makes it.
-    method arm_works ($n) { return scalar( () = $self->_arm_versions($n) ) ? 1 : 0 }
 
     # _arm_versions($choice) -> the memory versions of the reads its arms make
     # that may die: made only where the choice is, so it stands where they may.
@@ -215,7 +238,7 @@ class Chalk::Target::LLVM::Schedule {
         my @todo = $n->inputs->@[ 1 .. $n->inputs->$#* ];
         while ( my $x = shift @todo ) {
             next if !blessed($x) || $seen{ refaddr($x) }++ || $self->is_point($x) || $x->operation eq 'Phi';
-            push @v, $x->memory_operand if $x->memory_operand && $self->_may_die($x) && $self->_in_arm($x);
+            push @v, $x->memory_operand if $x->memory_operand && $self->_may_die($x) && $self->in_arm($x);
             push @todo, $x->inputs->@*;
         }
         return @v;
@@ -227,8 +250,10 @@ class Chalk::Target::LLVM::Schedule {
 
         my $c = $n->inputs->[0];
         return 0 if blessed($c) && ( $c->stamp // '' ) =~ /\A(?:Array|Hash|List)\z/;   # static type: no reference to follow
+        # (a field says no sigil: one not stamped an array or a hash is a scalar)
+        return 0 if blessed($c) && $c->operation eq 'FieldAccess' && ( $c->stamp // '' ) =~ /\A(?:Array|Hash)\z/;   # static type
         return blessed($c)
-            && $c->operation =~ /\A(?:LexicalAccess|EntryDef|ArrayLiteral|HashLiteral|ArgsSource|Parameter|FieldAccess)\z/ && ( $c->can('sigil') ? $c->sigil // '' : '' ) ne '$' ? 0 : 1;
+            && $c->operation =~ /\A(?:LexicalAccess|EntryDef|ArrayLiteral|HashLiteral|ArgsSource|Parameter)\z/ && ( $c->can('sigil') ? $c->sigil // '' : '' ) ne '$' ? 0 : 1;
     }
 
     method floating () { return grep { !$self->is_point($_) && $_->operation !~ /\A(?:Phi|MemStart)\z/ } @$nodes }

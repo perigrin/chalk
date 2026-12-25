@@ -62,7 +62,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
         unless ($guarded) {
             my $i = $s->inputs->[1];
             return undef unless ( $arr->operation eq 'AliasList' ? $arr->is_of_new_scalars
-                                  : $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && !$arr->is_my_array )
+                                  : $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && !$arr->is_my_array && ( $arr->stamp // '' ) ne 'ArrayRef' )   # (a [...] is the program's)
                 && blessed($i) && $i->operation eq 'Phi';
             return $s;
         }

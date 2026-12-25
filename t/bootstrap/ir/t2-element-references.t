@@ -92,6 +92,9 @@ for my $case (
     [ qq{my \@a = (1, 2);\nmy \$p = \\\$a[-5];\nprint "x\\n";\n}, 'a constant index before the start: perl dies, naming where' ],
     [ qq{my \@a = (1, 2);\nmy \$i = -9;\n\$i++ if \@ARGV;\neval { my \$q = \\\$a[\$i]; print "no\\n"; 1 } or print "caught: \$@";\nprint "after \@a\\n";\n}, 'its die caught by an eval' ],
     [ q{my $l = [1, 2, 3]; my $i = 2; $i-- if @ARGV; my $r = \$l->[$i]; shift @$l; $$r = 9; print "@$l $$r\n";}, 'through an array reference, an index not a constant' ],
+    # (a [...] is no foreach's own list, though its index is a merge, an if's or a loop's)
+    [ q{my $l = [1, 2, 3]; my $i = 2; if (@ARGV) { $i = 1; print "x" } my $r = \$l->[$i]; shift @$l; $$r = 9; print "@$l $$r\n";}, 'its index an if chose, the array shifted after' ],
+    [ q{my $l = [1, 2, 3, 4]; for (my $i = 1; $i < 3; $i++) { my $r = \$l->[$i]; shift @$l; $$r = 9; print "@$l $$r\n" }}, 'its index a loop counts, the array shifted after' ],
 ) {
     my ($src, $name) = @$case;
     my ($ll, $pl, $why) = lower($src);

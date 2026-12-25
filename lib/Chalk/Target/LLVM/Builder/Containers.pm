@@ -564,8 +564,7 @@ sub method_by_name ($b, $o, $m, @args) {
 }
 
 # read_as_a_truth($n) -> true where every node that takes $n's value takes
-# only its truth: a ?:'s choice, an if's, a not, a defined, an &&'s left
-# (what it gives back where $n is true is its right).
+# only its truth: a ?:'s choice, an if's, a not, a defined.
 sub read_as_a_truth ($b, $n) {
     for my $u (grep { blessed($_) } ( $n->consumers // [] )->@*) {
         my @in = $u->inputs->@*;
@@ -573,7 +572,6 @@ sub read_as_a_truth ($b, $n) {
         next unless @pos;
         my $op = $u->operation;
         next if $op eq 'TernaryExpr' && !grep { $_ != 0 } @pos;
-        next if $op eq 'And' && !grep { $_ != 0 } @pos;
         next if $op =~ /\A(?:If|Not|Defined)\z/;
         return 0;
     }
@@ -595,14 +593,14 @@ sub _count_may_be_undef ($b, $v) {
 
 # _read_as_a_number($n) -> true where every reader of $n takes it as a number
 # or a truth only (a numeric comparison, + - *, an if's or ?:'s condition, a
-# not, an && or || or a merge itself so read), where an undef and a 0 read
+# not, or a merge itself so read), where an undef and a 0 read
 # the same.
 sub _read_as_a_number ($b, $n, $seen = undef) {
     return 1 if ( $seen //= {} )->{ refaddr($n) }++;
     for my $u ( $b->value_readers($n) ) {
         my $op = $u->operation;
         next if $op =~ /\A(?:Num(?:Eq|Ne|Lt|Le|Gt|Ge)|Add|Subtract|Multiply|If|Not)\z/;
-        next if ( $op =~ /\A(?:And|Or)\z/ || $op eq 'Phi' && !$u->memory ) && $b->_read_as_a_number($u, $seen);
+        next if $op eq 'Phi' && !$u->memory && $b->_read_as_a_number($u, $seen);
         next if $op eq 'TernaryExpr' && refaddr( $u->inputs->[0] ) == refaddr($n)
             && !grep { blessed($_) && refaddr($_) == refaddr($n) } $u->inputs->@[1, 2];
         return 0;

@@ -91,9 +91,9 @@ same	package O { sub new { bless {l => [3, 4]}, shift } sub l { $_[0]{l} } } my 
 same	sub r { [1, 2] } print r()->[1], "\n";
 same	sub r { [1, 2] } my @a = (r()); print scalar(@a), "\n";
 same	sub r { (1, 2) } my @a = r(); print "@a\n";
-refused	my $c = 1; my @e = (0); if ($c) { @e = (1, 2) } else { @e = (3) } push @e, 9; print "@e\n";
+same	my $c = 1; my @e = (0); if ($c) { @e = (1, 2) } else { @e = (3) } push @e, 9; print "@e\n";
 same	my @in = (1, 2); my $c = 0; my @e; if ($c) { @e = @in } else { @e = (5) } print "@e @in\n";
-refused	my $r = [1, 2]; my $c = 1; my @e; if ($c) { @e = @$r } else { @e = () } push @e, 3; print "@e|@$r\n";
+same	my $r = [1, 2]; my $c = 1; my @e; if ($c) { @e = @$r } else { @e = () } push @e, 3; print "@e|@$r\n";
 same	my @e = (1); my $x = \@e; my $c = 1; if ($c) { @e = (2) } print "@$x @e\n";
 refused	my @a = (1, 2); my @r = @a && (7, 8); print "@r\n";
 refused	my @a; my @r = @a && (7, 8); print "@r|", scalar(@r), "\n";

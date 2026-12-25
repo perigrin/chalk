@@ -101,6 +101,9 @@ sub run_through_bson ($source) {
         ->run_detail($json, $select, program_mode => 1);
     return (undef, $load_err) if $load_err;
 
+    # (loaded again: T2 lowers the graph it is given by changing it, and what
+    # is checked is B::SoN's)
+    $graphs = Chalk::IR::Loader->load($json);
     my $g = $graphs->{'main::__PROGRAM__'} // $graphs->{'main::__main__'}
         or return (undef, "no loaded graph");
     return (undef, "no Return node", $g) unless @$units;

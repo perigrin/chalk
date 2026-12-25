@@ -1120,13 +1120,6 @@ sub _value ($b, $v) {
         # (perl's %ENV read does not die: the wire gives it no exceptional edge)
         return $b->impl_call_no_die( '%ENV', 'FETCH', $b->as( $b->const_str($k), '%Slot' ) );
     }
-    # A // WHOSE LEFT SIDE IS NOT A %Slot: a number, a string, a truth is never
-    # undef in T2 (undef is a %Slot's tag), so it is the left side, and the
-    # right side is never evaluated.
-    if ($op eq 'DefinedOr') {
-        my $lhs = $b->value($v->inputs->[0]);
-        return $b->as($lhs, $ty) unless $lhs->type eq '%Slot';
-    }
     if ($op eq 'DefinedOr' || $op eq 'TernaryExpr' || $op eq 'And' || $op eq 'Or') {
         # A MERGE: its condition, an arm built in each block, a phi at the join.
         my ($cond, $then, $else);
@@ -1146,7 +1139,7 @@ sub _value ($b, $v) {
         }
         else {
             my $lhs = $b->value($v->inputs->[0]);
-            $cond = $b->emit(op => 'Defined', type => 'i1', inputs => [$lhs]);
+            $cond = $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->as( $lhs, '%Slot' ) ]);
             ($then, $else) = ($lhs, $v->inputs->[1]);
         }
         my $from = $b->{fn}{cur};
@@ -1521,8 +1514,16 @@ sub _value_users ($n) {
     my %seen;
     return grep {
         my $u = $_;
-        grep { blessed($_) && refaddr($_) == refaddr($n) } $u->inputs->@*
+        grep { refaddr($_) == refaddr($n) } _values_in($u)
     } grep { blessed($_) && !$seen{ refaddr($_) }++ } ( $n->consumers // [] )->@*;
+}
+
+# _values_in($n) -> its inputs that are values: not the control a branch, a
+# merge or a way out takes.
+sub _values_in ($n) {
+    my $op = $n->operation;
+    return () if $op =~ /\A(?:Region|Loop|Proj|Exc)\z/;
+    return grep { blessed($_) } $op eq 'If' ? $n->inputs->@[ 1 .. $n->inputs->$#* ] : $n->inputs->@*;
 }
 
 # _bit_leaf($n) -> $n under B::SoN's numeric Coerces of a bitwise operand.
@@ -1568,9 +1569,9 @@ sub _bit_source_numified ($b, $leaf) {
     my (@src, %chain);
     my @todo = ($leaf);
     while (defined( my $n = shift @todo )) {
-        next unless blessed($n);
-        $chain{ refaddr($n) } = 1;
+        next if !blessed($n) || $chain{ refaddr($n) }++;
         if ( $n->operation eq 'DefinedOr' ) { push @todo, $n->inputs->[0]; next }
+        if ( $n->operation eq 'Phi' )       { push @todo, $n->inputs->@*; next }
         push @src, $n if $n->operation eq 'EnvRead' || _argv_element($n);
     }
     return 0 unless @src;
@@ -1591,7 +1592,7 @@ sub _bit_source_numified ($b, $leaf) {
             next if $o =~ /\A(?:Defined|Print|Concat)\z/;
             next if $o eq 'Coerce' && ( $u->stamp // '' ) eq 'Str' && !grep { $_->operation !~ /\A(?:Print|Concat)\z/ } $b->value_readers($u);   # static type
             next if refaddr($n) == refaddr($leaf) && ( $o =~ $BIT || $o eq 'Coerce' && ( $u->stamp // '' ) =~ /\A(?:Int|Num)\z/ && !grep { $_->operation !~ $BIT } $b->value_readers($u) );   # static type
-            if ( $o eq 'DefinedOr' && blessed( $u->inputs->[0] ) && refaddr( $u->inputs->[0] ) == refaddr($n) ) { return 1 if $numifies->($u); next }
+            if ( $o eq 'Phi' || $o eq 'DefinedOr' && blessed( $u->inputs->[0] ) && refaddr( $u->inputs->[0] ) == refaddr($n) ) { return 1 if $numifies->($u); next }
             return 1;
         }
         return 0;
@@ -1628,7 +1629,7 @@ sub value_readers ($b, $n) {
         my (%ix, %seen);
         for my $u (grep { blessed($_) && !$seen{ refaddr($_) }++ } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} )) {
             my %k;
-            $k{ refaddr($_) }++ for grep { blessed($_) } $u->inputs->@*;
+            $k{ refaddr($_) }++ for _values_in($u);
             push $ix{$_}->@*, $u for keys %k;
         }
         \%ix;

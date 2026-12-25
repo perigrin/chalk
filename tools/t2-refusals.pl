@@ -48,7 +48,9 @@ my $reached = \&Chalk::IR::ReferenceFlow::scalar_deref_reached;
 *{"${B}::build"} = sub ( $t2, $ret ) {
     $loaded = 1;
     *{"${B}::out"} = $out;
-    %only or eval { $build->( $t2, $ret ); 1 } or $note->( '(main line)', $reason->($@) );
+    # (with SUBs, build is not run: its choices are made branches here)
+    if (%only) { $t2->_branch_choices($ret) }
+    else       { eval { $build->( $t2, $ret ); 1 } or $note->( '(main line)', $reason->($@) ) }
     my @subs = map { my $c = $_; map { [ $_, $c->name . '::' . $_->name ] } grep { $_->graph } $c->subs, $c->methods } $t2->{mop}->classes;
     for my $s ( grep { $_->[1] !~ /__ANON__/ && ( !%only || $only{ $_->[1] } ) } @subs ) { eval { $t2->func(@$s) } }
     my @missed = grep { !$built{ refaddr( $_->[0] ) } } @subs;

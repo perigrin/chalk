@@ -48,6 +48,16 @@ class Chalk::IR::Node::Phi :isa(Chalk::IR::Value) {
     method is_memory_version() { return $memory ? 1 : 0 }
     method staleness_kind() { 'opaque' }
 
+    # const_choices -> what any way in can bring (each once), where all are
+    # made of constants. A loop's merge is none.
+    method const_choices() {
+        return () if $memory || !blessed($region) || $region->operation ne 'Region';
+        my @c = map { [ $_ isa Chalk::IR::Node ? $_->const_choices : () ] } $self->inputs->@*;
+        return () if grep { !@$_ } @c;
+        my %seen;
+        return grep { !$seen{$_}++ } map { @$_ } @c;
+    }
+
     # NOT in the content hash, for the same reason control_in is not: it is a
     # per-use decoration recording where a value came from, not part of what
     # value this node IS. Two structurally identical Phis must still hash-cons.

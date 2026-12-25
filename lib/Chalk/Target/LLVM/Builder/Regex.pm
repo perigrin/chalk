@@ -269,7 +269,7 @@ sub translit ($b, $t) {
     my $sub = $b->{rxsub}{$key} //= do {
         my $w = eval { Chalk::Regex::Graph::translit( $t->from // '', $t->to // '', ( $t->flags // '' ) =~ s/r//gr ) };
         out( 'a tr: ' . ( $@ =~ s/\A(?:GAP: )?//r =~ s/\n.*//sr ) ) unless $w;
-        Chalk::MOP::Sub->new( name => 'tr', class => undef, graph => Chalk::IR::Loader::_deserialize_graph($w), params => ['@_'], uses_args => 1 );
+        Chalk::MOP::Sub->new( name => 'tr', class => undef, graph => $b->_branch_graph( Chalk::IR::Loader::_deserialize_graph($w) ), params => ['@_'], uses_args => 1 );
     };
     my $fn = $b->func( $sub, 'tr_' . scalar keys $b->{rxsub}->%* );
     return $b->{fn}{memo}{$k} = $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $b->as( $b->value( $t->inputs->[0] ), '%Slot' ) ], attr => { fn => $fn->{name} });
@@ -352,7 +352,7 @@ sub regex_fn ($b, $pat, $flags, $flavor = undef, %o) {
     my $w = eval { Chalk::Regex::Graph::matcher( $pat, $flags, $flavor, %o, bytes => $b->past_ascii ? 0 : 1 ) };
     out( 'a regex: ' . ( $@ =~ s/\A(?:GAP: )?//r =~ s/\n.*//sr ) ) unless $w;
     my $sub = $b->{rxsub}{$key} = Chalk::MOP::Sub->new(
-        name => 'regex', class => undef, graph => Chalk::IR::Loader::_deserialize_graph($w),
+        name => 'regex', class => undef, graph => $b->_branch_graph( Chalk::IR::Loader::_deserialize_graph($w) ),
         params => ['@_'], uses_args => 1 );
     # (no caller frame: perl's matcher is no sub, nor is the s///e body it calls)
     local $Chalk::Target::LLVM::Builder::FRAMES = 0;

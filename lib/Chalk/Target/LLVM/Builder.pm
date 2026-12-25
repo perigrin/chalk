@@ -396,11 +396,7 @@ sub list_only ($b, $n, $what, %o) {
 # _value_read($n) -> some node takes $n's value as an input -- not only as its
 # memory version (a later read of the array: its mem_in) or its control.
 sub _value_read ($b, $n) {
-    # (an Exc is its way out if it dies, not a read of its value)
-    for my $c (grep { blessed($_) && $_->operation ne 'Exc' } ( $n->consumers // [] )->@*) {
-        return 1 if grep { blessed($_) && refaddr($_) == refaddr($n) } $c->inputs->@*;
-    }
-    return 0;
+    return _value_users($n) ? 1 : 0;
 }
 
 sub const_str ($b, $c) {
@@ -412,24 +408,39 @@ sub const_str ($b, $c) {
 # branch (Chalk::Target::LLVM::Choices), graph by graph.
 sub _branch_choices ($b, $ret) {
     my $mop = $b->{mop};
-    my $takes = sub ($call) { $b->takes_aliases($call) };
     my @cls   = $mop ? $mop->classes : ();
     my @graph = map { $_->can('graph') ? $_->graph : () }
         ( map { ( $_->subs, $_->methods, $_->adjust_blocks, grep { defined } $_->constructor, $_->field_setup, map { $_->initializer } $_->fields ) } @cls );
-    push @graph, map { $_->[1] } @Chalk::IR::Loader::PHASE_GRAPHS;
+    push @graph, ( map { $_->[1] } @Chalk::IR::Loader::PHASE_GRAPHS ), values %Chalk::IR::Loader::CODE_GRAPHS;
     my @main = Chalk::IR::Graph::own_nodes($ret);
     my %seen;
-    my $anon = sub (@n) { map { blessed( $_->sub ) && $_->sub->can('graph') ? $_->sub->graph : $_->graph } grep { $_->operation eq 'AnonSub' } @n };
+    # (a closure's body: its AnonSub's, or where that names none, its call's)
+    my $anon = sub (@n) {
+        my @sub = map { $_->operation eq 'AnonSub' ? ( $_->sub, $_ ) : $_->operation eq 'Call' && $_->can('target') ? $_->target : () } @n;
+        return map { $_->graph } grep { blessed($_) && $_->can('graph') && $_->graph } @sub;
+    };
     push @graph, $anon->(@main);
-    Chalk::Target::LLVM::Choices->new( nodes => \@main, takes_aliases => $takes )->branched;
+    $b->_branched(@main);
     while ( my $g = shift @graph ) {
         next if !blessed($g) || $seen{ refaddr($g) }++;
-        my @n = $g->component;
-        push @graph, $anon->(@n);
-        my %kept = map { ( refaddr($_) => 1 ) } Chalk::Target::LLVM::Choices->new( nodes => \@n, takes_aliases => $takes )->branched;
-        $g->unmerge($_) for grep { !$kept{ refaddr($_) } } @n;
+        push @graph, $anon->( $g->component );
+        $b->_branch_graph($g);
     }
     return;
+}
+
+# _branched(@nodes) -> them with their choices branches; _branch_graph($graph)
+# -> $graph, its choices branches (one T2 makes itself, of a pattern or a tr,
+# too).
+sub _branched ( $b, @n ) {
+    return Chalk::Target::LLVM::Choices->new( nodes => \@n, takes_aliases => sub ($call) { $b->takes_aliases($call) }, in_context => \&_needs_context )->branched;
+}
+
+sub _branch_graph ( $b, $g ) {
+    my @n    = $g->component;
+    my %kept = map { ( refaddr($_) => 1 ) } $b->_branched(@n);
+    $g->unmerge($_) for grep { !$kept{ refaddr($_) } } @n;
+    return $g;
 }
 
 # _all_nodes($mop, $ret) -> the program's nodes and every package sub's.

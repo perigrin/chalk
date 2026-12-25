@@ -249,7 +249,7 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
             if ( $c->operation eq 'PostfixDeref' ) { return 0 unless $c->alias_element; next }
             if ( $c->operation eq 'TernaryExpr' && blessed( $c->inputs->[1] ) && refaddr( $c->inputs->[1] ) == refaddr($self) ) {
                 my $t = $c;
-                my @d = grep { my $u = $_; blessed($u) && grep { blessed($_) && refaddr($_) == refaddr($t) } $u->inputs->@* } $c->consumers->@*;   # (its values' users, not its control's)
+                my @d = grep { my $u = $_; blessed($u) && $u->operation !~ /\A(?:Loop|Region|If|Proj|Exc)\z/ && grep { blessed($_) && refaddr($_) == refaddr($t) } $u->inputs->@* } $c->consumers->@*;   # (its values' users, not its control's)
                 return 0 unless @d && !grep { !( $_->operation eq 'PostfixDeref' && $_->alias_element ) } @d;
                 next;
             }
