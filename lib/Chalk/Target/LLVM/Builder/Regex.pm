@@ -396,7 +396,7 @@ sub regex_capture ($b, $c) {
             $b->const_str("a capture read where its match failed (perl reads the last match that succeeded): stopped (chalk, T2)\n") ]);
     }
     my $n = $c->n;
-    out('a capture of no group of its pattern') if $n < 1;
+    out('a capture of no group of its pattern') if $n < 0;
     # ITS MATCH MADE IN AN ARM (of an &&) is not here: made again, which is
     # the same match unless running it changes something (pos, a code block).
     out('a capture of a /g match or one with code blocks, made again in another block')
