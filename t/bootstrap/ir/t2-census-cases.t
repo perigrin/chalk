@@ -16,16 +16,16 @@ my @CASES = qw(
     adjacency-01_literals:1 adjacency-05_scoping:1 adjacency-06_control:2
     adjacency-08_references:1 adjacency-06_control:1 adjacency-13_opaque:1
     adjacency-14_recursive:1 adjacency-10_io:1 chalk-found-gaps:54 chalk-found-gaps:73
-    chalk-found-gaps:104 chalk-found-gaps:144 names:2 subroutines:12 subroutines:13
+    chalk-found-gaps:104 chalk-found-gaps:143 names:2 subroutines:12 subroutines:13
     symbol-table:1 symbol-table:3
-    chalk-found-gaps:134 chalk-found-gaps:141 quote-like-terms:1
-    chalk-found-gaps:109 chalk-found-gaps:160 chalk-found-gaps:59 chalk-found-gaps:147 chalk-found-gaps:154
-    chalk-found-gaps:123 chalk-found-gaps:132 chalk-found-gaps:3 chalk-found-gaps:43 chalk-found-gaps:67
+    chalk-found-gaps:133 chalk-found-gaps:140 quote-like-terms:1
+    chalk-found-gaps:109 chalk-found-gaps:159 chalk-found-gaps:59 chalk-found-gaps:146 chalk-found-gaps:153
+    chalk-found-gaps:122 chalk-found-gaps:131 chalk-found-gaps:3 chalk-found-gaps:43 chalk-found-gaps:67
     chalk-found-gaps:110 subroutines:5
-    chalk-found-gaps:94 chalk-found-gaps:146 chalk-found-gaps:150 chalk-found-gaps:76
+    chalk-found-gaps:94 chalk-found-gaps:145 chalk-found-gaps:149 chalk-found-gaps:76
     chalk-found-gaps:64 adjacency-02_variables:1
     argument-extent:3
-    chalk-found-gaps:86 chalk-found-gaps:130 chalk-found-gaps:4 jumps:2 adjacency-04_operators:1 bitwise:2
+    chalk-found-gaps:86 chalk-found-gaps:129 chalk-found-gaps:4 jumps:2 adjacency-04_operators:1 bitwise:2
     range:2 adjacency-03_context:1 adjacency-11_oo:1 tie:1 tie:2
     adjacency-09_regex:1 aggregate-operators:1 aggregate-operators:2
     aggregate-operators:3 aggregate-operators:4 aggregate-operators:5
@@ -43,21 +43,21 @@ my @CASES = qw(
     chalk-found-gaps:100 chalk-found-gaps:101 chalk-found-gaps:102
     chalk-found-gaps:103 chalk-found-gaps:105 chalk-found-gaps:11
     chalk-found-gaps:111 chalk-found-gaps:112 chalk-found-gaps:113
-    chalk-found-gaps:114 chalk-found-gaps:115 chalk-found-gaps:116
-    chalk-found-gaps:117 chalk-found-gaps:118 chalk-found-gaps:119 chalk-found-gaps:120 chalk-found-gaps:121
-    chalk-found-gaps:12 chalk-found-gaps:122 chalk-found-gaps:124
-    chalk-found-gaps:125 chalk-found-gaps:126 chalk-found-gaps:127
-    chalk-found-gaps:128 chalk-found-gaps:13 chalk-found-gaps:131
-    chalk-found-gaps:133 chalk-found-gaps:135 chalk-found-gaps:136
-    chalk-found-gaps:137 chalk-found-gaps:138 chalk-found-gaps:139 chalk-found-gaps:14
-    chalk-found-gaps:140 chalk-found-gaps:142 chalk-found-gaps:143
-    chalk-found-gaps:148 chalk-found-gaps:149 chalk-found-gaps:15
-    chalk-found-gaps:151 chalk-found-gaps:152 chalk-found-gaps:153
-    chalk-found-gaps:155 chalk-found-gaps:157 chalk-found-gaps:158
-    chalk-found-gaps:16 chalk-found-gaps:161 chalk-found-gaps:162 chalk-found-gaps:163
-    chalk-found-gaps:165 chalk-found-gaps:166 chalk-found-gaps:167
-    chalk-found-gaps:168 chalk-found-gaps:169 chalk-found-gaps:17
-    chalk-found-gaps:170 chalk-found-gaps:171 chalk-found-gaps:172
+    chalk-found-gaps:114 chalk-found-gaps:115
+    chalk-found-gaps:116 chalk-found-gaps:117 chalk-found-gaps:118 chalk-found-gaps:119 chalk-found-gaps:120
+    chalk-found-gaps:12 chalk-found-gaps:121 chalk-found-gaps:123
+    chalk-found-gaps:124 chalk-found-gaps:125 chalk-found-gaps:126
+    chalk-found-gaps:127 chalk-found-gaps:13 chalk-found-gaps:130
+    chalk-found-gaps:132 chalk-found-gaps:134 chalk-found-gaps:135
+    chalk-found-gaps:136 chalk-found-gaps:137 chalk-found-gaps:138 chalk-found-gaps:14
+    chalk-found-gaps:139 chalk-found-gaps:141 chalk-found-gaps:142
+    chalk-found-gaps:147 chalk-found-gaps:148 chalk-found-gaps:15
+    chalk-found-gaps:150 chalk-found-gaps:151 chalk-found-gaps:152
+    chalk-found-gaps:154 chalk-found-gaps:156 chalk-found-gaps:157
+    chalk-found-gaps:16 chalk-found-gaps:160 chalk-found-gaps:161 chalk-found-gaps:162
+    chalk-found-gaps:164 chalk-found-gaps:165 chalk-found-gaps:166
+    chalk-found-gaps:167 chalk-found-gaps:168 chalk-found-gaps:17
+    chalk-found-gaps:169 chalk-found-gaps:170 chalk-found-gaps:171
     chalk-found-gaps:18 chalk-found-gaps:19 chalk-found-gaps:2
     chalk-found-gaps:20 chalk-found-gaps:21 chalk-found-gaps:22
     chalk-found-gaps:23 chalk-found-gaps:24 chalk-found-gaps:25
@@ -100,7 +100,7 @@ my @CASES = qw(
     hashes:5 heredocs:1 heredocs:2 heredocs:3 jumps:1 jumps:3
     list-operators-in-context:1 list-operators-in-context:2
     list-operators-in-context:3 list-operators-in-context:4
-    list-operators-in-context:5 loading:1 loading:4 loading:5 loading:6 loops:1 loops:10
+    list-operators-in-context:5 loading:1 loading:2 loading:3 loading:4 loops:1 loops:10
     loops:11 loops:2 loops:3 loops:4 loops:5 loops:6 loops:7 loops:8 loops:9
     named-operators:1 named-operators:2 named-operators:3 named-operators:4
     named-operators:5 named-operators:6 named-operators:7 named-operators:8
@@ -123,7 +123,7 @@ my @CASES = qw(
     vstrings:1 vstrings:2 writing:1 writing:2 writing:3 writing:4
     chalk-found-gaps:106 chalk-found-gaps:107 chalk-found-gaps:108 chalk-found-gaps:71
     chalk-found-gaps:26 chalk-found-gaps:27
-    chalk-found-gaps:70 chalk-found-gaps:75 chalk-found-gaps:129 chalk-found-gaps:156 chalk-found-gaps:159
+    chalk-found-gaps:70 chalk-found-gaps:75 chalk-found-gaps:128 chalk-found-gaps:155 chalk-found-gaps:158
 );
 
 my %case = map { ( $_->{id} => $_ ) } Chalk::CodeGen::Harness::T2Case::cases();

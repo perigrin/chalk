@@ -30,9 +30,9 @@ use Encode ();
 #
 # LOST, 17 (2026-11-26, length is Maybe[Int]: perl's length(undef) is undef,
 # audit 3 N12): 8 more, each a Length whose operand's type may be undef -- a
-# method call's result (chalk-found-gaps:22, twice), $_[0] (:30, :149), an
-# array element (:65), a `my` from @_ (:89), $@ (:145), a string after a
-# call (:164). The oracle proved them on `length` always being an Int, which
+# method call's result (chalk-found-gaps:22, twice), $_[0] (:30, :148), an
+# array element (:65), a `my` from @_ (:89), $@ (:144), a string after a
+# call (:163). The oracle proved them on `length` always being an Int, which
 # is not perl's; T1 proves Int only for an operand that cannot be undef.
 #
 # RE-RECORDED 2026-12-24, the losses above in it: the wires changed (a class's
