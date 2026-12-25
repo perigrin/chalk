@@ -312,18 +312,27 @@ sub _fresh_arrays ($phi, $seen, $pad) {
 # _items_of_a_list($Phi) -> true for a merge (not a loop's) of lists that only
 # lists written out hold (`(($c ? @$r : ()), g())`): a run of their items.
 # (With $any: or that whatever takes a list at once does -- a `my` array made
-# of it, a call, a list assign; not one written in place or read later by index.)
+# of it, a call, a list assign; or a List, no variable's, that a loop only
+# counts and reads by index; not one written in place.)
 sub _items_of_a_list ($phi, $any = 0) {
     my @uses = grep { blessed($_) } ( $phi->consumers // [] )->@*;
     return ( ( $phi->stamp // '' ) =~ /\A(?:List|Array)\z/ || $any ) && @uses   # static type
         && !( blessed( $phi->region ) && $phi->region->operation eq 'Loop' )
         && !grep { !( $_->operation eq 'ArrayLiteral' && ( $any || !defined $_->symbol )
             || $any && ( $_->operation =~ /\A(?:HashLiteral|Print)\z/
+                || ( $phi->stamp // '' ) eq 'List' && ( $_->operation eq 'Count' || $_->operation eq 'Subscript' && _only_read($_) )   # static type
                 # (what a map's block gives for one item)
                 || $_->operation eq 'ListAppend' && ( $_->collector // '' ) eq 'map' && !_at_first( $_, $phi )
                 || $_->operation eq 'Coerce' && !grep( { blessed($_) && $_->operation ne 'Print' } ( $_->consumers // [] )->@* )
                 || $_->operation eq 'Assign' && defined $_->targets && !_at_first( $_, $phi )
                 || $_->operation eq 'Call' && !_at_first( $_, $phi ) || $_->operation eq 'Call' && $_->is_sub_call && ( $_->dispatch_kind // '' ) eq 'direct' ) ) } @uses;
+}
+
+# _only_read($n) -> true where no use of the element $n stores it or refers
+# to it, but to bind $_ to it (its items are aliases: items_now).
+sub _only_read ($n) {
+    return !grep { blessed($_) && $_->operation =~ /\A(?:Assign|CompoundAssign|Increment|Decrement|Ref|Lvalue|LocalAlias|MakeCell|AliasList)\z/ && _at_first( $_, $n )
+        && !( $_->operation eq 'Ref' && !grep { blessed($_) && $_->operation ne 'LocalAlias' } ( $_->consumers // [] )->@* ) } ( $n->consumers // [] )->@*;
 }
 
 # _at_first($n, $v) -> $v is $n's first operand: an array a builtin changes, a

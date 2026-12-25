@@ -67,6 +67,8 @@ same	my $c = 1; my @a = (1, 2, 3); print join("-", $c ? @a : ("x")), "\n";
 same	my %h = (a => 1); my $c = 1; my @l = $c ? %h : (); print "@l\n";
 same	my $c = 2; my @l = $c == 1 ? (1) : $c == 2 ? (2, 3) : (); print "@l\n";
 same	my $c = 1; my @a = (4, 5); for my $e ($c ? @a : ()) { print $e } print "\n";
+same	sub f { my ($c, $r) = @_; my @x = map { $_ * 2 } $c ? $r->@[1 .. $r->$#*] : $r->@*; return scalar(@x) . "@x" } print f(1, [1, 2, 3]), "|", f(0, [1, 2, 3]), "\n";
+same	use v5.42; use experimental 'class'; class N { field $in :param; method inputs { $in } } sub f { my ($op, $n) = @_; return grep { $_ } $op ? $n->inputs->@[1 .. $n->inputs->$#*] : $n->inputs->@* } my $n = N->new(in => [1, 2, 0, 3]); my @l = f(1, $n); print "@l|"; @l = f(0, $n); print "@l\n";
 same	my $c = 0; my @a = (4, 5); my @m = map { $_ * 2 } ($c ? @a : (9)); print "@m\n";
 same	sub f { return $_[0] ? (1, 2) : () } my @x = f(1); my @y = f(0); print scalar(@x), scalar(@y), "\n";
 same	use v5.42; use experimental 'class'; class K { field $r = [1]; method add { push @$r, 2; scalar @$r } } my $a = K->new; my $b = K->new; print $a->add, $a->add, $b->add, "\n";

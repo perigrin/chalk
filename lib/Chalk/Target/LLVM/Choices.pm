@@ -32,7 +32,7 @@ class Chalk::Target::LLVM::Choices {
             my @choice = grep { $_->_is_choice && $s->uses($_) && !$self->_stays($_) } @at;
             # (B::SoN's branches first: what stands in an arm is placed by them.
             # Then the outermost: one in another's arm is placed by its branch)
-            my @outer = grep { ( $_->is_pinned || !$s->in_arm($_) ) && !$self->_lists_variables($_) } @choice;
+            my @outer = grep { ( $_->is_pinned || !$s->in_arm($_) ) && !$self->_is_walked($_) } @choice;
             for my $try ( [ _at_its_branch => @choice ], [ _split => @outer ] ) {
                 my ( $how, @c ) = @$try;
                 for my $c (@c) {
@@ -72,11 +72,12 @@ class Chalk::Target::LLVM::Choices {
             || $self->_names_a_variable($c) || $self->_returned($c) && $in_context->($c);
     }
 
-    # _lists_variables($choice) -> true for a list an item of which is used as
-    # the variable it is (`map { $_ *= 2 } $c ? @a : ()`). At a branch of
-    # B::SoN's its arms are made there, and merged there.
-    method _lists_variables ($c) {
-        return _is_list($c) && scalar grep { $_->[0]->operation eq 'Subscript' && $_->[1] == 0 && $self->_names_a_variable( $_->[0] ) } $s->uses($c);
+    # _is_walked($choice) -> true for a list a loop walks item by item (`map
+    # { ... } $c ? @a : @b[1, 2]`): a run of the arms' items, which a merge of
+    # two arrays is not. At a branch of B::SoN's its arms are made there, and
+    # merged there.
+    method _is_walked ($c) {
+        return _is_list($c) && scalar grep { $_->[0]->operation eq 'Subscript' && $_->[1] == 0 } $s->uses($c);
     }
 
     # _is_list($value) -> true for a list, not a reference to one.
