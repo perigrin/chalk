@@ -6573,8 +6573,10 @@ define internal void @t2_args_pairs(%Array* %a, i64 %n) {
 entry:
   %got = call i64 @t2_alen(%Array* %a)
   %rest = sub i64 %got, %n
-  %odd = and i64 %rest, 1
-  %bad = icmp ne i64 %odd, 0
+  %low = and i64 %rest, 1
+  %past = icmp sgt i64 %rest, 0
+  %odd = icmp ne i64 %low, 0
+  %bad = and i1 %past, %odd
   br i1 %bad, label %stop, label %fine
 stop:
   call void @t2_stop(i8* getelementptr ([68 x i8], [68 x i8]* @msg_arity, i64 0, i64 0), i64 67)

@@ -10,6 +10,9 @@ class Chalk::MOP::Method {
     field $class            :param :reader;
     field $params           :param :reader = [];
     field $return_type      :param :reader = undef;
+    # The wire's signature record, as declared (Chalk::MOP::Sub's): `optional`
+    # is how many of its parameters have a default.
+    field $signature        :param :reader = undef;
     # ITS BODY, opaque to the MOP: the compiler hands it the graph it built
     # (the MOP is the bottom layer -- it never makes or reads one).
     field $graph            :param :reader = undef;

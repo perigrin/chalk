@@ -1391,6 +1391,7 @@ sub array_of ($b, $n) {
     # A HASH IN A LIST is its pairs, key then value (`(0, %h)`, `%$r`, a
     # merge of a hash's versions).
     return $b->emit(op => 'HPairs', type => '%Array*', inputs => [ $b->hash_of($n) ]) if ( $n isa Chalk::IR::Node && ( $n->is_named_hash || $n->is_package_aggregate && $n->sigil eq '%' ) )
+        || blessed($n) && $n->operation eq 'Parameter' && ( $n->sigil // '' ) eq '%'
         || blessed($n) && $n->operation eq 'Phi' && !$n->memory && ( $b->agg_versions($n) // '' ) eq '%'
         || blessed($n) && $n->operation eq 'FieldAccess' && ( $b->field_of($n) )[1] eq '%';
     if (blessed($n) && $n->operation eq 'PostfixDeref' && ( $n->sigil // '' ) eq '%') {

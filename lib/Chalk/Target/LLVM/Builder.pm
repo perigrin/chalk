@@ -166,7 +166,7 @@ sub _is_list ($n) {
     return 1 if $n->operation eq 'Call' && $n->gives_a_list;
     # A MATCH IN LIST CONTEXT (B::SoN stamps it Boolean): by what takes it.
     return _match_in_list($n) if $n->operation =~ /\A(?:RegexMatch|Match)\z/;
-    return 1 if $n->operation eq 'LexicalAccess' && ( $n->sigil // '' ) =~ /\A[@%]\z/;
+    return 1 if $n->operation =~ /\A(?:LexicalAccess|Parameter)\z/ && ( $n->sigil // '' ) =~ /\A[@%]\z/;
     # (a merge of an array's or a hash's versions, B::SoN's stamp Unknown or
     # Hash: `@p` after a loop that whole-assigns it -- one it refuses is
     # refused where it is typed)

@@ -115,6 +115,23 @@ sub args_rest ($b, $arr, $k, $sg) {
     return $h;
 }
 
+# param_value($argsarr, $Parameter, $at) -> a signature's parameter, its
+# argument at $at of @_: a slurpy one a copy of the rest; an optional one its
+# argument if passed, else its default -- by `//=` its argument if defined, by
+# `||=` if true: an absent one reads undef. (Audit 6, U1: uh01 ug01 ug02 uf26.)
+sub param_value ($b, $arr, $p, $at) {
+    my $sg = $p->can('sigil') ? $p->sigil // '$' : '$';
+    return $b->args_rest($arr, $at, $sg) if $sg ne '$';
+    my $ix = $b->emit(op => 'Const', type => 'i64', attr => { value => $at });
+    my $v = $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $ix ]);
+    return $v unless blessed( $p->inputs->[0] );
+    my $when = $p->can('default_when') ? $p->default_when // 'absent' : 'absent';
+    my $keep = $when eq 'undef' ? $b->emit(op => 'Defined', type => 'i1', inputs => [$v])
+             : $when eq 'false' ? $b->truth($v)
+             : $b->emit(op => 'Cmp', type => 'i1', inputs => [ $b->emit(op => 'ALen', type => 'i64', inputs => [$arr]), $ix ], attr => { op => 'gt' });
+    return $b->emit(op => 'Select', type => '%Slot', inputs => [ $keep, $v, $b->as( $b->value( $p->inputs->[0] ), '%Slot' ) ]);
+}
+
 # list_args_assign($Assign): `my (...) = @_` on the chain in the list
 # convention: each target, and each read of one after it, is @_'s element
 # now -- made here, before a shift after it. (A read there of a variable it
@@ -266,7 +283,7 @@ sub call ($b, $c) {
     }
     if (defined $fn->{minargs} && !grep { _is_list($_) && !$b->_one_value_call($_) } @args) {
         out('a call of a signature with too few arguments (perl dies)') if @args < $fn->{minargs};
-        out('an odd count into a signature\'s slurpy hash (perl dies)') if ( $fn->{slurpy_sigil} // '' ) eq '%' && ( @args - $fn->{minargs} ) % 2;
+        out('an odd count into a signature\'s slurpy hash (perl dies)') if ( $fn->{slurpy_sigil} // '' ) eq '%' && @args > $fn->{npos} && ( @args - $fn->{npos} ) % 2;
     }
     if ($fn->{list}) {
         # @_ BUILT HERE: the caller's arguments, aliased.
@@ -1241,9 +1258,9 @@ sub func ($b, $sub, $name, %o) {
     my $listret = $ret->inputs->@* == 2 || $valueless || $hkv || $arrret || $mret || $laret || $ctxlist;
     out("sub $name returns more than one reading") if $ret->inputs->@* > 2;
     # A METHOD OF THE CLASS FEATURE: $self is its first argument, its signature's
-    # parameter i the i+1th (B::SoN's Parameter nodes). One reading @_, or with
-    # an optional or slurpy parameter, is not T2's yet. Its arity is checked by
-    # its wrapper where it declares parameters (`method m ()` is not checked).
+    # parameter i the i+1th (B::SoN's Parameter nodes). One reading @_ is not
+    # T2's yet. Its arity is checked by its wrapper where it declares
+    # parameters (`method m ()` is not checked).
     my %margs;
     my $is_method = blessed($sub) && ( $sub->isa('Chalk::MOP::Method') || $sub->isa('Chalk::MOP::Phaser') );   # ADJUST, a field's default: methods of no parameters
     # (A FIELD'S DEFAULT runs once for each object its constructor makes: a
@@ -1266,6 +1283,12 @@ sub func ($b, $sub, $name, %o) {
         $margs{ refaddr($_) } = 0 for grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq 'self' } @gn;
         $margs{ refaddr($_) } = $_->index + 1 for grep { $_->operation eq 'Parameter' && ( $_->can('sigil') ? $_->sigil // '$' : '$' ) eq '$' } @gn;
         $margs{np} = $np;
+        # AN OPTIONAL ONE (`method set ($k, $v, $as = 'Int')`): @_ as one
+        # array too, its argument there or its default, one made the same
+        # anywhere.
+        $margs{optional} = ( $sub->can('signature') ? $sub->signature // {} : {} )->{optional} // 0;
+        out("method $name has a default that is not made the same anywhere")
+            if grep { $_->operation eq 'Parameter' && blessed( $_->inputs->[0] ) && !$_->inputs->[0]->all_made_the_same } @gn;
     }
     # A SUB MADE IN A METHOD READING ITS FIELDS (`method n { my $in = sub
     # ($k) { exists $m{$k} } ... }`): perl's closure over the method's pad, a
@@ -1440,7 +1463,7 @@ sub func ($b, $sub, $name, %o) {
     ( my $id = $name ) =~ s/\W+/_/g;
     # Two subs one name (a method call's bare name): the second numbered.
     $id .= '_' . scalar keys $b->{funcs}->%* if grep { $_->{name} eq "\@f_$id" } values +($b->{funcs} // {})->%*;
-    $list = 1 if $is_method && defined $margs{slurpy};
+    $list = 1 if $is_method && ( defined $margs{slurpy} || $margs{optional} );
     my $nargs = $is_method ? 1 + $margs{np} : $list ? 1 : scalar @reads;
     my $fn = $b->{funcs}{ refaddr($sub) } = { name => "\@f_$id", wrapper => "\@w_$id", nargs => $nargs,
         # (or hands it on: a call of `want: caller` reads it to pass it -- trl102)
@@ -1448,7 +1471,7 @@ sub func ($b, $sub, $name, %o) {
         signature => $sig, list => $list, listret => $listret, list_copy => ( $ctxlist ? 1 : 0 ), closure => $closure, blocks => [] , minargs => ( $optional ? ( $decl->{mandatory} // 0 ) - $decl->{optional} : $slurpy && $sig ? scalar @positional : undef ),
         maxargs => ( $optional && !$slurpy ? $decl->{mandatory} // 0 : undef ),
         direct_only => ( $optional || $padded || $self_arg ? 1 : 0 ), self_arg => ( $self_arg ? 1 : 0 ), sig_min => $cmin, sig_max => $cmax,
-        slurpy_sigil => ( $slurpy && $sig ? ( $slurpy->can('sigil') ? $slurpy->sigil // '@' : '@' ) : undef ) };
+        npos => scalar @positional, slurpy_sigil => ( $slurpy && $sig ? ( $slurpy->can('sigil') ? $slurpy->sigil // '@' : '@' ) : undef ) };
     # (a sub made reads wantarray: set_want takes a call's context from the wire)
     $b->{wantarray_seen} = 1 if grep { $_->operation eq 'Wantarray' } $g->component;
     # A SIGNATURE'S ARITY, checked by its wrapper (a method call's entry):
@@ -1458,8 +1481,9 @@ sub func ($b, $sub, $name, %o) {
         $fn->{pname} = $name;
         $b->{strs}{$name} //= scalar keys $b->{strs}->%*;
     }
-    if ($is_method && $list) {   # (a slurpy method: at least its others, past its invocant)
-        $fn->{arity} = [ $margs{slurpy}, -1, 1 ];
+    if ($is_method && $list) {   # (a slurpy or an optional parameter: how many scalars, past its invocant)
+        my $all = $margs{slurpy} // $margs{np};
+        $fn->{arity} = [ $all - $margs{optional}, ( defined $margs{slurpy} ? -1 : $all ), 1 ];
         $fn->{pname} = $name;
         $b->{strs}{$name} //= scalar keys $b->{strs}->%*;
     }
@@ -1516,16 +1540,21 @@ sub func ($b, $sub, $name, %o) {
     # (wantarray reads them: the context this call was made in)
     $b->{fn}{fn_ctx} = [ $want, $void ];
     if ($is_method && $list) {
-        # A SLURPY METHOD'S ARGUMENTS, from @_: $self its first, each other
-        # parameter its place, the slurpy one a copy of the rest.
-        my %at;
-        for my $k (grep { !/\A(?:np|slurpy)\z/ } keys %margs) {
-            $b->{fn}{args}{$k} = $at{ $margs{$k} } //= $b->emit(op => 'AGet', type => '%Slot',
-                inputs => [ $argsarr, $b->emit(op => 'Const', type => 'i64', attr => { value => $margs{$k} }) ]);
-        }
-        $b->{fn}{self} = $at{0} //= $b->emit(op => 'AGet', type => '%Slot', inputs => [ $argsarr, $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ]);
-        for my $p (grep { $_->operation eq 'Parameter' && ( $_->index // -1 ) == $margs{slurpy} } $g->component) {
-            $b->{fn}{memo}{ refaddr($p) } = $b->args_rest($argsarr, $p->index + 1, $p->can('sigil') ? $p->sigil // '@' : '@');
+        # A METHOD'S ARGUMENTS FROM @_ (one with a slurpy or an optional
+        # parameter): its count, $self its first, each parameter its place's.
+        # (Its wrapper gives perl's die for a count; a call straight to it has
+        # passed no wrapper.)
+        my ( $min, $max ) = map { $_ < 0 ? $_ : $_ + 1 } $fn->{arity}->@[ 0, 1 ];
+        $b->emit(op => 'ArgsMin', type => 'void', inputs => [ $argsarr ], attr => { n => $min });
+        $b->emit(op => 'ArgsMax', type => 'void', inputs => [ $argsarr ], attr => { n => $max }) if $max >= 0;
+        $b->{fn}{self} = $b->emit(op => 'AGet', type => '%Slot', inputs => [ $argsarr, $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ]);
+        my %is = map { ( refaddr($_) => $_ ) } $g->component;
+        $b->{fn}{args}{$_} = $b->{fn}{self} for grep { $is{$_} && $is{$_}->operation eq 'LexicalAccess' } keys %margs;
+        for my $p (grep { $_->operation eq 'Parameter' } values %is) {
+            my $sg = $p->sigil // '$';
+            $b->emit(op => 'ArgsPairs', type => 'void', inputs => [ $argsarr ], attr => { n => $p->index + 1 }) if $sg eq '%';
+            my $v = $b->param_value( $argsarr, $p, $p->index + 1 );
+            if ( $sg eq '$' ) { $b->{fn}{args}{ refaddr($p) } = $v } else { $b->{fn}{memo}{ refaddr($p) } = $v }
         }
     }
     # A METHOD'S $self A CLOSURE CAPTURES lives in a cell (pad_slot): the
@@ -1551,22 +1580,7 @@ sub func ($b, $sub, $name, %o) {
             if $sig && $slurpy && ( $slurpy->can('sigil') ? $slurpy->sigil // '' : '' ) eq '%';
         # ITS PARAMETERS, made here: each its argument, the slurpy one the rest.
         for my $p (grep { $_->operation eq 'Parameter' } $g->component) {
-            my $sg = $p->can('sigil') ? $p->sigil // '$' : '$';
-            my $ix = $b->emit(op => 'Const', type => 'i64', attr => { value => $p->index });
-            my $v = $sg eq '$'
-                ? $b->emit(op => 'AGet', type => '%Slot', inputs => [ $argsarr, $ix ])
-                : $b->args_rest($argsarr, $p->index, $sg);
-            # (an optional one: its argument if passed, else its default --
-            # by `//=` its argument if defined, by `||=` if true: an absent
-            # one reads undef. Audit 6, U1: uh01 ug01 ug02 uf26.)
-            if ( $sg eq '$' && blessed( $p->inputs->[0] ) ) {
-                my $when = $p->can('default_when') ? $p->default_when // 'absent' : 'absent';
-                my $keep = $when eq 'undef' ? $b->emit(op => 'Defined', type => 'i1', inputs => [$v])
-                         : $when eq 'false' ? $b->truth($v)
-                         : $b->emit(op => 'Cmp', type => 'i1', inputs => [ $b->emit(op => 'ALen', type => 'i64', inputs => [$argsarr]), $ix ], attr => { op => 'gt' });
-                $v = $b->emit(op => 'Select', type => '%Slot', inputs => [ $keep, $v, $b->as( $b->value( $p->inputs->[0] ), '%Slot' ) ]);
-            }
-            $b->{fn}{memo}{ refaddr($p) } = $v;
+            $b->{fn}{memo}{ refaddr($p) } = $b->param_value( $argsarr, $p, $p->index );
         }
     }
     # `return g()` IS CALLED IN THE CALLER'S CONTEXT: it is handed on.
