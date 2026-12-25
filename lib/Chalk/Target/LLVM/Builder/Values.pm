@@ -319,6 +319,8 @@ sub _items_of_a_list ($phi, $any = 0) {
         && !( blessed( $phi->region ) && $phi->region->operation eq 'Loop' )
         && !grep { !( $_->operation eq 'ArrayLiteral' && ( $any || !defined $_->symbol )
             || $any && ( $_->operation =~ /\A(?:HashLiteral|Print)\z/
+                # (what a map's block gives for one item)
+                || $_->operation eq 'ListAppend' && ( $_->collector // '' ) eq 'map' && !_at_first( $_, $phi )
                 || $_->operation eq 'Coerce' && !grep( { blessed($_) && $_->operation ne 'Print' } ( $_->consumers // [] )->@* )
                 || $_->operation eq 'Assign' && defined $_->targets && !_at_first( $_, $phi )
                 || $_->operation eq 'Call' && !_at_first( $_, $phi ) || $_->operation eq 'Call' && $_->is_sub_call && ( $_->dispatch_kind // '' ) eq 'direct' ) ) } @uses;
