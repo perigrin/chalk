@@ -66,7 +66,7 @@ sub walk ($b, $ctl) {
                 my $name = blessed($fh) && $fh->operation eq 'Constant' && ( $fh->stamp // '' ) eq 'Glob' ? $fh->value // '' : '';
                 if ( blessed($fh) && $fh->operation ne 'Constant' ) {
                     $b->reads_before($_) for $b->{fn}{passed}->@*;
-                    $to = $b->fh_checked( $s, $fh, 1 );
+                    $to = $b->fh_handle($fh);
                 }
                 # A HANDLE THE PROGRAM OPENS NOWHERE (`print __CLASS__;` is a
                 # print to one): perl prints nothing to it. Its value (false) unread.

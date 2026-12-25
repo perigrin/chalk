@@ -156,11 +156,6 @@ class Chalk::IR::Node::Call :isa(Chalk::IR::Value) {
     field $site_package :reader = undef;
     method set_site($f, $l, $p = undef) { ($file, $line, $site_package) = ($f, $l, $p); return }
 
-    # ...and of an op on a handle a variable holds (close, eof, printf), whether
-    # `strict refs` holds there, as a Print's.
-    field $strict :reader = 0;
-    method set_strict($v) { $strict = $v ? 1 : 0; return }
-
     # AN XS CALLEE (B::SoN's xs): there is no Perl source to compile it from.
     field $xs :reader = 0;
     method set_xs($v) { $xs = $v ? 1 : 0; return }

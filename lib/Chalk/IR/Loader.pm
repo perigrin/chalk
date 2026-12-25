@@ -841,6 +841,7 @@ sub _deserialize_graph ($method_data) {
         elsif ($op eq 'PostfixDeref') {
             $args{sigil} = $fields->{sigil};
             $args{copy}  = 1 if $fields->{copy};
+            $args{soft}  = 1 if $fields->{soft};
             if (defined $fields->{line}) {
                 @args{qw(eval_id file line)} = $fields->@{qw(eval_id file line)};
                 $args{strict} = $fields->{strict} ? 1 : 0;
@@ -1002,7 +1003,6 @@ sub _deserialize_graph ($method_data) {
         # (a method call's too: where no class answers it, perl's message names it)
         $node->set_site($nd->{fields}{file}, $nd->{fields}{line}, ( $op eq 'Call' ? $nd->{fields}{package} : () ))
             if ( $op eq 'Unwind' || $op eq 'Call' || $op eq 'Ref' ) && defined $nd->{fields} && defined $nd->{fields}{line};
-        $node->set_strict(1) if $op eq 'Call' && $nd->{fields} && $nd->{fields}{strict};
         $node->set_xs(1) if $op eq 'Call' && $nd->{fields} && $nd->{fields}{xs};
         # A rethrow: the end of a way out with no eval (design B1).
         $node->set_rethrow(1) if $op eq 'Unwind' && $nd->{fields} && $nd->{fields}{rethrow};
@@ -1117,7 +1117,6 @@ sub _deserialize_graph ($method_data) {
         if ($op eq 'Print') {
             $node->set_stamp('Boolean') unless ( $nd->{stamp} // '' ) eq 'Maybe[Boolean]';
             $node->set_has_filehandle(1) if $fields->{has_filehandle};
-            $node->set_site( $fields->{file}, $fields->{line}, $fields->{strict} ) if defined $fields->{line};
         }
 
         $placed{ refaddr($node) } = 1;
@@ -1305,7 +1304,7 @@ sub _stash_changes ($data) {
                 if $op =~ /\A(?:Delete|EntryWrite|Assign|ListAssign|CompoundAssign|ElemRestore|LocalAlias)\z/
                 && @in && $to_stash->($in[0]);
             return 'a symbolic dereference'
-                if $op eq 'PostfixDeref' && ( ( $in[0] // {} )->{stamp} // '' ) !~ /Ref\z|\ACode/;
+                if $op eq 'PostfixDeref' && ( $f->{sigil} // '' ) ne '*' && ( ( $in[0] // {} )->{stamp} // '' ) !~ /Ref\z|\ACode/;
             return 'a string eval' if $op eq 'Coerce' && ( $f->{to_repr} // '' ) eq 'Code';
             next unless $op eq 'Call';
             my $name = $f->{name} // '';

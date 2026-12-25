@@ -21,6 +21,10 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
     # A PLACE, as Access's: `$$r` handed to a call is the scalar $r refers to,
     # not a read of it.
     field $place   :param :reader = false;
+    # A GLOB'S (`*`): the lookup of a handle a variable holds, made before the
+    # op's arguments run. It dies of undef -- a soft one (a close's, an eof's)
+    # under strict refs only.
+    field $soft    :param :reader = 0;
 
     method operation() { 'PostfixDeref' }
 
@@ -113,7 +117,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
     sub identity_kind { 'hash_consed' }
 
     method content_hash() {
-        return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ($place ? 'place' : ()),
+        return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ($place ? 'place' : ()), ($soft ? 'soft' : ()),
             ( defined $line ? ( 'site', $eval_id // '', $file, $line, $strict ? 'strict' : '' ) : () ),
             $self->_serialize_inputs());
     }

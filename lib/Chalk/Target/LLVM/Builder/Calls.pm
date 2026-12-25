@@ -2021,6 +2021,7 @@ sub opened_fh ($b, $v) {
 # DATA's, an opened `my $fh`'s (its cell), or the value it is (a handle a
 # sub returned, a copy) -- a print or close of what is no handle dies.
 sub fh_handle ($b, $fh) {
+    return $b->value($fh) if blessed($fh) && $fh->operation eq 'PostfixDeref';   # (looked up where it stands: fh_lookup)
     if ( blessed($fh) && $fh->operation eq 'Constant' && ( $fh->const_type // '' ) eq 'glob' && ( $fh->value // '' ) =~ /\A(?:main::)?DATA\z/ ) {
         my $text = $Chalk::IR::Loader::DATA_SECTION // out('DATA in a program with no __DATA__ or __END__ text');
         return $b->emit(op => 'FhData', type => '%Slot', inputs => [ $b->const_str($text) ]);
@@ -2029,14 +2030,13 @@ sub fh_handle ($b, $fh) {
     return $b->as( $b->value($fh), '%Slot' );
 }
 
-# fh_checked($node, $fh, $prints) -> fh_handle($fh) for the op $node, which
-# dies as perl does where the value is no handle (B::SoN gives it a site where
-# it may be none): caught, or on up, as a call's die is.
-sub fh_checked ($b, $node, $fh, $prints) {
-    my $h = $b->fh_handle($fh);
-    return $h unless defined $node->line;
+# fh_lookup($deref) -> the handle a glob deref (B::SoN's `*`) looks up, made
+# where it stands: perl's die there where the value is no handle -- caught, or
+# on up, as a call's die is.
+sub fh_lookup ($b, $deref) {
+    my $h = $b->fh_handle( $deref->inputs->[0] );
     $b->emit(op => 'FhCheck', type => 'void', inputs => [$h],
-        attr => { strict => ( $node->strict ? 1 : 0 ), prints => $prints, $b->deref_at($node)->%* });
+        attr => { strict => ( $deref->strict ? 1 : 0 ), prints => ( $deref->soft ? 0 : 1 ), $b->deref_at($deref)->%* });
     $b->after_call;
     return $h;
 }
@@ -2144,7 +2144,7 @@ sub io_value ($b, $v) {
         return $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
     }
     out("a $name of no handle (of the last one read)") unless @in == 1;
-    my $h = $kind eq 'reads_lines' ? $b->fh_handle( $in[0] ) : $b->fh_checked( $v, $in[0], 0 );
+    my $h = $b->fh_handle( $in[0] );
     return $b->emit(op => 'FhClose', type => 'i1', inputs => [$h]) if $kind eq 'closes';
     return $b->emit(op => 'FhEof', type => 'i1', inputs => [$h]) if $kind eq 'at_end';
     out("a $name T2 does not have") unless $kind eq 'reads_lines';   # (a handle's op the IR names that T2 has no emitter for)

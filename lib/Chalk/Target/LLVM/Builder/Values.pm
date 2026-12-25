@@ -341,7 +341,7 @@ sub type_of ($b, $v) {
     return '%Slot' if $op eq 'ArrayLiteral' && ( $v->stamp // '' ) eq 'ArrayRef'; # static type
     return '%Slot' if $op eq 'Ref';
     return '%Slot' if $op eq 'Constant' && ( $v->const_type // '' ) eq 'ref';   # `\1`: a reference (const_ref)
-    return '%Slot' if $op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '$';
+    return '%Slot' if $op eq 'PostfixDeref' && ( $v->sigil // '' ) =~ /\A[\$*]\z/;
     return $v->copy ? '%Slot' : '%Array*' if $op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '%';   # (a copy: its own hash; else its pairs)
     return '%Array*' if $op eq 'ArrayLiteral' || $v->is_array_deref || $v->is_my_array || $op eq 'ArgsSource' || $op eq 'ListAppend';
     return '%Slot' if $op eq 'Slice' && defined $v->index_count && _list_slice_scalar($v);   # (`(LIST)[i]` in scalar context: one element)
@@ -798,6 +798,7 @@ sub _value ($b, $v) {
         my $arr = $b->{fn}{memo}{ 'foreach-list:' . refaddr( $el->inputs->[0] ) } //= $b->list_read_array( $el->inputs->[0] );
         return $b->as( $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->as( $b->value( $el->inputs->[1] ), 'i64' ) ]), $ty );
     }
+    return $b->fh_lookup($v) if $op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '*';
     if ($op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '$') {
         my $at = $b->deref_at($v);
         my $r = $b->emit(op => 'SDeref', type => '%Slot', inputs => [ $b->as($b->value($v->inputs->[0]), '%Slot') ],
@@ -1684,9 +1685,9 @@ sub printf_stmt ($b, $s) {
         my $name = ( shift(@a)->value // '' ) =~ s/\A(?:main)?:://r;
         $fd = { STDOUT => 1, STDERR => 2 }->{$name} // out('a printf to a filehandle other than STDOUT or STDERR');
     }
-    elsif ( @a && ( defined $s->line || $b->opened_fh( $a[0] ) ) ) {
+    elsif ( @a && ( $a[0]->operation eq 'PostfixDeref' && ( $a[0]->sigil // '' ) eq '*' || $b->opened_fh( $a[0] ) ) ) {
         $b->reads_before($_) for $b->{fn}{passed}->@*;
-        $to = $b->fh_checked( $s, shift @a, 1 );
+        $to = $b->fh_handle( shift @a );
     }
     elsif ( $b->selects ) { out('a printf to the handle a select chose') }
     out('a printf whose first operand is no format written out (a handle in a variable, or a format made at run time)')

@@ -29,6 +29,10 @@ for my $src (
     ( map {; "use v5.42; sub e (\$h) { eval { print \$h 'x'; 1 } or print \"caught: \$@\" } e($_);" } q{'nosuch'}, q{''}, 5, "'$long'" ),
     # a close or eof of undef without strict refs lives; a print does not
     q{sub f { my $h = shift; my $c = close $h; print $c ? "t" : "f", "\n"; my $e = eof $h; print $e ? "t" : "f", "\n"; eval { print $h "x"; 1 } or print "caught: $@" } f(undef);},
+    # before the arguments run, a good one and a bad; a handle an argument changes is the one looked up
+    ( map {; "use v5.42; our \$g; sub g { print '[g]'; return 'x' } sub p (\$h) { $_ return } eval { p(undef); 1 } or print \"caught: \$@\"; open my \$o, '>', 'D/g' or die; p(\$o); close \$o; print -s 'D/g', \"\\n\";" }
+        'print $h g();', 'say $h "a", g();', 'printf $h "%s", g();', 'print $h g() for 1, 2;' ),
+    q{use v5.42; my $f = "D/e$$"; open my $o, '>', $f or die; sub w ($h) { my $n = sub { $h = undef; return "z\n" }; print $h $n->(); print defined $h ? "still\n" : "gone\n"; return } w($o); close $o; print -s $f, "\n";},
     # not caught in the sub: on up to the eval around its call
     q{use v5.42; sub p ($h) { print $h "x"; print "no\n" } eval { p(undef); 1 } or print "caught: $@"; print "after\n";},
     # not caught at all
@@ -39,6 +43,6 @@ for my $src (
     q{use v5.42; no warnings; my $f = "D/b$$"; sub w ($h) { my $k = print $h "x"; print defined $k ? "k$k\n" : "undef\n"; return } eval { open my $o, '>', $f or die; close $o; w($o); 1 } or print $@; open my $i, '<', $f or die; w($i);},
     # one a sub, a closure and a loop print to
     q{use v5.42; my $f = "D/c$$"; open my $o, '>', $f or die; my $c = sub ($s) { print $o $s; return 1 }; sub put ($s) { print $o $s; return 1 } sub w ($h, $s) { print {$h} $s, "b"; return } $c->("abc\n"); put("de\n"); w($o, $_) for 1 .. 3; printf $o "%03d\n", 7; close $o; print -s $f, "\n";},
-) { my $r = tap( ( $src =~ s/D\//$dir\//gr ) . "\n" ); is $r->{verdict}, 'SAME', $src or diag $r->{why} // explain $r; }
+) { my $r = tap( ( $src =~ s{\bD/}{$dir/}gr ) . "\n" ); is $r->{verdict}, 'SAME', $src or diag $r->{why} // explain $r; }
 
 done_testing;
