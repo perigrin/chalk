@@ -58,6 +58,8 @@ sub run_probe ( $file, $pre = undef ) {
         # B::SoN writes no wire for it since tk45 -- perl's first line says why)
         return [ 'REFUSED', 'perl: the program does not compile: ' . _one_line( ( grep { !/had compilation errors/ } split /\n/, $why )[0] // '' ) ]
             if $why =~ /compilation errors|syntax error/;
+        # (the first sub it refused, by B::SoN's words for it -- re-audit 2026-11-23)
+        return [ 'REFUSED', 'B::SoN: ' . _one_line( ( $1 eq 'main::__PROGRAM__' ? '' : "$1: " ) . $2 ) ] if $why =~ /^B::SoN: skipped (\S+): (.*)/m;
         return [ 'REFUSED', 'B::SoN: ' . _one_line($why) ];
     }
     require Chalk::CodeGen::Pipeline;
@@ -69,12 +71,7 @@ sub run_probe ( $file, $pre = undef ) {
     my ( $units, undef, undef, $err ) = eval { Chalk::CodeGen::Pipeline->new->run_detail( $json, $select, program_mode => 1 ) };
     $err //= $@ if $@;
     return [ 'REFUSED', 'load: ' . _one_line($err) ] if $err;
-    # (B::SoN skipped the program: say why in its words -- re-audit 2026-11-23)
-    my $u = ( $units // [] )->[0] or do {
-        my $err = _slurp($son_err);
-        return [ 'REFUSED', 'B::SoN: ' . _one_line($1) ] if $err =~ /skipped main::__PROGRAM__: (.*)/;
-        return [ 'REFUSED', 'no program graph' ];
-    };
+    my $u = ( $units // [] )->[0] or return [ 'REFUSED', 'no program graph' ];
     return [ 'REFUSED', _one_line( $u->{err} // 'lowering failed' ) ] unless $u->{ok};
     open my $l, '>', "$dir/p.ll" or die $!;
     binmode $l, ':utf8';
