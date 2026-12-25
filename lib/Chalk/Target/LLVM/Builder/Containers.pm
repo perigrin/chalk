@@ -849,6 +849,8 @@ sub array_value ($b, $v, $op) {
         return $b->scalar_ref($v, $t) if _scalar_ref_of($t);
         # \%h: a named hash IS its reference here (a %Slot of tag 5), one hash, two names.
         return $b->value($t) if blessed($t) && ( $t->is_named_hash || $t->is_package_aggregate && $t->sigil eq '%' ) && ( $v->stamp // '' ) eq 'HashRef';   # static type
+        # (\%h of a field: its hash)
+        return $b->hash_of($t) if blessed($t) && $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '%' && ( $v->stamp // '' ) eq 'HashRef';   # static type
         # (\%h of a signature's slurpy hash: its copy made at entry, args_rest's)
         return $b->hash_of($t) if blessed($t) && $t->operation eq 'Parameter' && ( $t->stamp // '' ) eq 'Hash' && ( $v->stamp // '' ) eq 'HashRef';   # static type
         out('a reference to a glob read other than by ref (its address and slots are the stash\'s)')
@@ -856,6 +858,7 @@ sub array_value ($b, $v, $op) {
         out('a reference to what is not an array') unless blessed($t)
             && ( $t->operation eq 'ArrayLiteral' && ( $t->stamp // '' ) eq 'Array' || $t->is_array_deref || $t->is_my_array || $t->is_argv
                  || $t->operation eq 'Phi' && $b->type_of($t) eq '%Array*'   # a list a loop builds (`my @c = map ...`), a merge of an array's
+                 || $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '@'
                  || $t->is_package_aggregate && $t->sigil eq '@' ) # static
             && ( $v->stamp // '' ) eq 'ArrayRef';   # \(@a) is a reference to each element type
         return $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->array_of($t) ]);

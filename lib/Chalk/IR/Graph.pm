@@ -365,14 +365,15 @@ class Chalk::IR::Graph {
                 ($n->can('head')       ? $n->head       : ()),
             );
             # @_ IS READ BY WHAT CONSUMES IT, and a `my (...) = @_` is consumed by
-            # nothing: the walk reaches it from @_, or from a target it assigns.
+            # nothing: the walk reaches it from @_, or from a target it assigns
+            # (as any list assign that is a record: binds_a_list).
             # Only the list assignment: an @_ hash-consed across graphs (an older
             # wire) has every sub's reads for consumers, and they are not ours.
             push @q, grep { blessed($_) && $_->operation eq 'Assign' } ($n->consumers // [])->@*
                 if $op eq 'ArgsSource' && $n->can('consumers');
             push @q, grep {
                 blessed($_) && $_->operation eq 'Assign'
-                    && blessed($_->inputs->[-1]) && $_->inputs->[-1]->operation eq 'ArgsSource'
+                    && ( $_->binds_a_list || blessed($_->inputs->[-1]) && $_->inputs->[-1]->operation eq 'ArgsSource' )
             } ($n->consumers // [])->@*
                 if $op eq 'LexicalAccess' && $n->can('consumers');
             next unless $op =~ /\A(?:If|Loop|Proj|Region)\z/ && $n->can('consumers');

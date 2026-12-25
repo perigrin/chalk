@@ -10,6 +10,7 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
+use Chalk::CodeGen::Harness::AuditProbe ();
 
 my $lib = Chalk::Test::Temp->dir;
 { open my $fh, '>', "$lib/R.pm" or die $!; print $fh "package R; sub new { bless {}, shift } sub name { 1 } sub other { 2 } 1;\n" }
@@ -32,10 +33,17 @@ for my $body (
     is $r->{verdict}, 'SAME', "as perl through T2: $body" or diag $r->{why} // explain $r;
 }
 
-# BY A NAME NOT KNOWN HERE can() answers from the stash by name (an unreached
-# sub's body is not loaded); calling what it hands back is refused, not wrong.
-my $r = tap(q{my $m = $ENV{M} // "other"; my $c = R->can($m); print $c->(), "\n";} . "\n");
-is $r->{verdict}, 'REFUSED', 'a call of what can() handed back by a computed name: refused';
-like $r->{why}, qr/can\(\) may hand back a sub not loaded/, '... saying why';
+# BY A NAME NOT KNOWN HERE can() answers from the stash by name: what it hands
+# back is called where the program loads that sub; an unreached sub's body is
+# not loaded, and a call of it stops, saying so.
+my $r = tap(q{my $m = $ENV{M} // "name"; my $c = R->can($m); print $c->(), R->name, "\n";} . "\n");
+is $r->{verdict}, 'SAME', 'a call of what can() handed back by a computed name, its sub loaded' or diag $r->{why} // explain $r;
+{
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
+    print $fh qq{use lib '$lib'; use R;\n}, q{my $m = $ENV{M} // "other"; my $c = R->can($m); print $c->(), "\n";}, "\n"; close $fh;
+    my ( $verdict, $why ) = Chalk::CodeGen::Harness::AuditProbe::run_probe($pl)->@*;
+    is $verdict, 'LOUD', '... and one not loaded: stopped';
+    like $why, qr/a sub can\(\) handed back was called, and its body is not loaded/, '... saying why';
+}
 
 done_testing;

@@ -15,6 +15,10 @@ sub walk ($b, $ctl) {
         # A STATEMENT AN EVAL'S BODY FOLLOWS opens it; the body's end closes it
         # at its Region, where the body's end and its catch meet.
         $b->open_eval($ctl);
+        # A LIST BOUND FROM IT (`my ($x, $y) = @$r`), all it reads now run.
+        for my $l ( grep { blessed($_) && $_->binds_a_list } ( $ctl->consumers // [] )->@* ) {
+            $b->bind_list($l) unless grep { blessed($_) && $_->is_pinned && !$b->{fn}{at}{ refaddr($_) } } $l->inputs->@*;
+        }
         if (my $r = $b->eval_region_after($ctl)) { $ctl = $b->close_eval($r, $ctl); next }
         my @s = $ctl->successors;
         # ONLY THE PROGRAM'S Return ends it: another hung on the same control is
@@ -1257,7 +1261,7 @@ sub loop ($b, $L) {
     # put back at the exit.
     my $save = $b->alias_saves($L);
     local $b->{fn}{alias_restore} = $save ? 1 : $b->{fn}{alias_restore};
-    local $b->{fn}{alias_open} = $save ? [ ( $b->{fn}{alias_open} // [] )->@*, { save => $save, evals => scalar( ( $b->{fn}{evals} // [] )->@* ) } ] : $b->{fn}{alias_open};
+    local $b->{fn}{alias_open} = $save ? [ ( $b->{fn}{alias_open} // [] )->@*, { save => $save, loop => $L, evals => scalar( ( $b->{fn}{evals} // [] )->@* ) } ] : $b->{fn}{alias_open};
     # A LIST THE LOOP WALKS (map's and grep's over a slice or a range: its
     # count each pass, its elements by index) is made once, before it, as
     # perl makes the list before it walks it.
@@ -1795,8 +1799,24 @@ sub loop_jump ($b, $e, $arm) {
     return 0 unless blessed($e) && !$e->successors;
     my @r = grep { $_->operation eq 'Region' } ( $e->consumers // [] )->@*;
     return 0 unless @r == 1 && $r[0]->goes_on;
+    $b->jump_puts_back( $r[0], $arm );
     push $b->{fn}{jumps}{ refaddr( $r[0] ) }->@*, { %$arm, end => $e };
     return 1;
+}
+
+# jump_puts_back($Region, $arm): the arm leaves every loop aliasing $_ that is
+# not round $Region (`return` out of a foreach): what $_ held before the
+# outermost of them is put back at the arm's end, after what is read of $_ there.
+sub jump_puts_back ($b, $r, $arm) {
+    my $on = _ctl_reach($r);
+    my ($out) = grep { my $end = $_->{loop}->inputs->[1]; !( blessed($end) && $on->{ refaddr($end) } ) } ( $b->{fn}{alias_open} // [] )->@*
+        or return;
+    local $b->{fn}{cur}    = $arm->{block};
+    local $b->{fn}{memo}   = $arm->{memo};
+    local $b->{fn}{passed} = $arm->{passed} // $b->{fn}{passed};
+    for my $v ( $b->{fn}{passed}->@* ) { $b->reads_before( $v, sub ($n) { $b->is_topic($n) } ) }
+    $b->emit(op => 'GStore', type => 'void', inputs => [ $out->{save} ], attr => { global => $b->global_named( $b->topic_alias ? 'my::0topic' : 'main::_' ) });
+    $arm->{block} = $b->{fn}{cur};
 }
 
 # loop_edge($lx, $end, $arm) -> true (and recorded) when control $end leaves

@@ -85,7 +85,7 @@ sub hash_reads_settled ($b, $what, $only = undef) {
         $b->{fn}{arm_settled}{$_} = 1 for grep { $b->{fn}{made}{$_} } map { refaddr($_) } @waiting;
         @waiting = grep { !$b->{fn}{made}{ refaddr($_) } } @waiting;
         # (ONE OF THE OTHER ARM: perl reads it there, not on this path)
-        @waiting = grep { !( $_->flows_into_choice && $b->other_arm($_) ) } @waiting;
+        @waiting = grep { !$b->other_arm($_) } @waiting;
         next unless @waiting;
         # MADE HERE WHERE NOTHING RAN BETWEEN: the read's version is the
         # statement just before this one, in this block, and the read is under
@@ -96,11 +96,35 @@ sub hash_reads_settled ($b, $what, $only = undef) {
         # `$o->{k}` pinned, for `f(${$o->{k}}, c())` -- changes nothing)
         my $next = $at && $at->[1] == refaddr( $b->{fn}{cur} // 0 )
             && !grep { !_only_read_for( $b->{fn}{by_turn}[$_], @waiting ) } $at->[0] + 1 .. $b->{fn}{seq} - 1;
+        # (one only a ?:, &&, || or // uses: the choice is made here, its arm
+        # not taken never read)
+        my @chosen = map { $_->only_in_choices ? $_->choices_over : () } @waiting;
         out("a read through a reference waiting across $what")
-            unless $next && !grep { $_->flows_into_choice } @waiting;
-        $b->value($_) for @waiting;
+            if !$next || grep { !defined } @chosen;
+        $b->settle_read($_) for ( grep { !$_->only_in_choices } @waiting ), @chosen;
     }
     $b->reads_before($_, $only) for $b->{fn}{passed}->@*;
+}
+
+# settle_read($n): $n made here, before what may change what it reads. A list
+# is its elements as they stand, aliased, as perl's stack has them: a later
+# item's call may push onto the array.
+sub settle_read ($b, $n) {
+    my $list = $n->operation eq 'TernaryExpr' && ( _is_list($n) || grep { blessed($_) && _is_list($_) } $n->inputs->@[ 1, 2 ] );
+    return $b->value($n) unless $list
+        || $n->operation eq 'PostfixDeref' && $n->is_array_deref && !grep { blessed($_) && !( $_->operation eq 'ArrayLiteral' && !defined $_->symbol ) } $n->consumers->@*;
+    # ('list:' is the list's value, whoever made it, a copy too; 'items:' its aliases)
+    $b->{fn}{memo}{ $_ . refaddr($n) } = $b->items_now($n) for $list ? 'items:' : '';
+    $b->{fn}{memo}{ 'list:' . refaddr($n) } = $b->{fn}{memo}{ 'items:' . refaddr($n) } if $list;
+    $b->{fn}{made}{ refaddr($n) } = 1;
+}
+
+# items_now($n) -> a list of an alias of each item $n is, in list context.
+sub items_now ($b, $n) {
+    return $b->args_array($n) unless _is_list($n) || $n->operation eq 'TernaryExpr';
+    my $a = $b->emit(op => 'NewArgs', type => '%Array*');
+    $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $a, $b->alias_list($n) ]);
+    return $a;
 }
 
 # _only_read_for($stmt, @reads) -> true for a statement that makes no memory
@@ -148,7 +172,8 @@ sub _through_ref ($b, $n, $seen = undef) {
             && Chalk::IR::Node::Ref::_guards( $r, $r->inputs->[1] );
     }
     if ($op =~ /\A(?:Subscript|Exists)\z/ && ( $n->can('kind') ? $n->kind // '' : '' ) eq 'hash') {
-        return $n->inputs->[0]->is_named_hash || $n->inputs->[0]->operation eq 'FieldAccess' ? 0 : 1;   # a `my %h`, a hash field: never a stop
+        my $h = $n->inputs->[0];
+        return $h->is_named_hash || $h->operation eq 'FieldAccess' || $h->operation eq 'Parameter' && ( $h->stamp // '' ) eq 'Hash' ? 0 : 1;   # a `my %h`, a hash field, a signature's %h: never a stop   # static type
     }
     # A READ OF WHAT IS READ THROUGH A REFERENCE (`join "", sort keys
     # %{$s->{k}}`) may stop as that one may: made where it stands too.
@@ -342,6 +367,7 @@ sub fresh_cell ($b, $pad, $key) {
 # read after the store saw the store (`my $x = $i; $i = 5; print $x`).
 sub reads_before ($b, $version, $only = undef) {
     return unless blessed($version);
+    unless ($only) { $b->bind_list($_) for grep { !$b->_needs_unmade_phi($_, {}) } +($b->{fn}{records}{ refaddr($version) } // [])->@* }
     # EVERY READ AT IT -- a variable's, an element's, a count -- from the
     # function's own index (readers): a node's consumers need not list every
     # value use, and B::SoN makes one node of a variable at one version, so
@@ -430,6 +456,12 @@ sub index_readers ($b, @nodes) {
         push $r{ refaddr($_) }->@*, $n for @w ? grep { $_ isa Chalk::IR::Node && $_->is_memory_version } $w[0]->mem_in : @starts;
     }
     $b->{fn}{readers} = \%r;
+    # (and the lists bound from a read at it: reads_before)
+    my ( %l, %in );
+    for my $s (grep { $_->binds_a_list && !$in{ refaddr($_) }++ } map { ( $_, $_->operation eq 'LexicalAccess' ? grep { blessed($_) } ( $_->consumers // [] )->@* : () ) } @nodes) {
+        push $l{ refaddr($_) }->@*, $s for grep { blessed($_) } map { $_->memory_operand } grep { blessed($_) && !$_->is_pinned } $s->inputs->@[ $s->targets .. $s->inputs->$#* ];
+    }
+    $b->{fn}{records} = \%l;
 }
 
 # assign($Assign): a store of one value into a variable kept in memory.
@@ -452,14 +484,7 @@ sub assign ($b, $s) {
         return;
     }
     if (blessed($target) && $target->operation eq 'FieldAccess') {
-        # A FIELD WRITTEN: what it is given, then the store into its object.
-        my ($key, $sg) = $b->field_of($target);
-        out("a store to a $sg field") unless $sg eq '$';
-        my $self = $b->{fn}{self} // out('a field outside a method');
-        my $val = $b->as($b->value($v), '%Slot');
-        $b->hash_reads_settled('a field store');
-        $b->emit(op => 'HSet', type => 'void', inputs => [ $self, $b->const_str($key), $val ]);
-        return;
+        return $b->store_field( $target, $b->as($b->value($v), '%Slot') );
     }
     # A WHOLE AGGREGATE STORED INTO ITS CONTAINER (B::SoN, for a tied one): in
     # place -- CLEAR and STOREs on a tie, else cleared and refilled -- the list
@@ -603,6 +628,16 @@ sub elem_restore ($b, $s) {
     $del->{term} = [ 'br', $j ];
 }
 
+# store_field($FieldAccess, $val): a scalar field given $val, in its object.
+sub store_field ($b, $target, $val) {
+    my ($key, $sg) = $b->field_of($target);
+    out("a store to a $sg field") unless $sg eq '$';
+    my $self = $b->{fn}{self} // out('a field outside a method');
+    $b->hash_reads_settled('a field store');
+    $b->emit(op => 'HSet', type => 'void', inputs => [ $self, $b->const_str($key), $val ]);
+    return;
+}
+
 # list_assign($Assign): `my ($x, undef, $y) = LIST`. Its inputs are its
 # targets (`targets` of them) and then the list's items: the list is made, and
 # each target is its element by place (undef past the end, as perl's). A
@@ -610,6 +645,7 @@ sub elem_restore ($b, $s) {
 # memory is stored too. A `my` array or hash target takes the rest.
 sub list_assign ($b, $s) {
     out('a local') if $s->can('local') && $s->local;
+    my $passed = $s->record ? undef : $b->{fn}{passed};    # (a record is no version)
     my @in = $s->inputs->@*;
     my @t = splice @in, 0, $s->targets;
     # @_ ASSIGNED WHOLE (`@_ = ()`, `@_ = (1, 2)`): its elements are the new
@@ -672,7 +708,7 @@ sub list_assign ($b, $s) {
     out('a list assignment to an array or hash') if grep {
         !( blessed($_) && ( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$'
                             || $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'undef'
-                            || $_->is_my_array || $_->is_my_hash
+                            || $_->is_my_array || $_->is_my_hash || $_->operation eq 'FieldAccess'
                             || $pinned && ( $_->operation =~ /\A(?:Subscript|Slice)\z/ || $is_cell->($_) ) ) )
     } @t;
     my $list = $b->emit(op => 'NewArray', type => '%Array*');
@@ -710,6 +746,9 @@ sub list_assign ($b, $s) {
                 if @ix != 1 && refaddr($t) != refaddr( $t[-1] );
             $place{ refaddr($t) } = [ map { $b->element_place( $of, $_, $kind, $s, $t ) } @ix ];
         }
+        elsif ( $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '$' ) {   # (into its object)
+            $place{ refaddr($t) } = [ sub ($val) { $b->store_field( $t, $val ) } ];
+        }
         elsif ( $is_cell->($t) ) {
             # A CAPTURED SCALAR: its cell is the variable's own storage (CellWrite).
             my $ptr = $b->value($t);
@@ -731,12 +770,13 @@ sub list_assign ($b, $s) {
             $at = $i + $stores->@*;
             next;
         }
-        next unless $t->operation eq 'LexicalAccess';
-        if (( $t->sigil // '' ) ne '$') {
+        next unless $t->operation =~ /\A(?:LexicalAccess|FieldAccess)\z/;
+        my $sigil = $t->operation eq 'FieldAccess' ? ( $b->field_of($t) )[1] : $t->sigil // '';
+        if ($sigil ne '$') {
             # THE REST, into the variable's own array or hash (in place: a
             # read made before it is made first); nothing is left for a
             # target after it (undef, or empty).
-            my $h = $t->sigil eq '%';
+            my $h = $sigil eq '%';
             # (A `my` IN A LOOP BODY is a new one each pass, which the wire
             # does not say this is: a reference kept past the pass would see
             # the next pass's -- "3 6 6" for "3 2 6")
@@ -786,7 +826,16 @@ sub list_assign ($b, $s) {
         # (an argument is read where it is: as `my (...) = @_` reads keep it)
         if ( $b->{fn}{args_vals}{ refaddr($last) } ) { $b->{fn}{args}{ refaddr($r) } = $last } else { $b->{fn}{memo}{ refaddr($r) } = $last }
     }
-    push $b->{fn}{passed}->@*, $s;
+    push @$passed, $s if $passed;
+}
+
+# bind_list($Assign): a list assign that is a record (binds_a_list) bound, once
+# on any way: the list's elements copied out as they stand here. Done where the
+# last statement it reads has run (walk), before a store that replaces what it
+# reads (reads_before), or at a target's first read (value).
+sub bind_list ($b, $s) {
+    return if $b->{fn}{memo}{ 'record:' . refaddr($s) }++;
+    $b->list_assign($s);
 }
 
 # _cell_variable($cell) -> the location a MakeCell holds: the variable of its

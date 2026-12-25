@@ -1,5 +1,5 @@
-# ABOUTME: A can() whose value is only ever tested hands back no code value: an indirect call
-# ABOUTME: elsewhere no longer refuses the program for the subs never loaded (can_ok and lives, which calls its block).
+# ABOUTME: A program that asks can() and calls code values lowers, for all the subs never loaded that can()
+# ABOUTME: may find (can_ok and lives, which calls its block).
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -15,7 +15,8 @@ use Chalk::CodeGen::Pipeline ();
 # is not there: a program that may call what can() hands back was refused
 # wherever it made any indirect call at all. can_ok tests can()'s value
 # and nothing more, and lives calls the block it is given -- together,
-# refused. Only a can() value that goes on past a test may be called.
+# refused. A call of a sub not loaded stops by itself
+# (t2-can-finds-a-module-s-sub.t).
 sub lower ($src) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
@@ -34,10 +35,5 @@ sub lower ($src) {
         print $lf $ll; close $lf;
         is(scalar qx(timeout 20 $LLI $llp 2>&1), scalar qx($^X -Ilib -It/lib $pl 2>&1), "... and prints perl's output");
     }
-}
-{
-    my (undef, $ll, $why) = lower(q{use Test::Chalk; my $f = Test::Chalk->can($ARGV[0] // "pass"); $f->("x") if $f; done_testing;});
-    ok(!defined $ll, 'a can() value called stays refused');
-    like($why, qr/can\(\) may hand back a sub not loaded/, '... by name');
 }
 done_testing;

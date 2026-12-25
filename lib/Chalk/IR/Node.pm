@@ -391,6 +391,7 @@ class Chalk::IR::Node {
     method is_array_deref()       { return 0 }       # PostfixDeref
     method is_arg_element()       { return 0 }       # Subscript
     method is_args_list_assign()  { return 0 }       # Assign
+    method binds_a_list()         { return 0 }       # Assign
     method stored_whole_into()    { return undef }   # ArrayLiteral, HashLiteral
 
     # const_choices -> the strings this value can be where it is made of
@@ -432,19 +433,37 @@ class Chalk::IR::Node {
                grep { blessed($_) } $consumers->@*;
     }
 
-    # flows_into_choice -> true when this value flows into a choice (?:, &&,
-    # ||, //, a phi), through what it feeds -- not through a memory version, a
-    # Return or a Print. Made unconditionally, it might be made where perl's
-    # is not.
-    method flows_into_choice($seen = {}) {
-        return 0 if $seen->{ refaddr($self) }++;
+    # only_in_choices -> true when every use of this value is under a choice:
+    # what perl may not read at all. One use under none, and perl reads it. (A
+    # loop's phi chooses nothing its loop does not make. A value listing no use
+    # -- a Coerce print takes -- is one read: not known to be under a choice.)
+    method only_in_choices($seen = {}) {
+        return 1 if $seen->{ refaddr($self) }++;
+        return 0 unless grep { blessed($_) } $consumers->@*;
         for my $c (grep { blessed($_) } $consumers->@*) {
-            my $op = $c->operation;
-            return 1 if $op =~ /\A(?:TernaryExpr|And|Or|DefinedOr|Phi)\z/;
-            next if $c->is_memory_version || $op =~ /\A(?:Return|Print)\z/;
-            return 1 if $c->flows_into_choice($seen);
+            next if $c->_is_choice;
+            return 0 if $c->is_memory_version || $c->operation =~ /\A(?:Return|Print|If)\z/ || !$c->only_in_choices($seen);
         }
-        return 0;
+        return 1;
+    }
+    method _is_choice() {
+        my $op = $self->operation;
+        return $op =~ /\A(?:TernaryExpr|And|Or|DefinedOr)\z/
+            || $op eq 'Phi' && !( blessed( $self->region ) && $self->region->operation eq 'Loop' ) ? 1 : 0;
+    }
+
+    # choices_over -> the outermost choices this value is under, each itself
+    # under none; an undef among them where one is a phi (its arms are
+    # control's, not made as a value is).
+    method choices_over($seen = {}) {
+        my @over;
+        for my $c (grep { blessed($_) && !$seen->{ refaddr($_) }++ } $consumers->@*) {
+            my $choice = $c->_is_choice;
+            push @over, $choice && $c->operation eq 'Phi' ? undef
+                      : $choice && !$c->only_in_choices   ? $c
+                      : $c->choices_over($seen);
+        }
+        return @over;
     }
 
     # ---------------------------------------------------------------------

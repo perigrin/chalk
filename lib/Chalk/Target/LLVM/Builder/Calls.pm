@@ -104,6 +104,11 @@ sub args_elem ($b, $s, $r) {
     return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $b->{fn}{argsarr}, $ix ]);
 }
 
+# _only_counts_args(@nodes) -> true when all a body asks of @_ is its count.
+sub _only_counts_args (@n) {
+    return !grep { $_->operation eq 'ArgsSource' && grep { blessed($_) && $_->operation ne 'Count' } ( $_->consumers // [] )->@* } @n;
+}
+
 # args_rest($argsarr, $k, $sigil) -> the arguments from position k on: a fresh
 # array, or (sigil %) a fresh hash of those pairs -- a slurpy target's copy.
 sub args_rest ($b, $arr, $k, $sg) {
@@ -402,26 +407,6 @@ sub glob_call ($b, $c) {
 # each a code slot (tag 7) holding its wrapper `%Slot (%Array* @_)`; "@ISA" an
 # array slot (tag 6) of its parents' names. A method call looks the method up
 # from the invocant's class, depth first through @ISA, as perl does.
-# _can_value_escapes($mop, $ret) -> true when some can() call's value may go
-# on to be called: it reaches anything but a truth test (an If, a Not),
-# through the Phis it flows into. can_ok's `... unless $o->can($m)` does not.
-sub _can_value_escapes ($mop, $ret) {
-    for my $c ( grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'method' && ( $_->name // '' ) =~ /(?:\A|::)can\z/ } _all_nodes( $mop, $ret ) ) {
-        my ( @todo, %seen ) = ($c);
-        while ( my $n = shift @todo ) {
-            next if $seen{ refaddr($n) }++;
-            for my $u ( $n->consumers->@* ) {
-                next unless grep { blessed($_) && refaddr($_) == refaddr($n) } map { ref $_ eq 'ARRAY' ? @$_ : $_ } $u->inputs->@*;   # (its value, not its memory)
-                my $op = $u->operation;
-                next if $op eq 'If' || $op eq 'Not';
-                return 1 unless $op eq 'Phi';
-                push @todo, $u;
-            }
-        }
-    }
-    return 0;
-}
-
 sub make_mop ($b) {
     my $mop = $b->{mop} // out('a method call with no MOP');
     my %cls = map { ( $_->name => $_ ) } $mop->classes;
@@ -477,16 +462,12 @@ sub make_mop ($b) {
             $b->emit(op => 'MopDef', type => 'void', inputs => [ $cs, $b->const_str($sub->name) ], attr => { fn => $fn->{name} });
         }
         # AN UNLOADED SUB (a module's, never reached) is in its stash by name,
-        # for can(): its code is never run, unless a code value can() handed
-        # back is called -- refused where one may be.
+        # for can(): a call of what can() handed back stops, by name.
         # So is any other code its stash holds: a constant sub has no graph
         # (audit 8 R27, `__PACKAGE__->can("NAME")` of a `use constant`).
         my %code = map { ( $_ => 1 ) } $cls->unloaded,
             grep { my $s = $cls->symbol($_); ref $s eq 'HASH' && $s->{code} } $cls->symbol_names;
         my @unloaded = $called{can} ? grep { !$sub{$_} } sort keys %code : ();
-        out('a code value called where can() may hand back a sub not loaded')
-            if @unloaded && _can_value_escapes( $mop, $b->{fn}{ret} )
-            && grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'indirect' } _all_nodes($mop, $b->{fn}{ret});
         $b->emit(op => 'MopDef', type => 'void', inputs => [ $cs, $b->const_str($_) ], attr => { fn => '@t2_unloaded' }) for @unloaded;
     }
     # EACH CLASS'S OVERLOADING BY METHOD NAME, in its stash under `(key`, as
@@ -930,6 +911,7 @@ sub alias_list ($b, $n) {
         return $b->args_array( grep { blessed($_) } $n->inputs->@* );
     }
     if ($op eq 'TernaryExpr') {
+        if ( my $made = $b->{fn}{memo}{ 'items:' . refaddr($n) } ) { return $made }   # (settle_read)
         my ($cond, $then, $else) = $n->inputs->@*;
         my $c = $b->truth($b->value($cond));
         my $from = $b->{fn}{cur};
@@ -1267,7 +1249,10 @@ sub func ($b, $sub, $name, %o) {
     # {...} in it is made where it runs, each object its own)
     if ($is_method) {
         my @gn = $g->component;
-        out("method $name reads \@_") if grep { $_->operation eq 'ArgsSource' } @gn;
+        # (A DEFAULT THE BODY COMPUTES -- `($seen = {})` -- reads @_ only by
+        # counting it, as a sub's: see $counted below)
+        my ($args) = grep { $_->operation eq 'ArgsSource' } @gn;
+        out("method $name reads \@_") if $args && !_only_counts_args(@gn);
         my $np = $sub->can('params') ? scalar +($sub->params // [])->@* : 0;
         out("method $name has a parameter past its declared ones")
             if grep { $_->operation eq 'Parameter' && ( $_->index // 0 ) >= $np } @gn;
@@ -1283,6 +1268,7 @@ sub func ($b, $sub, $name, %o) {
         $margs{ refaddr($_) } = 0 for grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq 'self' } @gn;
         $margs{ refaddr($_) } = $_->index + 1 for grep { $_->operation eq 'Parameter' && ( $_->can('sigil') ? $_->sigil // '$' : '$' ) eq '$' } @gn;
         $margs{np} = $np;
+        $margs{counted} = $args;
         # AN OPTIONAL ONE (`method set ($k, $v, $as = 'Int')`): @_ as one
         # array too, its argument there or its default, one made the same
         # anywhere.
@@ -1372,8 +1358,7 @@ sub func ($b, $sub, $name, %o) {
     }
     # (A DEFAULT THE BODY COMPUTES -- `($x = g())`: B::SoN tests @_'s count
     # and calls g where none was passed -- reads @_ only by counting it.)
-    my $counted = grep { $_->operation eq 'ArgsSource' } $g->component;
-    $counted &&= !grep { my $s = $_; $s->operation eq 'ArgsSource' && grep { blessed($_) && $_->operation ne 'Count' } ( $s->consumers // [] )->@* } $g->component;
+    my $counted = grep( { $_->operation eq 'ArgsSource' } $g->component ) && _only_counts_args( $g->component );
     my $optional = !$is_method && !$closure && !$@ && $an->signature && ( $decl->{optional} // 0 ) > 0
         && !$an->written && ( !$an->read_as_a_list || $counted );
     if ($optional) {
@@ -1506,7 +1491,7 @@ sub func ($b, $sub, $name, %o) {
     $b->{fn}{made} = {};
     $b->{fn}{lvals} = {};       # (a variable of this name in another sub is another)
     $b->{fn}{args_vals} = {};
-    $b->{fn}{args} = $is_method ? { map { ( $_ => $argn[ $margs{$_} ] ) } grep { $_ ne 'np' && $_ ne 'slurpy' } keys %margs }
+    $b->{fn}{args} = $is_method ? { map { ( $_ => $argn[ $margs{$_} ] ) } grep { /\A\d+\z/ } keys %margs }
                                   : { ( map { ( refaddr( $reads[$_] ) => $argn[$_] ) } 0 .. $#reads ), ( map { ( refaddr( $_->[0] ) => $argn[ $_->[1] ] ) } @also ) };
     $b->{fn}{self} = $is_method ? $argn[0] : undef;   # a field's object
     # (a closure of a method reading its fields: the object it is handed)
@@ -1548,6 +1533,8 @@ sub func ($b, $sub, $name, %o) {
         $b->emit(op => 'ArgsMin', type => 'void', inputs => [ $argsarr ], attr => { n => $min });
         $b->emit(op => 'ArgsMax', type => 'void', inputs => [ $argsarr ], attr => { n => $max }) if $max >= 0;
         $b->{fn}{self} = $b->emit(op => 'AGet', type => '%Slot', inputs => [ $argsarr, $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ]);
+        # (@_ is the arguments past the invocant)
+        $b->{fn}{memo}{ refaddr( $margs{counted} ) } = $b->{fn}{argsarr} = $b->args_rest( $argsarr, 1, '@' ) if $margs{counted};
         my %is = map { ( refaddr($_) => $_ ) } $g->component;
         $b->{fn}{args}{$_} = $b->{fn}{self} for grep { $is{$_} && $is{$_}->operation eq 'LexicalAccess' } keys %margs;
         for my $p (grep { $_->operation eq 'Parameter' } values %is) {

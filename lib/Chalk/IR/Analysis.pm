@@ -4040,6 +4040,11 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
             # below on a graph that simply has nothing to say yet.
             next unless _is_narrowed($repr);
 
+            # A FIELD ARRAY OR HASH RETURNED WHOLE (`return @k`): the read is
+            # stamped what the object holds, a reference to it, and the method
+            # returns the array -- the wire's word for it.
+            next if $val->operation eq 'FieldAccess' && $wire && $wire =~ /\A(?:Array|Hash)\z/ && $repr eq "${wire}Ref";
+
             # ORDERED, NOT ALTERNATIVES. `ne` asks whether two lattice points
             # are the same STRING, so `Scalar` on the wire against `Int` from
             # the graph read as a defect in one of them. It is not: Int <:

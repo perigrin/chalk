@@ -4703,10 +4703,12 @@ make:
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %n)
   ret %Slot %n
 }
-; t2_unloaded_w: an unloaded sub\'s stash entry (can() finds it by name). Never
-; called: a program that may call what can() hands back is refused.
+; t2_unloaded_w: an unloaded sub\'s stash entry (can() finds it by name): a
+; call of what can() handed back stops here.
+@msg_unl = internal constant [68 x i8] c"T2: a sub can() handed back was called, and its body is not loaded\0A\00"
 define internal %Slot @t2_unloaded_w(%Array* %args) {
 entry:
+  call void @t2_stop(i8* getelementptr ([68 x i8], [68 x i8]* @msg_unl, i64 0, i64 0), i64 67)
   unreachable
 }
 ; UNIVERSAL::can: the method as a code value, or undef. (A list context gets a

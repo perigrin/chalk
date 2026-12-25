@@ -89,6 +89,7 @@ sub phi_type ($b, $phi) {
         return '%Array*' if $st =~ /\A(?:List|Array)\z/;   # static type
         out('an eval in list context whose value is typed a scalar (a die gives the empty list)');
     }
+    return '%Array*' if _items_of_a_list($phi);
     # A MERGE OF VERSIONS OF ONE ARRAY OR HASH (`@p = ()` in an arm or a
     # loop body; B::SoN's phi of the variable and its new value), or of
     # arrays of their own: the one the way taken holds, by pointer (an
@@ -142,6 +143,10 @@ sub phi_type ($b, $phi) {
         out("a phi stamped $st");
     }
     return $b->number_phi_type( $phi, $st ) if $st eq 'Int' || $st eq 'Num';
+    # A MERGE OF REFERENCES (`return [0, 0] if $x; return [$a, $b]`): each way
+    # in one value, a reference (a merge among them typed by this rule itself).
+    return '%Slot' if $st =~ /\A(?:Array|Hash)?Ref\z/   # static type
+        && !grep { !blessed($_) || _is_list($_) || $_->operation ne 'Phi' && $b->type_of($_) ne '%Slot' } $phi->inputs->@*;
     return $SCALAR{$st} // out("a phi stamped $st");
 }
 
@@ -294,6 +299,15 @@ sub _fresh_arrays ($phi, $seen, $pad) {
     return 1;
 }
 
+# _items_of_a_list($Phi) -> true for a merge (not a loop's) of lists that only
+# lists written out hold (`(($c ? @$r : ()), g())`): a run of their items.
+sub _items_of_a_list ($phi) {
+    my @uses = grep { blessed($_) } ( $phi->consumers // [] )->@*;
+    return ( $phi->stamp // '' ) =~ /\A(?:List|Array)\z/ && @uses   # static type
+        && !( blessed( $phi->region ) && $phi->region->operation eq 'Loop' )
+        && !grep { !( $_->operation eq 'ArrayLiteral' && !defined $_->symbol ) } @uses;
+}
+
 # phi_input($Phi, $in, $ty) -> the value a merge takes from one way in, made
 # at that way's end: an array's list (a `my` array's merge: copied into it).
 sub phi_input ($b, $p, $in, $ty) {
@@ -301,6 +315,9 @@ sub phi_input ($b, $p, $in, $ty) {
     if ( my $want = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
     return $b->emit(op => 'Undef', type => '%Slot') if ( $b->{fn}{unread_phi} // 0 ) == refaddr($p);
     return $b->as($b->value($in), $ty) unless $ty eq '%Array*';
+    # (its items as they stand, aliased, as perl's stack has them: the array
+    # itself would be seen as a later item's call leaves it)
+    return $b->items_now($in) if _items_of_a_list($p);
     my $pad = ( $b->{fn}{phi_store} // {} )->{ refaddr($p) } or return $b->as_list($in);
     my $var = $b->array_var($pad);
     my $l = $b->as_list($in);
@@ -665,6 +682,11 @@ sub _value ($b, $v) {
         return $b->args_elem($as, $v);
     }
     my $op = $v->operation;
+    # A VARIABLE A LIST ASSIGN BINDS (binds_a_list), read before anything made it be bound.
+    if ( $op eq 'LexicalAccess' && ( my ($l) = grep { blessed($_) && $_->binds_a_list && grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@[ 0 .. $_->targets - 1 ] } ( $v->consumers // [] )->@* ) ) {
+        $b->bind_list($l);
+        return $b->{fn}{memo}{ refaddr($v) } // out('a variable a list assign binds, read as it is bound');
+    }
     my $ty = $b->type_of($v);
     # A `my $fh` AN OPEN FILLS, read as a value: the handle in its cell.
     return $b->fh_handle($v) if $b->opened_fh($v);

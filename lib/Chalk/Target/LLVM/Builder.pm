@@ -401,7 +401,7 @@ sub const_str ($b, $c) {
 # _all_nodes($mop, $ret) -> the program's nodes and every package sub's.
 sub _all_nodes ($mop, $ret) {
     my @n = Chalk::IR::Graph::program_nodes($ret);
-    for my $sub ( $mop ? map { $_->subs } $mop->classes : () ) {
+    for my $sub ( $mop ? map { ( $_->subs, $_->methods ) } $mop->classes : () ) {   # (a method, called on what no one knows the class of, too)
         push @n, $sub->graph->component if $sub->graph;
     }
     # (AN ADJUST BLOCK'S too: `new` runs it, so a method only it calls --

@@ -32,6 +32,10 @@ class Chalk::IR::Node::Assign :isa(Chalk::IR::Node::BinOp) {
             $self->_serialize_inputs());
     }
 
+    # binds_a_list -> true for `my ($x, $y) = @$r` as a record: each target the
+    # list's element by its place, no store. (Of @_, it is is_args_list_assign.)
+    method binds_a_list() { return $record && defined $targets && !$self->is_args_list_assign }
+
     # is_args_list_assign -> true for `my (...) = @_`: a list assign from the
     # arguments.
     method is_args_list_assign() {
