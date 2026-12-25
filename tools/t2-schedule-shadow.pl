@@ -4,7 +4,7 @@
 #
 #   perl -Ilib -It/lib tools/t2-schedule-shadow.pl WIRE [SUB ...]     (the arguments of tools/t2-refusals.pl)
 #
-# Prints, tab separated: `no place`, why, op, sub; `T2 late`, the op of what T2
+# Prints, tab separated: `no place`, why, op, sub; `T2 late`, the stores T2
 # had passed since the read's version, the read's op, the op that makes what
 # is read (a PostfixDeref or a Subscript: another name may store it), sub; and
 # tools/t2-refusals.pl's own lines after `refused`. Then the counts.
@@ -36,29 +36,30 @@ my ( $func, $value ) = map { \&{"${B}::$_"} } qw(func value);
     return $r[0];
 };
 
-# _changes($version) -> the version $version is of what is stored: past the
-# reads placed as versions, and the merges and loops of one version, which
-# store nothing. (Binding $_ to an item stores only $_: told to a read of it.)
-sub _changes ( $v, $read ) {
-    my $still = $read->operation eq 'EntryDef' ? qr/\A(?:Subscript|Exists|PostfixDeref)\z/ : qr/\A(?:Subscript|Exists|PostfixDeref|LocalAlias)\z/;
-    my ( %seen, %from );
-    my @up = $v;
+# _between($now, $wants, $read) -> what may store between version $wants and
+# version $now, by op; () where nothing does, or $now is not after $wants. A
+# read placed as a version stores nothing; $_ bound to an item stores only $_.
+sub _between ( $now, $wants, $read ) {
+    my $quiet = $read->operation eq 'EntryDef' ? qr/\A(?:Subscript|Exists|PostfixDeref)\z/ : qr/\A(?:Subscript|Exists|PostfixDeref|LocalAlias)\z/;
+    my ( %seen, %stores, $met );
+    my @up = $now;
     while ( defined( my $m = shift @up ) ) {
         next if !blessed($m) || $seen{ refaddr($m) }++;
-        if    ( $m->operation =~ $still && $m->is_pinned ) { push @up, $m->mem_in }
-        elsif ( $m->operation eq 'Phi' ) { push @up, $m->inputs->@* }
-        else                             { $from{ refaddr($m) } = $m }
+        if ( refaddr($m) == refaddr($wants) ) { $met = 1; next }
+        if ( $m->operation eq 'Phi' ) { push @up, $m->inputs->@*; next }
+        my $to = $m->operation eq 'Assign' && blessed( $m->inputs->[0] ) ? ' ' . $m->inputs->[0]->operation : '';
+        $stores{ $m->operation . $to } = 1 unless $m->operation =~ $quiet || $m->operation eq 'MemStart';
+        push @up, $m->memory_operand;
     }
-    return keys %from == 1 ? ( values %from )[0] : $v;    # (else a merge of several)
+    return $met ? sort keys %stores : ();
 }
 
 *{"${B}::value"} = sub ( $b, $v ) {
     if ( @in && blessed($v) && !$v->is_pinned && $v->memory_operand && !$b->{fn}{memo}{ refaddr($v) } ) {
         $n{'reads T2 made'}++;
         my ($now) = grep { blessed($_) && $_->is_memory_version } reverse( ( $b->{fn}{passed} // [] )->@* );
-        my ( $has, $wants ) = map { _changes( $_, $v ) } $now, $v->memory_operand;
-        $note->( 'T2 late', $has->operation, $v->operation, ( map { blessed($_) ? $_->operation : '-' } $v->inputs->[0] ), $in[-1] )
-            if blessed($has) && refaddr($has) != refaddr($wants) && !( $has->operation eq 'MemStart' && $wants->operation eq 'MemStart' );
+        my @past = $now ? _between( $now, $v->memory_operand, $v ) : ();
+        $note->( 'T2 late', join( ', ', @past ), $v->operation, ( map { blessed($_) ? $_->operation : '-' } $v->inputs->[0] ), $in[-1] ) if @past;
     }
     return $value->( $b, $v );
 };
