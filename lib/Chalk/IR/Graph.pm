@@ -3,6 +3,7 @@
 use 5.42.0;
 use utf8;
 use experimental 'class';
+use Chalk::IR::Node;   # edge_version: what a kept list is good for
 no warnings 'experimental::class';
 
 class Chalk::IR::Graph {
@@ -28,6 +29,11 @@ class Chalk::IR::Graph {
     # conses its own nodes.
     field %cache;
 
+    # The last list nodes() made, and the edge version it was made at: no edge
+    # moved and no member come or gone since, it is the list still.
+    field $listed;
+    field $listed_at;
+
     # Unique ID allocator for CFG nodes (If, Proj, Region, Loop, Start, Return, Unwind).
     # CFG nodes are never hash-consed; each call site gets a distinct node.
     field $cfg_counter = 0;
@@ -49,6 +55,7 @@ class Chalk::IR::Graph {
         return unless defined $node && blessed($node);
         my $id = $node->id();
         return if exists $cache{$id};
+        $listed = undef;
         $cache{$id} = $node;
     }
 
@@ -67,6 +74,7 @@ class Chalk::IR::Graph {
         # pipe-joined ("Op|...") and can END in an embedded per-call input
         # id ("LexicalAccess|...|VarDecl#3"), so the suffix alone is not enough.
         my $id = $node->id();
+        $listed = undef;
         if (defined $id && $id !~ /\|/ && $id =~ /#\d+$/) {
             $cache{$id} = $node;
             return $node;
@@ -86,6 +94,7 @@ class Chalk::IR::Graph {
     method unmerge($node) {
         return unless defined $node && blessed($node);
         my $id = $node->id();
+        $listed = undef;
         # Per-call nodes (bare "Op#N" ids, no pipe) are keyed by id only;
         # deleting by content_hash here could evict a content-identical
         # sibling that is a distinct effect.
@@ -183,6 +192,7 @@ class Chalk::IR::Graph {
         # edge via set_backedge once every node has been loaded. Cutting
         # inputs[1] out of a loop Phi's producer edges is what makes it the
         # sole, sanctioned forward reference in the order.
+        return [ $listed->@* ] if $listed && $listed_at == Chalk::IR::Node->edge_version;
         my $in_cache = sub ($n) {
             return false unless blessed($n);
             my $id = $n->id();
@@ -324,7 +334,8 @@ class Chalk::IR::Graph {
             }
         }
 
-        return \@order;
+        ( $listed, $listed_at ) = ( \@order, Chalk::IR::Node->edge_version );
+        return [@order];
     }
 
     # component -> @nodes: EVERY NODE OF THE GRAPH (a sub's body), not its

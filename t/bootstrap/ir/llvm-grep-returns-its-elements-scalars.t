@@ -53,16 +53,17 @@ for my $src (
     # (a list of subs' results stored into through $_: leavesub's copies, one
     # array the store and the kept places reach -- ke186, sub_copies)
     q{sub f { return (' ab', ' cd') } my @o = grep { s/^\s+//; 1 } f(); print "[@o]\n";},
+    # (the result read, and pushed to, by a closure)
+    q{my @a=(1,2); my @g = grep { $_ .= "y"; 1 } @a; my $f = sub { "@g" }; print $f->(), "\n"; $a[0] = "z"; print $f->(), "@a\n"; push @g, 3; my $h = sub { push @g, 4; scalar @g }; print $h->(), "@g\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer: $src" ) or diag $why;
 }
 
 # Refused by another name, never a wrong answer: a chop of an element
-# (B::SoN), the result read by a closure (T2).
+# (B::SoN).
 for my $src (
     q{my @a=("ab","cd"); my @g = grep { chop } @a; print "@a|@g\n";},
-    q{my @a=(1,2); my @g = grep { $_ .= "y"; 1 } @a; my $f = sub { "@g" }; print $f->(), "\n";},
     # (a list of `my` scalars whose block writes $_: B::SoN)
     q{my ($x, $y) = (1, 2); my @o = grep { $_ .= "!"; 1 } ($x, $y); print "$x $y @o\n";},
     q{sub g { $_[0] .= "!" } my ($x, $y) = (1, 2); my @o = grep { g($_); 1 } ($x, $y); print "$x $y @o\n";},

@@ -117,7 +117,8 @@ class Chalk::IR::ReferenceFlow {
                 # returns are found from the call, its code value is taken)
                 next unless $sub->can('graph') && blessed( $sub->graph );
                 $sub_of_ret{ refaddr($_) } //= $sub for $sub->graph->returns->@*;
-                $code_taken{ refaddr($sub) } = 1 if !grep { refaddr($_) == refaddr($sub) } ( $by_short{ ( $sub->name // '' ) =~ s/\A.*:://r } // [] )->@*;
+                # (nor an ADJUST block, which has no name: only `new` runs it)
+                $code_taken{ refaddr($sub) } = 1 if $sub->can('name') && !grep { refaddr($_) == refaddr($sub) } ( $by_short{ ( $sub->name // '' ) =~ s/\A.*:://r } // [] )->@*;
             }
         }
     }

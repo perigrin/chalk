@@ -463,14 +463,15 @@ sub assign ($b, $s) {
     }
     # A WHOLE AGGREGATE STORED INTO ITS CONTAINER (B::SoN, for a tied one): in
     # place -- CLEAR and STOREs on a tie, else cleared and refilled -- the list
-    # its inputs, in order.
-    if (blessed($target) && blessed($v) && $v->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/
-            && ( $target->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/
-                 || $target->operation eq 'LexicalAccess' && ( $target->sigil // '' ) =~ /\A[\@%]\z/ )) {
+    # its inputs, in order; one not written out (`@q = map ...`) is one input.
+    my $slot = blessed($target) && $target->operation eq 'LexicalAccess' && ( $target->sigil // '' ) =~ /\A[\@%]\z/;
+    my $written = blessed($v) && $v->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/;
+    if ($slot && blessed($v) || blessed($target) && $written && $target->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/) {
         my $h = $target->operation eq 'HashLiteral' || ( $target->can('sigil') && ( $target->sigil // '' ) eq '%' );
         my $list = $b->emit(op => 'NewArray', type => '%Array*');
-        for my $e (grep { blessed($_) } $v->inputs->@*) {
-            if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $list, $b->array_of($e) ]) }
+        my @items = $written ? $v->inputs->@* : ($v);
+        for my $e (grep { blessed($_) } @items) {
+            if (!$written || _is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $list, $b->array_of($e) ]) }
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
         }
         $b->hash_reads_settled('a whole assign');

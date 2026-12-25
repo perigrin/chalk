@@ -36,6 +36,13 @@ my $_WARN_DEPRECATED_REPR = $ENV{CHALK_WARN_DEPRECATED_REPR} ? 1 : 0;
 
 class Chalk::IR::Node {
 
+    # HOW OFTEN ANY EDGE HAS MOVED, of any node: what a graph's list of its
+    # nodes is good for (Chalk::IR::Graph's nodes). A consumer added or taken
+    # away counts itself; a store straight into an inputs array says so.
+    my $edges = 0;
+    sub edge_version ($class) { return $edges }
+    sub edge_moved ($class) { $edges++; return }
+
     # Stable content-based ID for the node
     field $id :param :reader;
 
@@ -129,6 +136,7 @@ class Chalk::IR::Node {
 
     # Add a consumer to this node's consumer list
     method add_consumer($node) {
+        $edges++;
         push $consumers->@*, $node;
     }
 
@@ -137,6 +145,7 @@ class Chalk::IR::Node {
     # replaces with one of the same content), and removing the old one by id
     # dropped the new one too.
     method remove_consumer($node) {
+        $edges++;
         my $target = refaddr($node);
         $consumers->@* = grep { refaddr($_) != $target } $consumers->@*;
     }

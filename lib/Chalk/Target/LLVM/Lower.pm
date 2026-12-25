@@ -49,11 +49,7 @@ sub lower_program ($class, $ret, %opt) {
         # (the loader's L5), and one on both is placed, its reads at its
         # version or after. A RECORD of one (off both chains: nothing runs it)
         # is not T2's: one B::SoN left floating was never made, and its array
-        # read empty (`my ($f, @rest) = (1, 2, 3)`: "1 " for "1 2 3"). Nor one
-        # of a variable B::SoN also binds as a value (`my @r = (9, 9); ($x, @r)
-        # = f()`: its reads stayed the first list's -- "9 9"). (A `my` scalar
-        # two list assigns bind, one after the other, was refused here too
-        # until B::SoN read it at each assign's version: wire v2 stage 7.)
+        # read empty (`my ($f, @rest) = (1, 2, 3)`: "1 " for "1 2 3").
         # AND ONE INTO SCALARS FROM A `my` ARRAY OR HASH KEPT IN MEMORY (one
         # B::SoN does not stamp Array or Hash): B::SoN bound its scalars by
         # place, the first to the array itself, on the chain or not (`my ($f,
@@ -64,16 +60,14 @@ sub lower_program ($class, $ret, %opt) {
                     # (`my ($c, @x) = @_` is T2's: the arguments, taken by place)
                     && !( blessed( $_->inputs->[-1] ) && $_->inputs->[-1]->operation eq 'ArgsSource' )
             } Chalk::Target::LLVM::Builder::_all_nodes($opt{mop}, $ret);
-            my %bound = !@list_assigns ? () : map { ( ( $_->operation eq 'HashLiteral' ? '%' : '@' ) . $_->symbol => 1 ) }
-                grep { $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $_->symbol }
-                Chalk::Target::LLVM::Builder::_all_nodes($opt{mop}, $ret);
+
             for my $a (@list_assigns) {
                 my @in = $a->inputs->@*;
                 my @t = splice @in, 0, $a->targets;
                 my @agg = grep { blessed($_) && ( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) =~ /\A[\@%]\z/
                                                   || $_->operation =~ /\A(?:ArrayLiteral|HashLiteral|EntryDef)\z/ && ( $_->can('sigil') ? $_->sigil // '' : '' ) ne '$' ) } @t;
                 Chalk::Target::LLVM::Builder::out('a list assignment to an array or hash')
-                    if @agg && ( $a->record || grep { $_->operation eq 'LexicalAccess' && $bound{ $_->sigil . $_->symbol } } @agg );
+                    if @agg && $a->record;
                 Chalk::Target::LLVM::Builder::out('a list assignment into scalars from an array or hash kept in memory')
                     if ( grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' } @t )
                     && grep { blessed($_) && ( $_->is_my_array || $_->is_my_hash ) && ( $_->stamp // '' ) !~ /\A(?:Array|Hash)\z/ } @in;

@@ -78,6 +78,8 @@ for my $src (
     q{for my $r (\*STDOUT) { print ${$r} // "u", "\n" }},
     # a file lexical stored, read in a named sub
     q{my $g; $g = \*STDOUT; sub r { ${$g} } print r() // "u", "\n";},
+    # beside an ADJUST block, a sub of no name (the check died there)
+    q{use v5.42; use experimental 'class'; class P { field $x :param; field $n :reader; ADJUST { $n = $x + 1 } } print P->new(x => 3)->n; my $g = \*STDOUT; print $$g // "u", "\n";},
 ) {
     my $pl = write_pl($src);
     my $got = eval { through_llvm($pl) };

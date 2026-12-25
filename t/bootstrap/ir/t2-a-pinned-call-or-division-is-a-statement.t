@@ -63,8 +63,6 @@ same( q{sub mk { return bless {}, $_[0] } my $o = mk("K"); my $ok = printf("%s\n
 same( q{printf STDERR "%d!\n", 3; printf STDOUT "%s\n", "out";},          'a printf to STDERR and to STDOUT by name', stderr => 1 );
 same( q{for my $i (1 .. 3) { printf "%d,", $i * 2 } printf "\n";},        'a printf in a loop' );
 {
-    eval { both(q{my $fh = \*STDOUT; printf {$fh} "%s\n", "a";}) };
-    like( $@, qr/GAP: .*a printf whose first operand is no format written out/, 'a printf to a handle in a variable: refused by name' );
     eval { both(q{my $f = @ARGV ? "%d\n" : "%s\n"; printf $f, 3;}) };
     like( $@, qr/GAP: .*a printf whose first operand is no format written out/, 'a printf of a format made at run time: refused by name' );
 }
