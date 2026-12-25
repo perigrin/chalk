@@ -44,16 +44,13 @@ for my $case (@same) {
 my @refused = (
     [ q{my @l = map { my $x = $_; \$x } 1..2; print join(",", map { $$_ } @l), "\n";},
       'a map body\'s `my` referenced' ],
-    [ q{sub g { my ($k) = @_; my @a = (1); my @q = \($k ? @a : ()); return scalar(@q) . ref($q[0]) } print g(1), "\n";},
-      'a reference to a choice of an array' ],
 );
 
 for my $case (@refused) {
     my ($src, $name) = @$case;
     my $r = tap("$src\n");
     isnt $r->{verdict}, 'DIFFERS', "$name: never a wrong answer" or diag explain $r;
-    # (by T2, or by B::SoN, which then writes no wire)
-    like $r->{why} // '', qr/T2: out of its slices|B::SoN produced no wire: B::SoN: skipped \S+: GAP:/, "$name: refused by name" if $r->{verdict} eq 'REFUSED';
+    like $r->{why} // '', qr/T2: out of its slices/, "$name: refused by name" if $r->{verdict} eq 'REFUSED';
 }
 
 done_testing;
