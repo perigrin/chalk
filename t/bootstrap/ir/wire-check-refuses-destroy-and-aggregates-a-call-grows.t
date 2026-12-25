@@ -63,6 +63,13 @@ for my $src (
     q{my %v; sub p { "x" } sub ver { return $v{ p() } //= do { 7 } } print ver(), ver(), "\n";},
     q{my %h; sub k { $h{x} = 1; "x" } sub r { $h{ k() } //= 5 } print r(), " ", $h{x}, "\n";},
     q{my @a = (1, 2); sub i { push @a, 3; 2 } sub r { $a[ i() ] } print r(), "\n";},
+    q{my %h; sub k { $h{x} = 1; "x" } sub r { exists $h{ k() } ? "y" : "n" } print r(), "\n";},
+    q{my @a = (1, 2); sub i { push @a, 3; 2 } sub r { exists $a[ i() ] ? "y" : "n" } print r(), "\n";},
+    # (what a push, an unshift or a splice changes is not flattened: the call runs, then the array is changed)
+    q{my @a = (1); sub g { push @a, 2; return (8, 9) } sub r { push @a, g(); return "@a" } print r(), "\n";},
+    q{my @a = (1); sub g { push @a, 2; return 8 } sub r { splice @a, 1, 0, g(); return "@a" } print r(), "\n";},
+    q{my %h = (x => 1); sub k { return "x" } sub r { return 0 unless $h{ k() } && k() eq "x"; return 1 } print r(), "\n";},
+    q{my %h = (y => 1); sub k { $h{x} = 5; "x" } sub r { delete $h{ k() } } print r(), " ", join(",", keys %h), "\n";},
 ) {
     my ( $v, $why ) = verdict($src)->@*;
     is( $v, 'SAME', "perl's answer, an element keyed by a call: $src" ) or diag $why;

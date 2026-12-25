@@ -19,6 +19,13 @@ class Chalk::IR::Node::Print :isa(Chalk::IR::Node) {
         return;
     }
 
+    # A HANDLE A VARIABLE HOLDS may be none, and the print dies: its
+    # statement's file and line, and whether `strict refs` holds there.
+    field $file   :reader = undef;
+    field $line   :reader = undef;
+    field $strict :reader = 0;
+    method set_site($f, $l, $s) { ($file, $line, $strict) = ($f, $l, $s ? 1 : 0); return }
+
     method content_hash() {
         return join('|', 'Print', ($has_filehandle ? 'fh' : ()), $self->_serialize_inputs());
     }

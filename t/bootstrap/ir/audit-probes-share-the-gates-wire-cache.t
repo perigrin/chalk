@@ -28,9 +28,10 @@ my $p2 = Chalk::CodeGen::Harness::AuditProbe::precompile( ["$dir/a.pl"], "$dir/w
 is( $p2->{"$dir/a.pl"}{status}, 0, 'the second precompile has the wire' );
 sub slurp ($f) { open my $i, '<', $f or return ''; local $/; <$i> }
 ok( length slurp( $p1->{"$dir/a.pl"}{out} ) && slurp( $p1->{"$dir/a.pl"}{out} ) eq slurp( $p2->{"$dir/a.pl"}{out} ), 'the same wire' );
-my @hits = grep {/\S/} split /\n/, slurp("$dir/share/hits.jsonl");
+my @hits = grep {/\S/} split /\n/, slurp("$dir/share/hits");
 is( scalar @hits, 1, 'taken from the cache, not compiled again' );
-like( $hits[0] // '', qr/"PERL_HASH_SEED":"0"/, 'compiled under PERL_HASH_SEED=0, as every gate compiles a wire' );
+# (a line is a Sereal record in hex, of B::SoN's own protocol: \x61, a string of one byte)
+like( pack( 'H*', $hits[0] // '' ), qr/PERL_HASH_SEED\x{61}0/, 'compiled under PERL_HASH_SEED=0, as every gate compiles a wire' );
 ok( -e $p2->{"$dir/a.pl"}{out} . '.err', 'with its stderr (run_probe names a refusal from it)' );
 
 done_testing;

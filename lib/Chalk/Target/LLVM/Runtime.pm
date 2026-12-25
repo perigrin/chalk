@@ -9579,6 +9579,64 @@ no:
 yes:
   ret i1 1
 }
+; t2_fh_check(h, strict, prints, at, n): perl\'s die where h is no handle --
+; undef (a close or eof only under strict refs), a string under strict refs
+; (a print: close and eof take a name), a reference to something else.
+@lit_fh_undef = private unnamed_addr constant [51 x i8] c"Can\'t use an undefined value as a symbol reference\00"
+@lit_fh_not = private unnamed_addr constant [21 x i8] c"Not a GLOB reference\00"
+@lit_fh_str1 = private unnamed_addr constant [46 x i8] c"\22) as a symbol ref while \22strict refs\22 in use\00"
+@msg_fh_name = private unnamed_addr constant [58 x i8] c"a handle named by a run-time string: stopped (chalk, T2)\0A\00"
+define internal void @t2_fh_check(%Slot %h, i1 %strict, i1 %prints, i8* %at, i64 %n) {
+entry:
+  %t = extractvalue %Slot %h, 0
+  switch i8 %t, label %str [ i8 11, label %ok
+                             i8 0, label %undef
+                             i8 5, label %not
+                             i8 6, label %not
+                             i8 7, label %not
+                             i8 8, label %not
+                             i8 9, label %not ]
+ok:
+  ret void
+undef:
+  %ud = or i1 %strict, %prints
+  br i1 %ud, label %undefdie, label %ok
+undefdie:
+  %u = call %Str @t2_str(i8* getelementptr ([51 x i8], [51 x i8]* @lit_fh_undef, i64 0, i64 0), i64 50)
+  br label %die
+not:
+  %nm = call %Str @t2_str(i8* getelementptr ([21 x i8], [21 x i8]* @lit_fh_not, i64 0, i64 0), i64 20)
+  br label %die
+str:
+  %sd = and i1 %strict, %prints
+  br i1 %sd, label %strdie, label %name
+name:
+  call void @t2_stop(i8* getelementptr ([58 x i8], [58 x i8]* @msg_fh_name, i64 0, i64 0), i64 57)
+  unreachable
+strdie:
+  %sv = call %Str @t2_slot_str(%Slot %h)
+  %sl = extractvalue %Str %sv, 1
+  %long = icmp ugt i64 %sl, 32
+  %cut = select i1 %long, i64 32, i64 %sl
+  %sp = extractvalue %Str %sv, 0
+  %head = call %Str @t2_str(i8* %sp, i64 %cut)
+  %p0 = call %Str @t2_str(i8* getelementptr ([20 x i8], [20 x i8]* @lit_sc_str0, i64 0, i64 0), i64 19)
+  %p1 = call %Str @t2_concat(%Str %p0, %Str %head)
+  %more = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_sc_more, i64 0, i64 0), i64 4)
+  %p2 = call %Str @t2_concat(%Str %p1, %Str %more)
+  %tail0 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @lit_fh_str1, i64 0, i64 0), i64 45)
+  %tail1 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @lit_fh_str1, i64 0, i64 1), i64 44)
+  %lp = select i1 %long, %Str %p2, %Str %p1
+  %tl = select i1 %long, %Str %tail1, %Str %tail0
+  %sm = call %Str @t2_concat(%Str %lp, %Str %tl)
+  br label %die
+die:
+  %m0 = phi %Str [ %u, %undefdie ], [ %nm, %not ], [ %sm, %strdie ]
+  %as = call %Str @t2_str(i8* %at, i64 %n)
+  %m = call %Str @t2_concat(%Str %m0, %Str %as)
+  call void @t2_die_unwind(%Str %m)
+  ret void
+}
 ; a print to a handle: appended to its scalar -- true; to one not open for
 ; writing (closed, never opened, open for reading), nothing -- false, as perl\'s.
 @msg_fh_undef = private unnamed_addr constant [65 x i8] c"a print to an undefined handle (perl dies): stopped (chalk, T2)\0A\00"

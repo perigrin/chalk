@@ -124,10 +124,12 @@ class Chalk::IR::Loader::WireCheck {
         };
         for my $n ( $g->{nodes}->@* ) {
             my @in = grep { defined } $self->_inputs($n);
-            # (AN ELEMENT's container is not flattened: perl runs its key's
+            # (AN ELEMENT's container, read, asked for or deleted, is not flattened: perl runs its key's
             # call, then looks it up in the aggregate as it is -- as T2 does.
             # Harness::LLI's `$version_of{ $class->path } //= ...`)
-            for my $i ( grep { $agg->( $in[$_] ) && !( $n->{op} eq 'Subscript' && $_ == 0 ) } 0 .. $#in ) {
+            # (nor is the array a push, an unshift or a splice changes: the call, then the change)
+            my $place = $n->{op} =~ /\A(?:Subscript|Exists|Delete)\z/ || ( $self->_builtin_fact( $n, 'kind' ) // '' ) =~ /\A(?:adds_last|adds_first|spliced)\z/;
+            for my $i ( grep { $agg->( $in[$_] ) && !( $place && $_ == 0 ) } 0 .. $#in ) {
                 my $a = $g->{by}{ $in[$i] };
                 my $key = ( $self->_f( $a, 'sigil' ) // '' ) . ( $self->_f( $a, 'symbol' ) // '' );
                 $self->_gap("a `my` aggregate a sub also reaches, flattened beside a call that may change it (in $name)")

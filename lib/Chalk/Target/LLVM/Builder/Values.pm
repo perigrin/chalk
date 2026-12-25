@@ -1679,14 +1679,24 @@ sub sprintf_value ($b, $v, $ty, $f, @args) {
 sub printf_stmt ($b, $s) {
     my @a = grep { blessed($_) } $s->inputs->@*;
     my $fd = 1;
+    my $to;
     if ( @a && $a[0]->operation eq 'Constant' && ( $a[0]->const_type // '' ) eq 'glob' ) {
         my $name = ( shift(@a)->value // '' ) =~ s/\A(?:main)?:://r;
         $fd = { STDOUT => 1, STDERR => 2 }->{$name} // out('a printf to a filehandle other than STDOUT or STDERR');
+    }
+    elsif ( @a && ( defined $s->line || $b->opened_fh( $a[0] ) ) ) {
+        $b->reads_before($_) for $b->{fn}{passed}->@*;
+        $to = $b->fh_checked( $s, shift @a, 1 );
     }
     elsif ( $b->selects ) { out('a printf to the handle a select chose') }
     out('a printf whose first operand is no format written out (a handle in a variable, or a format made at run time)')
         unless @a && $a[0]->operation eq 'Constant' && ( $a[0]->const_type // '' ) eq 'string' && defined $a[0]->value;
     my $str = $b->sprintf_value($s, '%Str', @a);
+    if ($to) {
+        my $ok = $b->emit(op => 'FhPrint', type => 'i1', inputs => [ $to, $str ]);
+        $b->{fn}{memo}{ refaddr($s) } = $b->emit(op => 'Select', type => '%Slot', inputs => [ $ok, $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => 1 }), '%Slot' ), $b->emit(op => 'Undef', type => '%Slot') ]);
+        return;
+    }
     $b->emit(op => 'Print', type => 'void', inputs => [$str], attr => { fd => $fd });
     $b->{fn}{memo}{ refaddr($s) } = $b->emit(op => 'Const', type => 'i64', attr => { value => 1 });
     return;

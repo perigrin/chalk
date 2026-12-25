@@ -1993,8 +1993,12 @@ sub ret_way ($b, $want, $w) {
 sub fh_cell ($b, $fh) {
     out('a filehandle that is not a `my $fh` (or DATA)')
         unless blessed($fh) && $fh->operation eq 'LexicalAccess' && ( $fh->stamp // '' ) eq 'GlobRef' && ( $fh->sigil // '' ) eq '$';   # static type
-    out('a `my $fh` shared with a sub') if $fh->can('shared') && $fh->shared;
-    my $key = 'fh:' . $fh->symbol . '#' . ( $fh->can('targ') ? $fh->targ // '' : '' );
+    # (THE VARIABLE'S OWN STORAGE where any read of it here names one: a call
+    # it is handed to, or a closure over it, reads it there)
+    my ($at) = grep { $_->operation eq 'LexicalAccess' && $_->is_location && $_->symbol eq $fh->symbol && ( $_->targ // '' ) eq ( $fh->targ // '' ) }
+        ( $b->{fn}{own_nodes} // [] )->@*;
+    return $b->location($at) if $at;
+    my $key = 'fh:' . $fh->symbol . '#' . ( $fh->targ // '' );
     return $b->{fn}{locs}{$key} //= $b->emit_entry(op => 'Alloca', type => '%Slot*', attr => { name => '$' . $fh->symbol });
 }
 
@@ -2021,8 +2025,20 @@ sub fh_handle ($b, $fh) {
         my $text = $Chalk::IR::Loader::DATA_SECTION // out('DATA in a program with no __DATA__ or __END__ text');
         return $b->emit(op => 'FhData', type => '%Slot', inputs => [ $b->const_str($text) ]);
     }
-    return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->fh_cell($fh) ]) if $b->opened_fh($fh) || !( blessed($fh) && $fh->operation eq q{LexicalAccess} );
+    return $b->emit(op => 'Load', type => '%Slot', inputs => [ $b->fh_cell($fh) ]) if $b->opened_fh($fh) || !blessed($fh) || $fh->operation eq 'Constant';
     return $b->as( $b->value($fh), '%Slot' );
+}
+
+# fh_checked($node, $fh, $prints) -> fh_handle($fh) for the op $node, which
+# dies as perl does where the value is no handle (B::SoN gives it a site where
+# it may be none): caught, or on up, as a call's die is.
+sub fh_checked ($b, $node, $fh, $prints) {
+    my $h = $b->fh_handle($fh);
+    return $h unless defined $node->line;
+    $b->emit(op => 'FhCheck', type => 'void', inputs => [$h],
+        attr => { strict => ( $node->strict ? 1 : 0 ), prints => $prints, $b->deref_at($node)->%* });
+    $b->after_call;
+    return $h;
 }
 
 # selects() -> the program selects a handle (select of one argument): a
@@ -2128,7 +2144,7 @@ sub io_value ($b, $v) {
         return $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
     }
     out("a $name of no handle (of the last one read)") unless @in == 1;
-    my $h = $b->fh_handle( $in[0] );
+    my $h = $kind eq 'reads_lines' ? $b->fh_handle( $in[0] ) : $b->fh_checked( $v, $in[0], 0 );
     return $b->emit(op => 'FhClose', type => 'i1', inputs => [$h]) if $kind eq 'closes';
     return $b->emit(op => 'FhEof', type => 'i1', inputs => [$h]) if $kind eq 'at_end';
     out("a $name T2 does not have") unless $kind eq 'reads_lines';   # (a handle's op the IR names that T2 has no emitter for)

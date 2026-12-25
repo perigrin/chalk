@@ -64,11 +64,9 @@ sub walk ($b, $ctl) {
             if ( $s->can('has_filehandle') && $s->has_filehandle ) {
                 my $fh = shift @args;
                 my $name = blessed($fh) && $fh->operation eq 'Constant' && ( $fh->stamp // '' ) eq 'Glob' ? $fh->value // '' : '';
-                if ( blessed($fh) && $fh->operation eq 'LexicalAccess' ) {
-                    # (to a handle never opened perl dies -- a stop here, which an eval would not catch)
-                    out('a print to a `my $fh` in a program with an eval') if $b->{has_eval};
+                if ( blessed($fh) && $fh->operation ne 'Constant' ) {
                     $b->reads_before($_) for $b->{fn}{passed}->@*;
-                    $to = $b->fh_handle($fh);
+                    $to = $b->fh_checked( $s, $fh, 1 );
                 }
                 # A HANDLE THE PROGRAM OPENS NOWHERE (`print __CLASS__;` is a
                 # print to one): perl prints nothing to it. Its value (false) unread.

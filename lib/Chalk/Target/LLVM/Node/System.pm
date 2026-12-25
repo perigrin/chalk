@@ -59,6 +59,13 @@ class Chalk::Target::LLVM::Node::FhWOpen :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::FhData :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fh_data') } }
 class Chalk::Target::LLVM::Node::FhReadline :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fh_readline') } }
 class Chalk::Target::LLVM::Node::FhReadlines :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_fh_readlines') } }
+# A HANDLE THAT MAY BE NONE: perl's die where it is.
+class Chalk::Target::LLVM::Node::FhCheck :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my %a = $self->attr->%*;
+        return 'call void @t2_fh_check(' . $self->_args($self->inputs->@*) . ", i1 $a{strict}, i1 $a{prints}, " . $self->_cstr($a{msg}, $a{id}) . ')';
+    }
+}
 class Chalk::Target::LLVM::Node::FhEof :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_fh_eof') } }
 class Chalk::Target::LLVM::Node::FhClose :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_fh_close') } }
 class Chalk::Target::LLVM::Node::FhPrint :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_fh_print') } }

@@ -2588,6 +2588,8 @@ sub _insert_str_coercions ($graphs) {
                 my $in = $inputs->[$i];
                 next unless defined $in && ref $in && ref($in) ne 'ARRAY';
                 next unless $in isa Chalk::IR::Value;
+                # (a Print's handle is where it prints, not what)
+                next if !$i && $op eq 'Print' && $node->has_filehandle;
                 my $repr = $in->stamp;
                 # undef repr: nothing established a type, so a coercion here
                 # would be the guess the producer already declined to make.
