@@ -95,6 +95,26 @@ sub reads ( $kind, @n ) { return grep { $_->operation eq 'Subscript' && $_->kind
     is_deeply [ map { $_->[1] } $s->problems ], [], 'a hash parameter read before a loop, used in it';
 }
 
+# WHAT FOLLOWS A LOOP is under no branch by the loop's way out: perl looks up
+# push's array before the map that makes the value. (Under an if it is.)
+{
+    my ($s) = of('sub f ($r) { push $r->{e}->@*, { map { ( $_ => 1 ) } keys $r->{m}->%* }; return 1 } print f({ m => { a => 1 } });');
+    is_deeply [ map { $_->[1] } $s->problems ], [], 'a dereference before a loop, used after it';
+}
+{
+    my ( $s, @n ) = of('sub f ($c, @a) { my $x = 0; for my $i (@a) { $x++ } print "c" if $c; return $x } print f(1, 2);');
+    my %by = map { ( $_ => [] ) } qw(loop if);
+    push $by{ $_->inputs->[0]->inputs->[0]->operation eq 'Loop' ? 'loop' : 'if' }->@*, $s->is_skippable($_) for grep { $_->operation eq 'Proj' } @n;
+    is join( ' ', sort $by{loop}->@* ), '0 1', "a loop's body may not run, what follows the loop does";
+    is join( ' ', $by{if}->@* ), '1 1', 'neither arm of an if is sure to run';
+}
+
+# AN ITEM OF A LIST cannot die: a loop's own, read in a loop inside it.
+{
+    my ($s) = of('sub f ($w, @p) { my @w = grep { blessed($_) } $w->@*; return 0 if grep { my $in = $_; !grep { refaddr( $_->{end} ) == refaddr($in) } @p } @w; return 1 } my $o = bless {}, "K"; print f([$o], { end => $o });');
+    is_deeply [ map { $_->[1] } $s->problems ], [], "an outer loop's item, read in an inner loop";
+}
+
 # THE WAY A DIE TAKES is part of the graph: what only it uses past a call (a
 # `local`'s restore) is a use, though no Return reaches it.
 {

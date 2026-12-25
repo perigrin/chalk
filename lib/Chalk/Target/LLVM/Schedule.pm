@@ -169,7 +169,7 @@ class Chalk::Target::LLVM::Schedule {
         }
         my ( $at, $past ) = ($l);    # ($past: a branch's arm left on the way up)
         while ( $at && !$want{ refaddr( $self->version($at) // $n ) } && !( $want{0} && !$self->version($at) ) ) {
-            $past ||= $at->operation eq 'Proj';
+            $past ||= $self->is_skippable($at);
             $at = $self->idom($at);
         }
         if ( !$at ) {
@@ -181,6 +181,15 @@ class Chalk::Target::LLVM::Schedule {
             $problem{$k} //= [ $n, 'it may die, and stands before the choice it is an arm of' ] if refaddr($at) != refaddr($l) && $self->_in_arm($n);
         }
         return $late{$k} = $at;
+    }
+
+    # is_skippable($point) -> true where it begins an arm that may not run: a
+    # Proj, but for a loop's way out (the way that never comes back round).
+    method is_skippable ($p) {
+        return 0 unless $p->operation eq 'Proj';
+        my $loop = $p->inputs->[0]->inputs->[0];
+        return 1 unless $loop->operation eq 'Loop' && blessed( $loop->inputs->[1] );
+        return $self->dominates( $p, $loop->inputs->[1] );
     }
 
     # _in_arm($n) -> true where every use of $n is under an arm of a choice: a
@@ -208,7 +217,9 @@ class Chalk::Target::LLVM::Schedule {
         return 0 unless $n->operation =~ /\A(?:Subscript|Exists|PostfixDeref|Slice)\z/;
 
         my $c = $n->inputs->[0];
-        return blessed($c) && $c->operation =~ /\A(?:LexicalAccess|EntryDef|ArrayLiteral|HashLiteral|ArgsSource|Parameter|FieldAccess)\z/ && ( $c->can('sigil') ? $c->sigil // '' : '' ) ne '$' ? 0 : 1;
+        return 0 if blessed($c) && ( $c->stamp // '' ) =~ /\A(?:Array|Hash|List)\z/;   # static type: no reference to follow
+        return blessed($c)
+            && $c->operation =~ /\A(?:LexicalAccess|EntryDef|ArrayLiteral|HashLiteral|ArgsSource|Parameter|FieldAccess)\z/ && ( $c->can('sigil') ? $c->sigil // '' : '' ) ne '$' ? 0 : 1;
     }
 
     method floating () { return grep { !$self->is_point($_) && $_->operation !~ /\A(?:Phi|MemStart)\z/ } @$nodes }
