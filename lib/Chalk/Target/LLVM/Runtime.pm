@@ -5788,6 +5788,22 @@ none:
   call void @t2_stop(i8* getelementptr ([68 x i8], [68 x i8]* @msg_alias_none, i64 0, i64 0), i64 67)
   unreachable
 }
+; t2_sderef_alias(r, strict, at, n) -> what @_ holds for `$$r`: the reference
+; itself, or one to the package scalar r names (no strict refs); undef is
+; stopped, as t2_alias_of.
+define internal %Slot @t2_sderef_alias(%Slot %r, i1 %strict, i8* %at, i64 %n, i8* %pk, i64 %pkn) {
+entry:
+  %t = extractvalue %Slot %r, 0
+  switch i8 %t, label %name [ i8 9, label %ref
+                              i8 0, label %ref ]
+ref:
+  %a = call %Slot @t2_alias_of(%Slot %r)
+  ret %Slot %a
+name:
+  %c = call %Slot* @t2_sderef_cell(%Slot %r, i1 %strict, i8* %at, i64 %n, i8* %pk, i64 %pkn)
+  %s = call %Slot @t2_sref(%Slot* %c)
+  ret %Slot %s
+}
 ; t2_aelem_refs(a) -> `\(@a)`: a new list of a reference to each element
 define internal %Array* @t2_aelem_refs(%Array* %a) {
 entry:

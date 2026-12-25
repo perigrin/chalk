@@ -92,12 +92,31 @@ sub hash_reads_settled ($b, $what, $only = undef) {
         # no ?:, &&, || or // -- so here it reads (or dies) as perl's did there.
         my $at = $b->{fn}{at}{ refaddr($ver) }
             // ( $ver->operation eq 'MemStart' ? [ 0, refaddr( $b->{fn}{blocks}[0] // 0 ) ] : undef );   # (the function's entry: before its first statement)
-        my $next = $at && $at->[0] == $b->{fn}{seq} - 1 && $at->[1] == refaddr( $b->{fn}{cur} // 0 );
+        # (what stood between only read what each read waiting is made of --
+        # `$o->{k}` pinned, for `f(${$o->{k}}, c())` -- changes nothing)
+        my $next = $at && $at->[1] == refaddr( $b->{fn}{cur} // 0 )
+            && !grep { !_only_read_for( $b->{fn}{by_turn}[$_], @waiting ) } $at->[0] + 1 .. $b->{fn}{seq} - 1;
         out("a read through a reference waiting across $what")
             unless $next && !grep { $_->flows_into_choice } @waiting;
         $b->value($_) for @waiting;
     }
     $b->reads_before($_, $only) for $b->{fn}{passed}->@*;
+}
+
+# _only_read_for($stmt, @reads) -> true for a statement that makes no memory
+# version and that every one of @reads is made of.
+sub _only_read_for ( $s, @reads ) {
+    return 0 if !blessed($s) || $s->is_memory_version || $s->can('mem_out') && $s->mem_out;
+    for my $r (@reads) {
+        my ( %seen, $found );
+        my @q = ($r);
+        while ( defined( my $n = shift @q ) ) {
+            if ( refaddr($n) == refaddr($s) ) { $found = 1; last }
+            push @q, grep { blessed($_) && !$_->is_memory_version && !$seen{ refaddr($_) }++ } $n->inputs->@*;
+        }
+        return 0 unless $found;
+    }
+    return 1;
 }
 
 # class_reads_settled(): a bless replaces what a reference is blessed into,

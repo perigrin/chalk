@@ -39,6 +39,7 @@ sub walk ($b, $ctl) {
         # (WHERE EACH STATEMENT STANDS: its turn and its block -- hash_reads_settled
         # makes a waiting read at the store right after the read's own version)
         $b->{fn}{at}{ refaddr($s) } = [ ++$b->{fn}{seq}, refaddr( $b->{fn}{cur} // 0 ), $b->{fn}{depth} // 0 ];
+        $b->{fn}{by_turn}[ $b->{fn}{seq} ] = $s;
         # A STATEMENT A READ TAKES AS ITS MEMORY must be a version T2 orders
         # reads by (is_memory_version): a new store kind missing there let reads after
         # it be made after the next store (three wrong answers, slices 14-15).

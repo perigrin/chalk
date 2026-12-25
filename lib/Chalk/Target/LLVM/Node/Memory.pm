@@ -36,6 +36,13 @@ class Chalk::Target::LLVM::Node::SDeref :isa(Chalk::Target::LLVM::Node) {
         return $self->name . ' = call %Slot @t2_sderef(' . $self->_args($self->inputs->@*) . ", i1 $a{strict}, $at)";
     }
 }
+class Chalk::Target::LLVM::Node::SDerefAlias :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my %a = $self->attr->%*;
+        my $at = $self->_cstr($a{msg}, $a{id}) . ', ' . $self->_cstr($a{pk}, $a{pkid});
+        return $self->name . ' = call %Slot @t2_sderef_alias(' . $self->_args($self->inputs->@*) . ", i1 $a{strict}, $at)";
+    }
+}
 class Chalk::Target::LLVM::Node::SStore :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my %a = $self->attr->%*;

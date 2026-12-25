@@ -767,10 +767,11 @@ sub arg_alias ($b, $n) {
         return $b->emit(op => 'SRef', type => '%Slot', inputs => [ $b->scalar_addr($n) ]);
     }
     # (`$$r`'s place: the cell $r refers to; its read makes perl's die where
-    # $r is no reference)
+    # $r is no reference. A name, without strict refs: the package scalar's)
     if ( $op eq 'PostfixDeref' && $n->place ) {
         $b->value($n);
-        return $b->emit(op => 'AliasOf', type => '%Slot', inputs => [ $b->as( $b->value( $n->inputs->[0] ), '%Slot' ) ]);
+        return $b->emit(op => 'SDerefAlias', type => '%Slot', inputs => [ $b->as( $b->value( $n->inputs->[0] ), '%Slot' ) ],
+            attr => { strict => ( $n->strict ? 1 : 0 ), $b->deref_at($n)->%* });
     }
     # (a foreach alias read, B::SoN's ${ \ $a[i] }: the element)
     my $foreach = $op eq 'PostfixDeref' && $n->alias_element;

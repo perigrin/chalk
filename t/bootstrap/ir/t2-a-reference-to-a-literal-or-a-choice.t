@@ -52,9 +52,8 @@ for my $case (@refused) {
     my ($src, $name) = @$case;
     my $r = tap("$src\n");
     isnt $r->{verdict}, 'DIFFERS', "$name: never a wrong answer" or diag explain $r;
-    # (B::SoN's refusal of a sub the program calls is on the wire now, and the
-    # loader names it: re-audit 2026-11-23, section 3 H)
-    like $r->{why} // '', qr/T2: out of its slices|which the program calls, is refused in its module: GAP:/, "$name: refused by name" if $r->{verdict} eq 'REFUSED';
+    # (by T2, or by B::SoN, which then writes no wire)
+    like $r->{why} // '', qr/T2: out of its slices|B::SoN produced no wire: B::SoN: skipped \S+: GAP:/, "$name: refused by name" if $r->{verdict} eq 'REFUSED';
 }
 
 done_testing;

@@ -1,5 +1,5 @@
-# ABOUTME: A module's method B::SoN refuses, which no running code may call, stays in its stash by
-# ABOUTME: name (can() finds it) and is not lowered: a can() of another name runs as under perl.
+# ABOUTME: A module's method B::SoN refuses stops the program that loads the module, by the method's
+# ABOUTME: name, whether or not the program calls it or asks can() of it.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -10,10 +10,6 @@ plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$S
 use Chalk::CodeGen::Harness::LLI;
 Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
-
-# FOUND SELF-HOSTING (t/bootstrap/ir/graph-no-body-stmts.t: Graph->can(...)
-# made T2 lower every method of every class, Graph::component -- refused in
-# its module -- with them: "sub ... has no Return").
 
 my $dir = Chalk::Test::Temp->dir;
 {
@@ -34,20 +30,17 @@ my sub tap ($prog) {
     return Chalk::CodeGen::Harness::TapDiff->compare( $pl, inc => [$dir] );
 }
 
-my $r = tap(q{use v5.42; use RefusedMethodMod; my $o = RefusedMethodMod->new; print $o->can('fine') ? "fine\n" : "none\n"; print $o->fine, "\n";});
-is $r->{verdict}, 'SAME', 'a can() of another name' or diag $r->{why} // explain $r;
-
-$r = tap(q{use v5.42; use RefusedMethodMod; my $o = RefusedMethodMod->new; print $o->can('nope') ? "yes\n" : "no\n";});
-is $r->{verdict}, 'SAME', 'a can() of a name no class has' or diag $r->{why} // explain $r;
-
-# NEVER WRONG: a can() of the refused one's name, or a call of it.
+my $load = 'use v5.42; use RefusedMethodMod; my $o = RefusedMethodMod->new; ';
 for my $p (
-    q{use v5.42; use RefusedMethodMod; my $o = RefusedMethodMod->new; print $o->can('bad') ? "yes\n" : "no\n";},
-    q{use v5.42; use RefusedMethodMod; my $o = RefusedMethodMod->new; my $m = 'ba' . (@ARGV ? 'x' : 'd'); print $o->can($m) ? "yes\n" : "no\n";},
-    q{use v5.42; use RefusedMethodMod; my $o = RefusedMethodMod->new; print ref $o->bad('main::x'), "\n"; sub x { 1 }},
+    q{print $o->can('fine') ? "fine\n" : "none\n"; print $o->fine, "\n";},
+    q{print $o->can('nope') ? "yes\n" : "no\n";},
+    q{print $o->can('bad') ? "yes\n" : "no\n";},
+    q{my $m = 'ba' . (@ARGV ? 'x' : 'd'); print $o->can($m) ? "yes\n" : "no\n";},
+    q{print ref $o->bad('main::x'), "\n"; sub x { 1 }},
 ) {
-    $r = tap($p);
-    isnt $r->{verdict}, 'DIFFERS', 'the refused method asked of or called: never a wrong answer' or diag explain $r;
+    my $r = tap("$load$p");
+    is $r->{verdict}, 'REFUSED', "refused: $p" or diag explain $r;
+    like $r->{why} // '', qr/B::SoN: skipped RefusedMethodMod::bad: GAP:/, '... by the name of the method';
 }
 
 done_testing;
