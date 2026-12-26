@@ -25,6 +25,9 @@ sub of ( $src, $sub = 'main::f' ) {
 }
 sub placed ( $s, $name, @n ) {
     is_deeply [ map { $_->[1] } $s->problems ], [], "$name: every value has a place";
+    # (each value a node uses knows it does, whatever control it stands on now
+    # -- but a Coerce, which the loader puts between the two)
+    is_deeply [ map { my $n = $_; map { $n->operation . ' of ' . $_->operation } grep { my $v = $_; blessed($v) && $v->operation ne 'Coerce' && !grep { refaddr($_) == refaddr($n) } $v->consumers->@* } $n->inputs->@* } @n ], [], "$name: each use is known to what it uses";
     # (each value of a merge says which arm it comes by)
     is scalar( grep { $_->operation eq 'Phi' && !$_->memory && $_->region->operation eq 'Region' && !grep { blessed($_) } ( $_->predecessors // [] )->@* } @n ), 0, "$name: each merge says its arms" if @n;
 }
@@ -96,6 +99,11 @@ for my $src (
     placed( $s, 'an arm read before a call' );
 }
 
+# (a statement that prints a call's value and stands on that call: it stands on the merge now, and prints the call's value still)
+{
+    my ( $got, $s, @n ) = of('my @x = (1, 2); sub c { $x[1] = 9; "c" } sub f { print($x[1], c(), "\n") } f();');
+    placed( $s, 'a print moved off its call', @n );
+}
 # (a field picked into a loop's list: a field has no sigil on the wire, and is a scalar unless stamped an array or a hash)
 {
     my ( $got, $s, @n ) = of( 'use feature "class"; class C { field $a = 1; field @b = (2); method f ($c) { my $o = ""; for my $x ( 0, ( $c ? $a : $c ) ) { $o .= $x } return $o } } print C->new->f(1);', 'C::f' );

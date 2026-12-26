@@ -616,14 +616,14 @@ sub walk ($b, $ctl) {
         elsif ($op eq 'EntryWrite' && $b->isa_write($s)) { $ctl = $s }
         # A `my @a` PINNED WHERE IT RUNS (B::SoN pins one in a loop body or an
         # arm): a fresh array there, each time control reaches it.
-        elsif ($op eq 'ArrayLiteral' && ( $s->stamp // '' ) =~ /\A(?:Array|ArrayRef)\z/) { $b->value($s); $ctl = $s }   # static type
+        elsif ($op eq 'ArrayLiteral') { $b->value($s); $ctl = $s }
         # A `{...}` PINNED WHERE IT RUNS: a fresh hash there, each time.
-        elsif ($op eq 'HashLiteral' && ( $s->stamp // '' ) eq 'HashRef') { $b->value($s); $ctl = $s }   # static type
+        elsif ($op eq 'HashLiteral' && !_is_list($s)) { $b->value($s); $ctl = $s }
         # A `my %h = (...)` LIST PINNED where it runs: made by the assign that
         # stores it into its hash, in place. A `my %g` PINNED where it runs
         # (B::SoN: `my %g = %h` of a hash the program writes, its pairs read
         # there; one in a loop body or an arm) is made there.
-        elsif ($op eq 'HashLiteral' && ( $s->stamp // '' ) eq 'Hash') { $b->value($s) if defined $s->symbol; $ctl = $s }
+        elsif ($op eq 'HashLiteral' && _is_list($s)) { $b->value($s) if defined $s->symbol; $ctl = $s }
         # A chdir OR A require is made where it stands (the next -d reads its cwd).
         elsif ($op eq 'Call' && $s->changes_state) { $b->value($s); $ctl = $s }
         # `defined &{EXPR}` asks the stash where it stands (a glob assignment may define the sub).
@@ -870,14 +870,14 @@ sub close_eval ($b, $r, $end) {
         my $join = $b->new_block('evaljoin');
         $join->{dead} = 1;
         $b->{fn}{cur} = $join;
-        $b->{fn}{memo}{ refaddr($_) } = $b->emit(op => 'Undef', type => '%Slot') for grep { $b->phi_type($_) eq '%Slot' } @phis;
-        out('an eval of no way to its end whose value is read') if grep { $b->phi_type($_) ne '%Slot' } @phis;
+        $b->{fn}{memo}{ refaddr($_) } = $b->emit(op => 'Undef', type => '%Slot') for grep { $b->type_of($_) eq '%Slot' } @phis;
+        out('an eval of no way to its end whose value is read') if grep { $b->type_of($_) ne '%Slot' } @phis;
         push $b->{fn}{passed}->@*, $r, $r->memory_phis;
         return $r;
     }
     my @made;
     for my $p (@phis) {
-        my $ty = $b->phi_type($p);
+        my $ty = $b->type_of($p);
         my @in;
         for my $k ( grep { defined $pred_of[$_] } 0 .. $#ways ) {
             my $pr = $preds[ $pred_of[$k] ];
@@ -1012,7 +1012,7 @@ sub if_stmt ($b, $if) {
     out('an if both of whose arms die') unless @live;
     my @made;
     for my $p (@phis) {
-        my $ty = $b->phi_type($p);
+        my $ty = $b->type_of($p);
         my @in;
         for my $k (@live) {
             my $arm = $arm_of[$k];
@@ -1098,7 +1098,7 @@ sub join_jumps ($b, $ctl) {
     @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     my @made;
     for my $p (@phis) {
-        my $ty = $b->phi_type($p);
+        my $ty = $b->type_of($p);
         my @in;
         for my $k (0 .. $#pred_of) {
             my $pr = $preds[ $pred_of[$k] ];
@@ -1159,7 +1159,7 @@ sub _head_aggregates ($b, $cond) {
     while (defined( my $n = shift @q )) {
         next unless blessed($n) && $n->can('operation') && !$seen{ refaddr($n) }++;
         next if $n->operation eq 'Phi' || $n->is_memory_version;
-        if ( $n->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( $n->stamp // '' ) =~ /\A(?:Array|Hash)\z/   # static type
+        if ( $n->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && _is_list($n)
                 && !$n->is_pinned && !$b->{fn}{memo}{ refaddr($n) } && !$b->_needs_unmade_phi($n, {})
                 && $b->agg_home_here($n, $b->{fn}{lscope} // 'top') ) {
             push @out, $n;
@@ -1270,16 +1270,16 @@ sub loop ($b, $L) {
     my @init = map {
         my $i0 = $_->inputs->[0];
         my @app = grep { blessed($_) && $_->operation eq "ListAppend" } $_->inputs->@*;
-        $b->loop_type($_) eq '%Array*' && blessed($i0) && $i0->operation eq 'ArrayLiteral' && !$i0->inputs->@* && @app
+        $b->type_of($_) eq '%Array*' && blessed($i0) && $i0->operation eq 'ArrayLiteral' && !$i0->inputs->@* && @app
             ? $b->emit(op => ( ( grep { $b->grep_of_places($_) } @app ) ? 'NewArgs' : 'NewArray' ), type => '%Array*')
-            : $b->as($b->value($i0), $b->loop_type($_))
+            : $b->as($b->value($i0), $b->type_of($_))
     } @phis;
     my $pre_end = $b->{fn}{cur};
     my $head = $b->new_block('loop');
     $pre_end->{term} = [ 'br', $head ];
     # THE PHI IS MADE NOW, ITS BACK EDGE WHEN THE BODY IS: the body reads it.
     my @t2 = map {
-        my $p = $b->emit(op => 'Phi', type => $b->loop_type($phis[$_]), inputs => [ $init[$_] ], attr => { from => [$pre_end] });
+        my $p = $b->emit(op => 'Phi', type => $b->type_of($phis[$_]), inputs => [ $init[$_] ], attr => { from => [$pre_end] });
         $b->{fn}{memo}{ refaddr( $phis[$_] ) } = $p;
     } 0 .. $#phis;
     # Reads at the loop's memory, each pass: made in the header, before the body
@@ -1414,7 +1414,7 @@ sub _element_uses ($n, $depth = undef) {
         next unless @at;
         my $op = $u->operation;
         if ( $op eq 'Print' || $op eq 'Concat'
-            || $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( defined $u->symbol && $u->symbol !~ /::/ || ( $u->stamp // '' ) =~ /\A(?:ArrayRef|HashRef)\z/ )   # static type
+            || $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( defined $u->symbol && $u->symbol !~ /::/ || !_is_list($u) )
             || $op eq 'Call' && !$u->is_sub_call && !$u->mutates_array
                 && ( Chalk::Grammar::Perl::BuiltinTable::fact( $u->name, 'effect_pure' ) || Chalk::Grammar::Perl::BuiltinTable::fact( $u->name, 'reads_list' ) )
             # (a list assign's right side, `my ($n, $d) = @$f`; map's yield)
@@ -1673,15 +1673,15 @@ sub loop_breaks ($b, $L) {
     my @init = map {
         my $i0 = $_->inputs->[0];
         my @app = grep { blessed($_) && $_->operation eq "ListAppend" } $_->inputs->@*;
-        $b->loop_type($_) eq '%Array*' && blessed($i0) && $i0->operation eq 'ArrayLiteral' && !$i0->inputs->@* && @app
+        $b->type_of($_) eq '%Array*' && blessed($i0) && $i0->operation eq 'ArrayLiteral' && !$i0->inputs->@* && @app
             ? $b->emit(op => ( ( grep { $b->grep_of_places($_) } @app ) ? 'NewArgs' : 'NewArray' ), type => '%Array*')
-            : $b->as($b->value($i0), $b->loop_type($_))
+            : $b->as($b->value($i0), $b->type_of($_))
     } @phis;
     my $pre_end = $b->{fn}{cur};
     my $head = $b->new_block('loop');
     $pre_end->{term} = [ 'br', $head ];
     my @t2 = map {
-        my $p = $b->emit(op => 'Phi', type => $b->loop_type($phis[$_]), inputs => [ $init[$_] ], attr => { from => [$pre_end] });
+        my $p = $b->emit(op => 'Phi', type => $b->type_of($phis[$_]), inputs => [ $init[$_] ], attr => { from => [$pre_end] });
         $b->{fn}{memo}{ refaddr( $phis[$_] ) } = $p;
     } 0 .. $#phis;
     my @mphis = $L->memory_phis;
@@ -1864,7 +1864,7 @@ sub merge_at ($b, $r, $name, $base, @preds) {   # $base: the memo where every ar
     @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     my @made;
     for my $p (@phis) {
-        my $ty = $b->phi_type($p);
+        my $ty = $b->type_of($p);
         my @in;
         for my $k (@live) {
             my $pr = $preds[ $pred_of[$k] ];

@@ -7,6 +7,7 @@ no warnings 'experimental::class';
 
 use Chalk::IR::NodeFactory;
 use Chalk::Target::LLVM::Schedule;
+use Chalk::Target::LLVM::Builder ();   # _is_list: which values are lists (Builder/Shape.pm)
 
 # Where an arm rests on what B::SoN made on one way of a branch (a call, a
 # store), that branch is the choice's own; else it gets one, where it is used.
@@ -81,7 +82,7 @@ class Chalk::Target::LLVM::Choices {
     }
 
     # _is_list($value) -> true for a list, not a reference to one.
-    sub _is_list ($v) { return ( $v->_is_choice || $v->operation eq 'ArrayLiteral' ) && ( $v->stamp // '' ) =~ /\A(?:Array|List)\z/ }   # static type
+    sub _is_list ($v) { return ( $v->_is_choice || $v->operation eq 'ArrayLiteral' ) && Chalk::Target::LLVM::Builder::_is_list($v) }
 
     # _picks_a_scalar($choice) -> true where an arm is a scalar variable, or an element.
     sub _picks_a_scalar ($c) {

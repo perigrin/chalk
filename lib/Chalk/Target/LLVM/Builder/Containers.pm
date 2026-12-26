@@ -34,7 +34,7 @@ sub make_constant_arrays ($b, @nodes) {
         $b->value($lit);
     }
     # A `my %h = (...)` of constants, or of @_, is made at entry too.
-    for my $lit (grep { $_->operation eq 'HashLiteral' && ( $_->stamp // '' ) eq 'Hash' && !$_->is_pinned && !$_->stored_whole_into } @nodes) { # static type
+    for my $lit (grep { $_->operation eq 'HashLiteral' && _is_list($_) && !$_->is_pinned && !$_->stored_whole_into } @nodes) {
         next if grep { !( blessed($_) && ( $_->operation =~ /\A(?:Constant|ArgsSource)\z/ || $b->{fn}{args}{ refaddr($_) } ) ) } $lit->inputs->@*;
         next unless $b->agg_home_here($lit, 'top');
         $b->value($lit);
@@ -200,7 +200,7 @@ sub _of_constants ($n) {
 # what needs it.
 sub agg_settle ($b) {
     my $loop = $b->{fn}{lscope} // 'top';
-    for my $L (grep { $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( $_->stamp // '' ) =~ /\A(?:Array|Hash)\z/   # static type
+    for my $L (grep { $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && _is_list($_)
                       && !$_->is_pinned && defined $_->symbol } +($b->{fn}{own_nodes} // [])->@*) {
         next if $b->{fn}{memo}{ refaddr($L) } || $L->stored_whole_into || !$b->agg_home_here($L, $loop);
         # (an argument, `my ($t) = @_`'s target, is made at the sub's entry: TypeLibrary::_ancestors)
@@ -215,13 +215,12 @@ sub agg_settle ($b) {
 sub hash_value ($b, $v, $op) {
     my @in = $v->inputs->@*;
     if ($op eq 'HashLiteral') {
-        my $st = $v->stamp // ''; # static type
-        out('a hash that is not a {...} or a `my %h`') unless $st =~ /\A(?:HashRef|Hash)\z/;
+        my $made = !_is_list($v);   # a {...}, not a `my %h`
         # (one in a field's default is made where the object is: field_default)
-        out('a {...} not made where it runs') if $st eq 'HashRef' && !$v->is_pinned && !$b->{fn}{in_field_default};
+        out('a {...} not made where it runs') if $made && !$v->is_pinned && !$b->{fn}{in_field_default};
         # A `my %h` NOT PINNED is made where agg_made_here says its statement
         # is: in another loop body or arm it was made again each pass, or gone after.
-        out('a hash first made in an arm or a loop body') if $st eq 'Hash' && !$v->is_pinned && !$b->agg_made_here($v);
+        out('a hash first made in an arm or a loop body') if !$made && !$v->is_pinned && !$b->agg_made_here($v);
         my $h = $b->emit(op => 'HNew', type => '%Slot');
         if (grep { _is_list($_) } @in) {   # `my %o = @_`, `{ %$r, k => 1 }`: pairs of a list
             my $l = $b->emit(op => 'NewArray', type => '%Array*');
@@ -330,8 +329,7 @@ sub hash_value ($b, $v, $op) {
     }
     # sort (by string or by number, either way) and reverse, of a list: a new
     # list. A sort with its own comparator is not T2's yet.
-    if ($op eq 'Call' && $v->reorders_list
-            && ( $v->stamp // '' ) =~ /\A(?:Array|List)\z/) {   # static type
+    if ($op eq 'Call' && $v->reorders_list && _is_list($v)) {
         # A SORT WITH ITS OWN COMPARATOR (a block, a named sub): a function of
         # no arguments, called for each pair with $a and $b -- the sort
         # package's -- set to it; its number orders the pair.
@@ -391,7 +389,7 @@ sub hash_value ($b, $v, $op) {
 sub _hash_name ($n) {
     return undef unless $n isa Chalk::IR::Node;
     my $op = $n->operation;
-    if ( $op eq 'HashLiteral' && ( $n->stamp // '' ) eq 'Hash' && defined $n->symbol ) {   # static type
+    if ( $op eq 'HashLiteral' && _is_list($n) && defined $n->symbol ) {
         ( my $sym = $n->symbol ) =~ s/\A%//;
         return $sym =~ /::/ ? "pkg:$sym" : "my:$sym";
     }
@@ -734,7 +732,7 @@ sub _never_numified ($b, $n, $reader) {
     return $quiet->( $n, $reader ) if $n->operation eq 'Constant';
     if ( $n->operation eq 'Subscript' && ( $n->can('kind') ? $n->kind // 'array' : 'array' ) eq 'array' ) {
         my ($a, $i) = $n->inputs->@*;
-        return 0 unless blessed($a) && $a->operation eq 'ArrayLiteral' && ( $a->stamp // '' ) eq 'Array'   # static type
+        return 0 unless blessed($a) && $a->operation eq 'ArrayLiteral' && _is_list($a)
             && blessed($i) && $i->operation eq 'Constant';
         return 0 unless $quiet->( $n, $reader );
         # (the array: read only by elements at constant indices -- nothing
@@ -762,7 +760,7 @@ sub array_value ($b, $v, $op) {
         # another loop body or arm it was made again each pass, or gone after.
         # (a [...] B::SoN does not pin, at the function's own scope only)
         out('an array first made in an arm or a loop body') if !$v->is_pinned
-            && ( ( $v->stamp // '' ) eq 'ArrayRef' ? $b->{fn}{depth} : !$b->agg_made_here($v) );   # static type: a [...] is made where it runs
+            && ( _is_list($v) ? !$b->agg_made_here($v) : $b->{fn}{depth} );   # a [...] is made where it runs
         # AN ALIAS LIST holding a place (B::SoN's foreach, map or grep over
         # package scalars or elements), or `values` of a hash (perl aliases
         # each value -- design B, audit 3 N3): an array of aliases, each item
@@ -774,7 +772,7 @@ sub array_value ($b, $v, $op) {
             if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $a, $b->array_of($e) ]); next }
             $b->emit(op => 'APush', type => 'void', inputs => [ $a, $b->as($b->value($e), '%Slot') ]);
         }
-        return ( $v->stamp // '' ) eq 'ArrayRef' ? $b->emit(op => 'ARef', type => '%Slot', inputs => [$a]) : $a; # static type
+        return !_is_list($v) ? $b->emit(op => 'ARef', type => '%Slot', inputs => [$a]) : $a;
     }
     if ($op eq 'Ref') {
         # \@a: a reference to the array itself (one array, two names).
@@ -823,7 +821,7 @@ sub array_value ($b, $v, $op) {
                 if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) };
             my $ix = $b->as($b->value($k), 'i64');
             # (an element of a list written out is its item's own: of the list's aliases)
-            my $arr = blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
+            my $arr = blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && _is_list($c)
                 ? do { local $b->{fn}{alias_strict} = 1; $b->alias_list($c) }
                 : do { local $b->{fn}{writing} = 1; $b->array_of($c) };
             # PERL DIES before the start, "Modification of non-creatable array
@@ -855,7 +853,7 @@ sub array_value ($b, $v, $op) {
         out('a reference to a glob read other than by ref (its address and slots are the stash\'s)')
             if blessed($t) && $t->operation eq 'Constant' && ( $t->const_type // '' ) eq 'glob';
         out('a reference to what is not an array') unless blessed($t)
-            && ( $t->operation eq 'ArrayLiteral' && ( $t->stamp // '' ) eq 'Array' || $t->is_array_deref || $t->is_my_array || $t->is_argv
+            && ( $t->operation eq 'ArrayLiteral' && _is_list($t) || $t->is_array_deref || $t->is_my_array || $t->is_argv
                  || $t->operation eq 'Phi' && $b->type_of($t) eq '%Array*'   # a list a loop builds (`my @c = map ...`), a merge of an array's
                  || $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '@'
                  || $t->is_package_aggregate && $t->sigil eq '@' ) # static
@@ -1298,7 +1296,7 @@ sub list_read_array ($b, $c, $for_arg = undef) {
     }
     return do { local $b->{fn}{alias_strict} = 0 unless $strict; local $b->{fn}{alias_writes} = 0 unless $strict; $b->alias_list($c) }
         if blessed($c) && ( $c->operation eq 'Slice'
-            || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array'   # static type
+            || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && _is_list($c)
             && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
             # (`values %h` is the hash's own scalars, aliased: under a ?:, an arm of them)
             && !grep { $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) ne 'values' } @in );
@@ -1579,9 +1577,9 @@ sub element_store ($b, $target, $v, $s) {
 # the one chosen names -- xxk12)
 sub _stored_through_aliases ($arr) {
     return 0 unless blessed($arr);
-    return 1 if $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && ( $arr->stamp // '' ) eq 'Array';   # static type
+    return 1 if $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && _is_list($arr);
     return 1 if $arr->operation eq 'Slice' && !defined $arr->index_count;   # (`@h{...}`, `@a[...]`: its elements)
-    return $arr->operation eq 'TernaryExpr' && ( $arr->stamp // '' ) =~ /\A(?:Array|List)\z/ ? 1 : 0;   # static type
+    return $arr->operation eq 'TernaryExpr' && _is_list($arr) ? 1 : 0;
 }
 
 # element_place($container, $index, $kind, @site) -> a sub that stores the

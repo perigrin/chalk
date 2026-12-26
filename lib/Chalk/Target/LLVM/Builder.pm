@@ -76,7 +76,6 @@ sub build ($b, $ret) {
                : out('no way back to Start from ' . $start->operation);
     }
     $b->{fn}{ret} = $ret;
-    $b->_branch_choices($ret);
     # T1'S INTEGER INTERVALS, which an integer + - * asks before it is an i64
     # op (Chalk::IR::Analysis::integer_intervals: run in T1; here where it has
     # not, a graph made without it).
@@ -89,6 +88,7 @@ sub build ($b, $ret) {
     $b->{fn}{evals} = [];
     $b->{fn}{passed} = [ grep { $_->operation eq 'MemStart' } Chalk::IR::Graph::own_nodes($ret) ];
     $b->index_readers(Chalk::IR::Graph::own_nodes($ret));
+    $b->settle_types( $b->{fn}{own_nodes}->@* );
     $b->new_block('entry');
     $b->emit(op => 'SaveArgs', type => 'void');   # argv, for @ARGV
     # $^T: the time the program started, kept here for every read of it.
@@ -157,93 +157,6 @@ sub emit_entry_end ($b, %a) {
     return $n;
 }
 
-# _is_list($n): a value that is a list in perl's list context -- its stamp
-# says so, or it is an array or hash variable (stamped Unknown).
-sub _is_list ($n) {
-    # A CALL IN LIST CONTEXT: its result is a list (of one value, maybe). Its
-    # use decides, not its stamp (a call stamped List is a scalar's in `my $n =`).
-    return _list_use($n) if $n->operation eq 'Call' && $n->is_sub_call;
-    return 0 if _unpacks_one_float($n);
-    # (AN ELEMENT IS ONE VALUE, whatever its stamp: `$_[0]` may be stamped Array)
-    return 0 if $n->operation eq 'Subscript';
-    return 1 if ( $n->stamp // '' ) =~ /\A(?:List|Array|Hash)\z/; # static type
-    return 1 if $n->operation eq 'Call' && $n->gives_a_list;
-    # A MATCH IN LIST CONTEXT (B::SoN stamps it Boolean): by what takes it.
-    return _match_in_list($n) if $n->operation =~ /\A(?:RegexMatch|Match)\z/;
-    return 1 if $n->operation =~ /\A(?:LexicalAccess|Parameter)\z/ && ( $n->sigil // '' ) =~ /\A[@%]\z/;
-    # (a merge of an array's or a hash's versions, B::SoN's stamp Unknown or
-    # Hash: `@p` after a loop that whole-assigns it -- one it refuses is
-    # refused where it is typed)
-    return 1 if $n->operation eq 'Phi' && !$n->memory && eval { Chalk::Target::LLVM::Builder::agg_versions(undef, $n) };
-    return 1 if $Chalk::Target::LLVM::Builder::LIST_FIELD{ refaddr($n) };
-    return 1 if _refs_each_item($n);
-    # (A CHOICE ONE ARM OF WHICH IS A LIST, `my @i = $c ? @$a : $a`: B::SoN
-    # stamps it by both arms, Unknown -- in scalar context the arm is a Count)
-    return 1 if $n->operation eq 'TernaryExpr' && grep { blessed($_) && _is_list($_) } $n->inputs->@[ 1, 2 ];
-    # (or built as a branch: `my @i = $c->op ? $r->m->@* : $s`)
-    return 1 if $n->operation eq 'Phi' && !$n->memory && blessed( $n->region ) && $n->region->operation eq 'Region'
-        && grep { blessed($_) && !( $_->operation eq 'Call' && $_->is_sub_call ) && _is_list($_) } $n->inputs->@*;
-    return 0;
-}
-
-# _unpacks_one_float($n) -> an unpack of a constant `d<` or `f<`: one value,
-# in a list or not (a string too short, where they differ, a stop).
-sub _unpacks_one_float ($n) {
-    return 0 unless $n->operation eq 'Call' && $n->can('builtin_kind') && ( $n->builtin_kind // '' ) eq 'unpacked';
-    my ($t) = grep { blessed($_) } $n->inputs->@*;
-    return blessed($t) && $t->operation eq 'Constant' && ( $t->value // '' ) =~ /\A[df]<\z/ ? 1 : 0;
-}
-
-# _refs_each_item($Ref) -> `\(c ? ($x, $y) : ())`: perl's reference of a list
-# written out is a list of a reference to each item (B::SoN stamps the Ref
-# ArrayRef) -- a choice, an arm a list of items or one, each a scalar T2
-# makes a reference to (scalar_ref). (`\(c ? @a : @b)` is a reference to the
-# array taken: not this.)
-sub _refs_each_item ($n) {
-    return 0 unless blessed($n) && $n->operation eq 'Ref' && !$n->each;
-    my $t = $n->inputs->[0];
-    return 0 unless blessed($t) && $t->operation eq 'TernaryExpr';
-    my $lit = sub ($x) { blessed($x) && $x->operation eq 'ArrayLiteral' && !defined $x->symbol && ( $x->stamp // '' ) eq 'Array' };   # static type
-    my @arms = $t->inputs->@[1, 2];
-    return 0 unless grep { $lit->($_) } @arms;
-    for my $a (@arms) {
-        my @items = $lit->($a) ? $a->inputs->@* : ($a);
-        return 0 if grep { !Chalk::Target::LLVM::Builder::_scalar_ref_of($_) } @items;
-    }
-    return 1;
-}
-
-# _match_in_list($match) -> 1 if what takes the match takes a list: print (a
-# Coerce B::SoN put there is no scalar context), a list's element, a sub
-# call's argument, a builtin's list (Call::takes_a_list), a list assignment.
-# Returned, its context is the caller's: refused.
-sub _match_in_list ($n) {
-    my $list = 0;
-    for my $c ( grep { blessed($_) } ( $n->consumers // [] )->@* ) {
-        my $op = $c->operation;
-        # (a value it takes: a statement after a pinned match that takes the
-        # match as its memory version names it by mem_in, not an input)
-        my @args = $c->inputs->@*;
-        next unless grep { blessed($_) && refaddr($_) == refaddr($n) } @args;
-        my $is_in = sub ($x) { grep { blessed($_) && refaddr($_) == refaddr($x) } @args };
-        # (returned: the sub gives its list or its truth by its caller's context -- func)
-        next if $op eq 'Return' && $c->inputs->@* == 1;
-        Chalk::Target::LLVM::Builder::out('a match returned (its context is its caller\'s)') if $op eq 'Return';
-        if ( $op eq 'Coerce' && grep { blessed($_) && $_->operation eq 'Print' } ( $c->consumers // [] )->@* ) { $list = 1; next }
-        $list = 1 if $op =~ /\A(?:Print|ArrayLiteral|ListAppend)\z/ && $is_in->($n);
-        $list = 1 if $op eq 'Call' && $c->is_sub_call;
-        $list = 1 if $op eq 'Call' && $c->takes_a_list;
-        $list = 1 if $op eq 'Call' && $c->reorders_list;
-        $list = 1 if $op eq 'HashLiteral';
-        # (a list assign's values, not its targets: `my ($p, $q) = (m//, c())`)
-        $list = 1 if $op eq 'Assign' && $c->can('targets') && defined $c->targets
-            && grep { blessed( $args[$_] ) && refaddr( $args[$_] ) == refaddr($n) } $c->targets .. $#args;
-        $list = 1 if $op eq 'Assign' && blessed( $c->inputs->[-1] ) && refaddr( $c->inputs->[-1] ) == refaddr($n)
-            && ( ( $c->can('targets') && defined $c->targets ) || grep { blessed($_) && $_->can('sigil') && ( $_->sigil // '' ) =~ /\A[\@%]\z/ } $c->inputs->@[ 0 .. $c->inputs->$#* - 1 ] );
-    }
-    return $list;
-}
-
 sub global_of ($b, $n) {
     return '@t2_err' if $n->symbol eq '@';
     return $b->global_named( $n->qualified_name );
@@ -283,77 +196,6 @@ sub field_of ($b, $n) {
 # push's and join's), map's value, a return's list. Not B::SoN's `want`:
 # `$o->m || "x"` is want=list, but perl calls it in scalar context there. A
 # value used both ways is refused (one call, one context).
-our %PRINTED;
-our %LIST_FIELD;
-sub _list_use ($c) {
-    # (CALLED IN SCALAR CONTEXT by perl's own op -- B::SoN's want=scalar,
-    # `my $l = $n->name; ... push @f, $l` folded to the call -- is a scalar
-    # wherever its value goes: perl called it once, for one value)
-    return 0 if ( $c->can('want') ? $c->want // '' : '' ) eq 'scalar';
-    my ($list, $scalar) = _use_counts($c, {});
-    out('a call used both as a list and as a scalar') if $list && $scalar;
-    return $list ? 1 : 0;
-}
-
-# _use_counts($n, $seen) -> (list uses, scalar uses) of $n's value; a merge
-# it is a way into is used as the merge is.
-sub _use_counts ($c, $seen_phi) {
-    my ($list, $scalar) = (0, 0);
-    $list++ if $PRINTED{ refaddr($c) };
-    my %seen;
-    for my $u (grep { blessed($_) && !$seen{ refaddr($_) }++ } ( $c->consumers // [] )->@*) {
-        my $op = $u->operation;
-        # (the call as a memory version -- a read after it, a store's memory
-        # -- is its mem_in, no input: not a use of its value)
-        my @pos = grep { blessed( $u->inputs->[$_] ) && refaddr( $u->inputs->[$_] ) == refaddr($c) } 0 .. $u->inputs->$#*;
-        # (a scalar Assign's last input, its value, is not counted -- a LIST
-        # assign's is its list: `my ($x, $y) = f()`)
-        @pos = grep { $_ != $u->inputs->$#* } @pos if $u->operation eq 'Assign'
-            && !( $u->can('targets') && defined $u->targets );
-        # (a control node's first input is its control: a call on the chain
-        # before a loop is the Loop's way in, not a use of its value)
-        # (nor is an Exc's: its way out if it dies)
-        @pos = () if $op =~ /\A(?:Loop|Region|Proj|Exc)\z/;
-        @pos = grep { $_ != 0 } @pos if $op eq 'If';
-        next unless @pos;
-        my $at0 = grep { $_ == 0 } @pos;   # (a bare grep in an || chain takes the rest as its list)
-        my $at1 = grep { $_ == 1 } @pos;
-        # (a hash literal's items are a list too: `(a => f(), b => 1)` calls f
-        # for a list, as many items as it returns -- fifth final audit, Q16.
-        # Only where nothing else reads the call: `%h = f()` counted too, in
-        # a loop's test, counted the hash's list wrong -- refused there, as
-        # a call read both ways is.)
-        my $only_hash = $op eq 'HashLiteral' && !grep {
-            my $o = $_;
-            blessed($o) && refaddr($o) != refaddr($u) && $o->operation !~ /\A(?:Loop|Region|Proj|Exc)\z/ && !( $o->operation eq 'Phi' && $o->memory )
-                && grep { blessed($_) && refaddr($_) == refaddr($c) } $o->inputs->@*
-        } ( $c->consumers // [] )->@*;
-        if ($op eq 'ArrayLiteral' || $only_hash || $op eq 'Print'
-            || $op eq 'Call' && ( $u->dispatch_kind // '' ) eq 'direct'
-            || $op eq 'Call' && ( $u->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ && !$at0   # not the invocant, nor the code
-            || $op eq 'Call' && $u->takes_a_list && !$at0   # (push's list, join's: not its array, its separator)
-            || $op eq 'Call' && $u->reorders_list   # (sort's list, reverse's: every operand)
-            || $op eq 'ListAppend' && $at1
-            || $op eq 'Slice' && defined $u->index_count   # (a list slice's list and indices, `(f())[0]`)
-            || $op eq 'Return' && $u->inputs->@* == 2 && $at0
-            || $op eq 'Assign' && $u->can('targets') && defined $u->targets) { $list++ }   # `my ($x, $y) = f()`
-        elsif ($op eq 'Coerce' && $PRINTED{ refaddr($c) }) { }   # print's (counted above)
-        elsif ($op eq 'Phi' && $u->memory) { }   # (the call as a memory version: no value)
-        # (the value of an eval in list context: its last statement is in list context -- trd1138)
-        elsif ($op eq 'Phi' && ( _eval_want_of($u) // '' ) eq 'list') { $list++ }
-        elsif ($op eq 'Phi' && !$u->memory && blessed( $u->region ) && $u->region->operation eq 'Region'
-               && ( $u->stamp // '' ) =~ /\A(?:List|Array)\z/) {   # static type
-            # a merge of lists: its own use decides (`my @c = $p ? two() : ()`)
-            # (a merge of scalars is one value: T2 takes the call's scalar)
-            next if $seen_phi->{ refaddr($u) }++;
-            my ($l, $s) = _use_counts($u, $seen_phi);
-            $list += $l; $scalar += $s;
-        }
-        elsif ($op =~ /\A(?:Phi|Return)\z/) { }   # a loop's merge or a tail call: its own use decides
-        else { $scalar++ }
-    }
-    return ($list, $scalar);
-}
 
 # list_only($n, $what): a list value (a slice, a range) is a list only where
 # what takes it takes a list -- print's, a list's element, a builtin's list,
@@ -384,7 +226,7 @@ sub list_only ($b, $n, $what, %o) {
         # (a sub's one value, a slice: made in its caller's context -- ctx_way)
         next if $op eq 'Return' && $n->operation eq 'Slice' && $u->inputs->@* == 1;
         # (a way into a merge of arrays: the merge is an array, its own use decides)
-        next if $op eq 'Phi' && ( ( eval { $b->phi_type($u) } // '' ) eq '%Array*' );
+        next if $op eq 'Phi' && ( ( eval { $b->type_of($u) } // '' ) eq '%Array*' );
         next if $op eq 'Assign' && $u->can('targets') && defined $u->targets;
         next if $op eq 'Call' && ( $u->is_sub_call && !( $at0 && ( $u->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ )
                                    || $u->takes_a_list && !$at0
@@ -414,9 +256,10 @@ sub _branch_choices ($b, $ret) {
     push @graph, ( map { $_->[1] } @Chalk::IR::Loader::PHASE_GRAPHS ), values %Chalk::IR::Loader::CODE_GRAPHS;
     my @main = Chalk::IR::Graph::own_nodes($ret);
     my %seen;
-    # (a closure's body: its AnonSub's, or where that names none, its call's)
+    # (a closure's body: its AnonSub's, or where that names none, its call's;
+    # a sort's comparator)
     my $anon = sub (@n) {
-        my @sub = map { $_->operation eq 'AnonSub' ? ( $_->sub, $_ ) : $_->operation eq 'Call' && $_->can('target') ? $_->target : () } @n;
+        my @sub = map { $_->operation eq 'AnonSub' ? ( $_->sub, $_ ) : $_->operation eq 'Call' ? ( $_->target, $_->sort_cmp_sub ) : () } @n;
         return map { $_->graph } grep { blessed($_) && $_->can('graph') && $_->graph } @sub;
     };
     push @graph, $anon->(@main);
@@ -429,11 +272,15 @@ sub _branch_choices ($b, $ret) {
     return;
 }
 
-# _branched(@nodes) -> them with their choices branches; _branch_graph($graph)
+# _branched(@nodes) -> them with their choices branches, and which are lists
+# settled (a choice asks it, and each merge made is new); _branch_graph($graph)
 # -> $graph, its choices branches (one T2 makes itself, of a pattern or a tr,
 # too).
 sub _branched ( $b, @n ) {
-    return Chalk::Target::LLVM::Choices->new( nodes => \@n, takes_aliases => sub ($call) { $b->takes_aliases($call) }, in_context => \&_needs_context )->branched;
+    $b->settle_lists(@n);
+    my @branched = Chalk::Target::LLVM::Choices->new( nodes => \@n, takes_aliases => sub ($call) { $b->takes_aliases($call) }, in_context => \&_needs_context )->branched;
+    $b->settle_lists(@branched);
+    return @branched;
 }
 
 sub _branch_graph ( $b, $g ) {
@@ -481,6 +328,7 @@ sub _all_nodes ($mop, $ret) {
 # The builder's methods by concern, each file `package Chalk::Target::LLVM::Builder`.
 use Chalk::Target::LLVM::Builder::Control ();
 use Chalk::Target::LLVM::Builder::Values ();
+use Chalk::Target::LLVM::Builder::Shape ();
 use Chalk::Target::LLVM::Builder::Variables ();
 use Chalk::Target::LLVM::Builder::Containers ();
 use Chalk::Target::LLVM::Builder::Calls ();

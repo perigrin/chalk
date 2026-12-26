@@ -109,6 +109,12 @@ class Chalk::IR::Node {
     # the value, not part of its content.
     field $int_interval :reader = undef;
 
+    # What the target's shape pass settled about this value (T2's
+    # Builder::Shape: whether it is a list, its LLVM type). No part of T1.
+    field %shape;
+    method shape($what) { return $shape{$what} }
+    method set_shape( $what, $is ) { $shape{$what} = $is; return }
+
     # On a Return: its program's nodes have had integer_intervals run over them.
     field $intervals_analysed :reader = false;
 
@@ -322,8 +328,9 @@ class Chalk::IR::Node {
     # was the node's when it was made: a hash-consed node is given its
     # mem_in at construction, `mem_in => $version`.)
     method set_mem_in($m) {
-        $mem_in->remove_consumer($self) if blessed($mem_in);
+        my $old = $mem_in;
         $mem_in = $m;
+        $self->_let_go($old);
         $m->add_consumer($self) if blessed($m);
         return;
     }
@@ -334,13 +341,20 @@ class Chalk::IR::Node {
     }
 
     method set_control_in($ctrl) {
-        if (defined $control_in) {
-            $control_in->remove_consumer($self);
-        }
+        my $old = $control_in;
         $control_in = $ctrl;
+        $self->_let_go($old);
         if (defined $ctrl) {
             $ctrl->add_consumer($self);
         }
+        return;
+    }
+
+    # _let_go($node) -- one link to $node is gone: this is no consumer of it,
+    # unless another link is left (a print of a call's value that stood on it).
+    method _let_go($node) {
+        return unless blessed($node);
+        $node->remove_consumer($self) unless grep { blessed($_) && refaddr($_) == refaddr($node) } $inputs->@*, $mem_in, $control_in;
         return;
     }
 

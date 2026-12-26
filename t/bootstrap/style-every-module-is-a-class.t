@@ -19,6 +19,7 @@ my %KNOWN = (
     'lib/Chalk/Target/LLVM/Builder/Containers.pm'=> 'Builder',
     'lib/Chalk/Target/LLVM/Builder/Control.pm'   => 'Builder',
     'lib/Chalk/Target/LLVM/Builder/Regex.pm'     => 'Builder',
+    'lib/Chalk/Target/LLVM/Builder/Shape.pm'     => 'Builder',
     'lib/Chalk/Target/LLVM/Builder/Values.pm'    => 'Builder',
     'lib/Chalk/Target/LLVM/Builder/Variables.pm' => 'Builder',
     'lib/Chalk/Target/LLVM/Lower.pm'             => 'blesses the Builder',

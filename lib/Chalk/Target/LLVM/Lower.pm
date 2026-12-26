@@ -23,20 +23,7 @@ sub lower_program ($class, $ret, %opt) {
     # nodes do not show its caller's try)
     $b->{has_eval} = scalar grep { $_->can('eval_id') && defined $_->eval_id || $_->operation eq 'TryCatch' }
         Chalk::Target::LLVM::Builder::_all_nodes($opt{mop}, $ret);
-    # A CALL print TAKES THROUGH A COERCE is in list context (print's list);
-    # the Coerce lists no consumer, so it is found from the Print.
-    # AN ARRAY OR HASH FIELD is a list wherever a list is asked (B::SoN stamps
-    # its FieldAccess Scalar: `join "", @s` joined its count, "1" for "p").
-    local %Chalk::Target::LLVM::Builder::LIST_FIELD = map { ( refaddr($_) => 1 ) }
-        grep { $_->operation eq 'FieldAccess' && ( ( eval { $b->field_of($_) } )[1] // '$' ) =~ /\A[@%]\z/ }
-        Chalk::Target::LLVM::Builder::_all_nodes($opt{mop}, $ret);
-    # (want=list too: a Coerce before print is also a scalar's -- `my $n = f();
-    # print $n` is the call, coerced, B::SoN having folded $n -- 45 for 2)
-    local %Chalk::Target::LLVM::Builder::PRINTED = map { ( refaddr( $_->inputs->[0] ) => 1 ) }
-        grep { $_->operation eq 'Coerce' && blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'Call'
-               && ( $_->inputs->[0]->can('want') ? $_->inputs->[0]->want // '' : '' ) eq 'list' }
-        map { grep { blessed($_) } $_->inputs->@* }
-        grep { $_->operation eq 'Print' } Chalk::Target::LLVM::Builder::_all_nodes($opt{mop}, $ret);
+
     # caller ANYWHERE: each call of a sub pushes its site, for caller to read.
     local $Chalk::Target::LLVM::Builder::FRAMES = scalar grep {
         $_->operation eq 'Call' && $_->reads_call_stack
@@ -44,6 +31,8 @@ sub lower_program ($class, $ret, %opt) {
     my $ok = eval {
         # THE MOP IS READ SEALED: an unsealed one may still change under the reader.
         Chalk::Target::LLVM::Builder::out('an unsealed MOP') if $opt{mop} && !$opt{mop}->is_sealed;
+        # T2'S PASSES OVER T1: its choices branches, which values are lists.
+        $b->_branch_choices($ret);
         # A LIST ASSIGN TO AN ARRAY OR HASH (which takes the rest of the list)
         # is list_assign's: on wire v2 an Assign is a record or on both chains
         # (the loader's L5), and one on both is placed, its reads at its
@@ -111,14 +100,12 @@ sub lower_library ($class, %opt) {
     my $b = bless { fn => { blocks => [], memo => {} }, strs => {}, mop => $opt{mop}, library => $opt{class} }, 'Chalk::Target::LLVM::Builder';
     # (ANY PROGRAM MAY CALL IT, one with an eval among them: a die in it unwinds)
     $b->{has_eval} = 1;
-    local %Chalk::Target::LLVM::Builder::LIST_FIELD = map { ( refaddr($_) => 1 ) }
-        grep { $_->operation eq 'FieldAccess' && ( ( eval { $b->field_of($_) } )[1] // '$' ) =~ /\A[@%]\z/ }
-        Chalk::Target::LLVM::Builder::_all_nodes( $opt{mop}, undef );
-    local %Chalk::Target::LLVM::Builder::PRINTED;
+
     local $Chalk::Target::LLVM::Builder::FRAMES = 0;
     my @fns;
     my $ok = eval {
         Chalk::Target::LLVM::Builder::out('an unsealed MOP') if $opt{mop} && !$opt{mop}->is_sealed;
+        $b->_branch_choices(undef);
         my $cls = $opt{mop} && $opt{mop}->for_class( $opt{class} )
             or Chalk::Target::LLVM::Builder::out("a library of $opt{class}, a class the MOP does not hold");
         my %sub = map { ( $_->name => $_ ) } grep { $_->graph } ( $cls->subs, $cls->methods );

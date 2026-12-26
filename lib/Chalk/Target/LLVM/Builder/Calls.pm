@@ -837,7 +837,7 @@ sub arg_alias ($b, $n) {
         # one undef there stops, perl's call makes one; else read as an
         # element is, through undef undef)
         my $arr = blessed($c) && ( $c->operation eq 'Slice'
-                || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && ( $c->stamp // '' ) eq 'Array' ) ? do {
+                || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && _is_list($c) ) ? do {
                 # (a foreach's list, taken once -- see _value -- where the sub writes no @_)
                 my $key = 'foreach-list:' . refaddr($c);
                 $foreach && $b->{fn}{memo}{$key} && !$b->may_write_args ? $b->{fn}{memo}{$key}
@@ -942,7 +942,7 @@ sub alias_list ($b, $n) {
     # is them: listed again after a delete in the body, it had lost the value)
     if ( my $made = _holds_aliases($n) && $b->{fn}{memo}{ refaddr($n) } ) { return $made }
     return $b->value($n) if $op eq 'AliasList';   # (its scalars already)
-    if ($op eq 'ArrayLiteral' && ( $n->stamp // '' ) =~ /\A(?:Array|List)\z/) {   # static type
+    if ($op eq 'ArrayLiteral' && _is_list($n)) {
         return $b->args_array( grep { blessed($_) } $n->inputs->@* );
     }
     if ($op eq 'TernaryExpr') {
@@ -1275,7 +1275,7 @@ sub func ($b, $sub, $name, %o) {
     # field: `method items { return @items }`): in the caller's context, its
     # elements or its count. A list return too.
     my $arrret = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && !$hkv
-        && ( $ret->inputs->[0]->is_my_array || $ret->inputs->[0]->operation eq 'ArrayLiteral' && ( $ret->inputs->[0]->stamp // '' ) eq 'Array'   # static type
+        && ( $ret->inputs->[0]->is_my_array || $ret->inputs->[0]->operation eq 'ArrayLiteral' && _is_list($ret->inputs->[0])
              || $ret->inputs->[0]->operation eq 'FieldAccess' && ( $b->field_of( $ret->inputs->[0] ) )[1] eq '@'
              # (a package array, read at a version: `sub z { @a }`, `sub z { @a = () }`)
              || $ret->inputs->[0]->is_package_aggregate && $ret->inputs->[0]->sigil eq '@' )
@@ -1560,6 +1560,7 @@ sub func ($b, $sub, $name, %o) {
     $b->{fn}{env} = $closure ? do { my $e = Chalk::Target::LLVM::Node::_n(op => 'Arg', type => '%Slot**', attr => { index => 1 }); $e->set_name('%env'); $e } : undef;
     $b->{fn}{own_nodes} = [ $g->component ];
     $b->{fn}{eval_at} = eval_regions_at( $b->{fn}{own_nodes}->@* );
+    $b->settle_types( map { $_->inputs->@* } grep { $_->operation eq 'Parameter' } $b->{fn}{own_nodes}->@* );   # (its defaults, made at entry: the rest once its return is known)
     $b->{fn}{evals} = [];
     $b->{fn}{eval_opened} = {};
     $b->{fn}{in_func} = 1;
@@ -1722,6 +1723,7 @@ sub func ($b, $sub, $name, %o) {
             push @q, $w->inputs->@*;
         }
     }
+    $b->settle_types( $b->{fn}{own_nodes}->@* );
     $b->{fn}{ret_fn} = $fn;
     # (A CALL THAT IS THE SCALAR READING of a returned list, `(@x, w())`: the
     # list's last item, made in this sub's caller's context -- set_want)
@@ -1872,7 +1874,7 @@ sub _caller_way ($w, $seen = undef) {
     }
     # (`()`, or a list written out, `(1, 2)`: its items, or its last item's
     # scalar -- the comma's. A `[...]` is one value, a reference.)
-    if ( $op eq 'ArrayLiteral' && !defined $w->symbol && ( $w->stamp // '' ) =~ /\A(?:Array|List)\z/ ) {   # static type
+    if ( $op eq 'ArrayLiteral' && !defined $w->symbol && _is_list($w) ) {
         return ( grep { blessed($_) } $w->inputs->@* ) ? 'items' : 'empty';
     }
     return 'match' if $op =~ /\A(?:RegexMatch|Match)\z/;
@@ -1973,14 +1975,14 @@ sub _needs_context ($w, $seen = {}) {
 # _listed_choice($way) -> the choice a list written out holds alone (B::SoN's
 # list reading of `return wantarray ? (4, 5) : "s"`), or undef.
 sub _listed_choice ($w) {
-    return undef unless blessed($w) && $w->operation eq 'ArrayLiteral' && !defined $w->symbol && ( $w->stamp // '' ) =~ /\A(?:Array|List)\z/;   # static type
+    return undef unless blessed($w) && $w->operation eq 'ArrayLiteral' && !defined $w->symbol && _is_list($w);
     my @it = grep { blessed($_) } $w->inputs->@*;
     return @it == 1 && _choices( $it[0] ) > 1 ? $it[0] : undef;
 }
 
 # _whole_array($n) -> an array, whole: its elements in a list, its count as a scalar.
 sub _whole_array ($n) {
-    return blessed($n) && ( $n->is_my_array || $n->operation eq 'ArrayLiteral' && defined $n->symbol && ( $n->stamp // '' ) eq 'Array'   # static type
+    return blessed($n) && ( $n->is_my_array || $n->operation eq 'ArrayLiteral' && defined $n->symbol && _is_list($n)
         || $n->is_package_aggregate && $n->sigil eq '@' ) ? 1 : 0;
 }
 

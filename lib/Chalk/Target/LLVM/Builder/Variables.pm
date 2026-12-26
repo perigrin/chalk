@@ -196,7 +196,7 @@ sub _through_ref ($b, $n, $seen = undef) {
         if $b->{fn}{through_lists} && !$derefs && $op ne 'PostfixDeref' && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && !( $seen //= {} )->{ refaddr($c) }++;
     return 0 if !$derefs && $op ne 'PostfixDeref' && _is_list($c) && $c->operation ne 'Phi';
     # (A FRESH {...} is a hash reference: its keys, values, a copy of it never stop)
-    return 0 if $op eq 'PostfixDeref' && ( $n->sigil // '' ) eq '%' && $c->operation eq 'HashLiteral' && ( $c->stamp // '' ) eq 'HashRef';   # static type
+    return 0 if $op eq 'PostfixDeref' && ( $n->sigil // '' ) eq '%' && $c->operation eq 'HashLiteral' && !_is_list($c);
     return !_own_array($c, {});
 }
 
