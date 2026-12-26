@@ -3,6 +3,8 @@
 # ABOUTME: Used during Phase A to identify comparison overlap with Chalk.
 
 use 5.42.0;
+use lib "lib";
+use Chalk::Sereal::Decoder;
 use utf8;
 
 my $son_lib = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -30,8 +32,7 @@ for my $file (sort @files) {
         next;
     }
 
-    require Sereal::Decoder;
-    my $data = eval { Sereal::Decoder->new->decode($output) };
+    my $data = eval { Chalk::Sereal::Decoder->new->decode($output) };
     unless (defined $data) {
         say "FAIL (invalid wire) $file";
         next;

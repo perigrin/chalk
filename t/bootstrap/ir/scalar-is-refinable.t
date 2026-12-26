@@ -5,6 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis ();
+use Chalk::Test::Types;
 my $narrowed = sub ($name) { Chalk::IR::Analysis::_is_narrowed( defined $name ? Chalk::MOP::Type->named($name) : undef ) };
 
 subtest 'Unknown and absence are not commitments' => sub {
@@ -40,7 +41,7 @@ subtest 'the guard still terminates: refinement only moves DOWN the spine' => su
     # Num -> Int, at most three steps, and each step lands on a value that IS a
     # commitment and stops being revisited.
     my $is_sub = \&Chalk::Test::Types::below;
-    require Chalk::Test::Types;
+
     for my $t (qw(Int Num Str Undef Boolean)) {
         ok($is_sub->($t, 'Scalar'), "$t is below Scalar, so refining to it is downward");
         ok($narrowed->($t), "...and $t IS a commitment, so the fixpoint stops there");

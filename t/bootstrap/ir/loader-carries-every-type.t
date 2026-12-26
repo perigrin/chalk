@@ -27,5 +27,6 @@ my @names = Chalk::Test::Types::names();
 is( join( ' ', grep { loads_as( Chalk::MOP::Type->named($_) ) != Chalk::MOP::Type->named($_) } @names ), '', 'each type is carried' );
 
 ok( !eval { loads_as('Int'); 1 }, 'a name is no type: refused' );
+like( $@, qr{\AGAP: a wire whose types are names \('Int'\)}, '... and said to be an older wire' );
 
 done_testing;

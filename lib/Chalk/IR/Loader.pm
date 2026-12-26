@@ -925,9 +925,8 @@ sub _deserialize_graph ($method_data) {
         # pre-pass, so `Count(keys %h)` died on an operand with none.
         #
         # This must happen HERE and cannot happen in Analysis: `stamp` and
-        # `representation` are ONE field, and is_lowerable_stamp above
-        # deliberately drops `List`, so by the time any later pass looks the
-        # wire's answer is gone. $nd->{stamp} is the last place it exists.
+        # `representation` are ONE field: $nd->{stamp} is the last place the
+        # wire's answer exists.
         #
         # `Array`, not `List`. List is the right TYPE and an invalid
         # REPRESENTATION -- arity-polymorphic, refused by name in
@@ -1253,11 +1252,13 @@ sub load ($class, $wire) {
     # while the migration ran, is gone too (stage 10): every part is v2, and a
     # wire that lists them was written before -- refused by name, not let off
     # a part it leaves out.
-    # (a wire's types come as names: each the type of that name)
     my $version = $data->{version} // 'none';
     die "GAP: wire version $version is not one chalk reads (wire v2 only)\n" unless $version eq '2';
     die 'GAP: wire v2 `profile` ' . ( ref $data->{profile} eq 'ARRAY' ? '[' . join( ' ', $data->{profile}->@* ) . ']' : $data->{profile} // 'null' )
         . ": a wire from before wire v2 closed (stage 10); every part is v2 now\n" if exists $data->{profile};
+    for my $n ( map { _wire_nodes($_) } values( ( $data->{methods} // {} )->%* ), ( $data->{phase_blocks} // [] )->@* ) {
+        die "GAP: a wire whose types are names ('$n->{stamp}'), from before a type was an object\n" if defined $n->{stamp} && !ref $n->{stamp};
+    }
     # WHAT RAN BEFORE THE MAIN LINE AND IS NOT ON THE WIRE -- an INIT or
     # CHECK block, a followed module's file-level code beyond plain package
     # data -- B::SoN names (`start_up`, third final audit, N9): the program

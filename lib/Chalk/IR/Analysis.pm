@@ -146,11 +146,11 @@ my %_CONST_TYPE_REPR = (
     integer => 'Int', int => 'Int', number => 'Num', float => 'Num',
     string => 'Str', boolean => 'Boolean', bool => 'Boolean', undef => 'Undef',
 );
-# _computed_repr($node) -> its row of %_COMPUTED_REPR, or ''; + - * / % under
-# `use integer` give an Int whatever they take.
 # _type($name) -> the type a table, a field's record or a signature names.
 sub _type ($name) { return defined $name ? Chalk::MOP::Type->named($name) : undef }
 
+# _computed_repr($node) -> its row of %_COMPUTED_REPR, or ''; + - * / % under
+# `use integer` give an Int whatever they take.
 sub _computed_repr ($node) {
     my $op = $node->operation;
     return 'Int' if $op =~ /\A(?:Add|Subtract|Multiply|Divide|Modulo)\z/ && _under_integer($node);
