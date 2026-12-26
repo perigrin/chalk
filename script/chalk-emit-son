@@ -84,8 +84,9 @@ for my $sub ($program->top_level_subs()->@*) {
 
 my $data = Chalk::IR::Loader->to_wire(\%named_graphs);
 $data->{source} = $file;
-# (croak_on_bless: an IR node left in the wire is a bug, never written as an object)
-my $output = Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1, croak_on_bless => 1 } )->encode($data);
+# (freeze_callbacks: a type is written by its FREEZE. An IR node left in the wire
+# is a bug: the decoder refuses an object that is no type.)
+my $output = Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1, freeze_callbacks => 1 } )->encode($data);
 binmode STDOUT;
 
 print $output;

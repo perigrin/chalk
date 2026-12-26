@@ -34,7 +34,7 @@ sub wire_with_method_return_type ($claimed) {
         nodes   => [
             { id => 0, op => 'Start',    inputs => [] },
             { id => 1, op => 'Constant', inputs => [],
-              stamp => 'Int', fields => { value => 7, const_type => 'integer' } },
+              stamp => Chalk::MOP::Type->named('Int'), fields => { value => 7, const_type => 'integer' } },
             { id => 2, op => 'Return',   inputs => [1] },
         ],
     );

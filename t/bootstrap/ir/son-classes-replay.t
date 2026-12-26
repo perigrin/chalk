@@ -25,7 +25,7 @@ my $json = {
                 # invariant and left the read untyped, which a real wire never
                 # does -- the producer stamps a field read from the field's
                 # declared type.
-                { id => 1, op => 'FieldAccess', stamp => 'Int', inputs => [],
+                { id => 1, op => 'FieldAccess', stamp => Chalk::MOP::Type->named('Int'), inputs => [],
                   fields => { field_index => 0, field_stash => 'Counter' } },
                 { id => 2, op => 'Return', cfg => true, inputs => [0, 1] },
             ],

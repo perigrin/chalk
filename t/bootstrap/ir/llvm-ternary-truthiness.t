@@ -61,13 +61,13 @@ sub run_ternary ($cond_value) {
                 returns => [5],
                 nodes   => [
                     { id => 0, op => 'Start', cfg => true, inputs => [] },
-                    { id => 1, op => 'Constant', inputs => [], stamp => 'Int',
+                    { id => 1, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                       fields => { value => $cond_value, const_type => 'integer' } },
-                    { id => 2, op => 'Constant', inputs => [], stamp => 'Int',
+                    { id => 2, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                       fields => { value => 7, const_type => 'integer' } },
-                    { id => 3, op => 'Constant', inputs => [], stamp => 'Int',
+                    { id => 3, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                       fields => { value => 9, const_type => 'integer' } },
-                    { id => 4, op => 'TernaryExpr', inputs => [1, 2, 3], stamp => 'Int' },
+                    { id => 4, op => 'TernaryExpr', inputs => [1, 2, 3], stamp => Chalk::MOP::Type->named('Int') },
                     # Current wire shape: control rides control_in, NOT inputs[0].
                     # (Pre-perl5-son-344fc075 this was the flattened
                     # `inputs => [control, value]`; the loader has no reshape

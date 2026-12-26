@@ -60,7 +60,7 @@ subtest 'the producer really does stamp the source list List' => sub {
     my $wire = Chalk::Sereal::Decoder->new->decode($json);
     my @stamps = map { $_->{stamp} // () } map { my $ns = $_->{nodes} // []; ref $ns eq 'HASH' ? values %$ns : @$ns } values +( $wire->{methods} // {} )->%*;
 
-    ok scalar( grep { $_ eq 'List' } @stamps ),
+    ok scalar( grep { $_->is('List') } @stamps ),
         'the wire carries a List stamp somewhere in this graph'
         or diag('  if the producer stopped emitting List here, this test is '
               . 'measuring nothing');

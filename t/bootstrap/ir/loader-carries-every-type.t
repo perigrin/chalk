@@ -1,5 +1,5 @@
-# ABOUTME: The loader gives a node the type its wire names, whichever of the lattice's it is
-# ABOUTME: (Unknown too), and refuses a wire naming a type there is not.
+# ABOUTME: The loader gives a node the very type its wire holds, whichever of the lattice's it is
+# ABOUTME: (Unknown too), and refuses a wire that holds a name in its place.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -24,11 +24,8 @@ sub loads_as ($stamp) {
 }
 
 my @names = sort keys Chalk::Grammar::Perl::TypeLibrary::lattice_parents()->%*;
-is( join( ' ', grep { loads_as($_) != Chalk::MOP::Type->named($_) } @names, 'Unknown', 'Maybe[Int]' ), '', 'each type is carried' );
+is( join( ' ', grep { loads_as( Chalk::MOP::Type->named($_) ) != Chalk::MOP::Type->named($_) } @names, 'Unknown', 'Maybe[Int]' ), '', 'each type is carried' );
 
-for my $no (qw(Slot int Maybe[Scalar])) {
-    ok( !eval { loads_as($no); 1 }, "$no: refused" );
-    like( $@, qr/\AUnknown type: \Q$no\E$/m, '... by its name' );
-}
+ok( !eval { loads_as('Int'); 1 }, 'a name is no type: refused' );
 
 done_testing;

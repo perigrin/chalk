@@ -83,9 +83,9 @@ sub stamp_diffs ($before_wire, $after) {
         # vanishing, or changing -- which is all this test is about. It cannot
         # localise WHICH node of a repeated op changed, and does not need to.
         my (%b_count, %a_count);
-        $b_count{ ( $_->{op} // '?' ) . "\0" . ( $_->{stamp} // '(none)' ) }++
+        $b_count{ ( $_->{op} // q(?) ) . "\0" . ( $_->{stamp} ? $_->{stamp}->name : "(none)" ) }++
             for @$b;
-        $a_count{ ( $_->{op} // '?' ) . "\0" . ( $_->{stamp} // '(none)' ) }++
+        $a_count{ ( $_->{op} // q(?) ) . "\0" . ( $_->{stamp} ? $_->{stamp}->name : "(none)" ) }++
             for @$a;
 
         for my $key (sort keys %b_count) {

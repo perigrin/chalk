@@ -25,7 +25,7 @@ my $json = {
             returns => [8],
             nodes   => [
                 { id => 0, op => 'Start',  cfg => true, inputs => [] },
-                { id => 1, op => 'Constant', inputs => [], stamp => 'Int',
+                { id => 1, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                   fields => { value => 3, const_type => 'integer' } },
                 { id => 2, op => 'If',     cfg => true, inputs => [0, 1] },
                 { id => 3, op => 'Proj',   cfg => true, inputs => [2],
@@ -36,7 +36,7 @@ my $json = {
                 # does not derive it from the Proj inputs. Node 2 is the owning If.
                 { id => 5, op => q{Region}, cfg => true,
                   inputs => [3, 4], head => 2 },
-                { id => 6, op => 'Constant', inputs => [], stamp => 'Int',
+                { id => 6, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                   fields => { value => 7, const_type => 'integer' } },
                 { id => 7, op => 'Phi',    inputs => [6, 6], fields => { region => 5 } },
                 # CURRENT wire shape: control on control_in (perl5-son 344fc075 sets it

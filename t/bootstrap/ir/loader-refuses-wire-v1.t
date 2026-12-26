@@ -11,7 +11,7 @@ use Chalk::IR::Loader;
 # name, never upgraded or mis-read.
 my $v1 = { version => 1, source => undef, methods => { 'main::__PROGRAM__' => { start => 0, returns => [2], nodes => [
     { id => 0, op => 'Start',    inputs => [] },
-    { id => 1, op => 'Constant', inputs => [], fields => { const_type => 'integer', value => '1' }, stamp => 'Int' },
+    { id => 1, op => 'Constant', inputs => [], fields => { const_type => 'integer', value => '1' }, stamp => Chalk::MOP::Type->named('Int') },
     { id => 2, op => 'Return',   inputs => [1], control_in => 0 },
 ] } } };
 sub refused ($json) { return eval { Chalk::IR::Loader->load($json); 1 } ? '' : $@ }

@@ -17,7 +17,7 @@ sub good () { return {
     version => 2, dowarn => { on => false, all_on => false, all_off => false },
     methods => { 'main::__PROGRAM__' => { start => 0, returns => [3], nodes => [
         { id => 0, op => 'Start',    inputs => [] },
-        { id => 1, op => 'Constant', inputs => [], fields => { const_type => 'integer', value => '1' }, stamp => 'Int' },
+        { id => 1, op => 'Constant', inputs => [], fields => { const_type => 'integer', value => '1' }, stamp => Chalk::MOP::Type->named('Int') },
         { id => 2, op => 'MemStart', inputs => [] },
         { id => 3, op => 'Return',   inputs => [1], control_in => 0, mem_in => 2 },
     ] } },

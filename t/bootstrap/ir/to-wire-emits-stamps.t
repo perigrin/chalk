@@ -45,7 +45,7 @@ subtest 'a stamp reaches the wire' => sub {
 
     my ($add) = grep { ( $_->{op} // '' ) eq 'Add' } @nodes;
     ok $add, 'the Add node is on the wire';
-    is $add->{stamp}, 'Int', 'and it carries its stamp';
+    ok $add->{stamp} == Chalk::MOP::Type->named('Int'), 'and it carries its stamp, the type itself';
 };
 
 subtest 'an unstamped node emits no stamp key' => sub {

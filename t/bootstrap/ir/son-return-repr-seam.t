@@ -28,7 +28,7 @@ my $bson_json = {
                 { id => 0, op => 'Start',  cfg => true, inputs => [] },
                 { id => 1, op => 'Constant', inputs => [],
                   fields => { value => 3, const_type => 'integer' },
-                  stamp  => 'Int' },
+                  stamp  => Chalk::MOP::Type->named('Int') },
                 # CURRENT wire shape: B::SoN sets control_in at build time
                 # (perl5-son 344fc075), so control arrives on control_in and
                 # inputs carries only the value. This fixture previously used

@@ -383,7 +383,7 @@ sub _serialize_graph ($graph) {
         # Absence stays ABSENT rather than becoming null: the load side
         # distinguishes "no stamp" from "stamped Unknown", and a key that is
         # always present would erase that distinction.
-        $entry{stamp} = $node->stamp->name if $node->stamp;
+        $entry{stamp} = $node->stamp if $node->stamp;
         # Produce-time control: emit the control_in edge as its own wire key
         # so load can decode it back onto control_in directly, instead
         # of the old convention of flattening control into inputs[0] plus a
@@ -476,13 +476,7 @@ sub to_wire ($class, $named_graphs) {
 # (e.g., pattern/replacement on RegexMatch/RegexSubst, scope on VarDecl,
 # stash_name/var_name on EntryDef) are silently dropped.
 # -----------------------------------------------------------------------
-sub _name_types ($nodes) {
-    for my $n (@$nodes) { $n->{stamp} = Chalk::MOP::Type->named( $n->{stamp} ) if defined $n->{stamp} && !ref $n->{stamp} }
-    return;
-}
-
 sub _deserialize_graph ($method_data) {
-    _name_types( $method_data->{nodes} );
     my $factory   = Chalk::IR::NodeFactory->new();
     my @node_data = $method_data->{nodes}->@*;
 
@@ -1261,7 +1255,6 @@ sub load ($class, $wire) {
     # wire that lists them was written before -- refused by name, not let off
     # a part it leaves out.
     # (a wire's types come as names: each the type of that name)
-    _name_types( $_->{nodes} // [] ) for values( ( $data->{methods} // {} )->%* ), ( $data->{phase_blocks} // [] )->@*;
     my $version = $data->{version} // 'none';
     die "GAP: wire version $version is not one chalk reads (wire v2 only)\n" unless $version eq '2';
     die 'GAP: wire v2 `profile` ' . ( ref $data->{profile} eq 'ARRAY' ? '[' . join( ' ', $data->{profile}->@* ) . ']' : $data->{profile} // 'null' )

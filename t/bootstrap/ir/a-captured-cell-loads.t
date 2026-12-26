@@ -66,7 +66,7 @@ my $WIRE = {
                id => 2,
                inputs => [],
                op => 'Constant',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 0,
@@ -81,7 +81,7 @@ my $WIRE = {
                mem_in => 1,
                mem_out => true,
                op => 'MakeCell',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                fields => {
@@ -92,7 +92,7 @@ my $WIRE = {
                   3
                ],
                op => 'AnonSub',
-               stamp => 'CodeRef'
+               stamp => Chalk::MOP::Type->named('CodeRef')
             },
             {
                control_in => 3,
@@ -107,7 +107,7 @@ my $WIRE = {
                mem_in => 3,
                mem_out => true,
                op => 'Call',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 5,
@@ -144,7 +144,7 @@ my $WIRE = {
                id => 2,
                inputs => [],
                op => 'CellParam',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                fields => {
@@ -154,7 +154,7 @@ my $WIRE = {
                id => 3,
                inputs => [],
                op => 'Constant',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 0,
@@ -166,7 +166,7 @@ my $WIRE = {
                mem_in => 1,
                mem_out => true,
                op => 'CellWrite',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                id => 5,
@@ -175,7 +175,7 @@ my $WIRE = {
                ],
                mem_in => 4,
                op => 'CellRead',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 4,
@@ -263,7 +263,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                id => 2,
                inputs => [],
                op => 'Constant',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 0,
@@ -278,7 +278,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                mem_in => 1,
                mem_out => true,
                op => 'MakeCell',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 3,
@@ -293,7 +293,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                mem_in => 3,
                mem_out => true,
                op => 'MakeCell',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                fields => {
@@ -304,7 +304,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                   3
                ],
                op => 'AnonSub',
-               stamp => 'CodeRef'
+               stamp => Chalk::MOP::Type->named('CodeRef')
             },
             {
                fields => {
@@ -315,7 +315,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                   4
                ],
                op => 'AnonSub',
-               stamp => 'CodeRef'
+               stamp => Chalk::MOP::Type->named('CodeRef')
             },
             {
                control_in => 4,
@@ -330,7 +330,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                mem_in => 4,
                mem_out => true,
                op => 'Call',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 7,
@@ -345,7 +345,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                mem_in => 7,
                mem_out => true,
                op => 'Call',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                id => 9,
@@ -354,7 +354,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                   8
                ],
                op => 'Add',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 8,
@@ -391,7 +391,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                id => 2,
                inputs => [],
                op => 'CellParam',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                fields => {
@@ -401,7 +401,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                id => 3,
                inputs => [],
                op => 'Constant',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 0,
@@ -413,7 +413,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                mem_in => 1,
                mem_out => true,
                op => 'CellWrite',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                id => 5,
@@ -422,7 +422,7 @@ subtest 'two identical MakeCells are two distinct cells' => sub {
                ],
                mem_in => 4,
                op => 'CellRead',
-               stamp => 'Int'
+               stamp => Chalk::MOP::Type->named('Int')
             },
             {
                control_in => 4,

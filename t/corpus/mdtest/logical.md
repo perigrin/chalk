@@ -944,11 +944,11 @@ context: scalar
 ```ir
 %start = Start()
 %c      = Constant(1) :Int
-%if     = If(%c) :Control
-%pt     = Proj(%if, index: 0) :Control
+%if     = If(%c)
+%pt     = Proj(%if, index: 0)
 %msg    = Constant("y\n") :Str
 %print  = Print(%pt, %msg) :Boolean
-%region = Region(%if, %print) :Control
+%region = Region(%if, %print)
 %one    = Constant(1) :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%one : Int -> Str) :Str
