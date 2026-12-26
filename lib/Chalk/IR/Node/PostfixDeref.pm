@@ -41,9 +41,9 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
     #    iterator does. Over @_, only where nothing reshapes @_ (a sub's
     #    arguments are not one array a shift and an index both see).
     #  - BARE, over a list of the foreach's own (an ArrayLiteral naming no
-    #    variable: `for (1, 2)`, `for (sort ...)`; or an AliasList of new
-    #    scalars: `for (sort keys %h)` around a call), its index the loop's
-    #    counter: no one else holds the list, and the counter stays in it. A
+    #    variable: `for (1, 2)`, `for (sort ...)`; or an AliasList: `for (1,
+    #    $p)` around a call, an item its variable's own scalar), its index the
+    #    loop's counter: no one else holds the list, and the counter stays in it. A
     #    bare \$a[i] of another array is a reference to an element of no known
     #    place (one before the array's start dies; past its end, made).
     method alias_element() {
@@ -61,8 +61,8 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
         return undef unless blessed($arr);
         unless ($guarded) {
             my $i = $s->inputs->[1];
-            return undef unless ( $arr->operation eq 'AliasList' ? $arr->is_of_new_scalars
-                                  : $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && !$arr->is_my_array && ( $arr->stamp // '' ) ne 'ArrayRef' )   # (a [...] is the program's)
+            return undef unless ( $arr->operation eq 'AliasList'
+                                  || $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && !$arr->is_my_array && ( $arr->stamp // '' ) ne 'ArrayRef' )   # (a [...] is the program's)
                 && blessed($i) && $i->operation eq 'Phi';
             return $s;
         }

@@ -2631,7 +2631,7 @@ sub _insert_str_coercions ($graphs) {
                 );
                 $c->set_stamp($want);
                 $inputs->[$i] = $c;
-                Chalk::IR::Node->edge_moved;
+                $c->add_consumer($node);
                 $inserted++;
             }
         }
@@ -2768,7 +2768,7 @@ sub _narrow_unknown_coercions ($graphs) {
 
                 if ($repr eq $c->to_repr || $vacuous) {
                     $inputs->[$i] = $operand;
-                    Chalk::IR::Node->edge_moved;
+                    $operand->add_consumer($node);
                     $c->remove_consumer($node) if $c->can('remove_consumer');
                     $operand->remove_consumer($c) if $operand->can('remove_consumer');
 
@@ -2805,7 +2805,7 @@ sub _narrow_unknown_coercions ($graphs) {
                 $new->set_stamp($c->to_repr);
 
                 $inputs->[$i] = $new;
-                Chalk::IR::Node->edge_moved;
+                $new->add_consumer($node);
                 # The old Coerce no longer reads the operand.
                 $operand->remove_consumer($c) if $operand->can('remove_consumer');
                 $narrowed++;

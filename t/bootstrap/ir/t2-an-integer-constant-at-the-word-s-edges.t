@@ -1,5 +1,5 @@
 # ABOUTME: T2's two integer-constant checks, exact on the decimal string at the word's edges: which
-# ABOUTME: constants an i64 holds, and a UV constant's bits as an i64 -- IV_MIN, IV_MAX, UV_MAX and one past.
+# ABOUTME: constants an i64 holds, and a UV constant's digits -- IV_MIN, IV_MAX, UV_MAX and one past.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -28,18 +28,18 @@ for my $c (
     is( $holds->($d) ? 1 : 0, $want, "decimal_is_iv($d): " . ( $want ? 'yes' : 'no' ) );
 }
 
-# uv_bits($decimal): a constant past IV_MAX and within UV_MAX -- a UV perl
-# folded -- as the signed i64 of its bits; undef for any other.
-my $bits = \&Chalk::Target::LLVM::Builder::uv_bits;
+# uv_digits($decimal): a constant past IV_MAX and within UV_MAX -- a UV perl
+# folded -- its digits, no sign or leading zero; undef for any other.
+my $digits = \&Chalk::Target::LLVM::Builder::uv_digits;
 for my $c (
-    [ $IV_MAX, undef ], [ '9223372036854775808', '-9223372036854775808' ], [ '9223372036854775809', '-9223372036854775807' ],
-    [ $UV_MAX, '-1' ], [ '18446744073709551614', '-2' ], [ '18446744073709551610', '-6' ], [ '18446744073709551616', undef ],
-    [ '0009223372036854775808', '-9223372036854775808' ], [ '+18446744073709551615', '-1' ], [ '00018446744073709551615', '-1' ],
+    [ $IV_MAX, undef ], [ '9223372036854775808', '9223372036854775808' ], [ '9223372036854775809', '9223372036854775809' ],
+    [ $UV_MAX, $UV_MAX ], [ '18446744073709551614', '18446744073709551614' ], [ '18446744073709551610', '18446744073709551610' ], [ '18446744073709551616', undef ],
+    [ '0009223372036854775808', '9223372036854775808' ], [ '+18446744073709551615', $UV_MAX ], [ '00018446744073709551615', $UV_MAX ],
     [ '00018446744073709551616', undef ], [ '-9223372036854775809', undef ], [ '-1', undef ], [ '-0', undef ], [ '0', undef ],
     [ '99999999999999999999', undef ], [ '100000000000000000000', undef ], [ '1.5', undef ], [ 'abc', undef ],
 ) {
     my ( $d, $want ) = @$c;
-    is( $bits->($d), $want, "uv_bits($d): " . ( $want // 'undef' ) );
+    is( $digits->($d), $want, "uv_digits($d): " . ( $want // 'undef' ) );
 }
 
 done_testing;

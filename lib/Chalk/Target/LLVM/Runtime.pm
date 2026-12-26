@@ -178,11 +178,11 @@ fin:
   %r = call %Str @t2_str(i8* %buf, i64 %o)
   ret %Str %r
 }
-; t2_unpack_float(s, w) -> unpack \'d<\' (w 8) or \'f<\' (w 4) of s: its first w
-; bytes, least significant first. A string shorter is a stop (perl: undef, or
-; an empty list -- which, T2 does not ask).
+; t2_unpack_int(s, w) -> unpack \'q\' (w 8) of s: its first w bytes, least
+; significant first. A string shorter is a stop (perl: undef, or an empty list
+; -- which, T2 does not ask).
 @msg_unpk = private unnamed_addr constant [71 x i8] c"an unpack of a string too short for its template: stopped (chalk, T2)\0A\00"
-define internal double @t2_unpack_float(%Str %s0, i64 %w) {
+define internal i64 @t2_unpack_int(%Str %s0, i64 %w) {
 entry:
   %s = call %Str @t2_downgrade(%Str %s0)
   %p = extractvalue %Str %s, 0
@@ -207,6 +207,11 @@ body:
   %in = add i64 %i, 1
   br label %loop
 done:
+  ret i64 %acc
+}
+; t2_unpack_float(s, w) -> unpack \'d<\' (w 8) or \'f<\' (w 4) of s.
+define internal double @t2_unpack_float(%Str %s, i64 %w) {
+  %acc = call i64 @t2_unpack_int(%Str %s, i64 %w)
   %is8 = icmp eq i64 %w, 8
   br i1 %is8, label %d, label %f
 d:
@@ -3901,6 +3906,7 @@ len:
   ret %Slot %r
 }
 @msg_caseascii = private unnamed_addr constant [71 x i8] c"chalk: refused at run time: a case change of a string past ASCII (T2)\0A\00"
+@msg_quoteascii = private unnamed_addr constant [67 x i8] c"chalk: refused at run time: quotemeta of a string past ASCII (T2)\0A\00"
 ; t2_is_ascii(s) -> true when no byte of s goes past ASCII.
 define internal i1 @t2_is_ascii(%Str %s) {
   %p = extractvalue %Str %s, 0
@@ -3964,6 +3970,55 @@ put:
   br label %loop
 done:
   %out = call %Str @t2_str(i8* %buf, i64 %n)
+  ret %Str %out
+}
+; t2_quotemeta(s) -> s, a backslash before each byte but a letter, a digit or _.
+define internal %Str @t2_quotemeta(%Str %s) {
+entry:
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  %cap2 = shl i64 %n, 1
+  %cap = add i64 %cap2, 1
+  %buf = call i8* @malloc(i64 %cap)
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i2, %put ]
+  %o = phi i64 [ 0, %entry ], [ %o3, %put ]
+  %more = icmp slt i64 %i, %n
+  br i1 %more, label %body, label %done
+body:
+  %sp = getelementptr i8, i8* %p, i64 %i
+  %c = load i8, i8* %sp
+  ; A BYTE PAST ASCII: perl quotes it by how the string was read -- a stop.
+  %high = icmp slt i8 %c, 0
+  br i1 %high, label %past, label %ascii
+past:
+  call void @t2_stop(i8* getelementptr ([67 x i8], [67 x i8]* @msg_quoteascii, i64 0, i64 0), i64 66)
+  unreachable
+ascii:
+  %d0 = sub i8 %c, 48
+  %digit = icmp ult i8 %d0, 10
+  %lc = or i8 %c, 32
+  %l0 = sub i8 %lc, 97
+  %letter = icmp ult i8 %l0, 26
+  %us = icmp eq i8 %c, 95
+  %w0 = or i1 %digit, %letter
+  %word = or i1 %w0, %us
+  br i1 %word, label %put, label %quote
+quote:
+  %qp = getelementptr i8, i8* %buf, i64 %o
+  store i8 92, i8* %qp
+  %o1 = add i64 %o, 1
+  br label %put
+put:
+  %o2 = phi i64 [ %o, %ascii ], [ %o1, %quote ]
+  %dp = getelementptr i8, i8* %buf, i64 %o2
+  store i8 %c, i8* %dp
+  %o3 = add i64 %o2, 1
+  %i2 = add i64 %i, 1
+  br label %loop
+done:
+  %out = call %Str @t2_str(i8* %buf, i64 %o)
   ret %Str %out
 }
 ; t2_strcmp(x, y) -> perl\'s cmp: -1, 0 or 1, bytewise, a prefix first.
@@ -8756,6 +8811,17 @@ define internal %Str @t2_pack_c(%Slot %v) {
   %b = and i64 %n, 255
   %bs = call %Slot @t2_box_i64(i64 %b)
   %r = call %Str @t2_chr(%Slot %bs)
+  ret %Str %r
+}
+; pack\'s Q of v: its unsigned number\'s 8 bytes, least significant first.
+define internal %Str @t2_pack_q(%Slot %v) {
+  %n = call i64 @t2_bit_uv(%Slot %v)
+  %buf = call i8* @malloc(i64 9)
+  %q = bitcast i8* %buf to i64*
+  store i64 %n, i64* %q, align 1
+  %e = getelementptr i8, i8* %buf, i64 8
+  store i8 0, i8* %e
+  %r = call %Str @t2_str(i8* %buf, i64 8)
   ret %Str %r
 }
 ; ord(s): its first byte, 0 for "".

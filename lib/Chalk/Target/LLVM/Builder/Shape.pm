@@ -80,7 +80,7 @@ sub _list_rule ($n) {
     # A CALL IN LIST CONTEXT: its result is a list (of one value, maybe). Its
     # use decides, not its stamp (a call stamped List is a scalar's in `my $n =`).
     return _list_use($n) if $n->operation eq 'Call' && $n->is_sub_call;
-    return 0 if _unpacks_one_float($n);
+    return 0 if _unpacks_one_number($n);
     # (AN ELEMENT IS ONE VALUE, whatever its stamp: `$_[0]` may be stamped Array)
     return 0 if $n->operation eq 'Subscript';
     return 1 if ( $n->stamp // '' ) =~ /\A(?:List|Array|Hash)\z/; # static type
@@ -103,12 +103,12 @@ sub _list_rule ($n) {
     return 0;
 }
 
-# _unpacks_one_float($n) -> an unpack of a constant `d<` or `f<`: one value,
+# _unpacks_one_number($n) -> an unpack of a constant `d<`, `f<` or `q`: one value,
 # in a list or not (a string too short, where they differ, a stop).
-sub _unpacks_one_float ($n) {
+sub _unpacks_one_number ($n) {
     return 0 unless $n->operation eq 'Call' && $n->can('builtin_kind') && ( $n->builtin_kind // '' ) eq 'unpacked';
     my ($t) = grep { blessed($_) } $n->inputs->@*;
-    return blessed($t) && $t->operation eq 'Constant' && ( $t->value // '' ) =~ /\A[df]<\z/ ? 1 : 0;
+    return blessed($t) && $t->operation eq 'Constant' && ( $t->value // '' ) =~ /\A(?:[df]<|q)\z/ ? 1 : 0;
 }
 
 # _refs_each_item($Ref) -> `\(c ? ($x, $y) : ())`: perl's reference of a list
@@ -319,7 +319,7 @@ sub _type_rule ($b, $v) {
     # stamps which: `() = localtime` a List, `my $s = localtime` a Scalar).
     return ( $v->stamp // '' ) =~ /\A(?:Array|List)\z/ ? '%Array*' : '%Str'   # static type
         if $op eq 'Call' && $v->gives_local_time;
-    return '%Str' if $op eq 'Call' && $v->changes_case;
+    return '%Str' if $op eq 'Call' && ( $v->changes_case || $v->quotes_metacharacters );
     return '%Array*' if $v->is_argv;
     return '%Slot' if $v->is_package_scalar;   # what it holds is what was stored last, anywhere
     return '%Slot*' if $op eq 'MakeCell' || $op eq 'CellParam';   # a captured variable's storage

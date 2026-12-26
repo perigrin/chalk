@@ -242,6 +242,7 @@ sub call ($b, $c) {
     return $b->glob_call($c) if $b->is_glob_call($c);
     out('a direct call with no sub') unless blessed($sub) && $sub->can('graph') && $sub->graph;
     my $fn = $b->func($sub, $c->name);
+    $fn->{called_open} = 1 if $fn->{open};
     # A SUB NO PACKAGE DEFINES, ITS PACKAGE'S AUTOLOAD RUN in its place
     # (Analysis's target, the name it autoloads): perl sets that package's $AUTOLOAD to the full name
     # called, first.
@@ -286,7 +287,7 @@ sub call ($b, $c) {
     if ($fn->{list}) {
         # @_ BUILT HERE: the caller's arguments, aliased.
         my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
-        $b->list_arity($c, $fn, $arr) if defined $fn->{maxargs} && grep { _is_list($_) && !$b->_one_value_call($_) } @args;
+        $b->list_arity($c, $fn, $arr) if ( defined $fn->{maxargs} || $fn->{arity} && $fn->{arity}[2] ) && grep { _is_list($_) && !$b->_one_value_call($_) } @args;
         $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $arr, @self ], attr => { fn => $fn->{name} }, site => $c);
     }
@@ -322,11 +323,11 @@ sub call ($b, $c) {
 # list_arity($call, $fn, $args): a signature's arity checked where the call
 # passes a list, its count known only as it runs: perl's die, at the call.
 sub list_arity ($b, $c, $fn, $args) {
-    my ( $min, $max ) = $fn->{arity}->@*;
+    my ( $min, $max, $off ) = $fn->{arity}->@*;
     # (a closure's name is its package's, Foo::__ANON__ -- _anon_name)
     my $name = $fn->{pname} =~ /::__ANON__:/ ? $b->_anon_name( $fn->{pname} ) // out('a closure called with a list, in a package the wire does not name') : $fn->{pname};
     $b->emit(op => 'CallAt', type => 'void', inputs => [ $b->const_str( ' at ' . ( $c->file // '-' ) . ' line ' . ( $c->line // 0 ) . ".\n" ) ]);
-    $b->emit(op => 'ArgsArity', type => 'i1', inputs => [ $args, $b->const_str($name) ], attr => { min => $min, max => $max });
+    $b->emit(op => 'ArgsArity', type => 'i1', inputs => [ $args, $b->const_str($name) ], attr => { min => $min, max => $max, off => $off // 0 });
     $b->after_call;
 }
 
@@ -992,7 +993,11 @@ sub alias_list ($b, $n) {
         my @t = $b->call_targets($n);
         return $b->array_of($n) if @t && !grep { $_->can('lvalue') && $_->lvalue } @t;
     }
-    return $b->array_of($n) if _map_list($n);
+    # (A LIST A LOOP BUILT, walked itself, an item at a time -- `for @l ? @l :
+    # @m`: a grep's keeps its items' places where the walk may store into one
+    # (B::SoN); a `my` array filled by one is its own. Handed to a call
+    # whole, the wire does not say which.)
+    return $b->array_of($n) if _map_list($n) || $op eq 'Phi' && $b->{fn}{walked} || $op eq 'Call' && ( $n->lists_a_hash // '' ) eq 'keys';
     out('a list perl may alias (' . $op . ') passed where a sub writes @_') if $b->may_write_args;
     return $b->array_of($n);
 }
@@ -1500,9 +1505,9 @@ sub func ($b, $sub, $name, %o) {
         $fn->{pname} = $name;
         $b->{strs}{$name} //= scalar keys $b->{strs}->%*;
     }
-    if ($is_method && $list) {   # (a slurpy or an optional parameter: how many scalars, past its invocant)
+    if ($is_method && ( $list || $sig )) {   # (how many scalars, past its invocant)
         my $all = $margs{slurpy} // $margs{np};
-        $fn->{arity} = [ $all - $margs{optional}, ( defined $margs{slurpy} ? -1 : $all ), 1 ];
+        $fn->{arity} = [ $all - ( $margs{optional} // 0 ), ( defined $margs{slurpy} ? -1 : $all ), 1 ];
         $fn->{pname} = $name;
         $b->{strs}{$name} //= scalar keys $b->{strs}->%*;
     }
@@ -1683,7 +1688,10 @@ sub func ($b, $sub, $name, %o) {
             out('a merge returned whose way is a list or a merge') if !blessed($w) || _is_list($w) || $w->operation eq 'Phi';
         }
     }
-    $fn->{listret} = 1 if $rphi || $ctxone || $ctxpick;   # (known before its walk: a call of itself in it)
+    # (known before its walk: a call of itself in it. A call returned, of a sub
+    # that calls this one: taken to be, a tail call's end below says)
+    $fn->{listret} = 1 if $rphi || $ctxone || $ctxpick || $tail;
+    local $fn->{open} = 1;
     $b->{fn}{ret_phi} = $rphi ? { refaddr($rphi) => $want } : undef;
     my @nested;
     if ($rphi) {   # (and each merge within it that has such a way: its ways made so)
@@ -1756,24 +1764,24 @@ sub func ($b, $sub, $name, %o) {
         # (a list-context copy has no scalar reading: no call takes one)
         # (A ?: OF LISTS as the scalar reading is the chosen arm's last item,
         # the comma's, or undef for `()` -- value() read it as the arm's count,
-        # zmi42. Made here where each arm is a constant or a list of them:
-        # nothing to run twice. Any other: refused, as for one value.)
+        # zmi42. Made here where that item is one value: what runs is on the
+        # chain, so none runs twice. Any other: refused, as for one value.)
         my $s1 = $ret->inputs->[1];
         $s1 = $s1->inputs->[0] while blessed($s1) && $s1->operation eq 'Coerce';
         my $tsv;
         if ( !$mret && !$la && !$arrret && blessed($s1) && $s1->operation eq 'TernaryExpr'
             && grep { blessed($_) && _is_list($_) } $s1->inputs->@[1, 2] ) {
-            my $const = sub ($n) { blessed($n) && $n->operation eq 'Constant' };
+            my ( $c, @arm ) = $s1->inputs->@*;
+            my $one = sub ($i) { blessed($i) && !_is_list($i) && !defined _caller_way($i) };
             my $last = sub ($a) {
-                return $b->as( $b->value($a), '%Slot' ) if $const->($a);
-                out("sub $name returns a choice of a list and a value, as one value")
-                    unless blessed($a) && $a->operation eq 'ArrayLiteral' && !defined $a->symbol
-                    && !grep { blessed($_) && !$const->($_) } $a->inputs->@*;
-                my @it = grep { blessed($_) } $a->inputs->@*;
-                return @it ? $b->as( $b->value( $it[-1] ), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot');
+                return $a if $one->($a);
+                my $list = blessed($a) && $a->operation eq 'ArrayLiteral' && !defined $a->symbol;
+                my @it = $list ? grep { blessed($_) } $a->inputs->@* : ();
+                out("sub $name returns a choice of a list and a value, as one value") if !$list || @it && !$one->( $it[-1] );
+                return $it[-1];
             };
-            my ( $c, $y, $n ) = $s1->inputs->@*;
-            $tsv = $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->truth( $b->value($c) ), $last->($y), $last->($n) ]);
+            my @last = ( $last->( $arm[0] ), $last->( $arm[1] ) );
+            $tsv = $b->pick( $b->truth( $b->value($c) ), $c, sub ($i) { $last[$i] ? $b->as( $b->value( $last[$i] ), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot') } );
         }
         my $sv = $tsv ? $tsv
                : $mret ? $b->as( $b->value($mret), '%Slot' )
@@ -1803,8 +1811,8 @@ sub func ($b, $sub, $name, %o) {
         my $t = $tail->target;
         my $cf = blessed($t) && $t->can('graph') && $t->graph ? $b->{funcs}{ refaddr($t) } : undef;
         out('a tail call of a sub not made yet (recursion)') unless $cf && refaddr($cf) != refaddr($fn);
-        if ($cf->{listret}) { $fn->{listret} = 1; $r = $b->value($tail) }
-        else { $r = $b->as($b->value($tail), '%Slot') }
+        $fn->{listret} = $cf->{listret} || $fn->{called_open};
+        $r = $fn->{listret} ? $b->ret_way( $want, $tail ) : $b->as($b->value($tail), '%Slot');
     }
     else {
         out("sub $name returns a list as one value") if blessed($v) && _is_list($v);
@@ -1958,6 +1966,25 @@ sub _whole_array ($n) {
         || $n->is_package_aggregate && $n->sigil eq '@' ) ? 1 : 0;
 }
 
+# pick($test, $cond, $way) -> $way->(0) where $test holds, $way->(1) where not,
+# EACH MADE IN ITS OWN BLOCK, as value() makes a ?:: a capture is read where
+# its match ($cond) held, and a way perl does not take is not made.
+sub pick ( $b, $test, $cond, $way ) {
+    my $from = $b->{fn}{cur};
+    my ( @start, @end, @v );
+    for my $i ( 0, 1 ) {
+        push @start, $b->new_block( $i ? 'else' : 'then' );
+        local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
+        local $b->{fn}{rx_ok} = $cond ? _rx_arm( $b->{fn}{rx_ok}, $cond, $i ) : $b->{fn}{rx_ok};
+        push @v, $way->($i);
+        push @end, $b->{fn}{cur};
+    }
+    my $jb = $b->new_block('join');
+    $from->{term} = [ 'condbr', $test, @start ];
+    $_->{term} = [ 'br', $jb ] for @end;
+    return $b->emit(op => 'Phi', type => '%Slot', inputs => \@v, attr => { from => \@end });
+}
+
 # ret_pick($want, $choice, $name) -> a choice a sub returns, the way it takes
 # made in the caller's context.
 sub ret_pick ($b, $want, $n, $name) {
@@ -1969,21 +1996,7 @@ sub ret_pick ($b, $want, $n, $name) {
     out("sub $name returns a choice of a list and a value, as one value")
         if grep { blessed($_) && _is_list($_) && !defined _caller_way($_) && !_whole_array($_) } $yes, $no;
     my $test = $op eq 'DefinedOr' ? $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->as( $b->value($c), '%Slot' ) ]) : $b->truth( $b->value($c) );
-    # (EACH WAY MADE IN ITS OWN BLOCK, as value() makes a ?:: a capture is
-    # read where its match held, and a way perl does not take is not made)
-    my $from = $b->{fn}{cur};
-    my ( @start, @end, @v );
-    for my $i ( 0, 1 ) {
-        push @start, $b->new_block( $i ? 'else' : 'then' );
-        local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
-        local $b->{fn}{rx_ok} = $op eq 'TernaryExpr' ? _rx_arm( $b->{fn}{rx_ok}, $c, $i ) : $b->{fn}{rx_ok};
-        push @v, $b->ret_way( $want, $i ? $no : $yes );
-        push @end, $b->{fn}{cur};
-    }
-    my $jb = $b->new_block('join');
-    $from->{term} = [ 'condbr', $test, @start ];
-    $_->{term} = [ 'br', $jb ] for @end;
-    return $b->emit(op => 'Phi', type => '%Slot', inputs => \@v, attr => { from => \@end });
+    return $b->pick( $test, $op eq 'TernaryExpr' ? $c : undef, sub ($i) { $b->ret_way( $want, $i ? $no : $yes ) } );
 }
 
 sub ret_way ($b, $want, $w) {

@@ -664,6 +664,7 @@ sub array_value ($b, $v, $op) {
             && ( $t->operation eq 'ArrayLiteral' && _is_list($t) || $t->is_array_deref || $t->is_my_array || $t->is_argv
                  || $t->operation eq 'Phi' && $b->type_of($t) eq '%Array*'   # a list a loop builds (`my @c = map ...`), a merge of an array's
                  || $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '@'
+                 || $t->operation eq 'Parameter' && ( $t->stamp // '' ) eq 'Array'   # (a signature's slurpy one: its copy made at entry)
                  || $t->is_package_aggregate && $t->sigil eq '@' ) # static
             && ( $v->stamp // '' ) eq 'ArrayRef';   # \(@a) is a reference to each element type
         return $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->array_of($t) ]);
@@ -873,10 +874,11 @@ sub array_value ($b, $v, $op) {
         # string's bytes, each a number. Another template, or scalar context
         # (its first value alone), is not T2's; nor a string past ASCII (perl's
         # C is of characters, T2's strings are bytes).
-        # unpack OF ONE LITTLE-ENDIAN FLOAT (`d<`, `f<`): its one value, in a
+        # unpack OF ONE LITTLE-ENDIAN FLOAT (`d<`, `f<`) OR INTEGER (`q`): its one value, in a
         # scalar or a list alike (a string too short, where the two differ, a
         # stop -- t2_unpack_float).
-        if ( $kind eq 'unpacked' && Chalk::Target::LLVM::Builder::_unpacks_one_float($v) && ( grep { blessed($_) } @in ) == 2 && $in[0]->value =~ /\A([df])<\z/ ) {
+        if ( $kind eq 'unpacked' && Chalk::Target::LLVM::Builder::_unpacks_one_number($v) && ( grep { blessed($_) } @in ) == 2 && $in[0]->value =~ /\A([dfq])/ ) {
+            return $b->emit(op => 'UnpackInt', type => 'i64', inputs => [ $b->as( $b->value( $in[1] ), '%Str' ) ]) if $1 eq 'q';
             return $b->emit(op => 'UnpackFloat', type => 'double', inputs => [ $b->as( $b->value( $in[1] ), '%Str' ) ], attr => { w => $1 eq 'd' ? 8 : 4 });
         }
         if ($kind eq 'unpacked') {
@@ -1096,12 +1098,13 @@ sub list_read_array ($b, $c, $for_arg = undef) {
             out('an array B::SoN reads at no version, aliased where it may be written') if _folded($x);
             # (a scalar a call makes -- `lc $x` -- is a temporary; `values %h`
             # is the hash's own, which the array is)
-            next unless $x->operation eq 'Call' && _is_list($x) && ( $x->lists_a_hash // '' ) ne 'values';
+            # (nor are a hash's keys its own: new strings)
+            next unless $x->operation eq 'Call' && _is_list($x) && !$x->lists_a_hash;
             my @t = $x->is_sub_call ? $b->call_targets($x) : ();
             out('a list perl may alias (Call) passed where a sub writes @_') unless @t && !grep { $_->can('lvalue') && $_->lvalue } @t;
         }
     }
-    return do { local $b->{fn}{alias_strict} = 0 unless $strict; local $b->{fn}{alias_writes} = 0 unless $strict; $b->alias_list($c) }
+    return do { local $b->{fn}{walked} = 1; local $b->{fn}{alias_strict} = 0 unless $strict; local $b->{fn}{alias_writes} = 0 unless $strict; $b->alias_list($c) }
         if blessed($c) && ( $c->operation eq 'Slice'
             || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && _is_list($c)
             && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )

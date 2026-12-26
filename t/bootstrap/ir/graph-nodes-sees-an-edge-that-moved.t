@@ -34,7 +34,7 @@ is( $values->(), '1 2 Add', 'and cleared' );
 my $five = $int->(5);
 is( $values->(), '1 2 Add', 'a node made and not joined to it' );
 $add->inputs->[1] = $five;
-Chalk::IR::Node->edge_moved;
-is( $values->(), '1 5 Add', 'an input stored straight into its place, and said so' );
+$five->add_consumer($add);
+is( $values->(), '1 5 Add', 'an input stored straight into its place, its new reader noted' );
 
 done_testing;

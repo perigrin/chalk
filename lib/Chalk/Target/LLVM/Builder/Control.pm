@@ -189,7 +189,8 @@ sub walk ($b, $ctl) {
         # A REFERENCE TO AN ELEMENT, taken where it stands (B::SoN orders it on
         # the aggregate's memory: Ref's taken_where_it_stands): made here, in
         # order -- the element at its index or key now, made if it is not there.
-        elsif ($op eq 'Ref' && $s->taken_where_it_stands) {
+        # (Or one to a foreach's item, there already, that is more than its alias.)
+        elsif ($op eq 'Ref' && !$s->is_alias_ref) {
             out('a reference to what is no array or hash element') unless $s->is_element_ref || $s->is_hash_element_ref || $s->anon;   # (or a new scalar: made here)
             $s->each ? $b->array_of($s) : $b->value($s);
             $ctl = $s;
@@ -381,7 +382,7 @@ sub walk ($b, $ctl) {
         # (A FOREACH ALIAS'S GUARDED REFERENCE is never made: its deref is the element.)
         elsif ($op eq 'TernaryExpr') { $b->value($s) unless $s->is_alias_guard; $ctl = $s }
         # (and its bare one, over the foreach's own list: likewise)
-        elsif ($op eq 'Ref' && $s->is_alias_ref) { $ctl = $s }
+        elsif ($op eq 'Ref') { $ctl = $s }
         # A READ OF $@ ON THE CHAIN is made where it stands: a caught die sets
         # $@ with no store in the graph, so only its place orders it.
         # (B::SoN gives two reads of $@ around a caught die one version, and
@@ -1165,6 +1166,8 @@ sub _element_uses ($n, $depth = undef) {
                 && ( Chalk::Grammar::Perl::BuiltinTable::fact( $u->name, 'effect_pure' ) || Chalk::Grammar::Perl::BuiltinTable::fact( $u->name, 'reads_list' ) )
             # (a list assign's right side, `my ($n, $d) = @$f`; map's yield)
             || $op eq 'Assign' && $u->can('targets') && defined $u->targets && !( grep { $_ < $u->targets } @at )
+            # (a whole array's or hash's, `@r = f( \@r )->@*`)
+            || $op eq 'Assign' && !( $u->can('targets') && defined $u->targets ) && $at[0] > 0 && blessed( $u->inputs->[0] ) && _is_list( $u->inputs->[0] )
             || $op eq 'ListAppend' && !( grep { $_ == 0 } @at )
             # (a sub's value: perl returns copies of the elements)
             || $op eq 'Return' ) {
@@ -1579,17 +1582,18 @@ sub leaves_restore ($b, $lx, $x) {
     }
 }
 
-# (_only_restores($Phi): what a `local` under a condition saved, joined for its
-# restore, which puts back what the frame holds: elem_restore)
-sub _only_restores ($p, $seen = {}) {
+# (_never_read($Phi): a merge nothing reads but such another -- a `my` of a
+# loop's body past its pass -- or a restore, of what a `local` under a
+# condition saved, which puts back what the frame holds: elem_restore)
+sub _never_read ($p, $seen = {}) {
     return 1 if $seen->{ refaddr($p) }++;
     my @c = grep { blessed($_) } ( $p->consumers // [] )->@*;
-    return @c && !grep { !( $_->operation eq 'ElemRestore' || $_->operation eq 'Phi' && _only_restores( $_, $seen ) ) } @c;
+    return !grep { !( $_->operation eq 'ElemRestore' || $_->operation eq 'Phi' && _never_read( $_, $seen ) ) } @c;
 }
 # _phis_of($Region) -> the values merged at it (or a Loop), each once.
 sub _phis_of ($r) {
     my %seen;
-    return grep { $_->operation eq 'Phi' && !$_->memory && blessed( $_->region ) && refaddr( $_->region ) == refaddr($r) && !$seen{ refaddr($_) }++ && !_only_restores($_) }
+    return grep { $_->operation eq 'Phi' && !$_->memory && blessed( $_->region ) && refaddr( $_->region ) == refaddr($r) && !$seen{ refaddr($_) }++ && !_never_read($_) }
         ( $r->consumers // [] )->@*;
 }
 

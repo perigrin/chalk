@@ -117,6 +117,8 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     #    index then, whatever reshapes the array before or after; one that
     #    may die (an index that may be before the start) names its site, which
     #    perl's message names (an older B::SoN's names none: refused);
+    #  - A FOREACH'S ITEM (is_item_ref): in a list only the loop holds, at
+    #    the loop's own counter, on the control chain;
     #  - else its index a constant not before the start (perl's die before it
     #    would have no place either), its array one nothing reshapes: no shift,
     #    pop, unshift, splice, `$#a =`, delete, store of the whole array, nor a
@@ -129,6 +131,7 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
         my $arr = $s ? $s->inputs->[0] : $self->inputs->[0];
         my $ix  = $s ? $s->inputs->[1] : undef;
         if ( $s && @c && !grep { !_guards($_, $self) } @c ) { return undef }
+        return undef if $self->is_item_ref;
         if ( $self->taken_where_it_stands ) {
             # (one that may die before the start: perl's message names the
             # site B::SoN gives it -- an older B::SoN gives none)
@@ -141,6 +144,15 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
         return 'a reference to an element of an array that may be reshaped (perl takes it where its statement runs; B::SoN gives it no place)'
             if _reshaped( $arr, $s ? $ix->value : undef );
         return undef;
+    }
+
+    # is_item_ref -> a reference to a foreach's item: `for (1, @a)`'s list has
+    # no name, so nothing else can reshape it, and its index is the loop's.
+    method is_item_ref() {
+        return 0 unless $self->is_pinned && ( my $s = $self->element_subscript );
+        my ( $list, $ix ) = $s->inputs->@[ 0, 1 ];
+        return blessed($list) && blessed($ix) && $ix->operation eq 'Phi'
+            && ( $list->operation eq 'AliasList' || $list->operation eq 'ArrayLiteral' && !defined $list->symbol && ( $list->stamp // '' ) ne 'ArrayRef' ) ? 1 : 0;   # static type
     }
 
     sub _nonnegative_constant($ix) {

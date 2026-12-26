@@ -18,7 +18,7 @@ class Chalk::Target::LLVM::Node::ArgsMax :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::ArgsArity :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my ($nm, $arr, $who) = ($self->name, map { $_->name } $self->inputs->@*);
-        return "$nm.p = extractvalue %Str $who, 0\n  $nm.n = extractvalue %Str $who, 1\n  $nm = call i1 \@t2_arity(%Array* $arr, i64 0, i64 "
+        return "$nm.p = extractvalue %Str $who, 0\n  $nm.n = extractvalue %Str $who, 1\n  $nm = call i1 \@t2_arity(%Array* $arr, i64 " . ( $self->attr->{off} // 0 ) . ', i64 '
             . $self->attr->{min} . ', i64 ' . $self->attr->{max} . ", i8* $nm.p, i64 $nm.n)";
     }
 }

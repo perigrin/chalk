@@ -52,21 +52,21 @@ sub builtin_emitter ($v) {
 
 
 # _uv_constant($Constant) -> where it is an integer past IV_MAX and within
-# UV_MAX (a UV perl folded), its bits as a signed i64's decimal; else undef.
+# UV_MAX (a UV perl folded), its digits; else undef.
 sub _uv_constant ($v) {
     return undef unless $v->operation eq 'Constant' && ( $v->const_type // '' ) eq 'integer';
-    return uv_bits( $v->value // return undef );
+    return uv_digits( $v->value // return undef );
 }
 
-# uv_bits($decimal) -> where an integer constant's decimal string is past
-# IV_MAX and within UV_MAX (a UV), its 64 bits read as an i64, in decimal;
-# else undef. Asked of its digits (an i64 holds it where an IV does:
+# uv_digits($decimal) -> where an integer constant's decimal string is past
+# IV_MAX and within UV_MAX (a UV), its digits (LLVM's i64 has no sign: it
+# takes them as they are); else undef. Asked of its digits (an i64 holds it where an IV does:
 # Chalk::IR::Analysis::decimal_is_iv), never of an NV, which rounds past
 # 2**53; a string of digits within UV_MAX numifies to that UV exactly.
-sub uv_bits ($d) {
+sub uv_digits ($d) {
     my ($digits) = $d =~ /\A\+?0*(\d+)\z/ or return undef;
     return undef if Chalk::IR::Analysis::decimal_is_iv($digits) || length $digits > 20 || length $digits == 20 && $digits gt '18446744073709551615';
-    return '' . unpack 'q', pack 'Q', $digits;
+    return $digits;
 }
 
 # _not_whole_constant($n) -> a numeric constant that is no whole number (0.5).
@@ -472,6 +472,10 @@ sub _value ($b, $v) {
         my ( $k, $x, $y ) = grep { blessed($_) } $v->inputs->@*;
         my $r = $b->emit(op => 'OvBinop', type => '%Slot', inputs => [ $b->as( $b->value($k), '%Str' ), $b->as( $b->value($x), '%Slot' ), $b->as( $b->value($y), '%Slot' ) ]);
         return $b->as($r, $ty);
+    }
+    if ($op eq 'Call' && $v->quotes_metacharacters) {
+        my ($s) = grep { blessed($_) } $v->inputs->@*;
+        return $b->emit(op => 'QuoteMeta', type => '%Str', inputs => [ $b->as($b->value($s), '%Str') ]);
     }
     if ($op eq 'Call' && $v->changes_case) {
         # ASCII CASE: past ASCII perl's case is a character's (a stop there, t2_strcase).
@@ -929,10 +933,11 @@ sub builtin_value ($b, $v, $ty) {
         return $b->as( defined $p ? $b->as( $b->const_str($p), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot'), $ty );
     }
     if ($kind eq 'packed') {
-        # pack of C (a byte each) only: each value's byte, wrapped as pack wraps it.
+        # pack of C (a byte each), or of one Q: each value's byte, wrapped as pack wraps it.
         my ($t, @vals) = @a;
         out('a pack of a template made at run time') unless blessed($t) && $t->operation eq 'Constant' && defined $t->value;
         out('a pack of a list') if grep { _is_list($_) } @vals;
+        return $b->as( $b->emit(op => 'PackQ', type => '%Str', inputs => [ $b->as( $b->value( $vals[0] ), '%Slot' ) ]), $ty ) if $t->value eq 'Q' && @vals == 1;
         my $want = 0;
         for my $item ( $t->value =~ /\G\s*(C(?:\d+|\*)?)/gc ) {
             my ($k) = $item =~ /C(.*)/;

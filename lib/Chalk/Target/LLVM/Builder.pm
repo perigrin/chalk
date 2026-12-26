@@ -213,7 +213,8 @@ sub list_only ($b, $n, $what, %o) {
         next if $op =~ /\A(?:Loop|Region|If|Proj|Exc)\z/;
         next if $op eq 'Phi' && $u->memory;   # (a merge of memory versions)
         my $at0 = grep { $_ == 0 } @pos;
-        next if $op eq 'Coerce' && !grep { blessed($_) && $_->operation ne 'Print' } ( $u->consumers // [] )->@*;
+        # (a Return's second value is its sub's in scalar context: made there)
+        next if $op eq 'Coerce' && !grep { blessed($_) && $_->operation ne 'Print' && !( $_->operation eq 'Return' && $_->inputs->@* == 2 ) } ( $u->consumers // [] )->@*;
         next if $op =~ /\A(?:ArrayLiteral|HashLiteral|Print|AliasList)\z/;
         next if $op eq 'Count' && $at0;
         # (a hash's: its elements, keys and values are the hash's own)
