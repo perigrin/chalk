@@ -5536,7 +5536,7 @@ done:
   ret void
 }
 ; t2_aslice_alias(a, ix) / t2_hslice_alias(h, keys) -> an @_ of an alias of
-; each element a slice names, in its order
+; each element a slice names, in its order: its scalar, which a shift moves
 define internal %Array* @t2_aslice_alias(%Array* %a, %Array* %ix) {
 entry:
   %n = call i64 @t2_alen(%Array* %ix)
@@ -5549,7 +5549,7 @@ loop:
 body:
   %is = call %Slot @t2_aget(%Array* %ix, i64 %k)
   %i = call i64 @t2_slot_i64(%Slot %is)
-  %e = call %Slot @t2_elv_a(%Array* %a, i64 %i)
+  %e = call %Slot @t2_elv_a_cell(%Array* %a, i64 %i)
   call void @t2_apush_d(%Array* %r, %Slot %e)
   %k2 = add i64 %k, 1
   br label %loop

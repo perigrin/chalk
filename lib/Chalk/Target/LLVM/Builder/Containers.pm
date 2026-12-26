@@ -240,7 +240,7 @@ sub hash_value ($b, $v, $op) {
         return $h;
     }
     # A `my` HASH READ WHOLE AT A MEMORY VERSION (B::SoN's mem_in): a copy of
-    # it as it is there, made where the read is (reads_before).
+    # it as it is there, made where the read is (make_due).
     if ( $v->is_my_hash && $op eq 'LexicalAccess' && $v->is_versioned_read ) {
         my $h = $b->emit(op => 'HNew', type => '%Slot');
         my $place = $b->_place_of($v);
@@ -364,7 +364,6 @@ sub hash_value ($b, $v, $op) {
         return $b->emit(op => 'ARev', type => '%Array*', inputs => [$arr]) if ( $v->builtin_kind // '' ) eq 'reversed';
         if ($cmp_fn) {
             my $pk = ( $v->can('sort_package') ? $v->sort_package : undef ) // 'main';
-            $b->hash_reads_settled('a sort comparator');
             my $env = $b->emit(op => 'NewArray', type => '%Array*');
             for my $p (+($cmp_envpads // [])->@*) {
                 my $sg = $p->sigil // '$';
@@ -806,7 +805,6 @@ sub array_value ($b, $v, $op) {
             my $h = $b->hash_of($c);
             # (taking it may make the key: a read of the hash still to be made,
             # of the version before, is made first)
-            $b->hash_reads_settled('a reference to a hash element');
             return $b->emit(op => 'HElemRef', type => '%Slot', inputs => [ $h, $key ]);
         }
         # \$a[i]: A REFERENCE TO AN ELEMENT is the element's own cell (tag 9),
@@ -985,7 +983,7 @@ sub array_value ($b, $v, $op) {
         # `my @p = @$r` IS A COPY (B::SoN's copy): its own array, of the
         # elements as they are here.
         # (AN RVALUE READ MADE BEFORE A STORE THAT KILLS ITS VERSION --
-        # reads_before -- is the array as it is there: a copy too, or a list
+        # make_due -- is the array as it is there: a copy too, or a list
         # flattening it later, `my @d = (0, @$l); push @$l, 2`, saw the push)
         return $b->array_of($in[0]) unless $v->can('copy') && $v->copy || ( $b->{fn}{snapshot} // 0 ) == refaddr($v) && defined $v->line;
         my $a = $b->emit(op => 'NewArray', type => '%Array*');
@@ -1050,7 +1048,6 @@ sub array_value ($b, $v, $op) {
             my $h = $sig eq '%';
             my $box = $h ? $b->hash_of($c) : $b->array_of($c);
             if ($kind eq 'tied_object') { return $b->emit(op => $h ? 'TiedH' : 'TiedA', type => '%Slot', inputs => [$box]) }
-            $b->hash_reads_settled("a $name");
             if ($kind eq 'unbinds') {
                 $b->emit(op => $h ? 'UntieH' : 'UntieA', type => 'void', inputs => [$box]);
                 return $b->as($b->emit(op => 'Const', type => 'i64', attr => { value => 1 }), '%Slot');
@@ -1435,9 +1432,6 @@ sub array_of ($b, $n) {
 # through $PostfixDeref: where B::SoN says perl may die there (its site and
 # strict refs), checked as perl's (t2_hderef_whole); elsewhere as it is.
 sub whole_hash ($b, $d, $r) {
-    # (READ HERE, WHOLE: made, in this scope -- one an arm made is settled at
-    # a call after the join, as value() records one; hash_reads_settled)
-    $b->{fn}{made}{ refaddr($d) } = 1;
     return $r unless defined $d->line;
     return $b->{fn}{memo}{ 'whole:' . refaddr($d) } //= do {
         my $at = $b->deref_at($d);
@@ -1511,11 +1505,6 @@ sub list_choice ($b, $v) {
 # place -- after every read the array's version had.
 sub array_stmt ($b, $s) {
     local $b->{fn}{writing} = 1;
-    # ITS OWN ARRAY is read before it runs: one through a reference (`push
-    # @{$r->{l}}, 4`) is made first, not refused as a read waiting across it.
-    my ($own) = $s->inputs->@*;
-    $b->value($own) if blessed($own) && $own->can('operation') && $b->_through_ref($own);
-    $b->hash_reads_settled('a ' . $s->name);   # (it may store through a reference: `push @$r, 1`)
     my @in = $s->inputs->@*;
     my $kind = $s->builtin_kind // '';
     if ($kind eq 'adds_last') {
@@ -1602,11 +1591,6 @@ sub element_place ($b, $c, $i, $kind, @site) {
         my $key = $b->as($b->value($i), '%Str');
         my $ref = $b->hash_of($c);
         return sub ($val) {
-            # A HASH READ STILL TO BE MADE, of a version this store replaces, would
-            # be made after it and see the new value: refused. (reads_before leaves
-            # hash reads in place: made early, one could run above its guard.)
-            $b->hash_reads_settled('a hash store');
-            $b->reads_before($_) for $b->{fn}{passed}->@*;
             $b->local_elem( \@was, $ref, $key, 1 ) if $local;
             $b->emit(op => 'HSet', type => 'void', inputs => [ $ref, $key, $val ]);
             return;
@@ -1640,7 +1624,6 @@ sub element_place ($b, $c, $i, $kind, @site) {
         || $anon && !$copies && !( blessed($arr) && $arr->operation eq 'ArrayLiteral' && $arr->inputs->@* && !grep { !_map_list($_) } $arr->inputs->@* );
     out('a store into @_ of no site, in a program with an eval') if $into_args && !$at && $b->{has_eval};
     return sub ($val) {
-        $b->hash_reads_settled('an element store');   # it may be an array read through another name
         $b->emit(op => 'ASet', type => 'void',
             inputs => [ $a, $ix, $val ],
             attr => do {

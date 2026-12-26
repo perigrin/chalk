@@ -10,15 +10,13 @@ package Chalk::Target::LLVM::Builder;
 # a body. A statement of a kind T2 does not have makes the program fall back:
 # skipped, its effect would be lost.
 sub walk ($b, $ctl) {
-    $b->open_eval($ctl);
     while (1) {
+        $b->make_due( $ctl, 1 );
         # A STATEMENT AN EVAL'S BODY FOLLOWS opens it; the body's end closes it
         # at its Region, where the body's end and its catch meet.
         $b->open_eval($ctl);
-        # A LIST BOUND FROM IT (`my ($x, $y) = @$r`), all it reads now run.
-        for my $l ( grep { blessed($_) && $_->binds_a_list } ( $ctl->consumers // [] )->@* ) {
-            $b->bind_list($l) unless grep { blessed($_) && $_->is_pinned && !$b->{fn}{at}{ refaddr($_) } } $l->inputs->@*;
-        }
+        $b->make_due($ctl);
+
         if (my $r = $b->eval_region_after($ctl)) { $ctl = $b->close_eval($r, $ctl); next }
         my @s = $ctl->successors;
         # ONLY THE PROGRAM'S Return ends it: another hung on the same control is
@@ -40,10 +38,8 @@ sub walk ($b, $ctl) {
         my $s = $s[0];
         my $op = $s->operation;
         $b->{fn}{stmt} = $s;   # (a die lowering it goes to its way out: exc_block)
-        # (WHERE EACH STATEMENT STANDS: its turn and its block -- hash_reads_settled
-        # makes a waiting read at the store right after the read's own version)
-        $b->{fn}{at}{ refaddr($s) } = [ ++$b->{fn}{seq}, ( $b->{fn}{cur} // {} )->{line} // refaddr( $b->{fn}{cur} // 0 ), $b->{fn}{depth} // 0 ];
-        $b->{fn}{by_turn}[ $b->{fn}{seq} ] = $s;
+        # (how many loops and arms deep each statement stands)
+        $b->{fn}{at}{ refaddr($s) } = $b->{fn}{depth} // 0;
         # A STATEMENT A READ TAKES AS ITS MEMORY must be a version T2 orders
         # reads by (is_memory_version): a new store kind missing there let reads after
         # it be made after the next store (three wrong answers, slices 14-15).
@@ -55,7 +51,6 @@ sub walk ($b, $ctl) {
         # list assign made a read of its own target after its store).
         # (Not in an eval's body: a read made there is the body's, and one used
         # past the eval's end is then refused -- t2-what-an-eval-makes-flows-out.)
-        $b->reads_before( $s->mem_in ) if $s->can('mem_out') && $s->mem_out && blessed( $s->mem_in ) && !( $b->{fn}{evals} // [] )->@*;
         return $ctl if $op eq 'Return';
         if ($op eq 'Print') {
             # TO STDOUT OR STDERR BY NAME (B::SoN: has_filehandle, the glob
@@ -69,7 +64,6 @@ sub walk ($b, $ctl) {
                 my $fh = shift @args;
                 my $name = blessed($fh) && $fh->operation eq 'Constant' && ( $fh->stamp // '' ) eq 'Glob' ? $fh->value // '' : '';
                 if ( blessed($fh) && $fh->operation ne 'Constant' ) {
-                    $b->reads_before($_) for $b->{fn}{passed}->@*;
                     $to = $b->fh_handle($fh);
                 }
                 # A HANDLE THE PROGRAM OPENS NOWHERE (`print __CLASS__;` is a
@@ -86,7 +80,7 @@ sub walk ($b, $ctl) {
                         // out('a print to a filehandle other than STDOUT or STDERR');
                 }
             }
-            elsif ( $b->selects ) { $b->reads_before($_) for $b->{fn}{passed}->@*; $fd = 'sel' }
+            elsif ( $b->selects ) { $fd = 'sel' }
             # (ITS VALUE, to a handle, is 1 where it was open for writing, else
             # undef: the last part's -- each says the same; to STDOUT or STDERR, 1)
             my $ok;
@@ -128,7 +122,7 @@ sub walk ($b, $ctl) {
         elsif ($op eq 'If')   { $ctl = $b->if_stmt($s) // $b->full_jump // return undef }
         # A READ OF A TIED AGGREGATE PINNED where it runs (B::SoN): a FETCH,
         # FETCHSIZE or EXISTS call, made here, in order.
-        elsif ($op eq 'RegexSubst' || $op eq 'Transliterate') { $b->regex_subst_stmt($s); push $b->{fn}{passed}->@*, $s; $ctl = $s }
+        elsif ($op eq 'RegexSubst' || $op eq 'Transliterate') { $b->regex_subst_stmt($s); $ctl = $s }
         elsif ($op =~ /\A(?:Subscript|Count|Exists|PostfixDeref|FieldAccess|RegexMatch|Match|BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/
                || $op eq 'Call' && $s->reads_state) {
             # (A WHOLE ARRAY THROUGH AN ELEMENT, COUNTED, read where B::SoN pinned
@@ -143,14 +137,11 @@ sub walk ($b, $ctl) {
             # (A WHOLE AGGREGATE THROUGH A REFERENCE B::SoN pinned only to order
             # it, whose value nothing takes -- `my %p = %$h` reads B::SoN's copy
             # beside it -- is not made: its place is passed, what reads at it
-            # reads there. See _stood_already.)
-            # (A BLESS replaces what its reference is blessed into: a ref() or
-            # a blessed() of an earlier version is made before it)
-            $b->class_reads_settled if $op eq 'Call' && $s->blesses;
+            # reads there.)
             # (AN ARRAY THROUGH A REFERENCE READ ONLY FOR ITS ELEMENTS -- an
             # item of the list a `my` array is made from, of [...], of a
             # print, a join, an `x` -- is its elements here: a copy, as a read
-            # made before a store is (reads_before). What reads them is made
+            # made before a store is (Schedule). What reads them is made
             # where it is first used, after a push or a call that changes the
             # array -- `my @l = (@{$h{a}}, 0); push @{$h{a}}, 3` gave `1 2 3 0`
             # -- fifth final audit, Q13. Read some other way, or both ways,
@@ -159,7 +150,6 @@ sub walk ($b, $ctl) {
             # is checked as a whole read is -- audit 8 R1, `my @c = @$n` of a
             # number, @c unread, lived.)
             if ( $op eq 'PostfixDeref' && ( $s->sigil // '' ) =~ /\A[\@%]\z/ && !$b->_value_read($s) ) {
-                $b->{fn}{stood}{ refaddr($s) } = 1;
                 if ( defined $s->line ) {
                     my $r = $b->as( $b->value( $s->inputs->[0] ), '%Slot' );
                     $s->sigil eq '@' ? $b->whole_deref( $s, $r ) : $b->whole_hash( $s, $r );
@@ -172,14 +162,6 @@ sub walk ($b, $ctl) {
                 $b->value($s);
             }
             else { $b->value($s) }
-            # (B::SoN'S COPY BESIDE A DEREF PERL MAY DIE IN is taken here, past
-            # its die: left to its first use, or to a store after, it died
-            # there -- past the end of the eval that caught this one.)
-            if ( $op eq 'PostfixDeref' && defined $s->line ) {
-                $b->value($_) for grep { $_->operation eq 'PostfixDeref' && !$_->is_pinned && $_->copy && ( $_->sigil // '' ) eq ( $s->sigil // '' )
-                                         && refaddr( $_->inputs->[0] ) == refaddr( $s->inputs->[0] ) } +( $b->{fn}{readers}{ refaddr( $s->mem_in ) } // [] )->@*;
-            }
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # A HANDLE'S open, close, readline, eof, select, where it stands. (A
@@ -187,13 +169,11 @@ sub walk ($b, $ctl) {
         # container is the new metaobject's -- and a bless: Call::reads_state.)
         elsif ($op eq 'Call' && $s->does_handle_io) {
             $b->value($s);
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # A CHANGE TO AN ARRAY (push, unshift, shift, pop, splice).
         elsif ($op eq 'Call' && $s->mutates_array) {
             $b->array_stmt($s);
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # `my (...) = @_` PINNED (a call follows it): its reads are the
@@ -202,18 +182,17 @@ sub walk ($b, $ctl) {
             $b->{fn}{argsarr} ? $b->list_args_assign($s) : $b->args_assign($s);
             $ctl = $s;
         }
-        elsif ($op eq 'Assign') { $b->assign($s); push $b->{fn}{passed}->@*, $s; $ctl = $s }
+        elsif ($op eq 'Assign') { $b->assign($s); $ctl = $s }
         # A SLICE THROUGH A REFERENCE PINNED where it may die (B::SoN: no ARRAY
         # or HASH reference there -- audit 7, V7): made here, inside its eval,
         # whether or not its list is read. Through the wrong kind it stops.
-        elsif ($op eq 'Slice') { $b->array_of($s); push $b->{fn}{passed}->@*, $s; $ctl = $s }
+        elsif ($op eq 'Slice') { $b->array_of($s); $ctl = $s }
         # A REFERENCE TO AN ELEMENT, taken where it stands (B::SoN orders it on
         # the aggregate's memory: Ref's taken_where_it_stands): made here, in
         # order -- the element at its index or key now, made if it is not there.
         elsif ($op eq 'Ref' && $s->taken_where_it_stands) {
             out('a reference to what is no array or hash element') unless $s->is_element_ref || $s->is_hash_element_ref || $s->anon;   # (or a new scalar: made here)
             $s->each ? $b->array_of($s) : $b->value($s);
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # AN UNCAUGHT DIE: its message (a list joined) to STDERR, " at FILE
@@ -310,16 +289,13 @@ sub walk ($b, $ctl) {
             my ($cell, $val) = $s->inputs->@[0, 1];
             my $v = $b->as($b->value($val), '%Slot');
             my $ptr = $b->value($cell);
-            $b->hash_reads_settled('a store to a captured variable');
             $b->emit(op => 'Store', type => 'void', inputs => [ $v, $ptr ]);
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # A CLASS'S CONSTRUCTOR (K::new, from its MOP): the new object, made
         # where it stands; each field of it set (perl's initfield) by its key.
         elsif ($op eq 'NewObject') {
             $b->value($s);
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         elsif ($op eq 'FieldInit') {
@@ -327,21 +303,17 @@ sub walk ($b, $ctl) {
             my ($key) = $b->field_of($s);
             my $o = $b->as($b->value($obj), '%Slot');
             my $v = $b->as($b->value($val), '%Slot');
-            $b->hash_reads_settled('a field set');
             $b->emit(op => 'HSet', type => 'void', inputs => [ $o, $b->const_str($key), $v ]);
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # A delete (or an exists) on the chain: made where it stands.
         elsif ($op =~ /\A(?:Delete|Exists)\z/ && ( $s->can('kind') ? $s->kind // '' : '' ) =~ /\Ahash(?:_slice)?\z/) {
             my @was = $op eq 'Delete' ? $b->saved_by_local( $s->inputs->@[ 0, 1 ] ) : ();   # (`delete local`: one a restore puts back)
-            $b->hash_reads_settled('a delete') if $op eq 'Delete';
             if (@was) {
                 out('a delete local of a slice') if $s->kind ne 'hash';
                 $b->local_elem( \@was, $b->hash_of( $s->inputs->[0] ), $b->as( $b->value( $s->inputs->[1] ), '%Str' ), 0 );
             }
             $b->value($s);
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # map's `$_` FOR A CALLEE: its body reads the element itself; only code
@@ -402,15 +374,15 @@ sub walk ($b, $ctl) {
             $ctl = $s;
         }
         # A `local` ON AN ELEMENT ENDS: what it held put back (local_elem).
-        elsif ($op eq 'ElemRestore' && ( $s->kind // '' ) eq 'hash') { $b->elem_restore($s); push $b->{fn}{passed}->@*, $s; $ctl = $s }
+        elsif ($op eq 'ElemRestore' && ( $s->kind // '' ) eq 'hash') { $b->elem_restore($s); $ctl = $s }
         # `package X;` names the package code after it is in: nothing T2 reads.
         elsif ($op eq 'PackageMark') { $ctl = $s }
         # A CHOICE PINNED WHERE IT RUNS (B::SoN pins one that reads memory, `$n
         # > 1 ? ... : ...` of a package scalar): its value made here, in order.
         # (A FOREACH ALIAS'S GUARDED REFERENCE is never made: its deref is the element.)
-        elsif ($op eq 'TernaryExpr') { $b->value($s) unless $s->is_alias_guard; push $b->{fn}{passed}->@*, $s; $ctl = $s }
+        elsif ($op eq 'TernaryExpr') { $b->value($s) unless $s->is_alias_guard; $ctl = $s }
         # (and its bare one, over the foreach's own list: likewise)
-        elsif ($op eq 'Ref' && $s->is_alias_ref) { push $b->{fn}{passed}->@*, $s; $ctl = $s }
+        elsif ($op eq 'Ref' && $s->is_alias_ref) { $ctl = $s }
         # A READ OF $@ ON THE CHAIN is made where it stands: a caught die sets
         # $@ with no store in the graph, so only its place orders it.
         # (B::SoN gives two reads of $@ around a caught die one version, and
@@ -442,13 +414,11 @@ sub walk ($b, $ctl) {
             out( 'a local of $' . $t->symbol ) if $op eq 'LocalAlias' || $binds && !$restore;
             my $val;
             if ($restore) {
-                $b->reads_before($_) for $b->{fn}{passed}->@*;
                 $val = $b->{fn}{agg_save}{ refaddr( $s->inputs->[1] ) } // out( 'a local of $' . $t->symbol . ' restored with no save made' );
             }
             else {
                 _metaobject_store_known( $t, $s->inputs->[1] );
                 $val = $b->as( $b->value( $s->inputs->[1] ), '%Slot' );
-                $b->reads_before($_) for $b->{fn}{passed}->@*;
                 if ($local) {
                     my $mem = $s->mem_in;
                     my $saved;
@@ -460,7 +430,6 @@ sub walk ($b, $ctl) {
                 }
             }
             $b->special_store( $t, $val );
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # ONE OF PERL'S SPECIAL SCALARS OF THE RUN WRITTEN ($^W, $^O, $^T, $^):
@@ -474,7 +443,6 @@ sub walk ($b, $ctl) {
         # package's run-time stash, here (glob_code_write).
         elsif ($op eq 'EntryWrite' && $s->inputs->[0] isa Chalk::IR::Node && $s->inputs->[0]->operation eq 'EntryDef' && ( $s->inputs->[0]->sigil // '' ) eq '&') {
             $b->glob_code_write($s);
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # A `local` OF A PACKAGE SCALAR (B::SoN, design B section 4): the name
@@ -484,8 +452,6 @@ sub walk ($b, $ctl) {
         elsif ($op eq 'EntryWrite' && $s->can('local') && $s->local && $b->bound_scalar( $s->inputs->[0] )) {
             my $t = $s->inputs->[0];
             my $val = $b->as($b->value($s->inputs->[1]), '%Slot');
-            $b->hash_reads_settled('a package store');
-            $b->reads_before($_) for $b->{fn}{passed}->@*;
             my $mem = $s->mem_in;
             for my $r ( grep { blessed($_) && $_->operation eq 'Ref' } _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret}) ) {
                 my $in = $r->inputs->[0];
@@ -495,16 +461,13 @@ sub walk ($b, $ctl) {
             }
             $b->emit(op => 'GStore', type => 'void', inputs => [ $b->emit(op => 'Fresh', type => '%Slot', inputs => [$val]) ],
                 attr => { global => $b->global_named( 'bind::' . $t->qualified_name ) });
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         elsif ($op eq 'EntryWrite' && $s->binds && $b->bound_scalar( $s->inputs->[0] ) && _is_restore_of($b, $s)) {
             my $t = $s->inputs->[0];
             my $r = $s->inputs->[1];
             my $slot = $b->{fn}{agg_save}{ refaddr($r) } // out('a local scalar restored with no save made');
-            $b->reads_before($_) for $b->{fn}{passed}->@*;
             $b->emit(op => 'GStore', type => 'void', inputs => [$slot], attr => { global => $b->global_named( 'bind::' . $t->qualified_name ) });
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # A GLOB BIND OF A PACKAGE SCALAR (`*x = \EXPR`): the name bound to the
@@ -517,10 +480,7 @@ sub walk ($b, $ctl) {
             # (to a literal: perl's scalar is the literal itself, read-only --
             # a store through the name dies, as through a reference to it)
             my $ref = $r->operation eq 'Constant' ? $b->ro_literal_ref( $s, $r ) : $b->as( $b->value($r), '%Slot' );
-            $b->hash_reads_settled('a package store');
-            $b->reads_before($_) for $b->{fn}{passed}->@*;
             $b->emit(op => 'GStore', type => 'void', inputs => [$ref], attr => { global => $b->global_named( 'bind::' . $t->qualified_name ) });
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # A PACKAGE SCALAR WRITTEN: what it held is read first, then stored.
@@ -530,7 +490,6 @@ sub walk ($b, $ctl) {
             # (a store to $@ -- an eval clears it where its body ends -- changes
             # no read but of $@: the others wait, made where they are used)
             my $err = $s->inputs->[0]->symbol eq '@' && ( $s->inputs->[0]->package // 'main' ) eq 'main';
-            $b->hash_reads_settled('a package store', $err ? sub ($r) { $r->operation eq 'EntryDef' && ( $r->symbol // '' ) eq '@' } : undef);
             if ( $b->is_topic( $s->inputs->[0] ) && $b->topic_alias ) {
                 # (through $_'s alias: the element it is, perl's die on a literal)
                 my $at = $b->deref_at( $s->inputs->[0] );
@@ -550,7 +509,6 @@ sub walk ($b, $ctl) {
                     inputs => [ $b->emit(op => 'SRef', type => '%Slot', inputs => [ $b->scalar_addr( $s->inputs->[0] ) ]), $val ]);
             }
             else { $b->mop_store( $b->scalar_addr( $s->inputs->[0] ), $val ) }
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # `local @a` / `local %h` (B::SoN's glob binds): THE SWAP puts a fresh
@@ -571,8 +529,6 @@ sub walk ($b, $ctl) {
                 if grep { blessed($_) && $_->operation eq 'Ref' && $b->swapped_place( $_->inputs->[0] ) && _pkg_agg_name( $_->inputs->[0] ) eq _pkg_agg_name($t)
                           && !_only_stored($_) }
                     _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret});
-            $b->hash_reads_settled('a local');
-            $b->reads_before($_) for $b->{fn}{passed}->@*;
             my $slot;
             if (blessed($v) && $v->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && !$v->inputs->@* && !$v->stored_whole_into) {
                 # the save: a Ref over a read of this name at this store's memory version
@@ -591,7 +547,6 @@ sub walk ($b, $ctl) {
             }
             else { out('a glob bind of a package aggregate') }
             $b->emit(op => 'GStore', type => 'void', inputs => [$slot], attr => { global => $b->global_named( _pkg_agg_name($t) ) });
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # A PACKAGE ARRAY OR HASH STORED WHOLE (`@a = LIST`): its one aggregate
@@ -606,10 +561,7 @@ sub walk ($b, $ctl) {
                 if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $list, $b->array_of($e) ]) }
                 else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
             }
-            $b->hash_reads_settled('a package store');
-            $b->reads_before($_) for $b->{fn}{passed}->@*;
             $b->emit(op => $h ? 'HAssign' : 'AAssign', type => 'void', inputs => [ $b->pkg_agg($t), $list ]);   # where it stands: a local may have swapped it
-            push $b->{fn}{passed}->@*, $s;
             $ctl = $s;
         }
         # `@X::ISA = (...)`: the run-time MOP's parents of X, replaced.
@@ -663,7 +615,6 @@ sub walk ($b, $ctl) {
             out('an array or hash through a reference handed to a sub beside a later call that may change it (perl takes its elements before the call)')
                 if $s->is_sub_call && _whole_deref_beside_a_later_call($s);
             $b->value($s);
-            push $b->{fn}{passed}->@*, $s;   # B::SoN versions memory at a call
             $ctl = $s;
         }
         else { out("a statement $op" . ( $op eq 'Call' ? ' ' . ( $s->dispatch_kind // '' ) . ' ' . ( $s->name // '' ) : '' )) }
@@ -744,10 +695,9 @@ sub open_eval ($b, $ctl) {
     # context) a caught die gives undef or the empty list, by the caller's.
     # In list context, the empty list (close_eval); in scalar context, undef.
     out('an eval in its caller\'s context') if defined $r->eval_want && $r->eval_want !~ /\A(?:list|scalar|void)\z/;
-    $b->hash_reads_settled('an eval');
     $b->emit(op => 'EvalEnter', type => 'void');
     push $b->{fn}{evals}->@*, { region => $r, depth => $b->{fn}{depth} // 0, start => $b->{fn}{cur}, made_before => { map { ( $_ => 1 ) } keys $b->{fn}{memo}->%* },
-                            excs => [], passed => [ ( $b->{fn}{passed} // [] )->@* ] };
+                            excs => [] };
 }
 
 sub eval_catch ($b, $f) {
@@ -774,7 +724,7 @@ sub exc_block ($b, $f) {
     my $before = scalar $b->{fn}{blocks}->@*;   # (the blocks made before its dying branch)
     my $blk  = $b->new_block('exc');
     $b->{fn}{cur} = $here;
-    push $f->{excs}->@*, { exc => $x, block => $blk, before => $before, memo => { $b->{fn}{memo}->%* }, stood => { ( $b->{fn}{stood} // {} )->%* }, passed => [ ( $b->{fn}{passed} // [] )->@* ] };
+    push $f->{excs}->@*, { exc => $x, block => $blk, before => $before, memo => { $b->{fn}{memo}->%* } };
     return $blk;
 }
 
@@ -784,18 +734,6 @@ sub _common_memo (@preds) {
     my $m = $preds[0]{memo};
     my $same = sub ( $x, $y ) { ref $x ? ref $y && refaddr($x) == refaddr($y) : !ref $y && ( $x // '' ) eq ( $y // '' ) && defined $x == defined $y };
     return { map { ( $_ => $m->{$_} ) } grep { my $k = $_; !grep { !exists $_->{memo}{$k} || !$same->( $_->{memo}{$k}, $m->{$k} ) } @preds } keys $m->%* };
-}
-
-# _common_passed(@preds) -> the memory versions every pred passed, in order.
-sub _common_passed (@preds) {
-    my @p = $preds[0]{passed}->@*;
-    my $n = @p;
-    for my $q (@preds) {
-        my $i = 0;
-        $i++ while $i < $n && $i < $q->{passed}->@* && refaddr( $q->{passed}[$i] ) == refaddr( $p[$i] );
-        $n = $i;
-    }
-    return [ @p[ 0 .. $n - 1 ] ];
 }
 
 # close_eval($join, $end) -> the join, made (wire v2's `eval` profile). Its ways in are the body's end ($end; undef where the body died)
@@ -813,15 +751,13 @@ sub close_eval ($b, $r, $end) {
     if ( !$b->{fn}{cur}{dead} ) {
         # (its end: an eval left normally; $@ is cleared by the producer's store)
         $b->emit(op => 'EvalLeave', type => 'void');
-        push @preds, $body = { block => $b->{fn}{cur}, memo => $b->{fn}{memo}, stood => $b->{fn}{stood}, passed => $b->{fn}{passed}, end => $end };
+        push @preds, $body = { block => $b->{fn}{cur}, memo => $b->{fn}{memo}, end => $end };
     }
     my ( $catch, @cpreds );
     my $died_outside = $b->{fn}{died_here};
     local $b->{fn}{died_here} = { ( $died_outside // {} )->%* };   # (on the way out, to the catch's end)
     for my $e ( $f->{excs}->@* ) {
         local $b->{fn}{memo}   = $e->{memo};
-        local $b->{fn}{stood}  = $e->{stood};
-        local $b->{fn}{passed} = $e->{passed};
         $b->{fn}{cur} = $e->{block};
         # (what died, made before its dying branch: a call's value, read on
         # the body's way only, is there too)
@@ -841,21 +777,18 @@ sub close_eval ($b, $r, $end) {
         my ($c) = grep { blessed($_) && $_->operation eq 'Region' && $_->catch && grep { blessed($_) && refaddr($_) == refaddr($at) } $_->inputs->@* } ( $at->consumers // [] )->@*;
         out('an exceptional edge that reaches no catch of its eval') unless $c && ( $c->eval_id // '' ) eq ( $r->eval_id // '' ) && ( !$catch || refaddr($catch) == refaddr($c) );
         $catch = $c;
-        push @cpreds, { block => $b->{fn}{cur}, memo => $b->{fn}{memo}, stood => $b->{fn}{stood}, passed => $b->{fn}{passed}, end => $at };
+        push @cpreds, { block => $b->{fn}{cur}, memo => $b->{fn}{memo}, end => $at };
     }
     my $from_catch;
     if (@cpreds) {
         my ( $blk, $memo ) = $b->merge_at( $catch, 'catch', _common_memo(@cpreds), @cpreds );
         local $b->{fn}{memo}   = $memo;
-        local $b->{fn}{stood}  = { ( $b->{fn}{stood} // {} )->%* };
-        local $b->{fn}{passed} = _common_passed(@cpreds);
         $b->{fn}{cur} = $blk;
         $b->emit(op => 'EvalLeave', type => 'void');
         $b->emit(op => 'ClearDying', type => 'void');
-        push $b->{fn}{passed}->@*, $catch, $catch->memory_phis;
         my $at = $b->walk($catch);
         out('an eval whose catch does not reach its join') unless grep { blessed($_) && refaddr($_) == refaddr($at) } $r->inputs->@*;
-        push @preds, $from_catch = { block => $b->{fn}{cur}, memo => $b->{fn}{memo}, stood => $b->{fn}{stood}, passed => $b->{fn}{passed}, end => $at };
+        push @preds, $from_catch = { block => $b->{fn}{cur}, memo => $b->{fn}{memo}, end => $at };
     }
     my @ways = $r->inputs->@*;
     my @pred_of = map { my $in = $_; my ($i) = grep { blessed($in) && refaddr( $preds[$_]{end} ) == refaddr($in) } 0 .. $#preds; $i } @ways;
@@ -872,7 +805,6 @@ sub close_eval ($b, $r, $end) {
         $b->{fn}{cur} = $join;
         $b->{fn}{memo}{ refaddr($_) } = $b->emit(op => 'Undef', type => '%Slot') for grep { $b->type_of($_) eq '%Slot' } @phis;
         out('an eval of no way to its end whose value is read') if grep { $b->type_of($_) ne '%Slot' } @phis;
-        push $b->{fn}{passed}->@*, $r, $r->memory_phis;
         return $r;
     }
     my @made;
@@ -903,8 +835,6 @@ sub close_eval ($b, $r, $end) {
     $_->{block}{term} = [ 'br', $join ] for @preds;
     $b->{fn}{cur}    = $join;
     $b->{fn}{memo}   = _common_memo(@preds);
-    $b->{fn}{stood}  = { ( $preds[0]{stood} // {} )->%* };
-    $b->{fn}{passed} = _common_passed(@preds);
     # (a value the body made that does not reach here is not read after: value)
     $b->{fn}{past_eval}{$_} = 1 for grep { !exists $b->{fn}{memo}{$_} && !$f->{made_before}{$_} } keys $body_memo->%*;
     for my $m (@made) {
@@ -912,7 +842,6 @@ sub close_eval ($b, $r, $end) {
         $b->{fn}{memo}{ refaddr($p) } = $in->@* == 1 ? $in->[0][0]
             : $b->emit(op => 'Phi', type => $ty, inputs => [ map { $_->[0] } @$in ], attr => { from => [ map { $_->[1]{block} } @$in ] });
     }
-    push $b->{fn}{passed}->@*, $r, $r->memory_phis;
     return $r;
 }
 
@@ -925,8 +854,8 @@ sub if_stmt ($b, $if) {
     # EVERY READ MADE SO FAR IS MADE HERE, before the arms: one built in an arm
     # (before a store there) is the arm's, and a use after the join would load
     # it again, after the store (`my $x = $i; if ($c) { $i = 5 } print $x`).
-    $b->reads_before($_) for $b->{fn}{passed}->@*;
     my $cond = $b->truth($b->value($if->inputs->[1]));
+    $b->make_due($if);
     $b->agg_settle;   # (a whole aggregate first needed in an arm: made before it)
     my $from = $b->{fn}{cur};
     my $outer_memo = $b->{fn}{memo};
@@ -935,19 +864,17 @@ sub if_stmt ($b, $if) {
         my $blk = $b->new_block($i ? 'else' : 'then');
         $blk{$i} = $blk;
         local $b->{fn}{memo} = { $b->{fn}{memo}->%* };   # an arm's values are the arm's
-        local $b->{fn}{stood} = { ( $b->{fn}{stood} // {} )->%* };   # (as its memo: see _stood_already)
         # (AND ITS MEMORY VERSIONS: a read at one is made in the arm or not at
         # all -- made after the join it ran where the arm did not, `defined $r
         # && @$r` counting through an undef $r)
-        local $b->{fn}{passed} = [ $b->{fn}{passed}->@* ];
         local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
         local $b->{fn}{scope_in} = [ 'arm', $outer_memo ];   # (see agg_made_here)
-        local $b->{fn}{arms} = [ ( $b->{fn}{arms} // [] )->@*, [ $proj{$i}, $proj{ 1 - $i } ] ];   # (see other_arm)
+        local $b->{fn}{arms} = [ ( $b->{fn}{arms} // [] )->@*, [ $proj{$i}, $proj{ 1 - $i } ] ];   # (see fresh_var)
         local $b->{fn}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $if->inputs->[1], $i );
         $end{$i} = $b->walk($proj{$i});
         # The arm's memo is kept: its phi inputs are read from it (a call made
         # in the arm is that value, not made again).
-        $vals{$i} = { block => $b->{fn}{cur}, ctl => $end{$i}, memo => $b->{fn}{memo}, passed => $b->{fn}{passed} };
+        $vals{$i} = { block => $b->{fn}{cur}, ctl => $end{$i}, memo => $b->{fn}{memo} };
     }
     $from->{term} = [ 'condbr', $cond, $blk{0}, $blk{1} ];
     # IN A LOOP THAT LEAVES OR GOES ROUND FROM ITS BODY (see loop_breaks): an
@@ -966,7 +893,6 @@ sub if_stmt ($b, $if) {
                 $b->{fn}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $if->inputs->[1], $go );   # (what held there holds on)
                 $b->{fn}{cur}  = $vals{$go}{block};
                 $b->{fn}{memo} = $vals{$go}{memo};
-                $b->{fn}{passed} = $vals{$go}{passed};
                 return $end{$go};
             }
         }
@@ -985,7 +911,6 @@ sub if_stmt ($b, $if) {
             out('an if both of whose arms die') if $vals{$go}{block}{dead};
             $b->{fn}{cur}  = $vals{$go}{block};
             $b->{fn}{memo} = $vals{$go}{memo};
-            $b->{fn}{passed} = $vals{$go}{passed};
             return $end{$go};
         }
         my ($jump) = grep { my $i = $_; $far{$i}->@* == 1 && $far{$i}[0]->reached_by($end{ 1 - $i }) } 0, 1;
@@ -996,7 +921,6 @@ sub if_stmt ($b, $if) {
         $b->{fn}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $if->inputs->[1], $go );
         $b->{fn}{cur}  = $vals{$go}{block};
         $b->{fn}{memo} = $vals{$go}{memo};
-        $b->{fn}{passed} = $vals{$go}{passed};
         return $end{$go};
     }
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($region)
@@ -1058,7 +982,6 @@ sub if_stmt ($b, $if) {
             inputs => [ map { $_->[0] } @$in ], attr => { from => [ map { $vals{ $_->[1] }{block} } @$in ] });
         $b->{fn}{lvals}{$sym} = $b->{fn}{memo}{ refaddr($p) } if defined $sym;   # (what the last list assign gave it: list_assign)
     }
-    push $b->{fn}{passed}->@*, $region->memory_phis;
     return $region;
 }
 
@@ -1089,7 +1012,6 @@ sub join_jumps ($b, $ctl) {
         my %memo = map { ( $_ => $one->{memo}{$_} ) }
             grep { my $k = $_; !grep { refaddr( $_->{memo}{$k} // $r ) != refaddr( $one->{memo}{$k} ) } @more } keys $one->{memo}->%*;
         ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $r, 'join', \%memo, $one, @more );
-        push $b->{fn}{passed}->@*, $r->memory_phis;
         return $r;
     }
     my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($r)
@@ -1116,7 +1038,6 @@ sub join_jumps ($b, $ctl) {
         $b->{fn}{memo}{ refaddr($p) } = $b->emit(op => 'Phi', type => $ty,
             inputs => [ map { $_->[0] } @$in ], attr => { from => [ map { $_->[1]{block} } @$in ] });
     }
-    push $b->{fn}{passed}->@*, $r->memory_phis;
     return $r;
 }
 
@@ -1135,7 +1056,6 @@ sub full_jump ($b) {
         my @live = grep { !$_->{block}{dead} } @preds;
         next unless @live;
         ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $r, 'join', $b->{fn}{memo}, @live );
-        push $b->{fn}{passed}->@*, $r->memory_phis;
         return $r;
     }
     return undef;
@@ -1243,7 +1163,6 @@ sub loop ($b, $L) {
     $b->{fn}{loop_test}{ refaddr($if) } = 1 if @effect;
     out('a loop phi with other than two ways in') if grep { scalar( $_->inputs->@* ) != 2 } @phis;
 
-    $b->reads_before($_) for $b->{fn}{passed}->@*;   # see if_stmt
     # A FOREACH ALIASING $_ where the program reads it: what $_ held saved here,
     # put back at the exit.
     my $save = $b->alias_saves($L);
@@ -1285,8 +1204,7 @@ sub loop ($b, $L) {
     # Reads at the loop's memory, each pass: made in the header, before the body
     # can store, and seen after the loop (the header runs as it exits).
     my @mphis = $L->memory_phis;
-    $b->reads_before($_) for @mphis;
-    push $b->{fn}{passed}->@*, @mphis;
+    $b->make_due($L);
     # (the effect, walked here: each pass, before the test -- in the loop)
     my $pass = $b->new_pass;
     if (@effect) {
@@ -1297,6 +1215,7 @@ sub loop ($b, $L) {
             || refaddr($e) != refaddr( $if->inputs->[0] );
     }
     my $cond = $b->truth($b->value($cond[0]));
+    $b->make_due($if);
     my $head_end = $b->{fn}{cur};
     my $body = $b->new_block('body');
     my ($region) = grep { $_->operation eq 'Region' } ( $exitp->consumers // [] )->@*;
@@ -1305,9 +1224,7 @@ sub loop ($b, $L) {
     {
         # A value made in the body is the body's: not seen after the loop.
         local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
-        local $b->{fn}{stood} = { ( $b->{fn}{stood} // {} )->%* };   # (as its memo: see _stood_already)
         # (so is a memory version it passed: a read at one is not made after the loop)
-        local $b->{fn}{passed} = [ $b->{fn}{passed}->@* ];
         local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
         local $b->{fn}{fresh_pass} = $pass;
         local $b->{fn}{lscope} = scope_key($bodyp);
@@ -1333,7 +1250,6 @@ sub loop ($b, $L) {
     $b->emit(op => 'GStore', type => 'void', inputs => [$save], attr => { global => $b->global_named( $b->topic_alias ? 'my::0topic' : 'main::_' ) }) if $save;
     $b->grep_places_read_out( @phis, $region ? ( $region->consumers // [] )->@* : () );
     # THE EXIT'S MEMORY is a version too: a read at it, before a store after.
-    push $b->{fn}{passed}->@*, $region->memory_phis if $region;
     return $region // $exitp;
 }
 
@@ -1666,7 +1582,6 @@ sub loop_breaks ($b, $L) {
     my %seen;
     @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
     out('a loop phi with other than two ways in') if grep { scalar( $_->inputs->@* ) != 2 } @phis;
-    $b->reads_before($_) for $b->{fn}{passed}->@*;
     $b->agg_settle;
     my $pre_memo = { $b->{fn}{memo}->%* };   # (what is made before the loop, its phis not yet: see agg_made_here)
     # (a grep's of its elements' places: a list of aliases, as @_ is)
@@ -1685,8 +1600,7 @@ sub loop_breaks ($b, $L) {
         $b->{fn}{memo}{ refaddr( $phis[$_] ) } = $p;
     } 0 .. $#phis;
     my @mphis = $L->memory_phis;
-    $b->reads_before($_) for @mphis;
-    push $b->{fn}{passed}->@*, @mphis;
+    $b->make_due($L);
     my $lx = { exit => $R, exits => [], latches => [], outer => $b->{fn}{loopx}, loop => $L, pass => $b->new_pass };
     my $outer_memo = $b->{fn}{memo};
     my ($head_memo, $returns);
@@ -1724,7 +1638,6 @@ sub loop_breaks ($b, $L) {
     out('a loop that never leaves') unless @out;
     ( $b->{fn}{cur}, $b->{fn}{memo} ) = do { local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1; $b->merge_at( $R, 'exit', $outer_memo, @out ) };
     $b->grep_places_read_out( @phis, ( $R->consumers // [] )->@* );
-    push $b->{fn}{passed}->@*, $R->memory_phis;
     return $R;
 }
 
@@ -1804,8 +1717,14 @@ sub jump_puts_back ($b, $r, $arm) {
         or return;
     local $b->{fn}{cur}    = $arm->{block};
     local $b->{fn}{memo}   = $arm->{memo};
-    local $b->{fn}{passed} = $arm->{passed} // $b->{fn}{passed};
-    for my $v ( $b->{fn}{passed}->@* ) { $b->reads_before( $v, sub ($n) { $b->is_topic($n) } ) }
+    my %seen;
+    my @q = map { my $p = $_; map { $p->inputs->[$_] } grep { refaddr( $r->inputs->[$_] ) == refaddr( $arm->{ctl} ) } 0 .. $r->inputs->$#* }
+        grep { blessed($_) && $_->operation eq 'Phi' && !$_->memory && refaddr( $_->region ) == refaddr($r) } $r->consumers->@*;
+    while ( my $n = shift @q ) {
+        next if !blessed($n) || $seen{ refaddr($n) }++ || $b->{fn}{memo}{ refaddr($n) };
+        if ( $b->is_topic($n) ) { $b->value($n) }
+        else                    { push @q, $n->inputs->@* }
+    }
     $b->emit(op => 'GStore', type => 'void', inputs => [ $out->{save} ], attr => { global => $b->global_named( $b->topic_alias ? 'my::0topic' : 'main::_' ) });
     $arm->{block} = $b->{fn}{cur};
 }

@@ -1,4 +1,4 @@
-# ABOUTME: T2's schedule (in shadow: it lowers nothing yet) gives each floating node the latest point it may stand at:
+# ABOUTME: T2's schedule gives each floating node the latest point it may stand at, and says which are made early:
 # ABOUTME: before all its uses, and for a read where the memory version it names is still the current one.
 use 5.42.0;
 use lib 'lib', 't/lib';
@@ -126,5 +126,25 @@ sub reads ( $kind, @n ) { return grep { $_->operation eq 'Subscript' && $_->kind
         'the restore on the die way is a use of what it saved';
     is_deeply [ map { $_->[1] } $s->problems ], [], 'a legal place';
 }
+# WHAT IS MADE EARLY: only a read whose version is current no more where its
+# value is wanted, just before the store. The rest wait for their first use.
+# early($s, @nodes) -> "Kind@Point" for each value made before what wants it.
+sub early ( $s, @n ) {
+    my %point = map { ( refaddr($_) => $_ ) } @n;
+    my %at;
+    for my $due ( $s->made_early->@* ) {
+        for my $p ( keys %$due ) { $at{ $_->operation . '@' . $point{$p}->operation }++ for $due->{$p}->@* }
+    }
+    return join ' ', map { "$_ x$at{$_}" } sort keys %at;
+}
+is early( of('my %h = (a => 1); sub g () { $h{a} = 2 } sub f () { my $x = $h{a}; g(); return $x . $h{a} } print f();') ), 'Subscript@Start x1',
+    'a read used past a store is made before it, one after the store waits';
+is early( of('my %h = (a => 1); sub f ($c) { my $x = $h{a}; return $c ? $x : 0 } print f(1);') ), '', 'nothing is made early where nothing stores';
+is early( of('sub g ($r) { $r->{a} = 2 } sub f ($r) { my ($x, $y) = @$r; g({}); return "$x$y" } print f([1, 2]);') ), 'Assign@HashLiteral x1',
+    'a list bound with no store, read past one, is bound before it';
+
+is_deeply [ map { $_->[1] } ( of('sub g ($r) { $r->{a} = 2 } sub f ($c, $r) { return join ",", ($c ? $r->@* : ()), g({}) } print f(0, 0);') )[0]->unplaced ], [],
+    'a choice whose arm reads has a place, its arm with it';
+
 
 done_testing;

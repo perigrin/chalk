@@ -51,6 +51,10 @@ sub g { return wantarray ? (4, 5) : 6 } sub r ($c, $a, %o) { my @i = $c ? $a->@*
     q{my $ev = eval { die "x\n" if @ARGV; 1 };
 my @I = (1,2); print 1 ? @I : 5, "|", (@ARGV ? 5 : @I) > 1, "\n"; for my $v (@ARGV ? 1 : (3, 4)) { print $v } my ($c, @w) = (1, 7, 8); for my $v ($c ? @w : $c) { print $v } print join("-", map { $_ + 1 } $c ? @w : $c), "\n";
 },
+    # (`my @n = @{...}` is a check and a copy: an && reading both the array and its count stands after the check)
+    q{use v5.42; sub f ($r) { my $kind = $r->{k}; my @n = ( $r->{w} // [] )->@*;
+my $s = $kind eq "S" && @n == 2 && $n[1] >= 0 && $n[1] < @n ? [ scalar @n, $n[1] ] : undef; return $s ? "@$s" : "u" } print f({ w => [5, 1], k => "S" }), f({ k => "T" }), "\n";
+},
 ) { my $r = tap($src); is $r->{verdict}, 'SAME', $src or diag $r->{why} // explain $r; }
 
 done_testing;

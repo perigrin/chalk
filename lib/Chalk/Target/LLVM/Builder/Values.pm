@@ -90,9 +90,7 @@ sub not_died_here ($b, $n) {
 sub value ($b, $v) {
     # (one made the same anywhere is made again here: a constant, `$ENV{X} // "a"`)
     out('a value an eval made, read past its end')
-        if delete $b->{fn}{past_eval}{ refaddr($v) } and !$v->all_made_the_same;
-    out('a read through a reference an arm made, read again past a call or a store')
-        if $b->{fn}{arm_settled} && $b->{fn}{arm_settled}{ refaddr($v) } && !$b->{fn}{memo}{ refaddr($v) };
+        if delete $b->{fn}{past_eval}{ refaddr($v) } and $v->is_pinned || $v->operation =~ /\A(?:Phi|ArrayLiteral|HashLiteral|AnonSub|Ref)\z/;
     $b->not_died_here($v);
     if ( my $m = ( $b->{fn}{carried} // {} )->{ refaddr($v) } ) {
         out('a capture read where its match may have failed (perl reads the last match that succeeded)')
@@ -102,9 +100,7 @@ sub value ($b, $v) {
     # no memory version: which aggregate it holds is the one there where the
     # read is made, each time, never the first read's -- fifth final audit, Q7)
     return $b->_value($v) if $b->swapped_place($v);
-    my $t = $b->{fn}{memo}{ refaddr($v) } //= $b->_value($v);
-    $b->{fn}{made}{ refaddr($v) } = 1;   # (made, in some scope: hash_reads_settled)
-    return $t;
+    return $b->{fn}{memo}{ refaddr($v) } //= $b->_value($v);
 }
 
 # integer_value($v) -> arithmetic, negation or a comparison under `use integer`
@@ -173,7 +169,7 @@ sub _value ($b, $v) {
     if ($v->is_package_aggregate) {
         # A READ AT A MEMORY VERSION (B::SoN's mem_in; W10): a list flattening
         # the aggregate takes it as it is there -- a copy, made where the read
-        # is (reads_before), so a later store does not reach it. Without one
+        # is (make_due), so a later store does not reach it. Without one
         # it is the place: the aggregate itself.
         return $b->pkg_agg($v) unless blessed( $v->mem_in );
         if ( $v->sigil eq '@' ) {
@@ -245,6 +241,8 @@ sub _value ($b, $v) {
         $b->bind_list($l);
         return $b->{fn}{memo}{ refaddr($v) } // out('a variable a list assign binds, read as it is bound');
     }
+    # (and its count, `my $n = ( my ($x, $y) = @$r )`)
+    if ( $v->binds_a_list ) { $b->bind_list($v); return $b->{fn}{memo}{ refaddr($v) } // out('a list assign that binds, read as it is bound') }
     my $ty = $b->type_of($v);
     # A `my $fh` AN OPEN FILLS, read as a value: the handle in its cell.
     return $b->fh_handle($v) if $b->opened_fh($v);
@@ -274,7 +272,7 @@ sub _value ($b, $v) {
         # variable is: one a loop or an arm renews is a new one each time.
         my ($pad, $ver) = ( $v->inputs->[0], $v->mem_in );
         my $at = blessed($ver) ? $b->{fn}{at}{ refaddr($ver) } : undef;
-        my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{fn}{depth};
+        my $depth = defined $at ? $at : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{fn}{depth};
         # (its storage is made at the entry, one a call: wrong only for one a
         # loop renews each pass -- B::SoN's fresh_each_pass. Where its version
         # is not placed yet -- a loop's merge, the cell first asked for in a
@@ -324,7 +322,7 @@ sub _value ($b, $v) {
         # refused as one captured in the arm.
         my $ver = $v->mem_in;
         my $at = blessed($ver) ? $b->{fn}{at}{ refaddr($ver) } : undef;
-        my $depth = $at ? $at->[2] : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{fn}{depth};
+        my $depth = defined $at ? $at : blessed($ver) && $ver->operation eq 'MemStart' ? 0 : $b->{fn}{depth};
         # (one its loop renews each pass is the pass's own cell: fresh_cell)
         out('a variable captured in a loop body') if $depth && $v->fresh_each_pass && !$b->fresh_var($var);
         return $b->location($var);
@@ -429,7 +427,7 @@ sub _value ($b, $v) {
         return $b->emit(op => 'RefType', type => '%Str', inputs => [ $b->as($b->value($v->inputs->[0]), '%Slot') ]);
     }
     # A READ OF A VARIABLE KEPT IN MEMORY: a load, where it is first used (or
-    # earlier, before a store that replaces its version: reads_before).
+    # earlier, before a store that replaces its version: make_due).
     if ($op eq 'LexicalAccess' && $v->is_location) {
         return $b->as($b->emit(op => 'Load', type => '%Slot', inputs => [ $b->location($v) ]), $ty);
     }
@@ -442,7 +440,7 @@ sub _value ($b, $v) {
         my $slot = $b->emit(op => 'HGet', type => '%Slot', inputs => [ $self, $b->const_str($key) ]);
         # A FIELD ARRAY OR HASH READ WHOLE AT A MEMORY VERSION (B::SoN's
         # mem_in): a copy as it is there, made where the read is
-        # (reads_before) -- `my @a = @f; push @f, 2` keeps @a. Without one it
+        # (make_due) -- `my @a = @f; push @f, 2` keeps @a. Without one it
         # is the place: the field's own aggregate.
         if ( $sg ne '$' && blessed( $v->mem_in ) ) {
             if ( $sg eq '@' ) {
@@ -898,7 +896,6 @@ sub warn_value ($b, $v, $ty) {
     }
     my $m = $b->emit(op => 'Join', type => '%Str', inputs => [ $b->const_str(''), $arr ]);
     my $at = $b->const_str( ' at ' . ( $v->file // '-' ) . ' line ' . $v->line . ".\n" );
-    $b->hash_reads_settled('a warn');   # (its handler may store)
     return $b->as( $b->emit_call(op => 'Warn', type => '%Slot', inputs => [ $m, $at ]), $ty );
 }
 
@@ -1290,7 +1287,6 @@ sub printf_stmt ($b, $s) {
         $fd = { STDOUT => 1, STDERR => 2 }->{$name} // out('a printf to a filehandle other than STDOUT or STDERR');
     }
     elsif ( @a && ( $a[0]->operation eq 'PostfixDeref' && ( $a[0]->sigil // '' ) eq '*' || $b->opened_fh( $a[0] ) ) ) {
-        $b->reads_before($_) for $b->{fn}{passed}->@*;
         $to = $b->fh_handle( shift @a );
     }
     elsif ( $b->selects ) { out('a printf to the handle a select chose') }

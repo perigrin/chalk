@@ -86,9 +86,10 @@ sub build ($b, $ret) {
     $b->{fn}{own_nodes} = [ Chalk::IR::Graph::own_nodes($ret) ];
     $b->{fn}{eval_at} = eval_regions_at( $b->{fn}{own_nodes}->@* );
     $b->{fn}{evals} = [];
-    $b->{fn}{passed} = [ grep { $_->operation eq 'MemStart' } Chalk::IR::Graph::own_nodes($ret) ];
-    $b->index_readers(Chalk::IR::Graph::own_nodes($ret));
+
+    $b->find_unversioned(Chalk::IR::Graph::own_nodes($ret));
     $b->settle_types( $b->{fn}{own_nodes}->@* );
+    $b->schedule;
     $b->new_block('entry');
     $b->emit(op => 'SaveArgs', type => 'void');   # argv, for @ARGV
     # $^T: the time the program started, kept here for every read of it.

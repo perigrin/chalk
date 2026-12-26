@@ -46,7 +46,6 @@ sub after_call ($b) {
         $go = $back;
     }
     my $cont = $b->new_block('cont');
-    $cont->{line} = $here->{line} // refaddr($here);   # (the same straight run of statements: hash_reads_settled)
     $here->{term} = [ 'condbr', $d, $go, $cont ];
     $b->{fn}{cur} = $cont;
 }
@@ -65,9 +64,6 @@ sub rethrow_way ($b) {
     my $blk  = $b->new_block('rethrow');
     {
         local $b->{fn}{memo}        = { $b->{fn}{memo}->%* };
-        local $b->{fn}{stood}       = { ( $b->{fn}{stood} // {} )->%* };
-        local $b->{fn}{passed}      = [ ( $b->{fn}{passed} // [] )->@* ];
-        local $b->{fn}{arm_settled} = { ( $b->{fn}{arm_settled} // {} )->%* };
         local $b->{fn}{stmt};
         my $at = $b->walk($x);
         out('a rethrow edge that ends in no rethrow') unless blessed($at) && $at->operation eq 'Unwind' && $at->rethrow;
@@ -235,7 +231,6 @@ sub call ($b, $c) {
         my @args = grep { blessed($_) } $c->inputs->@*;
         out('a utf8::decode of other than one scalar') unless @args == 1 && !_is_list( $args[0] );
         my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = 1; $b->args_array(@args) };
-        $b->hash_reads_settled('a utf8::decode');
         my $msg = ' at ' . ( $c->can('file') ? $c->file // '-' : '-' ) . ' line ' . ( $c->can('line') ? $c->line // 0 : 0 ) . ".\n";
         $b->{strs}{$msg} //= scalar keys $b->{strs}->%*;
         return $b->emit(op => 'Utf8Decode', type => '%Slot', inputs => [$arr], attr => { msg => $msg, id => $b->{strs}{$msg} });
@@ -270,13 +265,11 @@ sub call ($b, $c) {
         # (ONE THAT READS NO @_ sees none of it: called with nothing. At the
         # program's top @_ is empty: a new one.)
         if (!$fn->{list} && !$fn->{nargs} && !$fn->{signature}) {
-            $b->hash_reads_settled('a call');
             $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
             return $b->emit_call(op => 'Call', type => '%Slot', inputs => [@self], attr => { fn => $fn->{name} }, site => $c);
         }
         local $b->{fn}{argsarr} = $b->{fn}{argsarr} // ( $b->{fn}{in_func} ? undef : $b->emit(op => 'NewArgs', type => '%Array*') );
         out('an & call sharing @_ of a sub not taking it as a list') unless $fn->{list} && $b->{fn}{argsarr};
-        $b->hash_reads_settled('a call');
         $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $b->{fn}{argsarr}, @self ], attr => { fn => $fn->{name} }, site => $c);
     }
@@ -293,7 +286,6 @@ sub call ($b, $c) {
     if ($fn->{list}) {
         # @_ BUILT HERE: the caller's arguments, aliased.
         my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
-        $b->hash_reads_settled('a call');
         $b->list_arity($c, $fn, $arr) if defined $fn->{maxargs} && grep { _is_list($_) && !$b->_one_value_call($_) } @args;
         $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $arr, @self ], attr => { fn => $fn->{name} }, site => $c);
@@ -313,7 +305,6 @@ sub call ($b, $c) {
             if ( $list{ refaddr($a) } ) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $l, $b->array_of($a) ]) }
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $l, $b->scalar_arg($a) ]) }
         }
-        $b->hash_reads_settled('a call');
         $b->list_arity($c, $fn, $l) if $fn->{signature};
         my @pass = map { $b->emit(op => 'AGet', type => '%Slot', inputs => [ $l, $b->emit(op => 'Const', type => 'i64', attr => { value => $_ }) ]) } 0 .. $fn->{nargs} - 1;
         push @pass, @self;
@@ -321,7 +312,6 @@ sub call ($b, $c) {
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => \@pass, attr => { fn => $fn->{name} }, site => $c);
     }
     my @pass = map { $b->scalar_arg($_) } @args;
-    $b->hash_reads_settled('a call');   # the sub may store into a hash
     push @pass, $b->emit(op => 'Undef', type => '%Slot') while @pass < $fn->{nargs};
     splice @pass, $fn->{nargs};
     push @pass, @self;
@@ -412,7 +402,6 @@ sub glob_call ($b, $c) {
     my ( $pkg, $name ) = ( $c->name // '' ) =~ /\A(.*)::([^:]+)\z/ or out('a call of a glob\'s sub of no package');
     my @args = $c->inputs->@*;
     my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
-    $b->hash_reads_settled('a call');
     $b->set_want($c);
     my $at = ' at ' . ( $c->can('file') ? $c->file // '-' : '-' ) . ' line ' . ( $c->can('line') ? $c->line // 0 : 0 ) . ".\n";
     my $fp = $b->emit(op => 'SubFind', type => 'i8*', inputs => [ $b->const_str($pkg), $b->const_str($name), $b->const_str($at) ]);
@@ -568,7 +557,6 @@ sub method_call ($b, $c) {
             else {
                 $arr = do { local $b->{fn}{arg_call} = $c; $b->args_array(@in) };
             }
-            $b->hash_reads_settled('a call');
             return $b->new_by_wire($cls, $arr, $c);
         }
 
@@ -587,8 +575,7 @@ sub method_call ($b, $c) {
     my $inv = blessed( $args[0] ) && $args[0]->can('place') && $args[0]->place
         ? $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ])
         : $b->as($b->value($args[0]), '%Slot');
-    $b->hash_reads_settled('a method call');
-    $b->set_want($c);   # whichever sub it finds may return a list
+
     # (where perl dies -- no class, no method -- a die, an eval's to catch)
     my $at = ' at ' . ( $c->can('file') ? $c->file // '-' : '-' ) . ' line ' . ( $c->can('line') ? $c->line // 0 : 0 ) . ".\n";
     # A QUALIFIED NAME starts its lookup at its package (mode 1); Pkg::SUPER::m
@@ -599,6 +586,7 @@ sub method_call ($b, $c) {
     elsif ($m =~ /\A(.+)::(\w+)\z/)     { ( $start, $mode, $m ) = ( $1, 1, $2 ) }
     out('a method name T2 cannot split') if defined $m && $m =~ /::|'/;
     my $mn = $dyn ? $b->emit(op => 'DynName', type => '%Str', inputs => [ $b->as( $b->value($dyn), '%Slot' ) ]) : $b->const_str($m);
+    $b->set_want($c);   # whichever sub it finds may return a list (once all it takes is made: a call making that sets its own)
     my $fp = $b->emit(op => 'MResolve', type => 'i8*', attr => { mode => $mode },
         inputs => [ $inv, $mn, $b->const_str($at), $b->const_str($start) ]);
     return $b->emit_call(op => 'MCall', type => '%Slot', inputs => [ $fp, $arr ], site => $c);
@@ -817,9 +805,6 @@ sub arg_alias ($b, $n) {
     }
     if ($n->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($n) }) {
         my ($c, $k) = $n->inputs->@[0, 1];
-        # (ITS READ THROUGH A REFERENCE, if it is one, made here, before the
-        # call -- where perl's argument was -- not left waiting across it)
-        $b->value($n) if $b->_through_ref($n);
         out('an element of an array B::SoN reads at no version, aliased where it may be written')
             if $b->may_write_args && _folded($c);
         if (( $n->can('kind') ? $n->kind // 'array' : 'array' ) eq 'hash') {
@@ -951,16 +936,9 @@ sub alias_list ($b, $n) {
         my $c = $b->truth($b->value($cond));
         my $from = $b->{fn}{cur};
         my $arm = sub ($x) { _is_list($x) ? $b->alias_list($x) : $b->args_array($x) };
-        # (A READ THROUGH A REFERENCE an arm makes -- `$c ? @$x : ()` -- is
-        # made there, before the call: settled, not waiting across it. Read
-        # again past what settles it, it would be of the later state: refused.)
-        my %made;
         my $in_arm = sub ($x) {
             local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
-            my %had = map { ( $_ => 1 ) } keys $b->{fn}{memo}->%*;
-            my $r = $arm->($x);
-            $made{$_} = 1 for grep { !$had{$_} } keys $b->{fn}{memo}->%*;
-            return $r;
+            return $arm->($x);
         };
         my $tb = $b->new_block('then');
         my $tv = $in_arm->($then);
@@ -968,7 +946,6 @@ sub alias_list ($b, $n) {
         my $eb = $b->new_block('else');
         my $ev = $in_arm->($else);
         my $eend = $b->{fn}{cur};
-        $b->{fn}{made}{$_} = 1 for keys %made;
         my $jb = $b->new_block('join');
         $from->{term} = [ 'condbr', $c, $tb, $eb ];
         $tend->{term} = [ 'br', $jb ];
@@ -1219,13 +1196,11 @@ sub code_call ($b, $c, $code, @args) {
     # caller must take @_ as an array.
     if ($c->can('shares_args') && $c->shares_args) {
         out('an & call of a code value sharing @_ of a sub not taking it as a list') unless $b->{fn}{argsarr};
-        $b->hash_reads_settled('a call of a code value');
         $b->set_want($c);
         $b->emit(op => 'CallAt', type => 'void', inputs => [ $at ]);
         return $b->emit_call(op => 'CallCode', type => '%Slot', inputs => [ $code, $b->{fn}{argsarr} ], site => $c);
     }
     my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
-    $b->hash_reads_settled('a call of a code value');
     $b->set_want($c);
     $b->emit(op => 'CallAt', type => 'void', inputs => [ $at ]);
     return $b->emit_call(op => 'CallCode', type => '%Slot', inputs => [ $code, $arr ], site => $c);
@@ -1543,11 +1518,9 @@ sub func ($b, $sub, $name, %o) {
     $b->{fn}{args_mutated} = $list && scalar grep { $_->operation eq 'Call' && $_->mutates_array
         && blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'ArgsSource' }
         $g->component;
-    $b->{fn}{seq} = 0;   # (its own statements' turns: its entry is turn 0)
     $b->{fn}{locs} = {};
     $b->{fn}{fresh_vars} = {};
     $b->{fn}{memo} = {};
-    $b->{fn}{made} = {};
     $b->{fn}{lvals} = {};       # (a variable of this name in another sub is another)
     $b->{fn}{args_vals} = {};
     $b->{fn}{args} = $is_method ? { map { ( $_ => $argn[ $margs{$_} ] ) } grep { /\A\d+\z/ } keys %margs }
@@ -1568,8 +1541,7 @@ sub func ($b, $sub, $name, %o) {
     # A FORMAT's sub (B::SoN's __FORMAT__:<handle>), which `write` calls.
     $b->{fn}{format_of} = $name =~ /__FORMAT__:(.+)\z/ ? $1 : undef;
     $b->{fn}{ret} = $ret;
-    $b->{fn}{passed} = [ grep { $_->operation eq 'MemStart' } $g->component ];
-    $b->index_readers($g->component);
+    $b->find_unversioned($g->component);
     $b->{fn}{depth} = 0;
     my $start = $ret;
     for (1 .. 100_000) {
@@ -1724,6 +1696,7 @@ sub func ($b, $sub, $name, %o) {
         }
     }
     $b->settle_types( $b->{fn}{own_nodes}->@* );
+    $b->schedule;
     $b->{fn}{ret_fn} = $fn;
     # (A CALL THAT IS THE SCALAR READING of a returned list, `(@x, w())`: the
     # list's last item, made in this sub's caller's context -- set_want)
@@ -2139,7 +2112,6 @@ sub io_value ($b, $v) {
     # on the chain): where it runs against the others is not known.
     out("a $name B::SoN does not place on the chain") if $kind ne 'waits_for_handles' && !$v->is_pinned;
     # (a handle's open, print and close write a variable behind the reads of it)
-    $b->reads_before($_) for $b->{fn}{passed}->@*;
     if ($kind eq 'opens') {
         out('an open of other than three arguments') unless @in == 3;
         my ($fh, $mode, $to) = @in;

@@ -14,7 +14,6 @@ sub regex_result ($b, $m) {
     my @code = $b->code_bodies($m);
     # A MATCH WHOSE BLOCKS RUN STORES what they store: every read of an earlier
     # version is made before it (a read between two such matches saw the second).
-    if (@code) { $b->hash_reads_settled('a match whose code blocks run'); $b->reads_before($_) for $b->{fn}{passed}->@* }
     my $subj = $b->as( $b->value( $m->inputs->[0] ), '%Slot' );
     my ( $pat, $flags ) = ( $m->can('pattern') ? $m->pattern : undef, $m->flags // '' );
     my $rlits;
@@ -180,7 +179,6 @@ sub regex_subst ($b, $s) {
         my $subj = $b->as( $b->value( $s->inputs->[0] ), '%Slot' );
         # (this s/// is a reader of a version passed too: not made again from inside itself)
         local $b->{fn}{building}{ refaddr($s) } = 1;
-        $b->reads_before($_) for $b->{fn}{passed}->@*;   # (the body may read and store what reads here read)
         return $b->{fn}{memo}{$k} = $b->subst_call( $s, $flags, { percall => 1 }, $subj, $code );
     }
     # A COMPUTED REPLACEMENT is the input after the subject (and a pattern
@@ -306,7 +304,6 @@ sub substr_write ($b, $s) {
     my $yes = $b->emit(op => 'Const', type => 'i1', attr => { value => 1 });
     my $part = $b->emit(op => 'Substr', type => '%Slot', inputs => [ $old, $off, $len, $yes, $yes ]);
     my $new = $b->emit(op => 'SubstrRep', type => '%Slot', inputs => [ $old, $off, $len, $rep ]);
-    $b->reads_before( $pad->mem_in );
     $b->emit(op => 'Store', type => 'void', inputs => [ $new, $b->location($pad) ]);
     $b->pos_reset($pad);
     $b->{fn}{memo}{ refaddr($s) } = $part;
@@ -321,7 +318,6 @@ sub regex_subst_stmt ($b, $s) {
     out('an s/// or tr in place of what is not a `my` scalar kept here')
         unless $subj->operation eq 'LexicalAccess' && ( $subj->sigil // '' ) eq '$' && $subj->is_location;
     my $ptr = $b->location($subj);
-    $b->reads_before( $subj->mem_in );
     $b->emit(op => 'Store', type => 'void', inputs => [ $new, $ptr ]);
     $b->pos_reset($subj);
 }

@@ -1,5 +1,5 @@
 # ABOUTME: Chalk::Target::LLVM::Schedule: where each floating node of one graph may stand (global code motion),
-# ABOUTME: on the control tree its pinned nodes make. In shadow: it checks T2's order and lowers nothing yet.
+# ABOUTME: on the control tree its pinned nodes make, and which values T2 makes before their first use.
 use 5.42.0;
 use utf8;
 use experimental 'class';
@@ -24,6 +24,11 @@ class Chalk::Target::LLVM::Schedule {
     field %early;
     field %late;
     field %problem;    # refaddr -> [node, why]
+    field %unplaced;   # refaddr -> why made_at found no point for it
+    field %checks;     # what a pinned `@$r` dereferences -> it, or 0 where more than one does (_checked)
+    field %points;
+    field %guarded;    # refaddr -> { refaddr of a point => 1 }: wanted there by a choice's arm only
+    field %made_at;
 
     ADJUST {
         # THE WAY A DIE TAKES (an Exc of what may die, the restores after it, an
@@ -37,13 +42,32 @@ class Chalk::Target::LLVM::Schedule {
             push @todo, grep { blessed($_) && !$have{ refaddr($_) } && ( $_->operation eq 'Exc' || $on && $self->is_point($_) ) } $n->consumers->@* if $self->is_point($n);
             push @todo, grep { blessed($_) && !$have{ refaddr($_) } } $n->inputs->@*, $n->memory_operand if $on;
         }
+        for my $d ( grep { $_->operation eq 'PostfixDeref' && $_->is_pinned && $_->is_memory_version } @$nodes ) {
+            my $k = $self->_deref_key($d);
+            $checks{$k} = exists $checks{$k} ? 0 : $d;
+        }
         for my $n (@$nodes) {
             if ( $n->operation eq 'Phi' && $n->memory ) { $mem_phi{ refaddr( $n->region ) } = $n; next }
             my $in = $n->inputs;
             if ( $n->operation eq 'Region' && ( my $d = $self->idom($n) ) ) { push $joins{ refaddr($d) }->@*, $n }
-            for my $i ( $self->_first_value($n) .. $in->$#* ) { push $uses{ refaddr( $in->[$i] ) }->@*, [ $n, $i ] if blessed( $in->[$i] ) }
+            # (A LIST BOUND WITH NO STORE -- `my ($x, $y) = @$r` -- is what each of its targets is made of)
+            if ( $n->binds_a_list ) { push $uses{ refaddr($n) }->@*, [ $_, 0 ] for grep { blessed($_) } $in->@[ 0 .. $n->targets - 1 ] }
+            for my $i ( ( $n->binds_a_list ? $n->targets : $self->_first_value($n) ) .. $in->$#* ) { push $uses{ refaddr( $in->[$i] ) }->@*, [ $n, $i ] if blessed( $in->[$i] ) }
         }
     }
+
+    method _deref_key ($n) { return join ',', $n->sigil // '', map { blessed($_) ? refaddr($_) : '' } $n->inputs->[0], $n->memory_operand }
+
+    # _checked($n) -> the pinned dereference B::SoN writes beside a copy of what
+    # it dereferences (`my @a = @$r`: one dies where perl does, the other is the
+    # value), else undef.
+    method _checked ($n) {
+        return $n->operation eq 'PostfixDeref' && $n->copy && !$n->is_pinned && $checks{ $self->_deref_key($n) } || undef;
+    }
+
+    # _reads_at($n) -> the memory version $n reads. A copy beside its pinned
+    # dereference reads just after it: that one stores nothing, and has died if either would.
+    method _reads_at ($n) { return $self->_checked($n) // $n->memory_operand }
 
     # uses($n) -> [user, input index] of each use of $n's value.
     method uses ($n) { return ( $uses{ refaddr($n) } // [] )->@* }
@@ -114,7 +138,7 @@ class Chalk::Target::LLVM::Schedule {
         my $k = refaddr($n);
         return $early{$k} if exists $early{$k};
         my $at = $self->place($n);
-        my @in = ( $n->inputs->@*, $n->memory_operand );
+        my @in = ( $n->inputs->@*, $self->_reads_at($n) );
         my $e;
         for my $i ( grep { blessed( $in[$_] ) } 0 .. $#in ) {
             my $p = $self->early( $in[$i] ) // next;
@@ -166,8 +190,8 @@ class Chalk::Target::LLVM::Schedule {
         }
         return undef unless $l;
         $l = $self->_out_of_loops( $n, $l ) if $n->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $n->symbol;
-        my %want = map { ( $_->operation eq 'MemStart' ? 0 : refaddr($_) ) => 1 }
-            grep { defined } $n->memory_operand, $n->_is_choice ? $self->_arm_versions($n) : ();
+        my %want = map { $self->_seen_from( $_, $l ) => 1 }
+            grep { defined } $self->_reads_at($n), $n->_is_choice ? $self->_arm_versions( $n, $l ) : ();
         return $late{$k} = $l unless %want;
         if ( keys %want > 1 ) {
             $problem{$k} = [ $n, 'its arms read at more than one memory version' ];
@@ -204,13 +228,13 @@ class Chalk::Target::LLVM::Schedule {
     # _rests_under($n, $point) -> true where $n is made of what is at or below $point.
     method _rests_under ( $n, $p ) {
         my %seen;
-        my @todo = ( $n->inputs->@*, $n->memory_operand );
+        my @todo = ( $n->inputs->@*, $self->_reads_at($n) );
         while (@todo) {
             my $x = shift @todo;
             next if !blessed($x) || $seen{ refaddr($x) }++;
             my $at = $self->is_point($x) ? $x : $x->operation eq 'Phi' ? $x->region : undef;
             if ($at) { return 1 if $self->dominates( $p, $at ); next }
-            push @todo, $x->inputs->@*, $x->memory_operand;
+            push @todo, $x->inputs->@*, $self->_reads_at($x);
         }
         return 0;
     }
@@ -231,22 +255,36 @@ class Chalk::Target::LLVM::Schedule {
         return !grep { my ( $u, $i ) = @$_; !( $u->_is_choice && $i > 0 || !$self->is_point($u) && $u->operation ne 'Phi' && $self->in_arm($u) ) } @u;
     }
 
-    # _arm_versions($choice) -> the memory versions of the reads its arms make
-    # that may die: made only where the choice is, so it stands where they may.
-    method _arm_versions ($n) {
+    # _arm_versions($choice, $at) -> the memory versions of the reads its arms
+    # make that may die: made only where the choice is ($at), so it stands where
+    # they may. Not one something makes above $at whichever arm runs.
+    method _arm_versions ( $n, $at ) {
         my ( @v, %seen );
         my @todo = $n->inputs->@[ 1 .. $n->inputs->$#* ];
         while ( my $x = shift @todo ) {
             next if !blessed($x) || $seen{ refaddr($x) }++ || $self->is_point($x) || $x->operation eq 'Phi';
-            push @v, $x->memory_operand if $x->memory_operand && $self->_may_die($x) && $self->in_arm($x);
+            my $m = $self->_reads_at($x);
+            push @v, $m if $m && $self->_may_die($x) && !$self->_made_above( $x, $at );
             push @todo, $x->inputs->@*;
         }
         return @v;
     }
 
+    # _made_above($n, $at) -> true where a use of $n no choice guards stands on every way to $at.
+    method _made_above ( $n, $at ) {
+        for my $use ( $self->uses($n) ) {
+            my ( $u, $i ) = @$use;
+            next if $u->_is_choice && $i > 0 || !$self->is_point($u) && $u->operation ne 'Phi' && $self->in_arm($u);
+            my $p = $self->_use_point( $u, $i ) // next;
+            return 1 if $self->dominates( $p, $at );
+        }
+        return 0;
+    }
+
     # _may_die($n) -> a read through a reference, which may be none.
     method _may_die ($n) {
         return 0 unless $n->operation =~ /\A(?:Subscript|Exists|PostfixDeref|Slice)\z/;
+        return 0 if $self->_checked($n);
 
         my $c = $n->inputs->[0];
         return 0 if blessed($c) && ( $c->stamp // '' ) =~ /\A(?:Array|Hash|List)\z/;   # static type: no reference to follow
@@ -256,14 +294,112 @@ class Chalk::Target::LLVM::Schedule {
             && $c->operation =~ /\A(?:LexicalAccess|EntryDef|ArrayLiteral|HashLiteral|ArgsSource|Parameter)\z/ && ( $c->can('sigil') ? $c->sigil // '' : '' ) ne '$' ? 0 : 1;
     }
 
+    # points($n) -> the points $n's value is wanted at: a floating user's, where
+    # that user is made. (A read that may die, only in arms of choices, is made
+    # with the choice, whose own points answer for it: _versions.)
+    method points ($n) {
+        my $k = refaddr($n);
+        return $points{$k}->@* if $points{$k};
+        $points{$k} = [];
+        return () if $self->in_arm($n) && $self->_can_die( $n, {} );
+        my ( %p, %sure );
+        for my $use ( ( $uses{$k} // [] )->@* ) {
+            my ( $u, $i ) = @$use;
+            my @p = $u->operation eq 'Phi' ? $u->region->inputs->[$i] : $self->is_point($u) ? $self->idom($u) : map { $_->[1] } $self->made_at($u);
+            for my $p ( grep { defined } @p ) {
+                $p{ refaddr($p) } = $p;
+                $sure{ refaddr($p) } = 1 unless $i && $u->_is_choice || !$self->is_point($u) && $u->operation ne 'Phi' && $guarded{ refaddr($u) }{ refaddr($p) };
+            }
+        }
+        $guarded{$k} = { map { $_ => 1 } grep { !$sure{$_} } keys %p };
+        $points{$k} = [ values %p ];
+        return $points{$k}->@*;
+    }
+
+    # _versions($n) -> the memory versions $n is made at: a read's, a list's
+    # items' where it is bound with no store (a pinned one's is itself: what it
+    # lists is live), a choice's arms'.
+    method _versions ($n) {
+        my @v = ( $self->_reads_at($n) );
+        if ( $n->_is_choice ) {
+            for my $p ( $self->points($n) ) { push @v, $self->_arm_versions( $n, $p ) }
+        }
+        elsif ( $n->binds_a_list ) {
+            for my $x ( grep { blessed($_) } $n->inputs->@[ $n->targets .. $n->inputs->$#* ] ) { push @v, $self->is_point($x) && $x->is_memory_version ? $x : $self->_reads_at($x) }
+        }
+        return grep { defined } @v;
+    }
+
+    # _seen_from($version, $at) -> what version() says of $version, looked for
+    # from $at: its address, 0 for the starting memory. One made on one way of a
+    # branch whose ways have met by $at is the merge's there: what reads it runs
+    # where that way did.
+    method _seen_from ( $m, $at ) {
+        return 0 if $m->operation eq 'MemStart';
+        my $p = $m->operation eq 'Phi' ? $m->region : $m;
+        my $way = $self->dominates( $p, $at ) ? undef : $self->way_to( $p, $at );
+        my $v = $way ? $self->version( $way->[1] ) : $m;
+        return $v ? refaddr($v) : 0;
+    }
+
+    # made_at($n) -> [wanted, made] for each point $n is wanted at: the nearest
+    # above it, or it, where every version $n reads is the current one. EACH USE
+    # BY ITSELF, never one place above them all: a read that may die, wanted
+    # under two arms, is made in each. (Climbing out of an arm runs nothing perl
+    # did not: a version not current where the arm begins was stored over before
+    # the branch, so perl read it before the branch.) A list of aliases reads no version (it
+    # names places), and is made before a loop it owes nothing to.
+    method made_at ($n) {
+        my $k = refaddr($n);
+        return $made_at{$k}->@* if $made_at{$k};
+        $made_at{$k} = [];
+        my @want = $self->_versions($n);
+        for my $p ( $self->points($n) ) {
+            my $at = $n->operation eq 'AliasList' ? $self->_out_of_loops( $n, $p ) : $p;
+            my @from = map { $self->_seen_from( $_, $p ) } @want;
+            $at = $self->idom($at) while $at && grep { my $v = $self->version($at); $_ != ( $v ? refaddr($v) : 0 ) } @from;
+            $unplaced{$k} = 'its memory version is current above no use of it' unless $at;
+            push $made_at{$k}->@*, [ $p, $at // $p ];
+        }
+        # (AN ARM'S, moved up out of its choice: legal only where perl makes it anyway)
+        if ( $self->_can_die( $n, {} ) ) {
+            for my $m ( grep { $guarded{$k}{ refaddr( $_->[0] ) } && refaddr( $_->[0] ) != refaddr( $_->[1] ) } $made_at{$k}->@* ) {
+                $unplaced{$k} //= 'it may die, and stands before the choice it is an arm of'
+                    unless grep { !$guarded{$k}{ refaddr( $_->[0] ) } && $self->dominates( $_->[1], $m->[0] ) } $made_at{$k}->@*;
+            }
+        }
+        return $made_at{$k}->@*;
+    }
+
+    # made_early() -> { refaddr of a point => the values made there before what
+    # wants them }, those that cannot die under 0, the rest under 1.
+    method made_early () {
+        my @at = ( {}, {} );
+        for my $n ( $self->floating ) {
+            my %p = map { refaddr( $_->[1] ) => 1 } grep { refaddr( $_->[0] ) != refaddr( $_->[1] ) } $self->made_at($n);
+            push $at[ $self->_can_die( $n, {} ) ]{$_}->@*, $n for keys %p;
+        }
+        return \@at;
+    }
+
+    # _can_die($n, $seen) -> 1 where making $n may die: a read of it, or of what it is made of.
+    method _can_die ( $n, $seen ) {
+        return 0 if $self->is_point($n) || $n->operation eq 'Phi' || $seen->{ refaddr($n) }++;
+        return 1 if $self->_may_die($n) || grep { blessed($_) && $self->_can_die( $_, $seen ) } $n->binds_a_list ? $n->inputs->@[ $n->targets .. $n->inputs->$#* ] : $n->inputs->@*;
+        return 0;
+    }
+
     method floating () { return grep { !$self->is_point($_) && $_->operation !~ /\A(?:Phi|MemStart)\z/ } @$nodes }
 
-    # problems() -> [node, why] of each floating node with no legal place.
+    # unplaced() -> [node, why] of each made_early found no point for.
+    method unplaced () { return map { [ $_, $unplaced{ refaddr($_) } ] } grep { $unplaced{ refaddr($_) } } $self->floating }
+
+    # problems() -> [node, why] of each floating node with no one legal place.
     method problems () {
         for my $n ( $self->floating ) {
             my $at = $self->place($n) // next;
             my $e  = $self->early($n);
-            $problem{ refaddr($n) } //= [ $n, 'an operand is made only after ' . ( $n->memory_operand ? 'its memory version is stored over' : 'a use of it' ) ]
+            $problem{ refaddr($n) } //= [ $n, 'an operand is made only after ' . ( $self->_reads_at($n) ? 'its memory version is stored over' : 'a use of it' ) ]
                 if $e && !$self->dominates( $e, $at );
         }
         return map { $problem{ refaddr($_) } // () } @$nodes;
