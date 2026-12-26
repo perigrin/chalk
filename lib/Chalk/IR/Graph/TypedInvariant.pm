@@ -6,7 +6,6 @@ use utf8;
 
 
 use Chalk::IR::Node::Coerce;
-use Chalk::Grammar::Perl::TypeLibrary;   # is_subtype: Int <: Num
 
 # Required-operand-representation for each operation.
 # Values may be a single string (all inputs must carry that repr) or an

@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 use Chalk::IR::Loader;
 
 sub loads_as ($stamp) {
@@ -23,8 +23,8 @@ sub loads_as ($stamp) {
     return $const->stamp;
 }
 
-my @names = sort keys Chalk::Grammar::Perl::TypeLibrary::lattice_parents()->%*;
-is( join( ' ', grep { loads_as( Chalk::MOP::Type->named($_) ) != Chalk::MOP::Type->named($_) } @names, 'Unknown', 'Maybe[Int]' ), '', 'each type is carried' );
+my @names = Chalk::Test::Types::names();
+is( join( ' ', grep { loads_as( Chalk::MOP::Type->named($_) ) != Chalk::MOP::Type->named($_) } @names ), '', 'each type is carried' );
 
 ok( !eval { loads_as('Int'); 1 }, 'a name is no type: refused' );
 

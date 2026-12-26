@@ -4,8 +4,8 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::Grammar::Perl::TypeLibrary ();
-my $join = \&Chalk::Grammar::Perl::TypeLibrary::join_types;
+use Chalk::Test::Types ();
+my $join = \&Chalk::Test::Types::joined;
 
 subtest 'a join that folds the old value is MONOTONE -- it only ascends' => sub {
     # Kildall 1973 step A4: the store is `P_N AND P_i` -- a meet with the old

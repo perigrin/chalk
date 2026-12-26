@@ -131,8 +131,8 @@ SRC
 # a subtype test must not disable it. Two types on different branches of the
 # lattice (neither a subtype of the other) still refuse.
 subtest 'genuinely unrelated types still refuse' => sub {
-    require Chalk::Grammar::Perl::TypeLibrary;
-    my $sub = \&Chalk::Grammar::Perl::TypeLibrary::is_subtype;
+    require Chalk::Test::Types;
+    my $sub = \&Chalk::Test::Types::below;
 
     ok $sub->( 'Int', 'Scalar' ), 'Int <: Scalar -- the case above, reconcilable';
     ok !$sub->( 'Code', 'Array' ), 'Code is not <: Array';

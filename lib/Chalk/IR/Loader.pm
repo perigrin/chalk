@@ -12,7 +12,6 @@ use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Analysis;   # load still runs it; see the note at its call
 use Chalk::IR::Node::Coerce;   # _insert_str_coercions builds these directly
-use Chalk::Grammar::Perl::TypeLibrary;   # is_subtype: the join lattice
 use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 use Chalk::IR::Loader::WireReads;   # L12-L14, what a node reads
 use Chalk::IR::Loader::WireCheck;   # what the wire cannot order, refused

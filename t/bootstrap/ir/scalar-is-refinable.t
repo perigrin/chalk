@@ -39,8 +39,8 @@ subtest 'the guard still terminates: refinement only moves DOWN the spine' => su
     # spine is finite and a refinement is strictly downward: Scalar -> Str ->
     # Num -> Int, at most three steps, and each step lands on a value that IS a
     # commitment and stops being revisited.
-    my $is_sub = \&Chalk::Grammar::Perl::TypeLibrary::is_subtype;
-    require Chalk::Grammar::Perl::TypeLibrary;
+    my $is_sub = \&Chalk::Test::Types::below;
+    require Chalk::Test::Types;
     for my $t (qw(Int Num Str Undef Boolean)) {
         ok($is_sub->($t, 'Scalar'), "$t is below Scalar, so refining to it is downward");
         ok($narrowed->($t), "...and $t IS a commitment, so the fixpoint stops there");

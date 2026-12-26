@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 
 # A class-feature instance, the witness for Object <: BlessedRef (reftype OBJECT).
 use experimental 'class';
@@ -362,7 +362,7 @@ subtest 'the two factors, measured against perl' => sub {
 subtest 'the type table agrees with perl on every edge' => sub {
     for my $m (@MEASURED) {
         my ($A, $B) = ($m->{child}, $m->{parent});
-        my $table = Chalk::Grammar::Perl::TypeLibrary::is_subtype($A, $B) ? 1 : 0;
+        my $table = Chalk::Test::Types::below($A, $B) ? 1 : 0;
 
         # A KNOWN, RECORDED disagreement is asserted to PERSIST. Skipping it
         # would hide it; asserting it keeps the finding visible AND makes the
@@ -405,7 +405,7 @@ subtest 'substitutability does not imply membership' => sub {
              $m->{child}, $m->{parent}, $m->{parent},
              join(',', $m->{f1_fail}->@*)));
         next if defined $m->{expect_disagreement};   # asserted above instead
-        is(Chalk::Grammar::Perl::TypeLibrary::is_subtype($m->{child}, $m->{parent}) ? 1 : 0,
+        is(Chalk::Test::Types::below($m->{child}, $m->{parent}) ? 1 : 0,
            0, "  and the table correctly places $m->{child} OUTSIDE $m->{parent}");
     }
 };
@@ -423,9 +423,9 @@ subtest 'a coercion existing is not evidence: it must be lossless and behaviour-
     ok(!eval { my @copy = @$as_num; 1 },
         'and dereferencing it fails -- the operations did not come along');
 
-    is(Chalk::Grammar::Perl::TypeLibrary::is_subtype('ArrayRef', 'Num') ? 1 : 0, 0,
+    is(Chalk::Test::Types::below('ArrayRef', 'Num') ? 1 : 0, 0,
         'so the lattice does not place ArrayRef under Num');
-    is(Chalk::Grammar::Perl::TypeLibrary::is_subtype('ArrayRef', 'Str') ? 1 : 0, 0,
+    is(Chalk::Test::Types::below('ArrayRef', 'Str') ? 1 : 0, 0,
         'nor under Str, for the same reason');
 };
 
@@ -436,32 +436,10 @@ subtest 'the untested edges are named, not hidden' => sub {
     # read the block as a hashref constructor -- `map {; ... }` forces a block.
     my %tested = map {; "$_->{child} <: $_->{parent}" => 1 } @MEASURED;
 
-    # EVERY EDGE, read out of the type library's OWN %PARENT table rather than
-    # restated here -- so adding a type to the lattice makes it appear in this
-    # list without anyone remembering to update the test. The library exposes
-    # no enumeration accessor (is_subtype/join_types answer questions ABOUT
-    # types, never "which types are there"), and inventing one just to satisfy
-    # a test would put API surface on the library for the test's convenience.
-    # Reading its source keeps ONE source of truth; the alternative -- a second
-    # copy of the edge list in this file -- is the thing that goes stale.
-    my $lib = 'lib/Chalk/Grammar/Perl/TypeLibrary.pm';
-    open my $fh, '<', $lib or die "cannot read $lib: $!";
-    my $src = do { local $/; <$fh> };
-    close $fh;
-
-    my ($table) = $src =~ /my \%PARENT = \((.*?)^    \);/ms;
-    ok(defined $table, 'found the %PARENT table in the type library')
-        or return;
-
-    my @all_edges;
-    for my $line (split /\n/, $table) {
-        next if $line =~ /^\s*#/;                 # comment
-        my ($child, $parent) = $line =~ /^\s*(\w+)\s*=>\s*'(\w+)'/ or next;
-        push @all_edges, "$child <: $parent";
-    }
-    cmp_ok(scalar @all_edges, '>=', 20,
-        'parsed a plausible number of edges out of %PARENT')
-        or diag('  the table format changed; this parse needs updating');
+    # Every type's edge to its parent, asked of the types themselves, so a type
+    # added to the lattice appears here. (A union has no parent of its own.)
+    my @all_edges = map { my $t = Chalk::MOP::Type->named($_); $t->parent ? "$_ <: " . $t->parent->name : () } Chalk::Test::Types::names();
+    cmp_ok(scalar @all_edges, '>=', 20, 'a plausible number of edges');
 
     my @uncovered = sort grep { !$tested{$_} } @all_edges;
     note("covered:   " . scalar(keys %tested));

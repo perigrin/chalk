@@ -1,26 +1,24 @@
 # ABOUTME: A type is one object: over every pair of names, its subtype, join and meet are the
-# ABOUTME: type library's, and it freezes to what it is made from and thaws to itself.
+# ABOUTME: expected ones, and it freezes to what it is made from and thaws to itself.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 use Chalk::MOP::Type;
 
 my $T = 'Chalk::MOP::Type';
-my @names = sort keys Chalk::Grammar::Perl::TypeLibrary::lattice_parents()->%*;
-is( scalar @names, 28, 'the names of the lattice' );
-push @names, grep { Chalk::Grammar::Perl::TypeLibrary::is_lattice_type($_) } map { "Maybe[$_]" } @names;
+my @names = Chalk::Test::Types::names();
+is( scalar @names, 51, 'the names of the lattice' );
 
 my @wrong;
-for my $l (@names) {
-    for my $r (@names) {
-        my ( $L, $R ) = map { $T->named($_) } $l, $r;
-        push @wrong, "$l <: $r" if $L->is_subtype($R) ne Chalk::Grammar::Perl::TypeLibrary::is_subtype( $l, $r );
-        push @wrong, "$l join $r: " . $L->join($R)->name if $L->join($R) != $T->named( Chalk::Grammar::Perl::TypeLibrary::join_types( $l, $r ) );
-        push @wrong, "$l meet $r: " . $L->meet($R)->name if $L->meet($R) != $T->named( Chalk::Grammar::Perl::TypeLibrary::meet_types( $l, $r ) );
-    }
+for my $row ( Chalk::Test::Types::table() ) {
+    my ( $l, $r, $below, $join, $meet ) = @$row;
+    my ( $L, $R ) = map { $T->named($_) } $l, $r;
+    push @wrong, "$l <: $r"                         if ( $L->is_subtype($R) ? 1 : 0 ) != $below;
+    push @wrong, "$l join $r: " . $L->join($R)->name if $L->join($R) != $T->named($join);
+    push @wrong, "$l meet $r: " . $L->meet($R)->name if $L->meet($R) != $T->named($meet);
 }
-is( "@wrong[0 .. ($#wrong > 9 ? 9 : $#wrong)]", '', 'every pair of ' . @names . ' names: the subtype, the join and the meet' );
+is( "@wrong[0 .. ($#wrong > 9 ? 9 : $#wrong)]", '', 'every pair: the subtype, the join and the meet' );
 is( join( ' ', grep { $T->named($_)->name ne $_ } @names ), '', 'each answers its name' );
 
 ok( $T->named('Int') == $T->named('Int'), 'one object a type' );

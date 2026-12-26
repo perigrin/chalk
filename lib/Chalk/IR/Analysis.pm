@@ -10,7 +10,7 @@ use Chalk::IR::Value;
 use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Node::Coerce;             # _insert_str_coercions builds these
-use Chalk::Grammar::Perl::TypeLibrary;   # is_subtype / join_types: the lattice
+use Chalk::Grammar::Perl::TypeLibrary;
 use Chalk::IR::Node;   # stamp reads gate on isa Chalk::IR::Node
 use Chalk::MOP::Sub;   # an anonymous callee's metaobject, from its graph
 use Chalk::IR::Transform::UnreadPhis;
@@ -2151,7 +2151,7 @@ sub _resolve_direct_calls ($graphs, $pkg_methods_only = 0, $per_context = 0) {
                 #   None      BOTTOM, the join IDENTITY -- join(None,Int) is
                 #             Int, so the base case decides
                 #
-                # `None` is right, and this is not a new rule: join_types
+                # `None` is right, and this is not a new rule: Chalk::MOP::Type::join
                 # documents it for exactly this case (TypeLibrary.pm:383) --
                 # "None is the identity (T join None == T), which is what lets a
                 # recursive function type from its base case: the recursive arm
@@ -2405,7 +2405,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
 
     # JOIN, then stamp once. The read's existing stamp joins in as another
     # arm, so this is monotone: the answer is always a supertype of what was
-    # there. `_join_repr` is the lattice authority (TypeLibrary::join_types
+    # there. `_join_repr` is the lattice authority (Chalk::MOP::Type::join
     # folded), which is what makes `Int` and `Str` arrive at `Str` rather than
     # at whichever the walk saw first.
     #
@@ -3090,7 +3090,7 @@ sub _replay_classes ($classes, $graphs) {
 
 # _join_repr(@reprs) -> the least upper bound of the arms on the type lattice.
 #
-# A left fold of TypeLibrary::join_types, which is the lattice authority. This
+# A left fold of Chalk::MOP::Type::join, which is the lattice authority. This
 # routine holds no widening order of its own: it was first `%_REPR_RANK = (Int
 # => 0, Num => 1, Str => 2)` (the Int <: Num <: Str chain re-encoded as
 # integers) and then a scan for an arm that is a supertype of all the others.
@@ -3104,7 +3104,7 @@ sub _replay_classes ($classes, $graphs) {
 # The fold is TOTAL: every pair of lattice elements has a join, bottoming out at
 # `Unknown` for elements sharing no ancestor (Slot with anything else). Note
 # what that means for the callers -- `Unknown` is now a RESULT, not just an
-# input, and it ABSORBS (join_types:309), so an arm inference could not type
+# input, and it ABSORBS (Chalk::MOP::Type::join), so an arm inference could not type
 # makes the whole merge Unknown rather than being discarded in favour of the
 # known arm. That is deliberate (spec section 10): typing a merge from one arm
 # when the other is unknown is a guess about the unknown one.

@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 
 # THE SEPARATION THIS PINS.
 #
@@ -38,8 +38,8 @@ subtest 'Slot is not a member of the lattice' => sub {
                      ArrayRef HashRef CodeRef GlobRef Array Hash);
 
     my $slot_relates = grep {
-        Chalk::Grammar::Perl::TypeLibrary::is_subtype('Slot', $_)
-            || Chalk::Grammar::Perl::TypeLibrary::is_subtype($_, 'Slot')
+        Chalk::Test::Types::below('Slot', $_)
+            || Chalk::Test::Types::below($_, 'Slot')
     } @members;
 
     is($slot_relates, 0,
@@ -47,9 +47,9 @@ subtest 'Slot is not a member of the lattice' => sub {
 
     # Contrast with Scalar, which is: this is what a real member looks like,
     # and it is the type whose ENCODING Slot names.
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Str', 'Scalar'),
+    ok(Chalk::Test::Types::below('Str', 'Scalar'),
         'Scalar IS on the lattice (Str <: Scalar)');
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Scalar', 'List'),
+    ok(Chalk::Test::Types::below('Scalar', 'List'),
         'and it has a parent (Scalar <: List) -- Slot has none');
 };
 

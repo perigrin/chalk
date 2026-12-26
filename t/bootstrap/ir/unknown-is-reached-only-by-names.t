@@ -4,8 +4,8 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::Grammar::Perl::TypeLibrary ();
-my $join = \&Chalk::Grammar::Perl::TypeLibrary::join_types;
+use Chalk::Test::Types ();
+my $join = \&Chalk::Test::Types::joined;
 
 # Every %PARENT member except Unknown itself.
 my @MEMBERS = qw(
@@ -32,7 +32,7 @@ subtest 'a join climbs to Unknown ONLY through a name-like entity' => sub {
 
 subtest 'the four names DO climb, so the test above is not vacuous' => sub {
     # Without this, the assertion could pass because nothing climbs at all --
-    # e.g. if join_types were changed to return undef on incomparable pairs.
+    # e.g. if Chalk::MOP::Type::join were changed to return undef on incomparable pairs.
     for my $n (@NAMES) {
         is($join->($n, 'Int'), 'Unknown', "join($n, Int) climbs to Unknown");
     }
@@ -51,7 +51,7 @@ subtest 'ordinary joins stay put' => sub {
 subtest 'Glob <: List is PROPOSED, not implemented' => sub {
     # If this ever goes green, the 2026-08-28 proposal has landed and the
     # climb census above must be re-measured -- Glob would stop being a name.
-    my $is = \&Chalk::Grammar::Perl::TypeLibrary::is_subtype;
+    my $is = \&Chalk::Test::Types::below;
     ok(!$is->('Glob', 'List'), 'is_subtype(Glob, List) is still false');
     ok(!$is->('Code', 'List'), 'is_subtype(Code, List) is still false');
     ok($is->('Array', 'List'), 'is_subtype(Array, List) IS true -- arity-bearing');

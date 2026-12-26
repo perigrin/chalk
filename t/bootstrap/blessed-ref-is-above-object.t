@@ -5,10 +5,10 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 
-my $sub  = \&Chalk::Grammar::Perl::TypeLibrary::is_subtype;
-my $join = \&Chalk::Grammar::Perl::TypeLibrary::join_types;
+my $sub  = \&Chalk::Test::Types::below;
+my $join = \&Chalk::Test::Types::joined;
 
 ok $sub->('BlessedRef', 'Ref'),    'a BlessedRef is a Ref';
 ok $sub->('Object', 'BlessedRef'), 'an Object is a BlessedRef';

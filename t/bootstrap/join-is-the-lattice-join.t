@@ -1,4 +1,4 @@
-# ABOUTME: `_join_repr` IS `TypeLibrary::join_types` folded over its arms -- a
+# ABOUTME: `_join_repr` IS `Chalk::MOP::Type::join` folded over its arms -- a
 # ABOUTME: total function on the lattice, with no second widening order of its own.
 
 use 5.42.0;
@@ -6,7 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis;
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 
 # _join_repr used to scan its own arms for one that is a supertype of all the
 # others, returning undef when no arm dominates. That is a PARTIAL join: it can
@@ -15,7 +15,7 @@ use Chalk::Grammar::Perl::TypeLibrary;
 # undef -- read downstream as "inference failed" when the lattice had an answer
 # all along.
 #
-# TypeLibrary::join_types is the total one, and it is the authority: the lattice
+# Chalk::MOP::Type::join is the total one, and it is the authority: the lattice
 # lives in ONE file, and a second widening order in Analysis.pm is the same
 # duplication %_REPR_RANK already was. _join_repr folds it left over the arms.
 #
@@ -87,7 +87,7 @@ subtest 'no arms is not a join' => sub {
         'the empty fold returns undef, not a lattice element';
 };
 
-# The fold must BE join_types, not merely agree with it on the cases above.
+# The fold must BE Chalk::MOP::Type::join, not merely agree with it on the cases above.
 subtest 'the fold agrees with the lattice on every pair of stamps' => sub {
     my @stamps = qw(Int Num Str Boolean Undef Object ArrayRef HashRef
                     Array Hash Regex Scalar List Unknown None);
@@ -95,7 +95,7 @@ subtest 'the fold agrees with the lattice on every pair of stamps' => sub {
     for my $l (@stamps) {
         for my $r (@stamps) {
             my $got  = joined($l, $r);
-            my $want = Chalk::Grammar::Perl::TypeLibrary::join_types($l, $r);
+            my $want = Chalk::Test::Types::joined($l, $r);
             push @disagree, "$l,$r: got @{[ $got // 'undef' ]} want $want"
                 unless defined $got && $got eq $want;
         }

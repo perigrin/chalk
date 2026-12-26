@@ -498,7 +498,7 @@ is what today's lowering happens to emit, not what the case requires.
 This is the axis distinction in miniature, and it is easy to get backwards: the
 gate's SHAPE leg reports encodings (`Subscript :Slot`), the type axis wants
 `Undef`, and quoting the shape leg as if it were a type is how `Slot` — which is
-not in the lattice at all, and for which `join_types(Slot, Int)` is `Unknown` —
+not in the lattice at all, and for which no join is defined —
 ends up proposed as a stamp. The producer-side rule that follows: a provably
 absent read (missing literal key, constant index provably out of range) is
 `Undef`; only a genuinely undecidable one (computed index, runtime key) is

@@ -84,6 +84,15 @@ class Chalk::MOP::Type {
     # BlessedRef is any blessed reference. Object is the class feature's
     # instance (reftype OBJECT). qr// is blessed, reftype REGEXP: a Regex, not
     # an Object.
+    #
+    # LValueRef is \substr: it aliases a range, not a whole scalar.
+    #
+    # Code, Glob, IO and Format sit at the top because no narrower place has been
+    # shown, not because one was ruled out: joining one of them with anything else
+    # gives Unknown, which says nothing about the program.
+    #
+    # A value may be represented as its type is, or as any subtype of it is (a Str
+    # as a Num's double, where only Nums flow). That is T2's choice, not the IR's.
     $TYPES{$_} = Chalk::MOP::Type->new( name => $_ ) for qw(Unknown None);
     for my $pair (
         [ List       => 'Unknown' ],    [ Code    => 'Unknown' ], [ Glob => 'Unknown' ], [ IO => 'Unknown' ], [ Format => 'Unknown' ],

@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis;
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 
 # `%_COERCIBLE_TO` states WHICH COERCIONS EXIST IN PERL. Int, Num, Str and
 # Undef all list Boolean as a target; `Scalar` had NO ROW AT ALL -- so
@@ -78,9 +78,9 @@ subtest 'T1 admits the coercion perl performs' => sub {
 # `Scalar <: Boolean` would inverte the hierarchy -- the coercion says a
 # conversion is defined, not that one type contains the other.
 subtest 'the coercion does not make Scalar a subtype of Boolean' => sub {
-    is +(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Scalar', 'Boolean') ? 1 : 0), 0,
+    is +(Chalk::Test::Types::below('Scalar', 'Boolean') ? 1 : 0), 0,
         'Scalar is NOT a subtype of Boolean';
-    is +(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Boolean', 'Scalar') ? 1 : 0), 1,
+    is +(Chalk::Test::Types::below('Boolean', 'Scalar') ? 1 : 0), 1,
         'Boolean IS a subtype of Scalar -- the relation runs the other way';
 };
 

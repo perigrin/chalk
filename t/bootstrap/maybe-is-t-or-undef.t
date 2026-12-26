@@ -5,12 +5,12 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 
-my $sub  = \&Chalk::Grammar::Perl::TypeLibrary::is_subtype;
-my $join = \&Chalk::Grammar::Perl::TypeLibrary::join_types;
-my $meet = \&Chalk::Grammar::Perl::TypeLibrary::meet_types;
-my $is   = \&Chalk::Grammar::Perl::TypeLibrary::is_lattice_type;
+my $sub  = \&Chalk::Test::Types::below;
+my $join = \&Chalk::Test::Types::joined;
+my $meet = \&Chalk::Test::Types::met;
+my $is   = \&Chalk::Test::Types::is_type;
 
 subtest 'Maybe[T] is a lattice type when T is' => sub {
     ok $is->('Maybe[Boolean]'), 'Maybe[Boolean]';

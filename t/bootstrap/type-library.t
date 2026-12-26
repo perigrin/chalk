@@ -11,6 +11,7 @@ use lib 't/bootstrap/lib';
 # Module loads
 # ========================================================================
 
+use Chalk::Test::Types;
 use Chalk::Grammar::Perl::TypeLibrary; pass('use Chalk::Grammar::Perl::TypeLibrary;');
 
 # ========================================================================
@@ -18,111 +19,111 @@ use Chalk::Grammar::Perl::TypeLibrary; pass('use Chalk::Grammar::Perl::TypeLibra
 # ========================================================================
 
 # Direct parent relationships
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Int', 'Num'),
+ok(Chalk::Test::Types::below('Int', 'Num'),
     'Int is subtype of Num');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Num', 'Str'),
+ok(Chalk::Test::Types::below('Num', 'Str'),
     'Num is subtype of Str');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Str', 'Scalar'),
+ok(Chalk::Test::Types::below('Str', 'Scalar'),
     'Str is subtype of Scalar');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Scalar', 'Unknown'),
+ok(Chalk::Test::Types::below('Scalar', 'Unknown'),
     'Scalar is subtype of Unknown');
 
 # Transitive relationships
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Int', 'Scalar'),
+ok(Chalk::Test::Types::below('Int', 'Scalar'),
     'Int is subtype of Scalar (transitive)');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Int', 'Unknown'),
+ok(Chalk::Test::Types::below('Int', 'Unknown'),
     'Int is subtype of Unknown (transitive)');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Num', 'Unknown'),
+ok(Chalk::Test::Types::below('Num', 'Unknown'),
     'Num is subtype of Unknown (transitive)');
 
 # Self is subtype of self
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Int', 'Int'),
+ok(Chalk::Test::Types::below('Int', 'Int'),
     'Int is subtype of Int (reflexive)');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Unknown', 'Unknown'),
+ok(Chalk::Test::Types::below('Unknown', 'Unknown'),
     'Unknown is subtype of Unknown (reflexive)');
 
 # Not subtypes
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Num', 'Int'),
+ok(!Chalk::Test::Types::below('Num', 'Int'),
     'Num is NOT subtype of Int');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Scalar', 'Str'),
+ok(!Chalk::Test::Types::below('Scalar', 'Str'),
     'Scalar is NOT subtype of Str');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Unknown', 'Scalar'),
+ok(!Chalk::Test::Types::below('Unknown', 'Scalar'),
     'Unknown is NOT subtype of Scalar');
 
 # Collection types
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Array', 'List'),
+ok(Chalk::Test::Types::below('Array', 'List'),
     'Array is subtype of List');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Hash', 'List'),
+ok(Chalk::Test::Types::below('Hash', 'List'),
     'Hash is subtype of List');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('List', 'Unknown'),
+ok(Chalk::Test::Types::below('List', 'Unknown'),
     'List is subtype of Unknown');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Array', 'Unknown'),
+ok(Chalk::Test::Types::below('Array', 'Unknown'),
     'Array is subtype of Unknown (transitive)');
 
 # Ref hierarchy
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Ref', 'Scalar'),
+ok(Chalk::Test::Types::below('Ref', 'Scalar'),
     'Ref is subtype of Scalar');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('ArrayRef', 'Ref'),
+ok(Chalk::Test::Types::below('ArrayRef', 'Ref'),
     'ArrayRef is subtype of Ref');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('HashRef', 'Ref'),
+ok(Chalk::Test::Types::below('HashRef', 'Ref'),
     'HashRef is subtype of Ref');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('CodeRef', 'Ref'),
+ok(Chalk::Test::Types::below('CodeRef', 'Ref'),
     'CodeRef is subtype of Ref');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Object', 'Ref'),
+ok(Chalk::Test::Types::below('Object', 'Ref'),
     'Object is subtype of Ref');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('ScalarRef', 'Ref'),
+ok(Chalk::Test::Types::below('ScalarRef', 'Ref'),
     'ScalarRef is subtype of Ref');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('GlobRef', 'Ref'),
+ok(Chalk::Test::Types::below('GlobRef', 'Ref'),
     'GlobRef is subtype of Ref');
 
 # None is subtype of everything
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('None', 'Unknown'),
+ok(Chalk::Test::Types::below('None', 'Unknown'),
     'None is subtype of Unknown');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('None', 'Scalar'),
+ok(Chalk::Test::Types::below('None', 'Scalar'),
     'None is subtype of Scalar');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('None', 'Int'),
+ok(Chalk::Test::Types::below('None', 'Int'),
     'None is subtype of Int');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('None', 'Array'),
+ok(Chalk::Test::Types::below('None', 'Array'),
     'None is subtype of Array');
 
 # Boolean, Undef, Regex
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Boolean', 'Scalar'),
+ok(Chalk::Test::Types::below('Boolean', 'Scalar'),
     'Boolean is subtype of Scalar');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Undef', 'Scalar'),
+ok(Chalk::Test::Types::below('Undef', 'Scalar'),
     'Undef is subtype of Scalar');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Regex', 'Scalar'),
+ok(Chalk::Test::Types::below('Regex', 'Scalar'),
     'Regex is subtype of Scalar');
 
 # Code
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Code', 'Unknown'),
+ok(Chalk::Test::Types::below('Code', 'Unknown'),
     'Code is subtype of Unknown');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Code', 'Scalar'),
+ok(!Chalk::Test::Types::below('Code', 'Scalar'),
     'Code is NOT subtype of Scalar');
 
 # Cross-branch: Array is not Scalar, Hash is not Scalar
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Array', 'Scalar'),
+ok(!Chalk::Test::Types::below('Array', 'Scalar'),
     'Array is NOT subtype of Scalar');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Hash', 'Scalar'),
+ok(!Chalk::Test::Types::below('Hash', 'Scalar'),
     'Hash is NOT subtype of Scalar');
 
 # DualVar: sits in Scalar but outside Str/Num branches
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('DualVar', 'Scalar'),
+ok(Chalk::Test::Types::below('DualVar', 'Scalar'),
     'DualVar is subtype of Scalar');
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('DualVar', 'Unknown'),
+ok(Chalk::Test::Types::below('DualVar', 'Unknown'),
     'DualVar is subtype of Unknown (transitive)');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('DualVar', 'Str'),
+ok(!Chalk::Test::Types::below('DualVar', 'Str'),
     'DualVar is NOT subtype of Str');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('DualVar', 'Num'),
+ok(!Chalk::Test::Types::below('DualVar', 'Num'),
     'DualVar is NOT subtype of Num');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Str', 'DualVar'),
+ok(!Chalk::Test::Types::below('Str', 'DualVar'),
     'Str is NOT subtype of DualVar');
 
 # Glob: top-level type, distinct from GlobRef
-ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Glob', 'Unknown'),
+ok(Chalk::Test::Types::below('Glob', 'Unknown'),
     'Glob is subtype of Unknown');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Glob', 'Scalar'),
+ok(!Chalk::Test::Types::below('Glob', 'Scalar'),
     'Glob is NOT subtype of Scalar');
-ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('GlobRef', 'Glob'),
+ok(!Chalk::Test::Types::below('GlobRef', 'Glob'),
     'GlobRef is NOT subtype of Glob (different branches)');
 
 # ========================================================================
@@ -577,83 +578,6 @@ is(Chalk::Grammar::Perl::TypeLibrary::narrow_type('Str', 'List'), 'Str',
         'split arg 3 (limit) accepts Num');
 }
 
-# ========================================================================
-# Type bitset representation (Section 3.3 of design doc)
-# ========================================================================
-
-# type_bitset returns an integer for each type
-{
-    my $int_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Int');
-    ok(defined $int_bits, 'type_bitset(Int) returns defined value');
-    ok($int_bits > 0, 'type_bitset(Int) is a positive integer');
-}
-
-# Subtype check via bitwise AND: IsSubtype(child, parent) = (parent & child) == child
-{
-    my $int_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Int');
-    my $num_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Num');
-    my $str_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Str');
-    my $scalar_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Scalar');
-    my $any_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('List');
-
-    # Int is subtype of Num: (Num & Int) == Int
-    is(($num_bits & $int_bits), $int_bits, 'bitwise: Int is subtype of Num');
-    # Int is subtype of Str: (Str & Int) == Int
-    is(($str_bits & $int_bits), $int_bits, 'bitwise: Int is subtype of Str');
-    # Int is subtype of Scalar: (Scalar & Int) == Int
-    is(($scalar_bits & $int_bits), $int_bits, 'bitwise: Int is subtype of Scalar');
-    # Int is subtype of Unknown: (Unknown & Int) == Int
-    is(($any_bits & $int_bits), $int_bits, 'bitwise: Int is subtype of Unknown');
-
-    # Num is NOT subtype of Int: (Int & Num) != Num
-    isnt(($int_bits & $num_bits), $num_bits, 'bitwise: Num is NOT subtype of Int');
-    # Scalar is NOT subtype of Str: (Str & Scalar) != Scalar
-    isnt(($str_bits & $scalar_bits), $scalar_bits, 'bitwise: Scalar is NOT subtype of Str');
-}
-
-# Cross-branch types have disjoint bitsets
-{
-    my $array_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Array');
-    my $scalar_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Scalar');
-    my $code_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Code');
-
-    isnt(($scalar_bits & $array_bits), $array_bits, 'bitwise: Array is NOT subtype of Scalar');
-    isnt(($scalar_bits & $code_bits), $code_bits, 'bitwise: Code is NOT subtype of Scalar');
-}
-
-# Ref hierarchy
-{
-    my $ref_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Ref');
-    my $arrayref_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('ArrayRef');
-    my $hashref_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('HashRef');
-    my $coderef_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('CodeRef');
-    my $object_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('Object');
-
-    is(($ref_bits & $arrayref_bits), $arrayref_bits, 'bitwise: ArrayRef is subtype of Ref');
-    is(($ref_bits & $hashref_bits), $hashref_bits, 'bitwise: HashRef is subtype of Ref');
-    is(($ref_bits & $coderef_bits), $coderef_bits, 'bitwise: CodeRef is subtype of Ref');
-    is(($ref_bits & $object_bits), $object_bits, 'bitwise: Object is subtype of Ref');
-}
-
-# None has a unique bitset of 0 (subtype of everything by convention)
-{
-    my $none_bits = Chalk::Grammar::Perl::TypeLibrary::type_bitset('None');
-    is($none_bits, 0, 'type_bitset(None) is 0 (bottom type)');
-}
-
-# is_subtype uses bitwise ops internally — verify it still works
-# (These duplicate existing tests but confirm the new implementation path)
-{
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Int', 'Unknown'),
-        'is_subtype still works with bitsets: Int <: List');
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('ArrayRef', 'Scalar'),
-        'is_subtype still works with bitsets: ArrayRef <: Scalar');
-    ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Code', 'Scalar'),
-        'is_subtype still works with bitsets: Code NOT <: Scalar');
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('None', 'Hash'),
-        'is_subtype still works with bitsets: None <: Hash');
-}
-
 # ---------------------------------------------------------------------------
 # Unknown: the PESSIMISTIC top type, and the only top.
 #
@@ -668,25 +592,25 @@ subtest 'Unknown is top: every type is a subtype of it' => sub {
     for my $t (qw(Int Num Str Boolean Undef Scalar ArrayRef HashRef CodeRef
                   Object Array Hash Code Glob List Ref None
                   VString LValueRef GlobRef Regex Void DualVar IO Format)) {
-        ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype($t, 'Unknown'),
+        ok(Chalk::Test::Types::below($t, 'Unknown'),
             "$t <: Unknown");
     }
 };
 
 subtest 'Unknown is not a subtype of anything below top' => sub {
     for my $t (qw(Scalar Str Num Int Boolean Ref List Code)) {
-        ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Unknown', $t),
+        ok(!Chalk::Test::Types::below('Unknown', $t),
             "Unknown NOT <: $t");
     }
     # Unknown is the ONLY top: a second one would make join ambiguous.
-    ok(!defined Chalk::Grammar::Perl::TypeLibrary::type_bitset('Any'),
+    ok(!Chalk::Test::Types::is_type('Any'),
         'Any is not a type');
 };
 
 subtest 'Unknown is DISTINCT from Scalar (the bug this exists to prevent)' => sub {
-    ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Unknown', 'Scalar'),
+    ok(!Chalk::Test::Types::below('Unknown', 'Scalar'),
         'Unknown is NOT a Scalar -- an untyped value is not "some scalar"');
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Scalar', 'Unknown'),
+    ok(Chalk::Test::Types::below('Scalar', 'Unknown'),
         'Scalar IS an Unknown (Unknown is top)');
 };
 

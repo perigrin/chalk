@@ -6,7 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis;
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 use Chalk::IR::Loader ();
 
 # `Unknown` is the SOUND TOP: everything is a subtype of it, so it wins every
@@ -33,9 +33,9 @@ use Chalk::IR::Loader ();
 sub joined (@names) { return Chalk::IR::Analysis::_join_repr( map { Chalk::MOP::Type->named($_) } @names )->name }
 
 subtest 'the lattice fact that motivates absorb' => sub {
-    is Chalk::Grammar::Perl::TypeLibrary::is_subtype('Int', 'Unknown'), 1,
+    is Chalk::Test::Types::below('Int', 'Unknown'), 1,
         'Int <: Unknown -- Unknown is top';
-    ok !Chalk::Grammar::Perl::TypeLibrary::is_subtype('Unknown', 'Int'),
+    ok !Chalk::Test::Types::below('Unknown', 'Int'),
         'Unknown is NOT a subtype of Int';
 };
 

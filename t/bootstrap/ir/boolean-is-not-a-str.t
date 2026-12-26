@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 
 # THE SUBTYPE TEST HAS TWO FACTORS:
 #
@@ -59,23 +59,23 @@ subtest 'the falsifying values, measured rather than assumed' => sub {
 };
 
 subtest 'Boolean is a Scalar and not a Str' => sub {
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Boolean', 'Scalar'),
+    ok(Chalk::Test::Types::below('Boolean', 'Scalar'),
         'Boolean <: Scalar');
-    ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype('Boolean', 'Str'),
+    ok(!Chalk::Test::Types::below('Boolean', 'Str'),
         'Boolean is NOT a subtype of Str');
 
     # Its siblings under Scalar: the other things in neither Str nor Num.
     for my $sib (qw(Undef DualVar Ref)) {
-        ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype($sib, 'Scalar'),
+        ok(Chalk::Test::Types::below($sib, 'Scalar'),
             "$sib <: Scalar (Boolean's sibling)");
-        ok(!Chalk::Grammar::Perl::TypeLibrary::is_subtype($sib, 'Str'),
+        ok(!Chalk::Test::Types::below($sib, 'Str'),
             "$sib is NOT a Str either");
     }
 
     # Str itself is unmoved -- this changes ONE edge, not the spine.
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Num', 'Str'), 'Num <: Str still');
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Int', 'Num'), 'Int <: Num still');
-    ok(Chalk::Grammar::Perl::TypeLibrary::is_subtype('Str', 'Scalar'), 'Str <: Scalar still');
+    ok(Chalk::Test::Types::below('Num', 'Str'), 'Num <: Str still');
+    ok(Chalk::Test::Types::below('Int', 'Num'), 'Int <: Num still');
+    ok(Chalk::Test::Types::below('Str', 'Scalar'), 'Str <: Scalar still');
 };
 
 # THE JOINS ARE WHAT CONSUMERS ACTUALLY READ, and they are the reason this
@@ -84,22 +84,22 @@ subtest 'Boolean is a Scalar and not a Str' => sub {
 # type below Scalar.
 subtest 'a Boolean joined with a string-spine type is a Scalar' => sub {
     for my $other (qw(Int Num Str)) {
-        is(Chalk::Grammar::Perl::TypeLibrary::join_types('Boolean', $other), 'Scalar',
+        is(Chalk::Test::Types::joined('Boolean', $other), 'Scalar',
             "join(Boolean, $other) = Scalar");
-        is(Chalk::Grammar::Perl::TypeLibrary::join_types($other, 'Boolean'), 'Scalar',
+        is(Chalk::Test::Types::joined($other, 'Boolean'), 'Scalar',
             "join($other, Boolean) = Scalar -- and it commutes");
     }
 
     # Already siblings by another route; unchanged, and asserted so a future
     # edit that moves Undef is caught here too.
-    is(Chalk::Grammar::Perl::TypeLibrary::join_types('Boolean', 'Undef'), 'Maybe[Boolean]',
+    is(Chalk::Test::Types::joined('Boolean', 'Undef'), 'Maybe[Boolean]',
         'join(Boolean, Undef) = Maybe[Boolean] (was Scalar until Maybe[T], 2026-11-09)');
 
     # The string spine still joins among itself -- if this moved, the change
     # would be wider than one edge.
-    is(Chalk::Grammar::Perl::TypeLibrary::join_types('Int', 'Str'), 'Str',
+    is(Chalk::Test::Types::joined('Int', 'Str'), 'Str',
         'join(Int, Str) = Str -- the spine is untouched');
-    is(Chalk::Grammar::Perl::TypeLibrary::join_types('Int', 'Num'), 'Num',
+    is(Chalk::Test::Types::joined('Int', 'Num'), 'Num',
         'join(Int, Num) = Num -- the spine is untouched');
 };
 

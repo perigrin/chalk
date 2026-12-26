@@ -1,228 +1,11 @@
-# ABOUTME: Perl type hierarchy and function/operator type signatures for parse-time validation.
+# ABOUTME: Function and operator type signatures for parse-time validation.
 # ABOUTME: Consumed by TypeInference semiring; sits alongside KeywordTable and PrecedenceTable.
 use 5.42.0;
 use utf8;
 use experimental 'class';
+use Chalk::MOP::Type;
 
 class Chalk::Grammar::Perl::TypeLibrary {
-    # Type hierarchy. Each type maps to its direct parent; 'Unknown' has no
-    # parent. 'None' is the bottom type (subtype of everything).
-    #
-    # This is the CANONICAL lattice. It matches the formal paper's "Complete Type
-    # Hierarchy" (2-perl-types-formal.md), which is verified mechanically over all
-    # 729 ordered pairs by types-paper/appendix-a/lattice-check.pl. B::SoN's
-    # SoN::IR::Stamp mirrors this table; the two must not drift.
-    #
-    # Unknown is the sole root, matching the paper's tree.
-    # WHAT A TYPE MAY BE REPRESENTED BY (perigrin, 2026-08-29), which this
-    # table determines and which nothing in the IR should encode:
-    #
-    #   a Chalk type may be represented by the representation of ANY OF ITS
-    #   SUBTYPES, or by its own.
-    #
-    # So `Str`'s candidates are its own (%Str) plus everything in its downward
-    # cone -- Num's, Int's, Boolean's, VString's. That is WHY a Str may be a
-    # `double`: Num <: Str, so Num's representation is available to it whenever
-    # what actually flows is a Num. Not a special case, and not (as an earlier
-    # note here framed it) a matter of "what nothing observes" -- observation
-    # analysis is how T2 PROVES which subtype's representation applies; the
-    # SUBTYPE RELATION is what makes it legal.
-    #
-    # And the other half, which is the constraint on this side: CHALK'S IR
-    # NEITHER KNOWS NOR CARES what the representation is or should be. The type
-    # is the IR's business; the representation is T2's, chosen per site with
-    # context in hand (the retired fallback's one-argument _repr_to_llvm_type
-    # could not express that). `Node.pm:55` already records the
-    # structural half -- there is no separate `representation` field, it was
-    # folded into `stamp` -- and retiring the deprecated alias is the remaining
-    # work.
-
-    my %PARENT = (
-        # Scalar branch (arity 1)
-        Scalar    => 'List',        # {1} is a subset of {0,1,2,...}
-        Void      => 'List',        # arity 0: yields nothing. Sibling of Scalar.
-        Undef     => 'Scalar',
-        Str       => 'Scalar',
-        Num       => 'Str',
-        Int       => 'Num',
-        # BOOLEAN IS IN NEITHER Str NOR Num. It sat under Str, described as
-        # "Str carrying boolean marking", because every string operation works
-        # on a boolean with no coercion -- "x".true."y".false."z" is "x1yz",
-        # length(true)/length(false) are 1/0, uc(true) is "1". That is
-        # SUBSTITUTABILITY, and it is only half the subtype test:
-        #
-        #     A <: B  iff  (A subset-of B) and (every op of B holds for A)
-        #
-        # Membership is the other half, and it fails. Str membership asks for
-        # an ADMISSIBLE detour type S preserving the value. Measured on 5.42.0:
-        #
-        #     false   direct Str ""     via Num "0"    DIFFER
-        #     true    direct Str "1"    via Num "1"    agree
-        #
-        # `true` is preserved; `false` is not, and one counterexample falsifies
-        # membership. S=Str is inadmissible (vacuous -- identity on every Str)
-        # and S=Boolean is circular (Str's definition would depend on Boolean,
-        # inverting the stratification Scalar -> Str -> Num -> Int).
-        #
-        # TESTING ONE VALUE GETS THIS WRONG, since `true` agrees. So does
-        # testing one factor. perl-type-system-formal.md always said so:
-        # "Scalar contains values that belong neither to Str nor to Num -
-        # including Boolean (true/false), Undef (undef), Ref (references), and
-        # DualVars". The implementation contradicted the spec.
-        #
-        # CONSEQUENCE FOR CONSUMERS: join(Boolean, Int) was Str and is now
-        # Scalar, which is why this is not cosmetic -- the old answer invited a
-        # consumer to treat `-c $f` and `length $x` as the same kind of thing.
-        # They have no common type below Scalar. In the LLVM backend Scalar
-        # ENCODES AS %Slot (a tagged 16-byte cell) where Str is %Str (an
-        # unboxed ptr/len aggregate), so such a join now yields a boxed value
-        # that must be read back through its tag -- a refusal there is the
-        # boundary working, not a regression.
-        Boolean   => 'Scalar',      # in Scalar, in neither Str nor Num
-        VString   => 'Str',         # v-strings: Str carrying 'V' magic
-        DualVar   => 'Scalar',      # in Scalar but in neither Str nor Num
-        Ref       => 'Scalar',
-        # BlessedRef: any blessed reference. Object: the class feature's
-        # instance (reftype OBJECT) under it. A qr// is blessed Regexp but its
-        # reftype is REGEXP: a BlessedRef, not an Object. (2026-11-09)
-        BlessedRef => 'Ref',
-        Object    => 'BlessedRef',
-        Regex     => 'BlessedRef',  # compiled patterns: blessed into Regexp
-        ScalarRef => 'Ref',
-        LValueRef => 'ScalarRef',   # \substr: aliases a RANGE, not a whole scalar
-        ArrayRef  => 'Ref',
-        HashRef   => 'Ref',
-        CodeRef   => 'Ref',
-        GlobRef   => 'Ref',
-
-        # Collection branch
-        List      => 'Unknown',
-        Array     => 'List',
-        Hash      => 'List',
-
-        # These four parent straight to the root. WHY THEY BELONG THERE IS NOT
-        # SETTLED -- what follows is what is measured, and what is not.
-        #
-        # A PRIOR RATIONALE HERE WAS FALSE, and it misled a reader on
-        # 2026-09-01. It said "Named entities rather than expression results.
-        # Each is reachable only by naming it or through a glob ... `f` is a
-        # call site rather than the sub". That is wrong about `Code`:
-        # `sub { ... }` is an expression yielding a subroutine with no name and
-        # no symbol-table entry, and `\&f` takes one directly without a glob.
-        # An anonymous `method { ... }` under `feature class` is the same.
-        #
-        # It also invited a reading it never claimed. "Named entities rather
-        # than expression results" distinguishes how a thing is OBTAINED; it
-        # says nothing about whether it is a value. Membership in this table
-        # already settles that question in the affirmative -- the table types
-        # VALUES, so anything in it is a value at some point in the program.
-        # The backend agrees: `_box_payload` boxes a CodeRef into a %Slot
-        # alongside Int, Num and Str.
-        #
-        # MEASURED, and unaffected by the above (2026-08-28, exhaustive over
-        # all 26 members): these four parenting straight to `Unknown` is the
-        # ONLY route by which a join CLIMBS to the root. 180 ordered pairs join
-        # to `Unknown` with neither operand `Unknown`, and every one involves
-        # Code/Glob/IO/Format (48 appearances each); every other type appears
-        # only when paired with one of them. Ordinary joins stay put --
-        # join(List,Int) = List, join(Array,Int) = List,
-        # join(Int,ArrayRef) = Scalar.
-        #
-        # WHAT IS NOT ESTABLISHED. That those 180 joins are program-level
-        # ERRORS rather than gaps in this table. An earlier version of this
-        # comment asserted it ("a program-level error rather than an
-        # imprecision"), resting on the false rationale above. With the
-        # rationale gone the inference is gone: a join climbing to the root may
-        # equally mean one operand is parented too high. Do not treat
-        # `join(Code, X) = Unknown` as evidence about the PROGRAM until a
-        # narrower parent for Code has been ruled out.
-        #
-        # A NARROWER PARENT IS UNTESTED, not rejected. `Ref` is wrong (a Code
-        # is not a reference; CodeRef already sits under Ref). Between `Scalar`
-        # and `List` the question is whether a bare sub flattens in list
-        # context, which nobody here has measured. `Glob <: List` was PROPOSED
-        # on 2026-08-28 for the five-typed-slots reading
-        # (*x{SCALAR,ARRAY,HASH,CODE,IO} are all populable at once) and
-        # declined; that decision rested on the same false rationale and is
-        # worth reopening rather than citing.
-        Code      => 'Unknown',     # subroutines
-        Glob      => 'Unknown',     # symbol table entries, distinct from GlobRef
-        IO        => 'Unknown',     # filehandles/directory handles (*STDOUT{IO})
-        Format    => 'Unknown',     # write() templates
-    );
-
-    # lattice_parents() -> { type => [direct parents] }, a copy: every lattice
-    # name (Unknown and None included, with none) and its parent. B::SoN's
-    # SoN::IR::Stamp::lattice_parents gives the same shape;
-    # t/bootstrap/lattice-agrees-with-b-son.t compares the two.
-    sub lattice_parents() {
-        return { Unknown => [], None => [],
-                 map { $_ => [ $PARENT{$_} ] } keys %PARENT };
-    }
-
-    # Cache for is_subtype lookups
-    my %subtype_cache;
-
-    # Bitfield representation for O(1) subtype checking (design doc Section 3.3).
-    # Each leaf type gets a unique bit. Parent types are the OR of all descendant bits.
-    # IsSubtype(child, parent) = (parent & child) == child.
-    my %TYPE_BITSET;
-    {
-        # Assign a unique bit position to each leaf type.
-        my $bit = 0;
-        my @leaf_types = qw(
-            Undef Boolean VString Regex Int DualVar Void
-            LValueRef ArrayRef HashRef CodeRef GlobRef
-            Array Hash Code Glob IO Format
-        );
-        for my $type (@leaf_types) {
-            $TYPE_BITSET{$type} = 1 << $bit++;
-        }
-
-        # Internal intermediate types get their own bit too, so that
-        # is_subtype(Num, Num) and is_subtype(Str, Str) work via exact match
-        # and subtypes include their ancestor's bit.
-        # Object and ScalarRef are here rather than above because each now has a
-        # child (Regex, LValueRef) and so is no longer a leaf.
-        $TYPE_BITSET{Num} = (1 << $bit++);
-        $TYPE_BITSET{Str} = (1 << $bit++);
-        $TYPE_BITSET{Object} = (1 << $bit++);
-        $TYPE_BITSET{BlessedRef} = (1 << $bit++);   # above Object and Regex (2026-11-09)
-        $TYPE_BITSET{ScalarRef} = (1 << $bit++);
-        $TYPE_BITSET{Ref} = (1 << $bit++);
-        $TYPE_BITSET{Scalar} = (1 << $bit++);
-        $TYPE_BITSET{List} = (1 << $bit++);
-
-        # Now propagate: each type's bitset includes its own bit OR all descendant bits.
-        # Walk the hierarchy bottom-up by iterating until stable.
-        for my $child (keys %PARENT) {
-            my $current = $child;
-            while (my $parent = $PARENT{$current}) {
-                $TYPE_BITSET{$parent} //= 0;
-                $TYPE_BITSET{$parent} |= $TYPE_BITSET{$child};
-                $current = $parent;
-            }
-        }
-
-        # Unknown is the structural root — OR of all types.
-        $TYPE_BITSET{Unknown} = 0;
-        for my $type (keys %TYPE_BITSET) {
-            $TYPE_BITSET{Unknown} |= $TYPE_BITSET{$type};
-        }
-
-        # Unknown is the only top: inference has not determined the type, and
-        # nothing may be done with the value until it is NARROWED. It is a claim
-        # about our knowledge, not a licence to skip checking.
-        #
-        # Distinct from Scalar, which is a legitimate static answer — one value
-        # whose concrete type was never narrowed. A backend GAP must be able to
-        # tell "this scalar type is not lowered yet" from "nothing ever typed
-        # this".
-
-        # None is the bottom type — 0 (subtype of everything by convention)
-        $TYPE_BITSET{None} = 0;
-    }
-
     # Builtin function signatures: argument types, minimum arity, and return type.
     # Last entry in arg_types applies to all remaining positions (variadic).
     # max_arity, where given: a named unary operator takes one operand, never
@@ -340,20 +123,15 @@ class Chalk::Grammar::Perl::TypeLibrary {
     # operand that cannot be undef gives an Int. Unknown operand: Maybe[Int].
     sub length_result($operand_type) {
         my $maybe = $BUILTIN_SIGNATURES{length}{return_type};
-        return $maybe unless defined $operand_type && is_lattice_type($operand_type)
-            && $operand_type ne 'Unknown' && !is_subtype('Undef', $operand_type);
-        return _maybe_of($maybe) // $maybe;
+        return $maybe if !defined $operand_type
+            || Chalk::MOP::Type->named('Undef')->is_subtype( Chalk::MOP::Type->named($operand_type) );
+        return Chalk::MOP::Type->named($maybe)->members->[0]->name;
     }
 
     # Returns true if the name is a known builtin function.
     sub has_builtin($name) {
         return exists $BUILTIN_SIGNATURES{$name} ? true : false;
     }
-
-    # Types that represent polymorphic containers at parse time — a variable
-    # typed as Scalar could hold Str, Int, Num, etc. at runtime. These pass
-    # permissively against any subtype requirement within their branch.
-    my %POLYMORPHIC_TYPES = map { $_ => true } qw(Scalar List);
 
     # Returns true if $actual_type satisfies $required_type.
     # undef actual passes permissively (unknown type at parse time).
@@ -363,208 +141,16 @@ class Chalk::Grammar::Perl::TypeLibrary {
     # variable could hold any value within its type at runtime.
     sub type_satisfies($actual_type, $required_type) {
         return true if !defined $actual_type;
-        # Subtype: Int satisfies Num (child → parent)
-        return true if is_subtype($actual_type, $required_type);
-        # Polymorphic supertype: Scalar satisfies Str (variable could hold Str at runtime)
-        # but Str does NOT satisfy Int (concrete type mismatch)
-        if ($POLYMORPHIC_TYPES{$actual_type}) {
-            return true if is_subtype($required_type, $actual_type);
-        }
-        # Maybe[T] may be T at runtime (length's Maybe[Int] in substr's Num)
-        if (defined( my $t = _maybe_of($actual_type) )) {
-            return true if type_satisfies($t, $required_type);
-        }
+        my ( $actual, $required ) = map { Chalk::MOP::Type->named($_) } $actual_type, $required_type;
         # Perl flattens any scalar/array/hash into list context at runtime.
         # Any concrete type satisfies a `List` position.
-        return true if $required_type eq 'List';
-        return false;
-    }
-
-    # Returns the bitfield for a type name, or undef if unknown.
-    sub type_bitset($type) {
-        return $TYPE_BITSET{$type};
-    }
-
-    # Returns true if $child is a subtype of (or equal to) $parent.
-    # is_lattice_type($name) -> is this a member of the type lattice at all?
-    #
-    # The lattice is %PARENT, and it is lexical -- so a caller outside this
-    # module cannot ask "is this a type?" without one of these. That gap is why
-    # machine ENCODINGS have been able to sit in type-shaped fields unchallenged:
-    # `Slot` (the {i1 defined, i64 payload} cell) reaches the stamp field via
-    # the OOB path, and nothing could cheaply tell it apart from `Undef`.
-    #
-    # Use it at any boundary where a type-shaped value crosses out of the
-    # compiler -- serialization being the first, since a non-lattice name
-    # written to the wire turns an in-memory confusion into a persistent one.
-    # `Unknown` (top) and `None` (bottom) are members but are NOT %PARENT keys:
-    # every branch points UP to Unknown and nothing points below None, so
-    # neither has a parent entry of its own. Testing %PARENT alone rejects both
-    # -- verified, and it would have silently dropped every deliberate
-    # `Unknown` the producer sends.
-    sub is_lattice_type($name) {
-        return false unless defined $name;
-        if (defined( my $t = _maybe_of($name) )) {
-            return is_lattice_type($t) && !defined _maybe_of($t)
-                && $t ne 'None' && $t ne 'Unknown' && !is_subtype('Undef', $t) ? true : false;
-        }
-        return true if $name eq 'Unknown' || $name eq 'None';
-        return exists $PARENT{$name} ? true : false;
-    }
-
-    # Uses O(1) bitwise AND when both types have bitfields.
-    # Falls back to parent-chain walking for unknown types.
-    # None is subtype of everything.
-    sub is_subtype($child, $parent) {
-        return true if $child eq $parent;
-        return true if $child eq 'None';
-
-        # MAYBE[T] IS T|Undef, written as rules rather than %PARENT edges: Int
-        # would need two parents (Num and Maybe[Int]), and %PARENT is a tree.
-        if (defined( my $pt = _maybe_of($parent) )) {
-            return true if $child eq 'Undef';
-            return is_subtype(_maybe_of($child) // $child, $pt);
-        }
-        if (defined( my $ct = _maybe_of($child) )) {
-            return is_subtype('Undef', $parent) && is_subtype($ct, $parent) ? true : false;
-        }
-
-        # O(1) bitwise check: (parent_bits & child_bits) == child_bits
-        my $child_bits  = $TYPE_BITSET{$child};
-        my $parent_bits = $TYPE_BITSET{$parent};
-        if (defined $child_bits && defined $parent_bits) {
-            return ($parent_bits & $child_bits) == $child_bits ? true : false;
-        }
-
-        # Fallback for types not in the bitfield (e.g. user-defined)
-        my $cache_key = "$child\0$parent";
-        return $subtype_cache{$cache_key} if exists $subtype_cache{$cache_key};
-
-        my $current = $child;
-        while (my $next = $PARENT{$current}) {
-            if ($next eq $parent) {
-                $subtype_cache{$cache_key} = true;
-                return true;
-            }
-            $current = $next;
-        }
-
-        $subtype_cache{$cache_key} = false;
-        return false;
-    }
-
-    # Returns the ancestor chain of $type, nearest first, including $type itself.
-    # 'Unknown' is the structural root and terminates every chain; None is
-    # handled by the callers.
-    sub _ancestors($type) {
-        my @chain = ($type);
-        my $current = $type;
-        while (my $next = $PARENT{$current}) {
-            push @chain, $next;
-            $current = $next;
-        }
-        push @chain, 'Unknown' unless $chain[-1] eq 'Unknown';
-        return @chain;
-    }
-
-    # Least upper bound: the nearest type that both arguments are subtypes of.
-    #
-    # This is what a merge point needs — two branches of a ternary, two callsites
-    # of the same sub, a Phi's inputs. The result keeps as much information as is
-    # true of BOTH inputs and no more.
-    #
-    # None is the identity (T join None == T), which is what lets a recursive
-    # function type from its base case: the recursive arm contributes None on the
-    # first pass, so Int join None == Int rather than collapsing to a top.
-    #
-    # Uniqueness depends on %PARENT being a TREE (one parent per type). A second
-    # parent edge would allow several minimal upper bounds and no least one, so
-    # anything adding one must re-establish this.
-    sub join_types($left, $right) {
-        return $left if !defined $right;
-        return $right if !defined $left;
-        return $left if $left eq $right;
-
-        # None is bottom: the identity for join.
-        return $right if $left eq 'None';
-        return $left  if $right eq 'None';
-
-        # Unknown is the pessimistic top and absorbs: joining against a type we
-        # failed to infer cannot manufacture information.
-        return 'Unknown' if $left eq 'Unknown' || $right eq 'Unknown';
-
-        # A SCALAR T WITH UNDEF IS Maybe[T] (stage 2, 2026-11-08), the least
-        # upper bound, below Scalar. An aggregate keeps the tree join.
-        for ([ $left, $right ], [ $right, $left ]) {
-            my ($u, $t) = @$_;
-            return maybe_type($t) if $u eq 'Undef' && is_subtype($t, 'Scalar');
-        }
-
-        # A Maybe absorbs Undef and joins its T with the other side's.
-        my ($lm, $rm) = (_maybe_of($left), _maybe_of($right));
-        if (defined $lm || defined $rm) {
-            my ($l, $r) = ($lm // $left, $rm // $right);
-            return maybe_type($r eq 'Undef' ? $l : $l eq 'Undef' ? $r : join_types($l, $r));
-        }
-
-        return $right if is_subtype($left, $right);
-        return $left  if is_subtype($right, $left);
-
-        # Nearest common ancestor: first element of the left chain that also
-        # appears in the right chain. Walking nearest-first makes it the LEAST
-        # upper bound rather than merely an upper bound.
-        my %right_chain = map { $_ => 1 } _ancestors($right);
-        for my $ancestor (_ancestors($left)) {
-            return $ancestor if $right_chain{$ancestor};
-        }
-        return 'Unknown';
-    }
-
-    # Greatest lower bound: the nearest type that is a subtype of both arguments.
-    #
-    # Used for narrowing — a value reaching a position that requires Str, already
-    # known to be Num, is Num. Unrelated types meet at None, which is the correct
-    # answer (no value inhabits both) and not an error.
-    sub meet_types($left, $right) {
-        return $left if !defined $right;
-        return $right if !defined $left;
-        return $left if $left eq $right;
-
-        return 'None' if $left eq 'None' || $right eq 'None';
-
-        # Unknown is top for meet: it constrains nothing, so the other side wins.
-        return $right if $left eq 'Unknown';
-        return $left  if $right eq 'Unknown';
-
-        return $left  if is_subtype($left, $right);
-        return $right if is_subtype($right, $left);
-
-        # Maybe[A] meets B in two parts: A with B, and Undef with B.
-        for my $pair ([ $left, $right ], [ $right, $left ]) {
-            my ($m, $other) = @$pair;
-            my $t = _maybe_of($m) // next;
-            my ($d, $u) = (meet_types($t, $other), meet_types('Undef', $other));
-            return $u if $d eq 'None';
-            return $d if $u eq 'None';
-            return maybe_type($d);
-        }
-
-        # Neither contains the other: nothing inhabits both.
-        return 'None';
-    }
-
-    # _maybe_of($type) -> T for `Maybe[T]`, else undef.
-    sub _maybe_of($type) {
-        return defined $type && $type =~ /\AMaybe\[(.+)\]\z/ ? $1 : undef;
-    }
-
-    # maybe_type($t) -> T|Undef, normalised: a type that already holds undef
-    # (Scalar, List, a Maybe) is itself; Undef or None alone is Undef.
-    sub maybe_type($t) {
-        return 'Unknown' if $t eq 'Unknown';
-        return 'Undef'   if $t eq 'None' || $t eq 'Undef';
-        return $t if defined _maybe_of($t) || is_subtype('Undef', $t);
-        return "Maybe[$t]";
+        return true if $actual->is_subtype($required) || $required->is('List');
+        # Polymorphic supertype: Scalar satisfies Str (variable could hold Str at runtime)
+        # but Str does NOT satisfy Int (concrete type mismatch)
+        return true if $actual->is(qw(Scalar List)) && $required->is_subtype($actual);
+        # Maybe[T] may be T at runtime (length's Maybe[Int] in substr's Num)
+        my $of = $actual->members->[0];
+        return $of != $actual && type_satisfies( $of->name, $required_type );
     }
 
     # Narrows a type based on evaluation context.
@@ -1061,9 +647,11 @@ class Chalk::Grammar::Perl::TypeLibrary {
     my %DEREF_KIND = ( '@' => 'ArrayRef', '%' => 'HashRef', '$' => 'ScalarRef' );
     sub deref_dies_of($sigil, $type, $strict) {
         my $want = $DEREF_KIND{$sigil} // return false;
-        return false if !defined $type || is_subtype($type, $want);
-        return false if $sigil eq '$' && $type eq 'Regex';
-        return true if grep { is_subtype($type, $_) } qw(ArrayRef HashRef ScalarRef CodeRef GlobRef Regex);
-        return ( $strict && grep { is_subtype($type, $_) } qw(Str Boolean) ) ? true : false;
+        return false if !defined $type;
+        my $is    = Chalk::MOP::Type->named($type);
+        my $below = sub (@names) { return grep { $is->is_subtype( Chalk::MOP::Type->named($_) ) } @names };
+        return false if $below->($want) || $sigil eq '$' && $type eq 'Regex';
+        return true if $below->(qw(ArrayRef HashRef ScalarRef CodeRef GlobRef Regex));
+        return $strict && $below->(qw(Str Boolean)) ? true : false;
     }
 }

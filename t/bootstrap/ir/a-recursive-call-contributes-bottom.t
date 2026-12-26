@@ -6,7 +6,7 @@ use Test::Chalk;
 
 use Chalk::IR::Loader;
 use Chalk::IR::Analysis;
-use Chalk::Grammar::Perl::TypeLibrary;
+use Chalk::Test::Types;
 
 # `sub fib { my $n = shift; $n < 2 ? $n : fib($n-1) + fib($n-2) }` refuses with
 # "Add node has no representation at lowering time". After the loader runs, the
@@ -30,7 +30,7 @@ use Chalk::Grammar::Perl::TypeLibrary;
 #   None       BOTTOM, the join IDENTITY -- join(None, Int) is Int, so the
 #              base case decides and the ternary types
 #
-# This is not a new rule. `TypeLibrary::join_types` documents `None` for
+# This is not a new rule. `Chalk::MOP::Type::join` documents `None` for
 # precisely this case (:383): "None is the identity (T join None == T), which is
 # what lets a recursive function type from its base case: the recursive arm
 # contributes None on the first pass, so Int join None == Int rather than
@@ -64,9 +64,7 @@ subtest 'the premise: None is the join identity and Unknown absorbs' => sub {
 # `None` must be a real lattice member, not a sentinel string that happens to
 # fall through. If it were not, the join above would be an accident.
 subtest 'None is a lattice member, not a sentinel' => sub {
-    my $is_lattice = Chalk::Grammar::Perl::TypeLibrary->can('is_lattice_type');
-    die 'is_lattice_type not exposed', "\n" unless $is_lattice;
-    ok $is_lattice->('None'), 'None is a member of the type lattice';
+    ok Chalk::Test::Types::is_type('None'), 'None is a member of the type lattice';
 };
 
 # THE MECHANISM, at the level the fix operates on: a merge whose arms are a

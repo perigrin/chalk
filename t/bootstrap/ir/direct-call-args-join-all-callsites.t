@@ -6,7 +6,7 @@ use Test::Chalk;
 use Chalk::Test::Temp;
 
 use Chalk::IR::Loader ();
-use Chalk::Grammar::Perl::TypeLibrary ();
+use Chalk::Test::Types ();
 
 # `sub g { my $x = shift; return $x } g(1); g("hello")` -- one callee, two
 # callsites, two argument TYPES. The callee's `shift @_` read is a SINGLE node
@@ -40,7 +40,7 @@ my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 
 # The join the lattice itself reports, asked rather than hardcoded.
-my $JOIN = Chalk::Grammar::Perl::TypeLibrary::join_types( 'Int', 'Str' );
+my $JOIN = Chalk::Test::Types::joined( 'Int', 'Str' );
 
 my %ORDER = (
     forward  => qq{use 5.42.0;\nsub g { my \$x = shift; return \$x }\nmy \$a = g(1);\nmy \$b = g("hello");\nsay(\$a);\nsay(\$b);\n},
@@ -114,7 +114,7 @@ for my $order ( sort keys %ORDER ) {
             next unless $arg && defined $arg->stamp;
             my $own = $arg->stamp ? $arg->stamp->name : undef;
             my $got = $c->stamp_name || 'Unknown';
-            is( Chalk::Grammar::Perl::TypeLibrary::join_types( $own, $got ),
+            is( Chalk::Test::Types::joined( $own, $got ),
                 $got,
                 "the $own-argument call is stamped $got, a supertype of its OWN argument"
             );
