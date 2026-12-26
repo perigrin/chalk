@@ -279,7 +279,7 @@ sub _branch_choices ($b, $ret) {
 # too).
 sub _branched ( $b, @n ) {
     $b->settle_lists(@n);
-    my @branched = Chalk::Target::LLVM::Choices->new( nodes => \@n, takes_aliases => sub ($call) { $b->takes_aliases($call) }, in_context => \&_needs_context )->branched;
+    my @branched = Chalk::Target::LLVM::Choices->new( nodes => \@n, takes_aliases => sub ($call) { $b->takes_aliases($call) }, in_context => sub ($value) { _needs_context($value) } )->branched;
     $b->settle_lists(@branched);
     return @branched;
 }

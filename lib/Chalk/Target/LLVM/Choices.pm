@@ -161,7 +161,8 @@ class Chalk::Target::LLVM::Choices {
     # _values($choice) -> its value where its test is true, and where false.
     method _values ($c) {
         my @in = $c->inputs->@*;
-        return $c->operation eq 'TernaryExpr' ? @in[ 1, 2 ] : $c->operation eq 'And' ? @in[ 1, 0 ] : @in[ 0, 1 ];
+        my ( $first, $second ) = $c->operation eq 'TernaryExpr' ? ( 1, 2 ) : $c->operation eq 'And' ? ( 1, 0 ) : ( 0, 1 );
+        return ( $in[$first], $in[$second] );
     }
 
     # _merge($choice, $i, $proj, $region) -> the choice as a phi at $region,
