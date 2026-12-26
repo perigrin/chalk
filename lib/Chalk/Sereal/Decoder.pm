@@ -4,17 +4,24 @@ use 5.42.0;
 use utf8;
 use experimental 'class';
 no warnings 'experimental::class';
+use Chalk::MOP::Type;
 
 # THE SUBSET (perl5-son SoN::Serialize::Sereal::to_sereal; the format is
 # Sereal's sereal_spec.pod): integers (POS, NEG, VARINT, ZIGZAG), FLOAT and
 # DOUBLE, UNDEF, the booleans, strings (SHORT_BINARY, BINARY, STR_UTF8),
-# arrays and hashes behind a reference, and PAD. Anything else -- a back
-# reference, a copy, an alias, an object, a weak reference, a regexp, a
-# compressed body -- is no part of the wire, and is refused by name rather
-# than guessed at. Every length is checked against what is left.
+# arrays and hashes behind a reference, PAD, and types: a frozen object of
+# SoN::MOP::Type or Chalk::MOP::Type (or its ::Union), its name for its body,
+# and a reference back to one already read. Anything else -- another object, a
+# back reference to anything else, a copy, an alias, a weak reference, a
+# regexp, a compressed body -- is no part of the wire, and is refused by name
+# rather than guessed at. Every length is checked against what is left.
 class Chalk::Sereal::Decoder {
     field $doc = '';
     field $at  = 0;
+    # Sereal's offsets count from the body's first byte, which is 1.
+    field $body = 0;
+    field %class_at;   # where a class was named => its name
+    field %type_at;    # where a type's frozen body starts => the type
 
     my @TAG_NAME = (
         ( ('POS') x 16 ), ( ('NEG') x 16 ),
@@ -37,6 +44,8 @@ class Chalk::Sereal::Decoder {
             $self->refuse('user meta data in the header') if $bits & 1;
             $self->bytes( $suffix - 1 );
         }
+        $body = $at - 1;
+        %class_at = %type_at = ();
         my $value = $self->item;
         $self->refuse( ( length($doc) - $at ) . ' bytes after the body' ) if $at < length $doc;
         return $value;
@@ -70,8 +79,32 @@ class Chalk::Sereal::Decoder {
         return $self->array( $tag & 15 ) if ( $tag & 0x70 ) == 0x40;
         return $self->hash( $tag & 15 ) if ( $tag & 0x70 ) == 0x50;
         return $self->bytes( $tag & 31 ) if $tag >= 0x60;
+        return $self->type( $self->class_name ) if $tag == 0x32;
+        return $self->type( $class_at{ $self->varint } // $self->refuse('an object whose class is named nowhere before it') ) if $tag == 0x33;
+        return $type_at{ $self->varint } // $self->refuse('a reference back (REFP) to what is no type') if $tag == 0x29;
         $self->refuse("$TAG_NAME[$tag] outside a reference") if $tag == 0x2a || $tag == 0x2b;
         $self->refuse("the tag $TAG_NAME[$tag] ($tag), which is no part of the wire");
+    }
+
+    # class_name -> the class an OBJECT_FREEZE names, kept for those after it.
+    method class_name () {
+        my $where = $at - $body;
+        my $class = $self->item;
+        $self->refuse('an object whose class is no string') if !defined $class || ref $class;
+        $class_at{$where} = $class;
+        return $class;
+    }
+
+    # type($class) -> the type whose frozen body, an array of its name, is next.
+    method type ($class) {
+        $self->refuse("an object of class $class, which is no type") unless $class =~ /\A(?:SoN|Chalk)::MOP::Type(?:::Union)?\z/;
+        my $ref   = ord( $self->bytes(1) ) & 0x7f;
+        my $where = $at - $body;
+        my $array = ord( $self->bytes(1) ) & 0x7f;
+        $self->refuse('a type frozen to anything but its name') unless $ref == 0x28 && $array == 0x2b && $self->varint == 1;
+        my $type = Chalk::MOP::Type->THAW( 'Sereal', $self->item );
+        $type_at{$where} = $type;
+        return $type;
     }
 
     # array($n) -> a reference to the next $n values.
