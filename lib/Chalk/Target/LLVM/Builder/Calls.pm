@@ -1583,9 +1583,10 @@ sub func ($b, $sub, $name, %o) {
             if ( $sg eq '$' ) { $b->{fn}{args}{ refaddr($p) } = $v } else { $b->{fn}{memo}{ refaddr($p) } = $v }
         }
     }
-    # A METHOD'S $self A CLOSURE CAPTURES lives in a cell (pad_slot): the
-    # invocant, stored there at entry (B::SoN's methstart writes no Assign).
-    if ( $is_method && grep { $_->operation eq 'MakeCell' && ( $_->cell_name // '' ) eq '$self' } $g->component ) {
+    # A METHOD'S $self READ AS A PLACE (a closure captures it, a call is handed
+    # it) lives in a cell (pad_slot): the invocant, stored there at entry
+    # (B::SoN's methstart writes no Assign).
+    if ($is_method) {
         my ($s) = grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && ( $_->symbol // '' ) eq 'self' && $_->is_location } $g->component;
         $b->emit(op => 'Store', type => 'void', inputs => [ $b->{fn}{self}, $b->location($s) ]) if $s;
     }
