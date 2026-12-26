@@ -88,9 +88,7 @@ sub not_died_here ($b, $n) {
 }
 
 sub value ($b, $v) {
-    # (one made the same anywhere is made again here: a constant, `$ENV{X} // "a"`)
-    out('a value an eval made, read past its end')
-        if delete $b->{fn}{past_eval}{ refaddr($v) } and $v->is_pinned || $v->operation =~ /\A(?:Phi|ArrayLiteral|HashLiteral|AnonSub|Ref)\z/;
+
     $b->not_died_here($v);
     if ( my $m = ( $b->{fn}{carried} // {} )->{ refaddr($v) } ) {
         out('a capture read where its match may have failed (perl reads the last match that succeeded)')

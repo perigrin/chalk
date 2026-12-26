@@ -196,20 +196,6 @@ sub fresh_cell ($b, $pad, $key) {
     return $b->emit(op => 'SCell', type => '%Slot*', inputs => [ $b->emit(op => 'Load', type => '%Slot', inputs => [$holder]) ]);
 }
 
-sub _needs_unmade_phi ($b, $n, $seen) {
-    return 0 unless blessed($n) && $n->can('operation') && !$seen->{ refaddr($n) }++;
-    return 0 if $b->{fn}{memo}{ refaddr($n) };
-    # (a node pinned on the chain, not made yet, is made where it stands --
-    # `[pos($s)]` in a loop body: audit 6, U9 ui02; a read pinned as a
-    # version of its own too: `$x->{k}` in a loop test, WireInvariant L7)
-    # (a closure's cell the walk has passed is there to read, though this loop
-    # has not asked for it yet: `$t += $x; $inc->()`)
-    return 0 if $n->operation eq 'MakeCell' && $b->{fn}{at}{ refaddr($n) };
-    return 1 if $n->is_pinned;
-    return 0 if $n->is_memory_version;
-    return 1 if $n->operation eq q{Phi};
-    return scalar grep { $b->_needs_unmade_phi($_, $seen) } $n->inputs->@*;
-}
 
 # find_unversioned(@nodes): the package scalars and fields read at no one
 # memory version, refused where they are read.

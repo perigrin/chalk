@@ -105,7 +105,6 @@ sub build ($b, $ret) {
     $b->emit(op => 'GStore', type => 'void', attr => { global => $b->global_named('my::0topic') },
         inputs => [ $b->emit(op => 'SRef', type => '%Slot', inputs => [ $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named('main::_') }) ]) ])
         if $b->topic_alias;
-    $b->make_constant_arrays(Chalk::IR::Graph::own_nodes($ret));
     # PHASE BLOCKS, each a function as a sub is (its file lexicals shared as a
     # sub's are): a BEGIN runs first, in order, at the program's start; an END
     # is registered with atexit(3), which runs them last defined first at every

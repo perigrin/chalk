@@ -705,7 +705,6 @@ sub _at_first ( $n, $v ) { return blessed( $n->inputs->[0] ) && refaddr( $n->inp
 # phi_input($Phi, $in, $ty) -> the value a merge takes from one way in, made
 # at that way's end: an array's list (a `my` array's merge: copied into it).
 sub phi_input ($b, $p, $in, $ty) {
-    local $b->{fn}{at_way} = 1;   # (a whole aggregate it is: made at its way's end, where it stands)
     if ( my $want = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
     return $b->emit(op => 'Undef', type => '%Slot') if ( $b->{fn}{unread_phi} // 0 ) == refaddr($p);
     local $b->{fn}{carrying} = blessed($in) && ( $b->{fn}{carried} // {} )->{ refaddr($in) };   # (carried_capture)

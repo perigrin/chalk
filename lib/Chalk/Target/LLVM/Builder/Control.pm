@@ -5,7 +5,6 @@ use utf8;
 
 package Chalk::Target::LLVM::Builder;
 
-
 # walk($ctl): the statements after $ctl, in order, to a Return or the end of
 # a body. A statement of a kind T2 does not have makes the program fall back:
 # skipped, its effect would be lost.
@@ -696,7 +695,7 @@ sub open_eval ($b, $ctl) {
     # In list context, the empty list (close_eval); in scalar context, undef.
     out('an eval in its caller\'s context') if defined $r->eval_want && $r->eval_want !~ /\A(?:list|scalar|void)\z/;
     $b->emit(op => 'EvalEnter', type => 'void');
-    push $b->{fn}{evals}->@*, { region => $r, depth => $b->{fn}{depth} // 0, start => $b->{fn}{cur}, made_before => { map { ( $_ => 1 ) } keys $b->{fn}{memo}->%* },
+    push $b->{fn}{evals}->@*, { region => $r, depth => $b->{fn}{depth} // 0, start => $b->{fn}{cur},
                             excs => [] };
 }
 
@@ -740,8 +739,7 @@ sub _common_memo (@preds) {
 # and its catch's: each Exc's block (exc_block) runs the restores on its edge
 # to the catch Region, where the evals open at run time and the dying flag are
 # put back and the edges' values merge (the exception each read); the $@ store
-# after it is the producer's. A value the body made past what all ways in
-# share is not seen after the join (a die may skip it; see value).
+# after it is the producer's.
 sub close_eval ($b, $r, $end) {
     my $f = $b->{fn}{evals}[-1];
     out('an eval closed at another depth') if ( $b->{fn}{depth} // 0 ) != $f->{depth};
@@ -781,7 +779,7 @@ sub close_eval ($b, $r, $end) {
     }
     my $from_catch;
     if (@cpreds) {
-        my ( $blk, $memo ) = $b->merge_at( $catch, 'catch', _common_memo(@cpreds), @cpreds );
+        my ( $blk, $memo ) = $b->merge_at( $catch, 'catch', @cpreds );
         local $b->{fn}{memo}   = $memo;
         $b->{fn}{cur} = $blk;
         $b->emit(op => 'EvalLeave', type => 'void');
@@ -795,9 +793,7 @@ sub close_eval ($b, $r, $end) {
     # (a way in neither the body's live end nor the catch's: a return in the
     # body, or the body's end where it died)
     out('an eval whose body returns') if grep { !defined $pred_of[$_] && !( !$body && defined $end && blessed( $ways[$_] ) && refaddr( $ways[$_] ) == refaddr($end) ) } 0 .. $#ways;
-    my @phis = grep { $_->operation eq 'Phi' && blessed( $_->region ) && refaddr( $_->region ) == refaddr($r) && !$_->memory } ( $r->consumers // [] )->@*;
-    my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
+    my @phis = _phis_of($r);
     # NO WAY TO ITS END: what follows never runs -- a block of its own.
     unless (@preds) {
         my $join = $b->new_block('evaljoin');
@@ -807,41 +803,16 @@ sub close_eval ($b, $r, $end) {
         out('an eval of no way to its end whose value is read') if grep { $b->type_of($_) ne '%Slot' } @phis;
         return $r;
     }
-    my @made;
-    for my $p (@phis) {
-        my $ty = $b->type_of($p);
-        my @in;
-        for my $k ( grep { defined $pred_of[$_] } 0 .. $#ways ) {
-            my $pr = $preds[ $pred_of[$k] ];
-            local $b->{fn}{cur}  = $pr->{block};
-            local $b->{fn}{memo} = $pr->{memo};
-            local $b->{fn}{died_here} = $died_outside if $body && $pr == $body;   # (its own end: nothing died)
-            # (in list context a caught die gives the empty list; in a merge
-            # a sub returns, in its caller's context: the empty list or undef
-            # -- audit 8, R15, trd1138)
-            my $rwant = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) };
-            push @in, [ $from_catch && $pr == $from_catch && ( $r->eval_want // '' ) eq 'list' && $ty eq '%Array*'
-                        ? $b->emit(op => 'NewArray', type => '%Array*')
-                        : $from_catch && $pr == $from_catch && $rwant
-                        ? $b->emit(op => 'Select', type => '%Slot', inputs => [ $rwant,
-                              $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->emit(op => 'NewArray', type => '%Array*') ]),
-                              $b->emit(op => 'Undef', type => '%Slot') ])
-                        : $b->phi_input( $p, $p->inputs->[$k], $ty ), $pr ];
-            $pr->{block} = $b->{fn}{cur};
-        }
-        push @made, [ $p, $ty, \@in ];
-    }
-    my $join = $b->new_block('evaljoin');
-    $_->{block}{term} = [ 'br', $join ] for @preds;
-    $b->{fn}{cur}    = $join;
-    $b->{fn}{memo}   = _common_memo(@preds);
-    # (a value the body made that does not reach here is not read after: value)
-    $b->{fn}{past_eval}{$_} = 1 for grep { !exists $b->{fn}{memo}{$_} && !$f->{made_before}{$_} } keys $body_memo->%*;
-    for my $m (@made) {
-        my ( $p, $ty, $in ) = @$m;
-        $b->{fn}{memo}{ refaddr($p) } = $in->@* == 1 ? $in->[0][0]
-            : $b->emit(op => 'Phi', type => $ty, inputs => [ map { $_->[0] } @$in ], attr => { from => [ map { $_->[1]{block} } @$in ] });
-    }
+    $body->{died_here} = $died_outside // {} if $body;   # (its own end: nothing died)
+    # (in list context a caught die gives the empty list; in a merge a sub
+    # returns, in its caller's context: the empty list or undef -- audit 8, R15, trd1138)
+    $from_catch->{value} = sub ( $p, $ty ) {
+        my $empty = sub { $b->emit(op => 'NewArray', type => '%Array*') };
+        return $empty->() if ( $r->eval_want // '' ) eq 'list' && $ty eq '%Array*';
+        my $rwant = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } or return undef;
+        return $b->emit(op => 'Select', type => '%Slot', inputs => [ $rwant, $b->emit(op => 'ARef', type => '%Slot', inputs => [ $empty->() ]), $b->emit(op => 'Undef', type => '%Slot') ]);
+    } if $from_catch;
+    ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $r, 'evaljoin', @preds );
     return $r;
 }
 
@@ -856,9 +827,7 @@ sub if_stmt ($b, $if) {
     # it again, after the store (`my $x = $i; if ($c) { $i = 5 } print $x`).
     my $cond = $b->truth($b->value($if->inputs->[1]));
     $b->make_due($if);
-    $b->agg_settle;   # (a whole aggregate first needed in an arm: made before it)
     my $from = $b->{fn}{cur};
-    my $outer_memo = $b->{fn}{memo};
     my (%end, %blk, %vals);
     for my $i (0, 1) {
         my $blk = $b->new_block($i ? 'else' : 'then');
@@ -868,7 +837,6 @@ sub if_stmt ($b, $if) {
         # all -- made after the join it ran where the arm did not, `defined $r
         # && @$r` counting through an undef $r)
         local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
-        local $b->{fn}{scope_in} = [ 'arm', $outer_memo ];   # (see agg_made_here)
         local $b->{fn}{arms} = [ ( $b->{fn}{arms} // [] )->@*, [ $proj{$i}, $proj{ 1 - $i } ] ];   # (see fresh_var)
         local $b->{fn}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $if->inputs->[1], $i );
         $end{$i} = $b->walk($proj{$i});
@@ -923,65 +891,13 @@ sub if_stmt ($b, $if) {
         $b->{fn}{memo} = $vals{$go}{memo};
         return $end{$go};
     }
-    my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($region)
-                      && !$_->memory } ( $region->consumers // [] )->@*;
-    my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
-    # Each Region input is an arm's end; the phi's input of the same place is
-    # that arm's value -- made in the arm, where it is live.
-    my @arm_of = map { my $in = $_; ( grep { refaddr($end{$_}) == refaddr($in) } 0, 1 )[0] } $region->inputs->@*;
-    out('an if Region whose ways in are not its arms') if grep { !defined } @arm_of;
-    # AN ARM THAT DIED ends where it died: no way into the join from it.
-    my @live = grep { !$vals{ $arm_of[$_] }{block}{dead} } 0 .. $#arm_of;
+    my @live = grep { !$vals{$_}{block}{dead} } 0, 1;
     out('an if both of whose arms die') unless @live;
-    my @made;
-    for my $p (@phis) {
-        my $ty = $b->type_of($p);
-        my @in;
-        for my $k (@live) {
-            my $arm = $arm_of[$k];
-            local $b->{fn}{cur} = $vals{$arm}{block};
-            local $b->{fn}{memo} = $vals{$arm}{memo};
-            local $b->{fn}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $if->inputs->[1], $arm );   # (its phi input made in that arm)
-            push @in, [ $b->phi_input( $p, $p->inputs->[$k], $ty ), $arm ];
-            # MAKING IT MAY MAKE BLOCKS (a ?: B::SoN folded an inner if into):
-            # the arm ends where that left off (it ended before, a phi from
-            # the old end, and that block's condbr overwritten by the br).
-            $vals{$arm}{block} = $b->{fn}{cur};
-        }
-        push @made, [ $p, $ty, \@in ];
+    for (@live) {
+        $vals{$_}{end}   = $end{$_};
+        $vals{$_}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $if->inputs->[1], $_ );
     }
-    # A VARIABLE A LIST ASSIGNMENT IN AN ARM GIVES ITS VALUE (`($lo, $u) =
-    # f()` in one arm, `= (1, 2)` in the other): B::SoN gives the variable one
-    # node, the assignments' targets and the reads after the join alike, and
-    # no merge. Its value after the join is the join's phi of what each arm
-    # left it (list_assign's memo), else what it was before the if.
-    my %tgt = map { ( refaddr($_) => $_ ) } grep { blessed($_) && $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' }
-        map { $_->inputs->@[ 0 .. $_->targets - 1 ] } grep { $_->operation eq 'Assign' && $_->can('targets') && defined $_->targets } +($b->{fn}{own_nodes} // [])->@*;
-    for my $k ( sort keys %tgt ) {
-        my @arms = map { $arm_of[$_] } @live;
-        my $before = $b->{fn}{memo}{$k};
-        next unless grep { my $v = $vals{$_}{memo}{$k}; defined $v && !( $before && refaddr($v) == refaddr($before) ) } @arms;
-        # (one arm only, of no value before: a `my` of that arm, or one a read
-        # after the join finds unmade -- refused there, as before)
-        next if grep { !defined $vals{$_}{memo}{$k} } @arms;
-        my @in;
-        for my $arm (@arms) {
-            local $b->{fn}{cur} = $vals{$arm}{block};
-            my $v = $vals{$arm}{memo}{$k};
-            push @in, [ $b->as( $v, '%Slot' ), $arm ];
-            $vals{$arm}{block} = $b->{fn}{cur};
-        }
-        push @made, [ $tgt{$k}, '%Slot', \@in, $tgt{$k}->symbol ];
-    }
-    my $join = $b->new_block('join');
-    $_->{block}{term} = [ 'br', $join ] for grep { !$_->{block}{dead} } values %vals;
-    for my $m (@made) {
-        my ($p, $ty, $in, $sym) = @$m;
-        $b->{fn}{memo}{ refaddr($p) } = $b->emit(op => 'Phi', type => $ty,
-            inputs => [ map { $_->[0] } @$in ], attr => { from => [ map { $vals{ $_->[1] }{block} } @$in ] });
-        $b->{fn}{lvals}{$sym} = $b->{fn}{memo}{ refaddr($p) } if defined $sym;   # (what the last list assign gave it: list_assign)
-    }
+    ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $region, 'join', map { $vals{$_} } @live );
     return $region;
 }
 
@@ -1006,38 +922,8 @@ sub join_jumps ($b, $ctl) {
     delete $b->{fn}{jumps}{ refaddr($r) };
     # (A WAY THAT DIED, `for (...) { return $k if ... } die "none\n"`, comes in
     # nowhere: the merge is of the others, with what all of them had made)
-    if ( grep { $_->{block}{dead} } @preds ) {
-        my ( $one, @more ) = grep { !$_->{block}{dead} } @preds;
-        return undef unless $one;
-        my %memo = map { ( $_ => $one->{memo}{$_} ) }
-            grep { my $k = $_; !grep { refaddr( $_->{memo}{$k} // $r ) != refaddr( $one->{memo}{$k} ) } @more } keys $one->{memo}->%*;
-        ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $r, 'join', \%memo, $one, @more );
-        return $r;
-    }
-    my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($r)
-                      && !$_->memory } ( $r->consumers // [] )->@*;
-    my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
-    my @made;
-    for my $p (@phis) {
-        my $ty = $b->type_of($p);
-        my @in;
-        for my $k (0 .. $#pred_of) {
-            my $pr = $preds[ $pred_of[$k] ];
-            local $b->{fn}{cur}  = $pr->{block};
-            local $b->{fn}{memo} = $pr->{memo};
-            push @in, [ $b->phi_input( $p, $p->inputs->[$k], $ty ), $pr ];
-            $pr->{block} = $b->{fn}{cur};   # making it may make blocks (see if_stmt)
-        }
-        push @made, [ $p, $ty, \@in ];
-    }
-    my $join = $b->new_block('join');
-    $_->{block}{term} = [ 'br', $join ] for @preds;
-    for my $m (@made) {
-        my ($p, $ty, $in) = @$m;
-        $b->{fn}{memo}{ refaddr($p) } = $b->emit(op => 'Phi', type => $ty,
-            inputs => [ map { $_->[0] } @$in ], attr => { from => [ map { $_->[1]{block} } @$in ] });
-    }
+    my @live = grep { !$_->{block}{dead} } @preds or return undef;
+    ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $r, 'join', @live );
     return $r;
 }
 
@@ -1055,7 +941,7 @@ sub full_jump ($b) {
         delete $b->{fn}{jumps}{$k};
         my @live = grep { !$_->{block}{dead} } @preds;
         next unless @live;
-        ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $r, 'join', $b->{fn}{memo}, @live );
+        ( $b->{fn}{cur}, $b->{fn}{memo} ) = $b->merge_at( $r, 'join', @live );
         return $r;
     }
     return undef;
@@ -1070,25 +956,6 @@ sub full_jump ($b) {
 # ifs see the loop's edges (loopx, see loop_breaks); the ways round merge at
 # the latch, and the ways out -- the header's, then each `last` -- at the
 # Region the exit Proj feeds, whose phis are made there.
-# _head_aggregates($cond) -> the `my @a` / `my %h` lists (ArrayLiteral,
-# HashLiteral, not pinned, not yet made) a loop's condition reads, through
-# anything but a phi -- none of them the loop's own (made in its body).
-sub _head_aggregates ($b, $cond) {
-    my (%seen, @out);
-    my @q = ($cond);
-    while (defined( my $n = shift @q )) {
-        next unless blessed($n) && $n->can('operation') && !$seen{ refaddr($n) }++;
-        next if $n->operation eq 'Phi' || $n->is_memory_version;
-        if ( $n->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && _is_list($n)
-                && !$n->is_pinned && !$b->{fn}{memo}{ refaddr($n) } && !$b->_needs_unmade_phi($n, {})
-                && $b->agg_home_here($n, $b->{fn}{lscope} // 'top') ) {
-            push @out, $n;
-            next;
-        }
-        push @q, $n->inputs->@*;
-    }
-    return @out;
-}
 
 # _loop_if($Loop) -> (If, its condition's effects): THE TEST of a loop (wire
 # v2's `loop` profile) -- the If the Loop's chain comes to through pinned
@@ -1122,23 +989,6 @@ sub _loop_if ($L) {
     }
 }
 
-# _tested_loop($If) -> the Loop whose test the If is (_loop_if), or undef.
-sub _tested_loop ($if) {
-    my ( $c, %seen ) = ( $if->inputs->[0] );
-    $c = $c->control_in while blessed($c) && !$seen{ refaddr($c) }++ && $c->operation !~ /\A(?:Loop|Region|If|Proj|Start|Exc)\z/;
-    return undef unless blessed($c) && $c->operation eq 'Loop';
-    my ($t) = _loop_if($c);
-    return $t && refaddr($t) == refaddr($if) ? $c : undef;
-}
-
-# loop_body_proj($Loop) -> its body's Proj 0 (of its test), or undef: a
-# loop with no test.
-sub loop_body_proj ($L) {
-    my ($if) = _loop_if($L) or return undef;
-    my ($p) = grep { $_->operation eq 'Proj' && $_->index == 0 } $if->successors_by_input;
-    return $p;
-}
-
 sub loop ($b, $L) {
     my ( $if, @effect ) = _loop_if($L);
     # (A TEST PINNED ON THE LOOP, its Projs the Loop's: a wire without the
@@ -1152,10 +1002,7 @@ sub loop ($b, $L) {
     # the program's end: see loop_breaks)
     return $b->loop_breaks($L) if !$bodyp && !$exitp;
     out('a loop without a body and an exit') unless $bodyp && $exitp;
-    my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($L)
-                      && !$_->memory } ( $L->consumers // [] )->@*;
-    my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
+    my @phis = _phis_of($L);
     # THE TEST IS AN If: its condition an ordinary value; the effects before
     # it (`while (my $n = shift @w)`: the shift) a chain walked each pass,
     # which stops at the If.
@@ -1168,20 +1015,7 @@ sub loop ($b, $L) {
     my $save = $b->alias_saves($L);
     local $b->{fn}{alias_restore} = $save ? 1 : $b->{fn}{alias_restore};
     local $b->{fn}{alias_open} = $save ? [ ( $b->{fn}{alias_open} // [] )->@*, { save => $save, loop => $L, evals => scalar( ( $b->{fn}{evals} // [] )->@* ) } ] : $b->{fn}{alias_open};
-    # A LIST THE LOOP WALKS (map's and grep's over a slice or a range: its
-    # count each pass, its elements by index) is made once, before it, as
-    # perl makes the list before it walks it.
-    # (and B::SoN's AliasList: an array's element scalars, taken before it)
-    $b->value($_) for grep { blessed($_) && $_->operation =~ /\A(?:Slice|Range|AliasList)\z/ }
-        map { $_->inputs->[0] } grep { blessed($_) && $_->operation eq 'Count' } $cond[0]->inputs->@*;
-    # A `my` ARRAY OR HASH ITS CONDITION READS (`my @s = ($x); while (@s) {
-    # ... pop @s ... }`) was made before the loop, once: made first in the
-    # header, it was made again each pass, the pops undone ("runs away").
-    $b->agg_settle;
-    # (and one its effect reads: `while (my $n = pop @walk)`)
-    $b->value($_) for map { $b->_head_aggregates($_) } $cond[0], map { $_->inputs->@* } @effect;
     my $pre = $b->{fn}{cur};
-    my $pre_memo = { $b->{fn}{memo}->%* };   # (what is made before the loop, its phis not yet: see agg_made_here)
     # A LIST THE LOOP BUILDS starts empty each time the loop is entered: a
     # fresh array here (the empty literal, made once at entry, was every
     # pass's of an outer loop: "xa c ya c a c" for "xa c ya c").
@@ -1203,7 +1037,6 @@ sub loop ($b, $L) {
     } 0 .. $#phis;
     # Reads at the loop's memory, each pass: made in the header, before the body
     # can store, and seen after the loop (the header runs as it exits).
-    my @mphis = $L->memory_phis;
     $b->make_due($L);
     # (the effect, walked here: each pass, before the test -- in the loop)
     my $pass = $b->new_pass;
@@ -1220,15 +1053,12 @@ sub loop ($b, $L) {
     my $body = $b->new_block('body');
     my ($region) = grep { $_->operation eq 'Region' } ( $exitp->consumers // [] )->@*;
     my $lx = { exit => $region // $exitp, exits => [], latches => [], outer => $b->{fn}{loopx}, restores => $save ? 1 : 0, loop => $L, pass => $pass };
-    my $head_memo = { $b->{fn}{memo}->%* };
     {
         # A value made in the body is the body's: not seen after the loop.
         local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
         # (so is a memory version it passed: a read at one is not made after the loop)
         local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
         local $b->{fn}{fresh_pass} = $pass;
-        local $b->{fn}{lscope} = scope_key($bodyp);
-        local $b->{fn}{scope_in} = [ 'loop', $pre_memo ];
         local $b->{fn}{rx_ok} = _rx_arm( $b->{fn}{rx_ok}, $cond[0], 0 );   # (a body runs where its condition held)
         local $b->{fn}{loopx} = $lx;
         $b->alias_bind( $cond[0] );
@@ -1236,14 +1066,14 @@ sub loop ($b, $L) {
         $b->loop_edge( $lx, $e, { block => $b->{fn}{cur}, memo => $b->{fn}{memo} } )
             || out('a loop body that ends neither going round nor leaving') if defined $e;
     }
-    $b->go_round( $lx, $head, $head_memo, \@phis, \@t2 );
+    $b->go_round( $lx, $head, \@phis, \@t2 );
     my $exit = $b->new_block('exit');
     $head_end->{term} = [ 'condbr', $cond, $body, $exit ];
     # THE WAYS OUT: the header's (its condition false), and each `last`.
     my @out = grep { !$_->{block}{dead} } $lx->{exits}->@*;
     if (@out) {
         # (each way's value made at its end, in the body: its depth)
-        ( $b->{fn}{cur}, $b->{fn}{memo} ) = do { local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1; $b->merge_at( $region, 'exit', $b->{fn}{memo},
+        ( $b->{fn}{cur}, $b->{fn}{memo} ) = do { local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1; $b->merge_at( $region, 'exit',
             { block => $exit, memo => $b->{fn}{memo}, end => $exitp }, @out ) };
     }
     # (what $_ held put back where every way out has met)
@@ -1460,7 +1290,6 @@ sub topic_alias ($b) {
     };
 }
 
-
 # _grep_values($list) -> true for an unnamed list that is a grep's, of the
 # items' values: B::SoN hands on values, not places, only where it proved the
 # walking body stores into none of them. A copy reads as perl's alias would.
@@ -1577,13 +1406,8 @@ sub alias_saves ($b, $L) {
 # phis' back edges).
 sub loop_breaks ($b, $L) {
     my $R = $b->loop_exit($L);
-    my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($L)
-                      && !$_->memory } ( $L->consumers // [] )->@*;
-    my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
+    my @phis = _phis_of($L);
     out('a loop phi with other than two ways in') if grep { scalar( $_->inputs->@* ) != 2 } @phis;
-    $b->agg_settle;
-    my $pre_memo = { $b->{fn}{memo}->%* };   # (what is made before the loop, its phis not yet: see agg_made_here)
     # (a grep's of its elements' places: a list of aliases, as @_ is)
     my @init = map {
         my $i0 = $_->inputs->[0];
@@ -1599,19 +1423,14 @@ sub loop_breaks ($b, $L) {
         my $p = $b->emit(op => 'Phi', type => $b->type_of($phis[$_]), inputs => [ $init[$_] ], attr => { from => [$pre_end] });
         $b->{fn}{memo}{ refaddr( $phis[$_] ) } = $p;
     } 0 .. $#phis;
-    my @mphis = $L->memory_phis;
     $b->make_due($L);
     my $lx = { exit => $R, exits => [], latches => [], outer => $b->{fn}{loopx}, loop => $L, pass => $b->new_pass };
-    my $outer_memo = $b->{fn}{memo};
-    my ($head_memo, $returns);
+    my $returns;
     {
         local $b->{fn}{memo}  = { $b->{fn}{memo}->%* };
         local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
         local $b->{fn}{fresh_pass} = $lx->{pass};
-        local $b->{fn}{lscope} = scope_key($L);
-        local $b->{fn}{scope_in} = [ 'loop', $pre_memo ];
         local $b->{fn}{loopx} = $lx;
-        $head_memo = { $b->{fn}{memo}->%* };
         my $e = $b->walk($L);
         # A LOOP WITH NO EXIT leaves by the program's Return: its body runs on
         # to the program's end (the only statement after it), from where the
@@ -1628,7 +1447,7 @@ sub loop_breaks ($b, $L) {
                 || out('a loop body that ends neither going round nor leaving') if defined $e;
         }
     }
-    $b->go_round( $lx, $head, $head_memo, \@phis, \@t2 );
+    $b->go_round( $lx, $head, \@phis, \@t2 );
     if ($returns) {
         ( $b->{fn}{cur}, $b->{fn}{memo} ) = $returns->@{qw(block memo)};
         return $returns->{ctl};
@@ -1636,15 +1455,15 @@ sub loop_breaks ($b, $L) {
     # THE EXIT: the ways out merged, with the exit Region's phis.
     my @out = grep { !$_->{block}{dead} } $lx->{exits}->@*;
     out('a loop that never leaves') unless @out;
-    ( $b->{fn}{cur}, $b->{fn}{memo} ) = do { local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1; $b->merge_at( $R, 'exit', $outer_memo, @out ) };
+    ( $b->{fn}{cur}, $b->{fn}{memo} ) = do { local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1; $b->merge_at( $R, 'exit', @out ) };
     $b->grep_places_read_out( @phis, ( $R->consumers // [] )->@* );
     return $R;
 }
 
-# go_round($lx, $head, $head_memo, \@phis, \@t2): THE LATCH of the loop $lx
+# go_round($lx, $head, \@phis, \@t2): THE LATCH of the loop $lx
 # walked -- the ways round merged (one: that arm itself); its values are the
 # head phis' back edges, and it goes back to the head.
-sub go_round ($b, $lx, $head, $head_memo, $phis, $t2) {
+sub go_round ($b, $lx, $head, $phis, $t2) {
     # (what is made here is the body's: in it, each pass -- a `\$x` or a cell
     # made for a back edge is the pass's there, as in the body)
     local $b->{fn}{depth} = ( $b->{fn}{depth} // 0 ) + 1;
@@ -1663,19 +1482,18 @@ sub go_round ($b, $lx, $head, $head_memo, $phis, $t2) {
         last unless $inner;
         my ($outer) = $inner->out_regions;
         my @in = grep { $_->{region} && refaddr($_->{region}) == refaddr($inner) } @lat;
-        my ( $blk, $memo ) = $b->merge_at( $inner, 'round', $head_memo, @in );
+        my ( $blk, $memo ) = $b->merge_at( $inner, 'round', @in );
         @lat = ( ( grep { !( $_->{region} && refaddr($_->{region}) == refaddr($inner) ) } @lat ),
                  { block => $blk, memo => $memo, end => $inner, region => $outer } );
     }
     my %lr = map { ( ( $_->{region} ? refaddr( $_->{region} ) : 0 ) => $_->{region} ) } @lat;
     out('a loop whose ways round do not meet at one latch') if keys %lr > 1;
     my ($latch) = values %lr;
-    my ( $lblk, $lmemo ) = blessed($latch) ? $b->merge_at( $latch, 'latch', $head_memo, @lat ) : ( $lat[0]{block}, $lat[0]{memo} );
+    my ( $lblk, $lmemo ) = blessed($latch) ? $b->merge_at( $latch, 'latch', @lat ) : ( $lat[0]{block}, $lat[0]{memo} );
     my @back;
     {
         local $b->{fn}{cur}  = $lblk;
         local $b->{fn}{memo} = $lmemo;
-        local $b->{fn}{at_way} = 1;   # (each its way's value, made at its end)
         @back = map { $b->as($b->value($phis->[$_]->inputs->[1]), $t2->[$_]->type) } 0 .. $#$phis;
         $lblk = $b->{fn}{cur};
     }
@@ -1761,9 +1579,6 @@ sub leaves_restore ($b, $lx, $x) {
     }
 }
 
-# merge_at($Region, $name, $base, @arms) -> (block, memo): a block the arms (each
-# {block, memo, end}, end a way into the Region) go on to, the Region's phis
-# made there from each arm's value -- and the memo after it.
 # (_only_restores($Phi): what a `local` under a condition saved, joined for its
 # restore, which puts back what the frame holds: elem_restore)
 sub _only_restores ($p, $seen = {}) {
@@ -1771,40 +1586,49 @@ sub _only_restores ($p, $seen = {}) {
     my @c = grep { blessed($_) } ( $p->consumers // [] )->@*;
     return @c && !grep { !( $_->operation eq 'ElemRestore' || $_->operation eq 'Phi' && _only_restores( $_, $seen ) ) } @c;
 }
-sub merge_at ($b, $r, $name, $base, @preds) {   # $base: the memo where every arm began
-    my @ways = grep { blessed($_) } $r->inputs->@*;
+# _phis_of($Region) -> the values merged at it (or a Loop), each once.
+sub _phis_of ($r) {
+    my %seen;
+    return grep { $_->operation eq 'Phi' && !$_->memory && blessed( $_->region ) && refaddr( $_->region ) == refaddr($r) && !$seen{ refaddr($_) }++ && !_only_restores($_) }
+        ( $r->consumers // [] )->@*;
+}
+
+# merge_at($Region, $name, @ways) -> (block, memo): the block the ways go on
+# to -- each {block, memo, end}, end the input of the Region it is; a way that
+# died, or was never taken, not among them -- with the Region's phis, each
+# input made at its way's end; and what is made there: what every way had.
+# (A way may say more of its end: rx_ok, died_here; value, what it brings
+# instead of the phi's input, where it answers.)
+sub merge_at ($b, $r, $name, @preds) {
     # (one entry per way: a list slice of no match would be no entry, and the
     # ways after it shifted onto the wrong arms)
-    my @pred_of = map { my $in = $_; my ($i) = grep { refaddr( $preds[$_]{end} ) == refaddr($in) } 0 .. $#preds; $i } @ways;
-    my @live = grep { defined $pred_of[$_] } 0 .. $#ways;   # (a way from an arm that died, or an edge never taken, is no way in)
-    my @phis = grep { $_->operation eq 'Phi' && blessed($_->region) && refaddr($_->region) == refaddr($r)
-                      && !$_->memory } ( $r->consumers // [] )->@*;
-    my %seen;
-    @phis = grep { !$seen{ refaddr($_) }++ && !_only_restores($_) } @phis;
+    my @pred_of = map { my $in = $_; my ($i) = grep { blessed($in) && refaddr( $preds[$_]{end} ) == refaddr($in) } 0 .. $#preds; $i } $r->inputs->@*;
     my @made;
-    for my $p (@phis) {
+    for my $p ( _phis_of($r) ) {
         my $ty = $b->type_of($p);
         my @in;
-        for my $k (@live) {
+        for my $k ( grep { defined $pred_of[$_] } 0 .. $#pred_of ) {
             my $pr = $preds[ $pred_of[$k] ];
-            local $b->{fn}{cur}  = $pr->{block};
-            local $b->{fn}{memo} = $pr->{memo};
-            push @in, [ $b->phi_input( $p, $p->inputs->[$k], $ty ), $pr ];
-            $pr->{block} = $b->{fn}{cur};
+            local $b->{fn}{cur}       = $pr->{block};
+            local $b->{fn}{memo}      = $pr->{memo};
+            local $b->{fn}{rx_ok}     = $pr->{rx_ok} // $b->{fn}{rx_ok};
+            local $b->{fn}{died_here} = $pr->{died_here} // $b->{fn}{died_here};
+            push @in, [ ( $pr->{value} && $pr->{value}->( $p, $ty ) ) // $b->phi_input( $p, $p->inputs->[$k], $ty ), $pr ];
+            $pr->{block} = $b->{fn}{cur};    # (making it may make blocks)
         }
-        push @made, [ $p, $ty, \@in ];
+        push @made, [ $p, $ty, @in ];
     }
     my $join = $b->new_block($name);
     $_->{block}{term} = [ 'br', $join ] for @preds;
     local $b->{fn}{cur} = $join;
-    my %memo = %$base;
+    my $memo = _common_memo(@preds);
     for my $m (@made) {
-        my ( $p, $ty, $in ) = @$m;
-        $memo{ refaddr($p) } = $b->emit(op => 'Phi', type => $ty, inputs => [ map { $_->[0] } @$in ], attr => { from => [ map { $_->[1]{block} } @$in ] });
+        my ( $p, $ty, @in ) = @$m;
+        $memo->{ refaddr($p) } = @in == 1 ? $in[0][0]
+            : $b->emit(op => 'Phi', type => $ty, inputs => [ map { $_->[0] } @in ], attr => { from => [ map { $_->[1]{block} } @in ] });
     }
-    return ( $join, \%memo );
+    return ( $join, $memo );
 }
-
 
 # _restores_metaobject($EntryDef, $node) -> whether $node is a `\$x` of the
 # same metaobject scalar (a local's save, its restore's value).

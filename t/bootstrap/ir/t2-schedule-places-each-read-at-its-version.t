@@ -146,5 +146,17 @@ is early( of('sub g ($r) { $r->{a} = 2 } sub f ($r) { my ($x, $y) = @$r; g({}); 
 is_deeply [ map { $_->[1] } ( of('sub g ($r) { $r->{a} = 2 } sub f ($c, $r) { return join ",", ($c ? $r->@* : ()), g({}) } print f(0, 0);') )[0]->unplaced ], [],
     'a choice whose arm reads has a place, its arm with it';
 
+# (a graph that is wrong, as B::SoN's was for `if (A) { g() } elsif (B) { h() } else { die }`: refused, not run again)
+{
+    my ( undef, @n ) = of('sub g { 1 } sub f ($c) { my $x = 0; if ($c) { $x = g() } return $x } print f(1);');
+    is_deeply [ Chalk::Target::LLVM::Schedule->new( nodes => \@n )->unplaced ], [], 'a call merged past its arm has a place';
+    my ($call) = grep { $_->operation eq 'Call' } @n;
+    my ($ret)  = grep { $_->operation eq 'Return' } @n;
+    $ret->inputs->[0] = $call;
+    $call->add_consumer($ret);
+    is_deeply [ map { refaddr( $_->[0] ) } Chalk::Target::LLVM::Schedule->new( nodes => \@n )->unplaced ], [ refaddr($call) ],
+        'one returned where the other way does not make it has none';
+}
+
 
 done_testing;

@@ -29,6 +29,7 @@ class Chalk::Target::LLVM::Schedule {
     field %points;
     field %guarded;    # refaddr -> { refaddr of a point => 1 }: wanted there by a choice's arm only
     field %made_at;
+    field %body;       # refaddr of a Loop -> its body's points (_body)
 
     ADJUST {
         # THE WAY A DIE TAKES (an Exc of what may die, the restores after it, an
@@ -86,7 +87,12 @@ class Chalk::Target::LLVM::Schedule {
         return $idom{$k} if exists $idom{$k};
         my $op = $p->operation;
         my $d;
-        if ( $op eq 'Region' ) { $d = $d ? $self->_meet( $d, $_ ) : $_ for grep { blessed($_) } $p->inputs->@* }
+        # (a way in that died, an Unwind, is never taken)
+        if ( $op eq 'Region' ) {
+            my @way = grep { blessed($_) } $p->inputs->@*;
+            my @live = grep { $_->operation ne 'Unwind' } @way;
+            $d = $d ? $self->_meet( $d, $_ ) : $_ for @live ? @live : @way;
+        }
         elsif ( $op =~ /\A(?:Loop|Proj|Exc)\z/ ) { $d = $p->inputs->[0] }
         elsif ( $op ne 'Start' ) { $d = $p->control_in }
         return $idom{$k} = $d;
@@ -219,10 +225,60 @@ class Chalk::Target::LLVM::Schedule {
     method _out_of_loops ( $n, $at ) {
         for ( my $p = $at; $p; $p = $self->idom($p) ) {
             next unless $p->operation eq 'Loop';
-            last if $self->_rests_under( $n, $p );
+            last if $self->_rests_under( $n, $p ) || $n->operation ne 'AliasList' && $self->_is_a_pass_s( $n, $p );
             $at = $self->idom($p);
         }
         return $at;
+    }
+
+    # _before_its_loop($n, $at) -> the point before the loop whose test $at is
+    # in, that $n rests on nothing in; else $at. A list a loop walks is made
+    # once, before it.
+    method _before_its_loop ( $n, $at ) {
+        for ( my $p = $at; $p && $p->operation ne 'Proj'; $p = $self->idom($p) ) {
+            return $self->_rests_under( $n, $p ) ? $at : $self->idom($p) if $p->operation eq 'Loop';
+        }
+        return $at;
+    }
+
+    # _is_a_pass_s($n, $loop) -> true where the array or hash $n is one of the
+    # values its variable has in the body of $loop, merged there with another
+    # (`@p = ()` in an arm): made in that pass, not once before the loop. (A
+    # merge past the loop is no pass's, nor is one of two variables, `$c ? @a : @b`.)
+    method _is_a_pass_s ( $n, $loop ) {
+        for my $use ( grep { $_->[0]->operation eq 'Phi' } $self->uses($n) ) {
+            my ( $phi, $i ) = @$use;
+            my $at = $phi->region;
+            next unless refaddr($at) == refaddr($loop) ? $i : $self->_body($loop)->{ refaddr($at) };
+            my %seen = ( refaddr($n) => 1 );
+            my @todo = $phi;
+            while ( my $x = shift @todo ) {
+                next if !blessed($x) || $seen{ refaddr($x) }++;
+                if    ( $x->operation eq 'Phi' ) { push @todo, $x->inputs->@* }
+                elsif ( $x->can('symbol') && ( $x->symbol // '' ) eq $n->symbol ) { return 1 }
+            }
+        }
+        return 0;
+    }
+
+    # _body($loop) -> the points a way round $loop passes, by address.
+    method _body ($loop) {
+        return $body{ refaddr($loop) } //= do {
+            my %in   = ( refaddr($loop) => 1 );
+            my @todo = $loop->inputs->[1];
+            while (@todo) {
+                my $p = shift @todo;
+                next if !blessed($p) || $in{ refaddr($p) }++;
+                push @todo, $p->operation eq 'Region' ? $p->inputs->@* : $self->idom($p);
+            }
+            \%in;
+        };
+    }
+
+    # _is_a_variable_s($n) -> true for the value of a `my @a = (...)` or `my %h`
+    # that floats: written in place after, so made once, above all that uses it.
+    method _is_a_variable_s ($n) {
+        return $n->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $n->symbol && !$n->stored_whole_into;
     }
 
     # _rests_under($n, $point) -> true where $n is made of what is at or below $point.
@@ -348,14 +404,22 @@ class Chalk::Target::LLVM::Schedule {
     # under two arms, is made in each. (Climbing out of an arm runs nothing perl
     # did not: a version not current where the arm begins was stored over before
     # the branch, so perl read it before the branch.) A list of aliases reads no version (it
-    # names places), and is made before a loop it owes nothing to.
+    # names places), and is made before a loop it owes nothing to. A VARIABLE'S
+    # ARRAY OR HASH IS THE ONE WITH ONE PLACE: made at two, it would be two.
     method made_at ($n) {
         my $k = refaddr($n);
         return $made_at{$k}->@* if $made_at{$k};
         $made_at{$k} = [];
         my @want = $self->_versions($n);
+        my $once;    # (a variable's array or hash: the one place it is made)
+        if ( $self->_is_a_variable_s($n) ) {
+            $once = $once ? $self->_meet( $once, $_ ) : $_ for $self->points($n);
+            $once = $self->_out_of_loops( $n, $once ) if $once;
+        }
         for my $p ( $self->points($n) ) {
-            my $at = $n->operation eq 'AliasList' ? $self->_out_of_loops( $n, $p ) : $p;
+            my $at = $once ? $once
+                : $n->operation eq 'AliasList' ? $self->_out_of_loops( $n, $p )
+                : $n->operation =~ /\A(?:Slice|Range|ArrayLiteral)\z/ ? $self->_before_its_loop( $n, $p ) : $p;
             my @from = map { $self->_seen_from( $_, $p ) } @want;
             $at = $self->idom($at) while $at && grep { my $v = $self->version($at); $_ != ( $v ? refaddr($v) : 0 ) } @from;
             $unplaced{$k} = 'its memory version is current above no use of it' unless $at;
@@ -391,8 +455,28 @@ class Chalk::Target::LLVM::Schedule {
 
     method floating () { return grep { !$self->is_point($_) && $_->operation !~ /\A(?:Phi|MemStart)\z/ } @$nodes }
 
-    # unplaced() -> [node, why] of each made_early found no point for.
-    method unplaced () { return map { [ $_, $unplaced{ refaddr($_) } ] } grep { $unplaced{ refaddr($_) } } $self->floating }
+    # _past_an_eval($at, $point) -> true where $at is in an eval that $point is past the end of.
+    method _past_an_eval ( $at, $p ) {
+        return scalar grep { $_->operation eq 'Region' && blessed( $_->eval_entry ) && $self->dominates( $_, $p ) && !$self->dominates( $_, $at )
+            && $self->dominates( $_->eval_entry, $at ) } @$nodes;
+    }
+
+    # unplaced() -> [node, why] of each value with no place it may be made: one
+    # made_early found none for, or one that stands where it stands (pinned, or
+    # merged) and is wanted where some way does not pass it (made in an eval's
+    # body, read past what a die skips).
+    # shortcut: past a plain branch only a call is (it would run twice); a read
+    # is made again there: `f( $c ? $r->{a}{b} : $x )` picks a variable, and
+    # reads $r->{a} whatever $c is. Gone when such a choice merges references.
+    method unplaced () {
+        return ( map { [ $_, $unplaced{ refaddr($_) } ] } grep { $unplaced{ refaddr($_) } } $self->floating ),
+            map { [ $_, 'it is wanted where some way does not pass it' ] } grep {
+            my $at = $_->operation eq 'Phi' ? $_->memory ? undef : $_->region : $self->is_point($_) ? $_ : undef;
+
+            my $call = $_->operation eq 'Call';
+            $at && grep { !$self->dominates( $at, $_ ) && ( $call || $self->_past_an_eval( $at, $_ ) ) } $self->points($_)
+            } @$nodes;
+    }
 
     # problems() -> [node, why] of each floating node with no one legal place.
     method problems () {

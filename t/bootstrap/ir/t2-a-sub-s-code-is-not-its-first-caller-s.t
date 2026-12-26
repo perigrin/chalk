@@ -10,7 +10,7 @@ my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 
 # What a caller may be in the middle of, as the builder says it.
-my @DOING = qw(settling writing elem_read whole_stop agg_settling through_lists alias_restore alias_refs);
+my @DOING = qw(settling writing elem_read whole_stop through_lists alias_restore alias_refs);
 
 my $poison = 0;
 {

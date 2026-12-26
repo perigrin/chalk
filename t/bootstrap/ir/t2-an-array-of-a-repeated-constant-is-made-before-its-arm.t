@@ -17,7 +17,7 @@ sub tap ($src) {
     return Chalk::CodeGen::Harness::TapDiff->compare($pl);
 }
 
-# THE GAP: agg_settle made an array before an If or a Loop only where each
+# THE GAP: T2 made an array before an If or a Loop only where each
 # input was a Constant or made already; `(0) x 3` is a Repeat of constants
 # nothing made yet, so the array was first made in the arm: refused.
 for my $src (

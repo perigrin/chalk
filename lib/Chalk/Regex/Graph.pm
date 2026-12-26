@@ -437,7 +437,7 @@ method build ( $p ) {
     push @params, map { $state{code}[$_] = $self->node( 'LexicalAccess', f => { sigil => '$', symbol => "code$_" }, stamp => 'Scalar' ) } 0 .. $state{ncode} - 1;
     $self->node( 'Assign', in => [ @params, $self->node( 'ArgsSource', stamp => 'Array' ) ], f => { targets => scalar @params, record => 1 }, stamp => 'List' );
     $state{len}   = $self->node( 'Length', in => [ $state{s} ], stamp => 'Int' );
-    $state{stack} = $self->node( 'ArrayLiteral', stamp => 'Array' );
+    $state{stack} = $self->node( 'ArrayLiteral', f => { symbol => 'stack' }, stamp => 'Array' );
     $self->ascii_only if $state{ascii};
     # A ^ OR \A FIRST (no /m): a match starts at 0 only.
     my $first = $p->{tree}{t} eq 'seq' ? $p->{tree}{items}[0] : $p->{tree};
@@ -465,7 +465,7 @@ method build ( $p ) {
     }
     if ( $f eq 'subst' ) { return $self->build_subst }
     if ( $f eq 'split' ) { return $self->build_split }
-    $state{out} = $self->node( 'ArrayLiteral', stamp => 'Array' );
+    $state{out} = $self->node( 'ArrayLiteral', f => { symbol => 'out' }, stamp => 'Array' );
     if ( $f eq 'list' ) {
         $self->search( $self->int_(0), $self->int_(-1) );
         $self->if_( $self->op2( 'NumGe', $self->get('found'), $self->int_(0) ), sub { $self->push_groups( $state{ng} ? () : $self->int_(1) ) } );
@@ -550,7 +550,7 @@ method cat ( $a, $b ) { return $self->op2( 'Concat', $a, $b, 'Str' ) }
 # a field starts or at the end; a positive LIMIT caps the fields, 0 drops the
 # empty ones at the end; ' ' (awk) skips leading whitespace. "" gives none.
 method build_split () {
-    $state{out} = $self->node( 'ArrayLiteral', stamp => 'Array' );
+    $state{out} = $self->node( 'ArrayLiteral', f => { symbol => 'out' }, stamp => 'Array' );
     my $push = sub ($v) { $self->stmt( 'Call', in => [ $state{out}, $v ], f => { dispatch_kind => 'builtin', name => 'push', param_names => [] }, stamp => 'Int' ) };
     $self->if_( $self->lt_( $self->int_(0), $state{len} ), sub {
         $self->set( last => $self->int_(0) );

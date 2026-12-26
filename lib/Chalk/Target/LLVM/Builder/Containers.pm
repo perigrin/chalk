@@ -7,10 +7,6 @@ package Chalk::Target::LLVM::Builder;
 
 use Chalk::Impl ();
 
-# make_constant_arrays(@nodes): an array whose literal holds only constants
-# (`my @a = (1, 2)`, `my @a`) is made in the entry block -- first made where it
-# was first used, in a loop body it was made again each pass. (Not one a merge
-# places in an arm or a loop body -- `@p = ()` there: see agg_home.)
 # lvalue_cell($var, $what) -> the cell of the variable a substr LVALUE names
 # (an LVALUE reference's, a magic lvalue alias's): a `my` T2 keeps in memory,
 # a captured one's cell, a package scalar's; refused for any other.
@@ -22,192 +18,12 @@ sub lvalue_cell ($b, $var, $what) {
          : out("$what to a variable T2 keeps no cell of");
 }
 
-sub make_constant_arrays ($b, @nodes) {
-    for my $lit (grep { $_->operation eq 'ArrayLiteral' } @nodes) {
-        next if $lit->is_pinned;   # a `my @a` pinned where it runs: made there
-        next if $lit->stored_whole_into;   # a package array, read where it is read
-        next if grep { !( blessed($_) && $_->operation eq 'Constant' ) } $lit->inputs->@*;
-        next unless $b->agg_home_here($lit, 'top');
-        # (an arm's items of `\(c ? (...) : ())`: no array, each item referenced -- item_refs)
-        next if !defined $lit->symbol && grep { my $t = $_; blessed($t) && $t->operation eq 'TernaryExpr'
-            && grep { _refs_each_item($_) } ( $t->consumers // [] )->@* } ( $lit->consumers // [] )->@*;
-        $b->value($lit);
-    }
-    # A `my %h = (...)` of constants, or of @_, is made at entry too.
-    for my $lit (grep { $_->operation eq 'HashLiteral' && _is_list($_) && !$_->is_pinned && !$_->stored_whole_into } @nodes) {
-        next if grep { !( blessed($_) && ( $_->operation =~ /\A(?:Constant|ArgsSource)\z/ || $b->{fn}{args}{ refaddr($_) } ) ) } $lit->inputs->@*;
-        next unless $b->agg_home_here($lit, 'top');
-        $b->value($lit);
-    }
-}
-
-# WHERE A WHOLE ARRAY OR HASH IS MADE. A `my @a = (...)`, a `%h = ()` -- a new
-# aggregate (B::SoN's ArrayLiteral or HashLiteral) that B::SoN does not pin --
-# is made once each time its statement runs, and written in place after (a
-# push, an element store). Made where it is first needed, it may be made in
-# a loop body its statement is not in (made again each pass: the pushes of
-# the last pass lost), or before a loop its statement is in (one for every
-# pass), or in an arm when it is read after the join too (made again there,
-# without what the arm wrote). So:
-#   - A MERGE IT IS A WAY INTO says which pass makes it (agg_home): a loop
-#     phi's back edge, the loop's body; its entry, outside that loop; an if's
-#     merge, the loop the arm is in.
-#   - AS AN IF OR A LOOP IS ENTERED (agg_settle), each one of the pass the
-#     walk is in -- a merge says so, or none says -- all it holds made (none
-#     computed early: it could be guarded), is made, before what needs it.
-#   - FIRST NEEDED ELSEWHERE (agg_made_here): in the loop body a merge places
-#     it in, or in an arm or a body where what it holds is made (it is that
-#     scope's own: its statement is in it). Else refused by name.
-#   - A LIST OF NO VARIABLE'S (no symbol: `@p[1 .. $#p]` walked by a foreach)
-#     is a value, made where it is needed as any value is.
-
-# scope_key($ctl) -> the key of a loop's body (its Proj, or the Loop of a body
-# walked from it), 'top' for the function's own.
 # grep_of_places($v) -> $v is a grep's ListAppend that keeps each element's
 # place (B::SoN's Subscript place): its list is one of aliases.
 sub grep_of_places ($b, $v) {
     return 0 unless blessed($v) && $v->operation eq 'ListAppend' && $v->can('collector') && ( $v->collector // '' ) eq 'grep';
     my $x = $v->inputs->[1];
     return blessed($x) && $x->operation eq 'Subscript' && $x->can('place') && $x->place ? 1 : 0;
-}
-
-sub scope_key ($n) { return !blessed($n) || $n->operation eq 'Start' ? 'top' : refaddr($n) }
-
-# _loop_scope($ctl) -> the entry of the loop body the control $ctl stands in
-# (a Loop's body Proj, or the Loop whose body hangs off it), or Start: back
-# along the control chain, an if's arm and a finished if or loop passed
-# through. undef where the chain is not one of these.
-sub _loop_scope ($ctl) {
-    my $from;
-    for (1 .. 100_000) {
-        return undef unless blessed($ctl);
-        my $op = $ctl->operation;
-        return $ctl if $op eq 'Start';
-        if ($op eq 'Loop') {
-            # (reached from a statement of its body -- a loop walked from the
-            # Loop itself: its body; from its exit: after it)
-            return $ctl if blessed($from) && $from->operation ne 'Proj';
-            ( $from, $ctl ) = ( $ctl, $ctl->control_in );
-            next;
-        }
-        if ($op eq 'Proj') {
-            my $p = $ctl->inputs->[0];
-            return undef unless blessed($p) && $p->operation =~ /\A(?:If|Loop)\z/;
-            # (a loop's test: Proj 0 its body, Proj 1 its exit -- after the loop)
-            if ( $p->operation eq 'If' && ( my $L = _tested_loop($p) ) ) {
-                return $ctl if $ctl->index == 0;
-                ( $from, $ctl ) = ( $L, $L->control_in );
-                next;
-            }
-            ( $from, $ctl ) = ( $ctl, $p );   # (an if's arm: the if's; a loop's exit: the loop's)
-            next;
-        }
-        if ($op eq 'Region') {   # (a merge: after its if or its loop -- from its first way in)
-            ( $from, $ctl ) = ( $ctl, $ctl->inputs->[0] );
-            next;
-        }
-        my $c = $ctl->can('control_in') && blessed( $ctl->control_in ) ? $ctl->control_in : return undef;
-        ( $from, $ctl ) = ( $ctl, $c );
-    }
-    return undef;
-}
-
-# agg_home($lit) -> the key of the loop body (or 'top') whose pass makes a
-# whole aggregate, where a merge it is a way into says (see above); undef
-# where none does, '?' where they disagree or say what is not known.
-sub agg_home ($b, $L) {
-    my $k = refaddr($L);
-    return $b->{agg_home}{$k} if exists $b->{agg_home}{$k};
-    my %at;
-    for my $p (grep { blessed($_) && $_->operation eq 'Phi' && !$_->memory } ( $L->consumers // [] )->@*) {
-        my $r = $p->region;
-        for my $i (grep { blessed( $p->inputs->[$_] ) && refaddr( $p->inputs->[$_] ) == refaddr($L) } 0 .. $p->inputs->$#*) {
-            my $e;
-            if ( blessed($r) && $r->operation eq 'Loop' ) {
-                $e = $i ? ( loop_body_proj($r) // $r )
-                        : _loop_scope( $r->control_in );
-            }
-            else {
-                my $pr = $p->predecessors;
-                $e = $pr && blessed( $pr->[$i] ) ? _loop_scope( $pr->[$i] ) : undef;
-            }
-            $at{ blessed($e) ? scope_key($e) : '?' } = 1;
-        }
-    }
-    my @at = keys %at;
-    return $b->{agg_home}{$k} = !@at ? undef : @at == 1 ? $at[0] : '?';
-}
-
-# agg_home_here($lit, $loop) -> a merge places the aggregate in the loop body
-# $loop (a scope_key), or none does.
-sub agg_home_here ($b, $L, $loop) {
-    my $h = $b->agg_home($L);
-    return !defined $h || $h eq $loop;
-}
-
-# _made_in_scope($n, $base, $seen) -> the value $n is made in the scope the
-# walk is in, not before it: not in $base (the memo as the scope was entered),
-# and not made of what is (a pinned node, a phi, a read at a memory version,
-# or what holds one of them, made after the scope began).
-sub _made_in_scope ($b, $n, $base, $seen) {
-    return 0 unless blessed($n) && $n->can('operation');
-    return 0 if $base->{ refaddr($n) } || $n->operation eq 'Constant';
-    return $seen->{ refaddr($n) } if exists $seen->{ refaddr($n) };
-    $seen->{ refaddr($n) } = 0;
-    my $r = $n->is_pinned || $n->operation eq 'Phi' || blessed( $n->memory_operand ) ? 1
-          : scalar grep { $b->_made_in_scope($_, $base, $seen) } $n->inputs->@*;
-    return $seen->{ refaddr($n) } = $r ? 1 : 0;
-}
-
-# agg_made_here($lit) -> true where a whole aggregate not pinned may be made
-# where the walk is (see above).
-sub agg_made_here ($b, $L) {
-    return 1 if $b->{fn}{agg_settling} || $b->{fn}{at_way};
-    return 1 unless defined $L->symbol;   # (a list of no variable's: a value)
-    my $h = $b->agg_home($L);
-    my $loop = $b->{fn}{lscope} // 'top';
-    my $in = $b->{fn}{scope_in};   # (the innermost scope: undef the function's own, else [kind, base memo])
-    return !defined $h || $h eq 'top' unless $in;
-    return 1 if $in->[0] eq 'loop' && defined $h && $h eq $loop;
-    return 0 if defined $h && $h ne $loop;
-    return $b->_made_in_scope($L, $in->[1], {});
-}
-
-# _refs_made_of_made($n) -> `\(c ? ($x, $y) : ())` whose choice and items are
-# made (or constants): references, which cannot die -- made early, the same.
-sub _refs_made_of_made ($b, $n) {
-    return 0 unless _refs_each_item($n);
-    my ( $c, @arms ) = $n->inputs->[0]->inputs->@*;
-    my @parts = ( $c, map { $_->operation eq 'ArrayLiteral' && !defined $_->symbol ? $_->inputs->@* : $_ } @arms );
-    return !grep { !( blessed($_) && ( $b->{fn}{memo}{ refaddr($_) } || $_->operation eq 'Constant' ) ) } @parts;
-}
-
-# _of_constants($n) -> a Constant, or a list, coercion or repetition of
-# constants (`(0) x 3`): on no chain, and none of them can die -- made early,
-# the same.
-sub _of_constants ($n) {
-    return 0 unless blessed($n);
-    return 1 if $n->operation eq 'Constant';
-    return 0 unless $n->operation =~ /\A(?:ArrayLiteral|Coerce|Repeat)\z/ && !$n->is_pinned && !blessed( $n->mem_in );
-    return 0 if $n->operation eq 'ArrayLiteral' && defined $n->symbol;
-    return !grep { !_of_constants($_) } $n->inputs->@*;
-}
-
-# agg_settle(): AS AN IF OR A LOOP IS ENTERED, each whole aggregate of this
-# function not pinned and not made yet that is of the pass the walk is in --
-# a merge places it there, or none does -- and all of whose parts are made
-# (nothing computed early: one of them could be guarded) is made here, before
-# what needs it.
-sub agg_settle ($b) {
-    my $loop = $b->{fn}{lscope} // 'top';
-    for my $L (grep { $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && _is_list($_)
-                      && !$_->is_pinned && defined $_->symbol } +($b->{fn}{own_nodes} // [])->@*) {
-        next if $b->{fn}{memo}{ refaddr($L) } || $L->stored_whole_into || !$b->agg_home_here($L, $loop);
-        # (an argument, `my ($t) = @_`'s target, is made at the sub's entry: TypeLibrary::_ancestors)
-        next if grep { !( blessed($_) && ( $b->{fn}{memo}{ refaddr($_) } || $b->{fn}{args}{ refaddr($_) } || _of_constants($_) || $b->_refs_made_of_made($_) ) ) } $L->inputs->@*;
-        local $b->{fn}{agg_settling} = 1;
-        $b->value($L);
-    }
 }
 
 # hash_value($v, $op) -> the T2 node of a hash reference, or of an element
@@ -218,9 +34,6 @@ sub hash_value ($b, $v, $op) {
         my $made = !_is_list($v);   # a {...}, not a `my %h`
         # (one in a field's default is made where the object is: field_default)
         out('a {...} not made where it runs') if $made && !$v->is_pinned && !$b->{fn}{in_field_default};
-        # A `my %h` NOT PINNED is made where agg_made_here says its statement
-        # is: in another loop body or arm it was made again each pass, or gone after.
-        out('a hash first made in an arm or a loop body') if !$made && !$v->is_pinned && !$b->agg_made_here($v);
         my $h = $b->emit(op => 'HNew', type => '%Slot');
         if (grep { _is_list($_) } @in) {   # `my %o = @_`, `{ %$r, k => 1 }`: pairs of a list
             my $l = $b->emit(op => 'NewArray', type => '%Array*');
@@ -755,11 +568,8 @@ sub _never_numified ($b, $n, $reader) {
 sub array_value ($b, $v, $op) {
     my @in = $v->inputs->@*;
     if ($op eq 'ArrayLiteral') {
-        # ONE NOT PINNED is made where agg_made_here says its statement is: in
-        # another loop body or arm it was made again each pass, or gone after.
         # (a [...] B::SoN does not pin, at the function's own scope only)
-        out('an array first made in an arm or a loop body') if !$v->is_pinned
-            && ( _is_list($v) ? !$b->agg_made_here($v) : $b->{fn}{depth} );   # a [...] is made where it runs
+        out('an array first made in an arm or a loop body') if !$v->is_pinned && !_is_list($v) && $b->{fn}{depth};
         # AN ALIAS LIST holding a place (B::SoN's foreach, map or grep over
         # package scalars or elements), or `values` of a hash (perl aliases
         # each value -- design B, audit 3 N3): an array of aliases, each item

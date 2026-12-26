@@ -1708,7 +1708,6 @@ sub func ($b, $sub, $name, %o) {
     $b->{fn}{tail} = $tail ? { call => refaddr($tail), want => $want, void => $void }
                      : $rphi ? { calls => { map { ( refaddr($_) => 1 ) } grep { blessed($_) && $_->operation eq 'Call' && !_scalar_call($_) } map { _choices( _listed_choice($_) // $_ ) } map { $_->inputs->@* } $rphi, @nested }, want => $want, void => $void }
                      : undef;
-    $b->make_constant_arrays($g->component);
     $b->{fn}{jumps} = {};   # this function's early exits
     $b->{fn}{rethrows_taken} = {};
     $b->walk($start);
