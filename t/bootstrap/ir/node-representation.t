@@ -36,8 +36,8 @@ use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 {
     my $f = Chalk::IR::NodeFactory->new;
     my $c = $f->make('Constant', value => '1', const_type => 'integer');
-    $c->set_stamp('Int');
-    is($c->stamp(), 'Int',
+    $c->set_stamp( Chalk::MOP::Type->named('Int') );
+    is($c->stamp_name, 'Int',
         'set_representation("Int") is readable back');
 }
 
@@ -49,10 +49,10 @@ use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
     my $f = Chalk::IR::NodeFactory->new;
 
     my $c1 = $f->make('Constant', value => '42', const_type => 'integer');
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $c2 = $f->make('Constant', value => '42', const_type => 'integer');
-    $c2->set_stamp('Scalar');
+    $c2->set_stamp( Chalk::MOP::Type->named('Scalar') );
 
     is(refaddr($c1), refaddr($c2),
         'same-content nodes with different representation still hash-cons to one object');
@@ -63,7 +63,7 @@ use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 {
     my $f = Chalk::IR::NodeFactory->new;
     my $c = $f->make('Constant', value => '7', const_type => 'integer');
-    $c->set_stamp('Num');
+    $c->set_stamp( Chalk::MOP::Type->named('Num') );
     my $hash = $c->content_hash();
     unlike($hash, qr/representation/,
         'content_hash() does not contain the string "representation"');
@@ -75,8 +75,8 @@ use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
     my $lhs = $f->make('Constant', value => '1', const_type => 'integer');
     my $rhs = $f->make('Constant', value => '2', const_type => 'integer');
     my $add = $f->make('Add', inputs => [$lhs, $rhs]);
-    $add->set_stamp('Int');
-    is($add->stamp(), 'Int',
+    $add->set_stamp( Chalk::MOP::Type->named('Int') );
+    is($add->stamp_name, 'Int',
         'Add node also carries representation');
 }
 

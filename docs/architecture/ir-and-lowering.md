@@ -519,7 +519,7 @@ There is exactly one inhabitant, which means the payload is not merely
 irrelevant — it is not part of the value. Two undef slots are the same value
 in the sense hash-consing means, exactly as `true` and `false` are singletons
 rather than two `i1`s that compare equal. The type axis already agrees:
-`Undef` is in `%LOWERABLE_STAMP` and `_repr_to_llvm_type('Undef')` answers
+`Undef` is a type and `_repr_to_llvm_type('Undef')` answers
 with a constant rather than refusing (`t/bootstrap/ir/repr-to-llvm-type-total.t`
 calls it "a unit type, not a refusal"). The slot-level consequence is that
 same fact one layer down — a provably-undef slot need not be materialised as a
@@ -531,26 +531,11 @@ a type: a real lattice element meaning "some scalar, not yet narrowed."
 different target could pick differently; a sufficiently narrowed program never
 materialises one at all. The lattice describes the program; the target type
 describes a compilation choice about it. This is the cleanest instance of the
-rule that **representation is just the type of the lowering target** — and the
-reason `Slot` sitting in the stamp field today (the OOB path,
-`IR/Loader.pm:1459`) is a genuine corruption of the type axis rather
-than a harmless naming overlap.
+rule that **representation is just the type of the lowering target**.
 
-**The concrete first case where the split pays.** `$a[9]` on a three-element
-array is *statically* out of bounds — the loader knows it at the site above,
-which is why it writes something there at all. It writes `Slot`, the encoding.
-The honest type is `Undef`, and once it records that, the unit-type fact means
-the backend emits the shared undef instead of constructing a cell. That is one
-line in the loader plus the backend knowing what `Undef` means; it is blocked
-on the lowering pass existing, but it is small, testable, and already pinned
-with a warning in `t/bootstrap/ir/stamp-alias-preconditions.t`.
-
-**Open, and not answered here:** `Array` is excluded from `%LOWERABLE_STAMP`
-despite having a machine encoding (`%Array*`), which looks like the same
-omission `ArrayRef`/`HashRef` had before slice 3b admitted them. The container
-lowers; it is `Array[Scalar]`'s *element* that does not, for want of the boxed
-representation this section describes. Whether admitting `Array` is safe on
-its own is unmeasured.
+**A concrete case.** `$a[9]` on a three-element array is *statically* out of
+bounds. Its type is `Undef`, not the encoding `Slot`, so the unit-type fact
+lets the backend emit the shared undef instead of constructing a cell.
 
 ---
 
@@ -645,18 +630,8 @@ robust to that, or it may not claim proof at all — only a guard.
 
 - The graph→graph lowering pass itself. Zero exist; the seam to insert one
   at is three lines (`Target/LLVM.pm:53-59`).
-  **Its first step is deleting the `representation` alias** — see below.
 - Connecting `set_stamp` on load, so a chalk-typed graph is a live object
   and not only transient wire JSON.
-- **Deleting `Chalk::IR::Node`'s `representation`/`set_representation` alias.**
-  Under `docs/plans/2026-08-24-loader-analysis-pipeline.md` the loader moves
-  onto the type axis and these two become DELIBERATELY SILENT forwarders onto
-  `stamp`/`set_stamp`, so the backend's 43 reads keep working with no edits
-  during the transition. There is no deprecation warning by design — the
-  enforcement is that deleting the alias breaks compilation at every remaining
-  caller. **Nothing will otherwise remind anyone the alias exists**, which is
-  why its removal is recorded here as a named step of the lowering work rather
-  than left to be rediscovered.
 - Retiring `Slot` by threading access provenance through Stamp subclasses.
 - **`%Slot` as the un-narrowed encoding on a narrowing ladder, NOT a
   general-purpose SV.** SSA fixes each slot's type at compile time, so the cell

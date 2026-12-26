@@ -43,15 +43,15 @@ class Chalk::IR::Transform::TypeInference {
         for my $id (sort keys %after) {
             my $was = $before{$id} // next;
             my $now = $after{$id};
-            next if $was eq $now;
+            next if $was == $now;
             # NARROWED: the new type is a subtype of the old -- more was
             # determined. WIDENED: the reverse, and spec §3/§9.3 forbid it
             # unless a merge required it. Counted, not refused: the number is
             # the finding.
-            if (Chalk::Grammar::Perl::TypeLibrary::is_subtype($now, $was)) {
+            if ($now->is_subtype($was)) {
                 $narrowed++;
             }
-            elsif (Chalk::Grammar::Perl::TypeLibrary::is_subtype($was, $now)) {
+            elsif ($was->is_subtype($now)) {
                 $widened++;
             }
         }
@@ -122,7 +122,7 @@ class Chalk::IR::Transform::TypeInference {
         for my $node (($graph->nodes // [])->@*) {
             next unless blessed($node) && $node->isa('Chalk::IR::Value');
             my $r = $node->stamp // next;
-            $n++ if $r eq 'Unknown';
+            $n++ if $r->is('Unknown');
         }
         return $n;
     }
@@ -144,7 +144,7 @@ class Chalk::IR::Transform::TypeInference {
             next unless blessed($node) && $node->isa('Chalk::IR::Value');
             next if defined $node->stamp;
             $absent++;
-            $node->set_stamp('Unknown');
+            $node->set_stamp( Chalk::MOP::Type->named('Unknown') );
         }
         return $absent;
     }

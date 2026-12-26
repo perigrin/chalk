@@ -62,7 +62,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
         unless ($guarded) {
             my $i = $s->inputs->[1];
             return undef unless ( $arr->operation eq 'AliasList'
-                                  || $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && !$arr->is_my_array && ( $arr->stamp // '' ) ne 'ArrayRef' )   # (a [...] is the program's)
+                                  || $arr->operation eq 'ArrayLiteral' && !defined $arr->symbol && !$arr->is_my_array && !$arr->stamp_is('ArrayRef') )   # (a [...] is the program's)
                 && blessed($i) && $i->operation eq 'Phi';
             return $s;
         }
@@ -77,7 +77,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
         }
         return undef unless $arr->is_my_array || $arr->is_array_deref || $arr->is_argv
             || $arr->is_package_aggregate && ( $arr->sigil // '' ) eq '@'
-            || $arr->operation eq 'ArrayLiteral' && ( $arr->stamp // '' ) eq 'Array';   # static type
+            || $arr->operation eq 'ArrayLiteral' && $arr->stamp_is('Array');   # static type
         # ONLY WHERE NOTHING CAN RESHAPE THE ARRAY: perl's alias holds the
         # element itself, an index read into an array a shift has moved does
         # not (`for my $e (@a) { shift @a; print $e }`: "2" for perl's "1").
@@ -94,7 +94,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
     sub _my_symbol($n) {
         return undef unless blessed($n);
         return $n->symbol if $n->operation eq 'LexicalAccess' && $n->is_my_array;
-        return $n->symbol if $n->operation eq 'ArrayLiteral' && defined $n->symbol && ( $n->stamp // '' ) eq 'Array' && !$n->stored_whole_into;   # static type
+        return $n->symbol if $n->operation eq 'ArrayLiteral' && defined $n->symbol && $n->stamp_is('Array') && !$n->stored_whole_into;   # static type
         return undef;
     }
     sub _may_reshape($arr) {

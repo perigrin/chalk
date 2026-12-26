@@ -194,7 +194,7 @@ sub _visit_for_coverage {
     # We check for the set_representation/representation API.
     if ( $node isa Chalk::IR::Value ) {
         $$total_ref++;
-        my $repr = $node->stamp;
+        my $repr = $node->stamp ? $node->stamp->name : undef;
         if ( defined $repr && $repr ne 'Scalar' ) {
             $$non_scalar_ref++;
         }

@@ -191,7 +191,7 @@ sub _emit_expr {
 
     if ( $op eq 'Constant' ) {
         my $val  = $node->value;
-        my $repr = $node isa Chalk::IR::Node ? ( $node->stamp // '' ) : '';
+        my $repr = $node isa Chalk::IR::Node ? $node->stamp_name : '';
         # Numeric constants: emit bare.
         return $val if $val =~ /\A-?\d+(?:\.\d+)?\z/;
         # String constants: single-quote them.

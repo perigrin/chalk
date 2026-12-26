@@ -10,7 +10,6 @@ use File::Find;
 my %KNOWN = (
     'lib/Chalk/IR/Analysis.pm'                   => 'a package of subs',
     'lib/Chalk/IR/Graph/TypedInvariant.pm'       => 'a package of subs',
-    'lib/Chalk/IR/Node.pm'                       => 'package block for warnings::register',
     'lib/Chalk/Impl.pm'                          => 'a package of subs',
     'lib/Chalk/Regex/Parse.pm'                   => 'a package of subs',
     'lib/Chalk/Regex/Pattern.pm'                 => 'a package of subs',

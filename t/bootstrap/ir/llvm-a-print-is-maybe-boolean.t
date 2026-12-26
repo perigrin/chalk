@@ -50,7 +50,7 @@ for my $src (
     my $select = sub ($graphs, $mop) { my $g = $graphs->{'main::__PROGRAM__'} or return (); ([ 'main::__PROGRAM__', $g->returns->[0] ]) };
     my ($units, $graphs, undef, $err) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
     my @prints = grep { $_->operation eq 'Print' } map { $_->nodes->@* } values %{ $graphs // {} };
-    ok( @prints && !grep( { ( $_->stamp // '' ) ne 'Maybe[Boolean]' } @prints ), "$src: the loader keeps Maybe[Boolean]" );
+    ok( @prints && !grep( { $_->stamp_name ne 'Maybe[Boolean]' } @prints ), "$src: the loader keeps Maybe[Boolean]" );
     my $ll = !$err && $units->[0]{ok} ? $units->[0]{ll} : undef;
     if (my $why = $T2_REFUSES{$src}) {
         ok(!defined $ll, "$src: T2 lowers no module for it");

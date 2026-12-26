@@ -20,7 +20,7 @@ use Chalk::Target::LLVM;
 sub str_const {
     my ($f, $val) = @_;
     my $c = $f->make('Constant', value => $val, const_type => 'string');
-    $c->set_stamp('Str');
+    $c->set_stamp( Chalk::MOP::Type->named('Str') );
     return $c;
 }
 
@@ -28,9 +28,9 @@ subtest 'NotMatch dies with a GAP message, naming the op' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     my $s = str_const($f, 'abc');
     my $qr = $f->make('Constant', value => 'b', const_type => 'regex');
-    $qr->set_stamp('Regex');
+    $qr->set_stamp( Chalk::MOP::Type->named('Regex') );
     my $nm = $f->make('NotMatch', inputs => [$s, $qr]);
-    $nm->set_stamp('Boolean');
+    $nm->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $ret = $f->make_cfg('Return', inputs => [$nm]);
     $ret->set_control_in($nm);
 
@@ -44,7 +44,7 @@ subtest 'TryCatch dies with a GAP message, naming the op' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     my $body = str_const($f, 'x');
     my $tc = $f->make('TryCatch', inputs => [$body]);
-    $tc->set_stamp('Str');
+    $tc->set_stamp( Chalk::MOP::Type->named('Str') );
     my $ret = $f->make_cfg('Return', inputs => [$tc]);
     $ret->set_control_in($tc);
 

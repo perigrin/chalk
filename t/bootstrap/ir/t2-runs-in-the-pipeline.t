@@ -25,8 +25,8 @@ use Chalk::CodeGen::Pipeline;
 #
 # WHAT THIS FILE PINS IS BEHAVIOUR, not stamps. A pass that rewrites every node
 # in the compiler can produce a graph that still lowers and computes the wrong
-# thing -- so these run real programs and compare against perl. The stamp-level
-# contract is t2-emits-llvm-types.t; this is the end-to-end half.
+# thing -- so these run real programs and compare against perl. This
+# is the end-to-end half.
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";

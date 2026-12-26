@@ -29,6 +29,9 @@ use Chalk::IR::Loader ();
 # $a is defined -- where absorb is EPISTEMIC. Do not read one as precedent for
 # the other.
 
+# joined(@names) -> the name of the join of the types so named.
+sub joined (@names) { return Chalk::IR::Analysis::_join_repr( map { Chalk::MOP::Type->named($_) } @names )->name }
+
 subtest 'the lattice fact that motivates absorb' => sub {
     is Chalk::Grammar::Perl::TypeLibrary::is_subtype('Int', 'Unknown'), 1,
         'Int <: Unknown -- Unknown is top';
@@ -37,19 +40,19 @@ subtest 'the lattice fact that motivates absorb' => sub {
 };
 
 subtest 'a join with an Unknown arm is Unknown' => sub {
-    my $j = Chalk::IR::Analysis::_join_repr('Int', 'Unknown');
+    my $j = joined('Int', 'Unknown');
     is $j, 'Unknown', 'Int joined with Unknown absorbs to Unknown';
 
-    is Chalk::IR::Analysis::_join_repr('Unknown', 'Int'), 'Unknown',
+    is joined('Unknown', 'Int'), 'Unknown',
         'and the same regardless of arm order';
 
-    is Chalk::IR::Analysis::_join_repr('Int', 'Str'), 'Str',
+    is joined('Int', 'Str'), 'Str',
         'a join of two KNOWN types is unaffected';
 };
 
 # Absorption must not depend on there being a known arm to absorb.
 subtest 'an all-Unknown join stays undetermined' => sub {
-    is Chalk::IR::Analysis::_join_repr('Unknown', 'Unknown'), 'Unknown',
+    is joined('Unknown', 'Unknown'), 'Unknown',
         'nothing known -> still Unknown, not a guessed type';
 };
 

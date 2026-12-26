@@ -248,7 +248,7 @@ class Chalk::IR::ReferenceFlow {
                 # A PLAIN SCALAR made of it is no reference.
                 # (not a choice: its stamp is its arms' join, which a stamp
                 # missing a reference arm -- B::SoN's, by the read -- would hide)
-                next if _plain_scalar( $c->stamp ) && $op !~ /\A(?:Phi|TernaryExpr|DefinedOr|Or|And)\z/;
+                next if $c->stamp_is( 'Int', 'Num', 'Str', 'Boolean', 'Undef', 'Maybe[Boolean]' ) && $op !~ /\A(?:Phi|TernaryExpr|DefinedOr|Or|And)\z/;
                 # (any other store: not followed)
                 return 'a ' . $op . ' storing it' if $c->is_memory_version && $op !~ /\A(?:Subscript|Count|Exists|Delete|Ref|Match|RegexMatch|Transliterate|RegexSubst)\z/;
                 $hold->($c);

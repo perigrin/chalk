@@ -48,7 +48,7 @@ sub body ($graph, @statements) {
     my $prev = $f->make('Start');
     for my $st (@statements) { $st->set_control_in($prev); $graph->merge($st); $prev = $st }
     my $u = $f->make('Constant', value => undef, const_type => 'undef');
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$u]);
     $ret->set_control_in($prev);
     $graph->merge($ret);
@@ -65,10 +65,10 @@ sub reader ($cls, $field_name, $method_name = $field_name) {
     die "reader: $field_name is no field of " . $cls->name . "\n" unless $fld;
     my $f  = Chalk::IR::NodeFactory->new;
     my $fa = $f->make('FieldAccess', field_index => $fld->fieldix, field_stash => $cls->name, inputs => []);
-    $fa->set_stamp($fld->can('type') && defined $fld->type ? $fld->type : 'Scalar');
+    $fa->set_stamp( Chalk::MOP::Type->named($fld->can('type') && defined $fld->type ? $fld->type : 'Scalar') );
     my $ret = $f->make_cfg('Return', inputs => [$fa]);
     $ret->set_control_in($f->make('Start'));
-    my $m = $cls->declare_method($method_name, graph => Chalk::IR::Graph->new, return_type => $fa->stamp);
+    my $m = $cls->declare_method($method_name, graph => Chalk::IR::Graph->new, return_type => $fa->stamp_name);
     $m->graph->merge($ret);
     return $m;
 }

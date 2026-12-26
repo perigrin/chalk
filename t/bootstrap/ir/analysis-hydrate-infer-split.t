@@ -88,7 +88,7 @@ subtest 'run is exactly hydrate-then-infer' => sub {
 
     my $sig = sub ($set) {
         join '|', map { my $g = $set->{$_};
-            "$_=" . join(',', map { ($_->id // '?') . ':' . ($_->stamp // '-') }
+            "$_=" . join(',', map { ($_->id // '?') . ':' . ($_->stamp_name || '-') }
                 grep { blessed($_) && $_->isa('Chalk::IR::Value') } $g->nodes->@*)
         } sort keys $set->%*;
     };

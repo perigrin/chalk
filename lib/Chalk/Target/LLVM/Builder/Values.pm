@@ -492,7 +492,7 @@ sub _value ($b, $v) {
         my $in0 = $v->inputs->[0];
         # LENGTH OF AN ARRAY is its count (the IR's Length of an Array/ArrayRef).
         return $b->as($b->emit(op => 'ALen', type => 'i64', inputs => [ $b->array_of($in0) ]), $ty)
-            if ( $in0->stamp // '' ) =~ /\A(?:Array|ArrayRef)\z/ || $b->type_of($in0) eq '%Array*'; # static type
+            if $in0->stamp_is(qw(Array ArrayRef)) || $b->type_of($in0) eq '%Array*'; # static type
         my $x = $b->value($in0);
         return $b->emit(op => 'SlotLength', type => '%Slot', inputs => [ $b->as($x, '%Slot') ]) if $ty eq '%Slot';
         return $b->emit(op => 'StrLen', type => 'i64', inputs => [ $b->as($x, '%Str') ]);
@@ -529,12 +529,12 @@ sub _value ($b, $v) {
     if ($op eq 'Coerce') {
         # TO Undef IS NOT A CONVERSION: undef has no value to convert into, and
         # boxing the value would keep it.
-        out('a coercion to Undef') if ( $v->stamp // '' ) eq 'Undef'; # static type
+        out('a coercion to Undef') if $v->stamp_is('Undef'); # static type
         return $b->emit(op => 'Numify', type => '%Slot', inputs => [ $b->as($b->value($v->inputs->[0]), '%Slot') ])
-            if $ty eq '%Slot' && ( $v->stamp // '' ) eq 'Num'; # static type
+            if $ty eq '%Slot' && $v->stamp_is('Num'); # static type
         # A GLOB READ AS A STRING is its name: *main::x.
         if ( my $g = _glob_name( $v->inputs->[0] ) ) {
-            out('a glob read as other than a string') unless ( $v->stamp // '' ) eq 'Str';   # static type
+            out('a glob read as other than a string') unless $v->stamp_is('Str');   # static type
             return $b->as( $b->const_str("*$g"), $ty );
         }
         return $b->as($b->value($v->inputs->[0]), $ty);
@@ -1057,14 +1057,14 @@ sub _values_in ($n) {
 
 # _bit_leaf($n) -> $n under B::SoN's numeric Coerces of a bitwise operand.
 sub _bit_leaf ($n) {
-    $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Coerce' && ( $n->stamp // '' ) =~ /\A(?:Int|Num)\z/ && blessed( $n->inputs->[0] );   # static type
+    $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Coerce' && $n->stamp_is(qw(Int Num)) && blessed( $n->inputs->[0] );   # static type
     return $n;
 }
 
 # _bit_inner($op) -> only other bitwise ops read its value.
 sub _bit_inner ($n) {
     my @u = _value_users($n);
-    my @other = grep { $_->operation !~ $BIT && !( $_->operation eq 'Coerce' && ( $_->stamp // '' ) =~ /\A(?:Int|Num)\z/ && _bit_inner($_) ) } @u;   # static type
+    my @other = grep { $_->operation !~ $BIT && !( $_->operation eq 'Coerce' && $_->stamp_is(qw(Int Num)) && _bit_inner($_) ) } @u;   # static type
     return @u && !@other ? 1 : 0;
 }
 
@@ -1075,13 +1075,13 @@ sub _bit_readers ($b, $n) {
     for my $u ($b->value_readers($n)) {
         my $o = $u->operation;
         if ($o =~ $BIT) { $k++; next }
-        if ($o eq 'Coerce' && ( $u->stamp // '' ) =~ /\A(?:Int|Num)\z/) {   # static type
+        if ($o eq 'Coerce' && $u->stamp_is(qw(Int Num))) {   # static type
             my $r = $b->_bit_readers($u);
             return -1 if $r < 0;
             $k += $r;
             next;
         }
-        next if $o eq 'Coerce' && ( $u->stamp // '' ) eq 'Str' && !grep { $_->operation !~ /\A(?:Print|Concat)\z/ } $b->value_readers($u);   # static type
+        next if $o eq 'Coerce' && $u->stamp_is('Str') && !grep { $_->operation !~ /\A(?:Print|Concat)\z/ } $b->value_readers($u);   # static type
         next if $o =~ /\A(?:Print|Concat)\z/;
         return -1;
     }
@@ -1119,8 +1119,8 @@ sub _bit_source_numified ($b, $leaf) {
         for my $u ($b->value_readers($n)) {
             my $o = $u->operation;
             next if $o =~ /\A(?:Defined|Print|Concat)\z/;
-            next if $o eq 'Coerce' && ( $u->stamp // '' ) eq 'Str' && !grep { $_->operation !~ /\A(?:Print|Concat)\z/ } $b->value_readers($u);   # static type
-            next if refaddr($n) == refaddr($leaf) && ( $o =~ $BIT || $o eq 'Coerce' && ( $u->stamp // '' ) =~ /\A(?:Int|Num)\z/ && !grep { $_->operation !~ $BIT } $b->value_readers($u) );   # static type
+            next if $o eq 'Coerce' && $u->stamp_is('Str') && !grep { $_->operation !~ /\A(?:Print|Concat)\z/ } $b->value_readers($u);   # static type
+            next if refaddr($n) == refaddr($leaf) && ( $o =~ $BIT || $o eq 'Coerce' && $u->stamp_is(qw(Int Num)) && !grep { $_->operation !~ $BIT } $b->value_readers($u) );   # static type
             if ( $o eq 'Phi' || $o eq 'DefinedOr' && blessed( $u->inputs->[0] ) && refaddr( $u->inputs->[0] ) == refaddr($n) ) { return 1 if $numifies->($u); next }
             return 1;
         }
@@ -1146,7 +1146,7 @@ sub _argv_may_be ($x, $y) {
 sub _bit_ops_of ($b, $n) {
     return map {
         $_->operation =~ $BIT ? ($_) : $b->_bit_ops_of($_)
-    } grep { $_->operation =~ $BIT || $_->operation eq 'Coerce' && ( $_->stamp // '' ) =~ /\A(?:Int|Num)\z/ } $b->value_readers($n);   # static type
+    } grep { $_->operation =~ $BIT || $_->operation eq 'Coerce' && $_->stamp_is(qw(Int Num)) } $b->value_readers($n);   # static type
 }
 
 # value_readers($n) -> the nodes of the program that take $n's value (not as

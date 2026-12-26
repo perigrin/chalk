@@ -42,18 +42,18 @@ sub print_and_return {
     # Print takes a Str, so a non-Str value is bridged with an explicit
     # Coerce -- the same node a source program's producer inserts.
     my $arg  = $value;
-    my $repr = $value->stamp;
+    my $repr = $value->stamp ? $value->stamp->name : undef;
     if (!defined $repr || $repr ne 'Str') {
         $arg = $f->make('Coerce', inputs => [$value],
             from_repr => $repr, to_repr => 'Str');
-        $arg->set_stamp('Str');
+        $arg->set_stamp( Chalk::MOP::Type->named('Str') );
     }
 
     my $print = $f->make('Print', inputs => [$arg]);
     $print->set_control_in($f->make_cfg('Start'));
 
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
     return $ret;
@@ -63,11 +63,11 @@ sub print_and_return {
 sub subst_node {
     my ($f, $subject, $pattern, $replacement) = @_;
     my $subj = $f->make('Constant', value => $subject, const_type => 'string');
-    $subj->set_stamp('Str');
+    $subj->set_stamp( Chalk::MOP::Type->named('Str') );
     my $s = $f->make('RegexSubst',
         pattern => $pattern, replacement => $replacement, flags => '',
         inputs => [$subj]);
-    $s->set_stamp('Str');
+    $s->set_stamp( Chalk::MOP::Type->named('Str') );
     return $s;
 }
 

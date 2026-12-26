@@ -34,11 +34,11 @@ subtest 'Assign(FieldAccess-lvalue) has per-call identity' => sub {
 
     my $mk_store = sub {
         my $fa = $f->make('FieldAccess', field_index => 0, field_stash => 'Counter', inputs => []);
-        $fa->set_stamp('Int');
+        $fa->set_stamp( Chalk::MOP::Type->named('Int') );
         my $v = $f->make('Constant', value => '7', const_type => 'integer');
-        $v->set_stamp('Int');
+        $v->set_stamp( Chalk::MOP::Type->named('Int') );
         my $a = $f->make('Assign', inputs => [$fa, $v]);
-        $a->set_stamp('Int');
+        $a->set_stamp( Chalk::MOP::Type->named('Int') );
         return $a;
     };
 
@@ -54,15 +54,15 @@ subtest 'Assign(Subscript-lvalue) has per-call identity' => sub {
 
     my $mk_store = sub {
         my $arr = $f->make('ArrayLiteral', inputs => []);
-        $arr->set_stamp('ArrayRef');
+        $arr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
         my $idx = $f->make('Constant', value => '0', const_type => 'integer');
-        $idx->set_stamp('Int');
+        $idx->set_stamp( Chalk::MOP::Type->named('Int') );
         my $sub = $f->make('Subscript', inputs => [$arr, $idx]);
-        $sub->set_stamp('Int');
+        $sub->set_stamp( Chalk::MOP::Type->named('Int') );
         my $v = $f->make('Constant', value => '42', const_type => 'integer');
-        $v->set_stamp('Int');
+        $v->set_stamp( Chalk::MOP::Type->named('Int') );
         my $a = $f->make('Assign', inputs => [$sub, $v]);
-        $a->set_stamp('Int');
+        $a->set_stamp( Chalk::MOP::Type->named('Int') );
         return $a;
     };
 
@@ -88,9 +88,9 @@ subtest 'Assign with a scalar-rebind lhs ALSO has per-call identity' => sub {
             $f->make('Constant', value => '1', const_type => 'integer'),
         ]);
     my $pa = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
-    $pa->set_stamp('Int');
+    $pa->set_stamp( Chalk::MOP::Type->named('Int') );
     my $v = $f->make('Constant', value => '9', const_type => 'integer');
-    $v->set_stamp('Int');
+    $v->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $r1 = $f->make('Assign', inputs => [$pa, $v]);
     my $r2 = $f->make('Assign', inputs => [$pa, $v]);

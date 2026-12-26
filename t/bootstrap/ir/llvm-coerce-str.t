@@ -63,16 +63,16 @@ sub make_print_program {
     my ($f, $value_node) = @_;
 
     my $lb = $f->make('Constant', value => '[', const_type => 'string');
-    $lb->set_stamp('Str');
+    $lb->set_stamp( Chalk::MOP::Type->named('Str') );
     my $rb = $f->make('Constant', value => ']', const_type => 'string');
-    $rb->set_stamp('Str');
+    $rb->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $start = $f->make_cfg('Start');
     my $print = $f->make('Print', inputs => [$lb, $value_node, $rb]);
     $print->set_control_in($start);
 
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
 
@@ -91,21 +91,21 @@ sub make_str_to_num_graph {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $c = $f->make('Constant', value => $str_val, const_type => 'string');
-    $c->set_stamp('Str');
+    $c->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $coerce = $f->make('Coerce',
         from_repr => 'Str',
         to_repr   => 'Num',
         inputs    => [$c],
     );
-    $coerce->set_stamp('Num');
+    $coerce->set_stamp( Chalk::MOP::Type->named('Num') );
 
     my $to_str = $f->make('Coerce',
         from_repr => 'Num',
         to_repr   => 'Str',
         inputs    => [$coerce],
     );
-    $to_str->set_stamp('Str');
+    $to_str->set_stamp( Chalk::MOP::Type->named('Str') );
 
     return (make_print_program($f, $to_str), $coerce);
 }
@@ -123,21 +123,21 @@ sub make_str_to_bool_graph {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $c = $f->make('Constant', value => $str_val, const_type => 'string');
-    $c->set_stamp('Str');
+    $c->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $coerce = $f->make('Coerce',
         from_repr => 'Str',
         to_repr   => 'Boolean',
         inputs    => [$c],
     );
-    $coerce->set_stamp('Boolean');
+    $coerce->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $to_str = $f->make('Coerce',
         from_repr => 'Boolean',
         to_repr   => 'Str',
         inputs    => [$coerce],
     );
-    $to_str->set_stamp('Str');
+    $to_str->set_stamp( Chalk::MOP::Type->named('Str') );
 
     return (make_print_program($f, $to_str), $coerce);
 }

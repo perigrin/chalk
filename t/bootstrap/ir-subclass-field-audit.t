@@ -293,7 +293,7 @@ $SPEC{VarDecl} = sub ($f) {
 $SPEC{Coerce} = sub ($f) {
     # A parameter, not a constant: analysis may fold a coercion of a literal.
     my $operand = $f->make('Parameter', index => 0, name => '$s', sigil => '$', inputs => []);
-    $operand->set_stamp('Str');
+    $operand->set_stamp( Chalk::MOP::Type->named('Str') );
     my $node = $f->make('Coerce',
         from_repr => 'Str', to_repr => 'Num', inputs => [$operand]);
     return ($node, { from_repr => 'Str', to_repr => 'Num' });
@@ -421,7 +421,7 @@ for my $op (sort keys %SPEC) {
         # The wire always sends a stamp; a hand-built node has none, and the
         # loader's exit assertion refuses an untyped value. Unknown is the
         # wire's own "no answer" (94316971).
-        $node->set_stamp('Unknown') if $node isa Chalk::IR::Value && !defined $node->stamp;
+        $node->set_stamp( Chalk::MOP::Type->named('Unknown') ) if $node isa Chalk::IR::Value && !defined $node->stamp;
 
         my $graph;
         if ($op eq 'Return') {
@@ -567,7 +567,7 @@ subtest 'KNOWN GAP: Call.target does not survive round-trip (documented decorati
     my $node = $f->make('Call',
         dispatch_kind => 'method', name => 'foo', inputs => []);
     $node->set_target('sentinel-mop-method-handle');
-    $node->set_stamp('Unknown');   # the wire always sends one
+    $node->set_stamp( Chalk::MOP::Type->named('Unknown') );   # the wire always sends one
     my $graph  = _base_graph($f, $node);
     my $loaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ tgt => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'Call' } $loaded->{tgt}->nodes->@*;
@@ -609,7 +609,7 @@ subtest 'KNOWN GAP: AnonSub.graph does not survive round-trip' => sub {
     my $inner_ret   = $inner_f->make_cfg('Return', inputs => [$inner_start, $inner_val]);
     my $inner_graph = Chalk::IR::Graph->new(start => $inner_start, returns => [$inner_ret]);
     my $node        = $f->make('AnonSub', graph => $inner_graph, inputs => []);
-    $node->set_stamp('Unknown');   # the wire always sends one
+    $node->set_stamp( Chalk::MOP::Type->named('Unknown') );   # the wire always sends one
     my $graph       = _base_graph($f, $node);
     my $loaded      = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ an => $graph }));
     my ($found) = grep { blessed($_) && $_->operation eq 'AnonSub' } $loaded->{an}->nodes->@*;

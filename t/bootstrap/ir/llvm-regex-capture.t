@@ -38,18 +38,18 @@ sub print_and_return {
     # Print takes a Str, so a non-Str value is bridged with an explicit
     # Coerce -- the same node a source program's producer inserts.
     my $arg  = $value;
-    my $repr = $value->stamp;
+    my $repr = $value->stamp ? $value->stamp->name : undef;
     if (!defined $repr || $repr ne 'Str') {
         $arg = $f->make('Coerce', inputs => [$value],
             from_repr => $repr, to_repr => 'Str');
-        $arg->set_stamp('Str');
+        $arg->set_stamp( Chalk::MOP::Type->named('Str') );
     }
 
     my $print = $f->make('Print', inputs => [$arg]);
     $print->set_control_in($last_effect // $f->make_cfg('Start'));
 
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
     return $ret;
@@ -59,11 +59,11 @@ sub print_and_return {
 sub capture_graph {
     my ($f, $subject, $pattern, $n) = @_;
     my $subj = $f->make('Constant', value => $subject, const_type => 'string');
-    $subj->set_stamp('Str');
+    $subj->set_stamp( Chalk::MOP::Type->named('Str') );
     my $m = $f->make('RegexMatch', pattern => $pattern, flags => '', inputs => [$subj]);
-    $m->set_stamp('Boolean');
+    $m->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $cap = $f->make('RegexCapture', n => $n, inputs => [$m]);
-    $cap->set_stamp('Str');
+    $cap->set_stamp( Chalk::MOP::Type->named('Str') );
     return ($m, $cap);
 }
 
@@ -94,11 +94,11 @@ subtest 'guarded idiom: matched ? length($1) : 0 (the realistic lib/ shape)' => 
     my $f = _mk();
     my ($m, $cap) = capture_graph($f, 'foo', '(o+)', 1);
     my $len = $f->make('Length', inputs => [$cap]);
-    $len->set_stamp('Int');
+    $len->set_stamp( Chalk::MOP::Type->named('Int') );
     my $zero = $f->make('Constant', value => '0', const_type => 'integer');
-    $zero->set_stamp('Int');
+    $zero->set_stamp( Chalk::MOP::Type->named('Int') );
     my $t = $f->make('TernaryExpr', inputs => [$m, $len, $zero]);
-    $t->set_stamp('Int');
+    $t->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ret = print_and_return($f, $t);
     my ($out) = eval { lli_run($ret) };
     ok(!$@, 'lowering + lli succeeded') or do { diag("error: $@"); return };
@@ -108,13 +108,13 @@ subtest 'guarded idiom: matched ? length($1) : 0 (the realistic lib/ shape)' => 
 subtest 'capture via qr-applied Match also works' => sub {
     my $f = _mk();
     my $subj = $f->make('Constant', value => 'x=42', const_type => 'string');
-    $subj->set_stamp('Str');
+    $subj->set_stamp( Chalk::MOP::Type->named('Str') );
     my $qr = $f->make('Constant', value => '(\\d+)', const_type => 'regex');
-    $qr->set_stamp('Regex');
+    $qr->set_stamp( Chalk::MOP::Type->named('Regex') );
     my $m = $f->make('Match', inputs => [$subj, $qr]);
-    $m->set_stamp('Boolean');
+    $m->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $cap = $f->make('RegexCapture', n => 1, inputs => [$m]);
-    $cap->set_stamp('Str');
+    $cap->set_stamp( Chalk::MOP::Type->named('Str') );
     my $ret = print_and_return($f, $cap);
     # T2 REFUSES IT, by its reason (only the retired fallback lowered this
     # graph): refused by name, never lowered wrong.
@@ -140,9 +140,9 @@ subtest 'guards: out-of-range n and a non-match input are refused by name' => su
 
     my $f2 = _mk();
     my $c = $f2->make('Constant', value => 'x', const_type => 'string');
-    $c->set_stamp('Str');
+    $c->set_stamp( Chalk::MOP::Type->named('Str') );
     my $cap2 = $f2->make('RegexCapture', n => 1, inputs => [$c]);
-    $cap2->set_stamp('Str');
+    $cap2->set_stamp( Chalk::MOP::Type->named('Str') );
     my $ll2 = eval { Chalk::Target::LLVM->lower(rooted(print_and_return($f2, $cap2)), program_mode => 1) };
     ok(!defined $ll2, 'RegexCapture on a non-match input: T2 lowers no module for it');
     like($@, qr/GAP: T2: out of its slices \(\Qa capture of no regex match\E\)/, 'RegexCapture on a non-match input: refused by T2\'s reason');
@@ -161,42 +161,42 @@ subtest 'capture crossing a Str phi merge prints exactly the capture' => sub {
 
     # my $s = "xxabyy"; $s =~ /x(ab)y/  ($1 = "ab")
     my $sval = $f->make('Constant', value => 'xxabyy', const_type => 'string');
-    $sval->set_stamp('Str');
+    $sval->set_stamp( Chalk::MOP::Type->named('Str') );
     my $sname = $f->make('Constant', value => '$s', const_type => 'string');
     my $vs = $f->make('VarDecl', inputs => [$sname, $sval]);
-    $vs->set_stamp('Str');
+    $vs->set_stamp( Chalk::MOP::Type->named('Str') );
     my $rs = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
-    $rs->set_stamp('Str');
+    $rs->set_stamp( Chalk::MOP::Type->named('Str') );
     my $m = $f->make('RegexMatch', pattern => 'x(ab)y', flags => '', inputs => [$rs]);
-    $m->set_stamp('Boolean');
+    $m->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $cap = $f->make('RegexCapture', n => 1, inputs => [$m]);
-    $cap->set_stamp('Str');
+    $cap->set_stamp( Chalk::MOP::Type->named('Str') );
 
     # my $x = "zz"; if (1 > 0) { $x = $1 } else { $x = "ww" } return $x
     my $zz = $f->make('Constant', value => 'zz', const_type => 'string');
-    $zz->set_stamp('Str');
+    $zz->set_stamp( Chalk::MOP::Type->named('Str') );
     my $xn = $f->make('Constant', value => '$x', const_type => 'string');
     my $vx = $f->make('VarDecl', inputs => [$xn, $zz]);
-    $vx->set_stamp('Str');
+    $vx->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $c1 = $f->make('Constant', value => '1', const_type => 'integer');
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c0 = $f->make('Constant', value => '0', const_type => 'integer');
-    $c0->set_stamp('Int');
+    $c0->set_stamp( Chalk::MOP::Type->named('Int') );
     my $cmp = $f->make('NumGt', inputs => [$c1, $c0]);
-    $cmp->set_stamp('Boolean');
+    $cmp->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $lhs1 = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'x', inputs => [$vx]);
-    $lhs1->set_stamp('Str');
+    $lhs1->set_stamp( Chalk::MOP::Type->named('Str') );
     my $as1 = $f->make('Assign', inputs => [$lhs1, $cap]);
-    $as1->set_stamp('Str');
+    $as1->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $ww = $f->make('Constant', value => 'ww', const_type => 'string');
-    $ww->set_stamp('Str');
+    $ww->set_stamp( Chalk::MOP::Type->named('Str') );
     my $lhs2 = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'x', inputs => [$vx]);
-    $lhs2->set_stamp('Str');
+    $lhs2->set_stamp( Chalk::MOP::Type->named('Str') );
     my $as2 = $f->make('Assign', inputs => [$lhs2, $ww]);
-    $as2->set_stamp('Str');
+    $as2->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $if_node = $f->make('If', inputs => [$vx, $cmp]);
     my $proj0 = $f->make('Proj', inputs => [$if_node], index => 0);
@@ -207,7 +207,7 @@ subtest 'capture crossing a Str phi merge prints exactly the capture' => sub {
     $as2->set_control_in($proj1);
 
     my $rx = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'x', inputs => [$vx]);
-    $rx->set_stamp('Str');
+    $rx->set_stamp( Chalk::MOP::Type->named('Str') );
 
     # Existing chain: vs -> vx -> if_node; the Print goes after the merge.
     $vx->set_control_in($vs);

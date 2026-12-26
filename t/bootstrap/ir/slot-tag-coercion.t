@@ -43,28 +43,28 @@ sub roundtrip_graph ($from, $value, $to) {
 
     my $c = $f->make('Constant', value => $value,
                      const_type => ($from eq 'Str' ? 'string' : 'number'));
-    $c->set_stamp($from);
+    $c->set_stamp( Chalk::MOP::Type->named($from) );
 
     my $box = $f->make('Coerce', inputs => [$c],
                        from_repr => $from, to_repr => 'Scalar');
-    $box->set_stamp('Scalar');
+    $box->set_stamp( Chalk::MOP::Type->named('Scalar') );
 
     my $read = $f->make('Coerce', inputs => [$box],
                         from_repr => 'Scalar', to_repr => $to);
-    $read->set_stamp($to);
+    $read->set_stamp( Chalk::MOP::Type->named($to) );
 
     my $str = $read;
     if ($to ne 'Str') {
         $str = $f->make('Coerce', inputs => [$read],
                         from_repr => $to, to_repr => 'Str');
-        $str->set_stamp('Str');
+        $str->set_stamp( Chalk::MOP::Type->named('Str') );
     }
 
     my $ctrl = $f->make_cfg('Start');
     for my $part ('[', $str, "]\n") {
         my $val = ref $part ? $part : do {
             my $k = $f->make('Constant', value => $part, const_type => 'string');
-            $k->set_stamp('Str');
+            $k->set_stamp( Chalk::MOP::Type->named('Str') );
             $k;
         };
         my $pr = $f->make('Print', inputs => [$val]);
@@ -73,7 +73,7 @@ sub roundtrip_graph ($from, $value, $to) {
     }
 
     my $u = $f->make('Constant', value => undef, const_type => 'undef');
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$u]);
     $ret->set_control_in($ctrl);
     return $ret;

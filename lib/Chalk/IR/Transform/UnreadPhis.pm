@@ -53,8 +53,8 @@ class Chalk::IR::Transform::UnreadPhis {
     # with an input that is one (an array or a hash, a literal or a read)
     sub _aggregate ($p) {
         my $agg = qr/\A(?:Array|Hash|List)/;
-        return 1 if ( $p->stamp // '' ) =~ $agg;   # static type
-        return 1 if grep { blessed($_) && ( ( $_->stamp // '' ) =~ $agg || $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ ) } $p->inputs->@*;   # static type
+        return 1 if $p->stamp_name =~ $agg;   # static type
+        return 1 if grep { blessed($_) && ( $_->stamp_name =~ $agg || $_->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ ) } $p->inputs->@*;   # static type
         return 0;
     }
 }

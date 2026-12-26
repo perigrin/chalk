@@ -29,7 +29,7 @@ sub length_stamps ($src) {
         return ([ 'main::__PROGRAM__', $g->returns->[0] ]);
     };
     my (undef, $graphs) = Chalk::CodeGen::Pipeline->new->run_detail($json, $select, program_mode => 1);
-    return [ map { $_->stamp } grep { $_->operation eq 'Length' }
+    return [ map { $_->stamp_name } grep { $_->operation eq 'Length' }
              grep { ref && eval { $_->can('operation') } }
              map  { ref eq 'ARRAY' ? @$_ : $_ } $graphs->{'main::__PROGRAM__'}->nodes ];
 }

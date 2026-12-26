@@ -43,18 +43,18 @@ sub print_returned_value {
     my ($f, $ret_node) = @_;
 
     my $v    = $ret_node->inputs->[0];
-    my $repr = $v->stamp;
+    my $repr = $v->stamp ? $v->stamp->name : undef;
     my $s    = $v;
     if (!defined $repr || $repr ne 'Str') {
         $s = $f->make('Coerce', inputs => [$v],
             from_repr => $repr, to_repr => 'Str');
-        $s->set_stamp('Str');
+        $s->set_stamp( Chalk::MOP::Type->named('Str') );
     }
 
     my $open = $f->make('Constant', value => '[', const_type => 'string');
-    $open->set_stamp('Str');
+    $open->set_stamp( Chalk::MOP::Type->named('Str') );
     my $close = $f->make('Constant', value => "]\n", const_type => 'string');
-    $close->set_stamp('Str');
+    $close->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $ctrl = $ret_node->control_in // $f->make_cfg('Start');
     # The Return this replaces leaves the chain: left hung on $ctrl beside the
@@ -67,7 +67,7 @@ sub print_returned_value {
     }
 
     my $u = $f->make('Constant', value => undef, const_type => 'undef');
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$u]);
     $ret->set_control_in($ctrl);
     return $ret;
@@ -76,7 +76,7 @@ sub print_returned_value {
 sub int_const {
     my ($f, $val) = @_;
     my $c = $f->make('Constant', value => "$val", const_type => 'integer');
-    $c->set_stamp('Int');
+    $c->set_stamp( Chalk::MOP::Type->named('Int') );
     return $c;
 }
 
@@ -85,29 +85,29 @@ subtest 'subscript after ref reassign reads the new array' => sub {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $a1 = $f->make('ArrayLiteral', inputs => [int_const($f, 1)]);
-    $a1->set_stamp('ArrayRef');
+    $a1->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $nr = $f->make('Constant', value => '$r', const_type => 'string');
     my $vr = $f->make('VarDecl', inputs => [$nr, $a1]);
-    $vr->set_stamp('ArrayRef');
+    $vr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     my $rr0 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'r', inputs => [$vr]);
-    $rr0->set_stamp('ArrayRef');
+    $rr0->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $sub0 = $f->make('Subscript', inputs => [$rr0, int_const($f, 0)]);
-    $sub0->set_stamp('Int');
+    $sub0->set_stamp( Chalk::MOP::Type->named('Int') );
     my $np = $f->make('Constant', value => '$p', const_type => 'string');
     my $vp = $f->make('VarDecl', inputs => [$np, $sub0]);
-    $vp->set_stamp('Int');
+    $vp->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $a2 = $f->make('ArrayLiteral', inputs => [int_const($f, 9)]);
-    $a2->set_stamp('ArrayRef');
+    $a2->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $rrL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'r', inputs => [$vr]);
     my $asg = $f->make('Assign', inputs => [$rrL, $a2]);
-    $asg->set_stamp('ArrayRef');
+    $asg->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     my $rr1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'r', inputs => [$vr]);
-    $rr1->set_stamp('ArrayRef');
+    $rr1->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $sub1 = $f->make('Subscript', inputs => [$rr1, int_const($f, 0)]);
-    $sub1->set_stamp('Int');
+    $sub1->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = $f->make_cfg('Return', inputs => [$sub1]);
     $ret->set_control_in($asg);
@@ -128,46 +128,46 @@ subtest 'element store after ref reassign hits the new array' => sub {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $a1 = $f->make('ArrayLiteral', inputs => [int_const($f, 1)]);
-    $a1->set_stamp('ArrayRef');
+    $a1->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $nr = $f->make('Constant', value => '$r', const_type => 'string');
     my $vr = $f->make('VarDecl', inputs => [$nr, $a1]);
-    $vr->set_stamp('ArrayRef');
+    $vr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     my $rr0 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'r', inputs => [$vr]);
-    $rr0->set_stamp('ArrayRef');
+    $rr0->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $sub0 = $f->make('Subscript', inputs => [$rr0, int_const($f, 0)]);
-    $sub0->set_stamp('Int');
+    $sub0->set_stamp( Chalk::MOP::Type->named('Int') );
     my $np = $f->make('Constant', value => '$p', const_type => 'string');
     my $vp = $f->make('VarDecl', inputs => [$np, $sub0]);
-    $vp->set_stamp('Int');
+    $vp->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $a2 = $f->make('ArrayLiteral', inputs => [int_const($f, 9)]);
-    $a2->set_stamp('ArrayRef');
+    $a2->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $rrL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'r', inputs => [$vr]);
     my $asg = $f->make('Assign', inputs => [$rrL, $a2]);
-    $asg->set_stamp('ArrayRef');
+    $asg->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     my $rr1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'r', inputs => [$vr]);
-    $rr1->set_stamp('ArrayRef');
+    $rr1->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $store_lv = $f->make('Subscript', inputs => [$rr1, int_const($f, 0)]);
-    $store_lv->set_stamp('Int');
+    $store_lv->set_stamp( Chalk::MOP::Type->named('Int') );
     my $st = $f->make('Assign', inputs => [$store_lv, int_const($f, 7)]);
-    $st->set_stamp('Int');
+    $st->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $rr2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'r', inputs => [$vr]);
-    $rr2->set_stamp('ArrayRef');
+    $rr2->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $sub2 = $f->make('Subscript', inputs => [$rr2, int_const($f, 0)]);
-    $sub2->set_stamp('Int');
+    $sub2->set_stamp( Chalk::MOP::Type->named('Int') );
     my $nq = $f->make('Constant', value => '$q', const_type => 'string');
     my $vq = $f->make('VarDecl', inputs => [$nq, $sub2]);
-    $vq->set_stamp('Int');
+    $vq->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $rp = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'p', inputs => [$vp]);
-    $rp->set_stamp('Int');
+    $rp->set_stamp( Chalk::MOP::Type->named('Int') );
     my $rq = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'q', inputs => [$vq]);
-    $rq->set_stamp('Int');
+    $rq->set_stamp( Chalk::MOP::Type->named('Int') );
     my $sum = $f->make('Add', inputs => [$rp, $rq]);
-    $sum->set_stamp('Int');
+    $sum->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = $f->make_cfg('Return', inputs => [$sum]);
     $ret->set_control_in($vq);

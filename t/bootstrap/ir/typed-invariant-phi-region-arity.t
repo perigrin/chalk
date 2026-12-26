@@ -46,14 +46,14 @@ sub build_graph ($phi_value_count) {
     my $start = $f->make('Start');
 
     my $zero = $f->make('Constant', value => 0, const_type => 'integer');
-    $zero->set_stamp('Int');
+    $zero->set_stamp( Chalk::MOP::Type->named('Int') );
     my $one = $f->make('Constant', value => 1, const_type => 'integer');
-    $one->set_stamp('Int');
+    $one->set_stamp( Chalk::MOP::Type->named('Int') );
     my $two = $f->make('Constant', value => 2, const_type => 'integer');
-    $two->set_stamp('Int');
+    $two->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $cond = $f->make('NumGt', inputs => [$two, $one]);
-    $cond->set_stamp('Boolean');
+    $cond->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $if   = $f->make('If',   inputs => [$start, $cond]);
     my $then = $f->make('Proj', index => 0, inputs => [$if]);
@@ -69,7 +69,7 @@ sub build_graph ($phi_value_count) {
     # ARITY defect under test here is independent of whether arms are recorded.
     my $phi = $f->make('Phi', region => $region, values => \@values,
                        predecessors => [$then, $else]);
-    $phi->set_stamp('Int');
+    $phi->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = $f->make('Return', inputs => [$phi]);
     $ret->set_control_in($region);

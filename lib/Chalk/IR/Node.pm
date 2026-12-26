@@ -3,36 +3,7 @@
 use 5.42.0;
 use utf8;
 use experimental 'class';
-
-#
-# TWO GATES, AND BOTH ARE LOAD-BEARING.
-#
-# `warnings::register` gives the category, so a scope mid-migration can say
-# `no warnings 'Chalk::IR::Node'` to silence a file it has not reached yet.
-# Verified: that suppression works.
-#
-# But the category is ON by default under `use 5.42.0`, and these methods are
-# called from everywhere. MEASURED: with the warning ungated, ONE ordinary test
-# file (ir/a-method-takes-arguments.t) emits 1438 deprecation lines. That is not
-# a warning anyone reads; it is a wall that hides the diagnostics underneath it,
-# and this project treats non-pristine test output as a failure rather than as
-# noise to skim.
-#
-# So the warning is additionally gated on CHALK_WARN_DEPRECATED_REPR being set.
-# Default silent, opt-in loud:
-#
-#     CHALK_WARN_DEPRECATED_REPR=1 prove -Ilib t/some/file.t
-#
-# which is what makes the migration incremental -- turn it on, fix what it
-# names, move to the next file -- rather than one commit that must touch ~1700
-# sites at once. The env gate goes away with the last call site; the category
-# outlives it only long enough to prove the last one is gone.
-package Chalk::IR::Node { use warnings::register; }
-
-# Read once at load: this is checked on a hot path (every stamp read in the
-# compiler) and a per-call %ENV lookup would be a real cost for a diagnostic
-# that is off in every normal run.
-my $_WARN_DEPRECATED_REPR = $ENV{CHALK_WARN_DEPRECATED_REPR} ? 1 : 0;
+use Chalk::MOP::Type;
 
 class Chalk::IR::Node {
 
@@ -52,22 +23,9 @@ class Chalk::IR::Node {
     # This is mutable to allow building the graph
     field $consumers :reader = [];
 
-    # The node's TYPE. Also reachable as `representation` -- see the deprecated
-    # alias at the bottom of this class; they are the same storage.
-    #
-    # `:param` NOTE. A stamp can be supplied at CONSTRUCTION, which the
-    # representation field never allowed. Since the two are now one field, a
-    # constructor-supplied stamp also pre-sets the representation -- and NINE
-    # loader passes are guarded by `defined $node->representation` meaning
-    # "already decided", so such a node is INVISIBLE TO INFERENCE and bypasses
-    # the %LOWERABLE_STAMP filtering the wire path applies.
-    #
-    # Measured: nothing in lib/ passes `stamp =>` at construction (zero sites),
-    # so this is latent, not live. It is left in place because three tests do
-    # use it (t/bootstrap/ir-node-base.t:35, ir-node-data.t:18,25) and removing
-    # it would break them for no production gain. Do not start using it in
-    # production code without deciding what it means for inference.
-    field $stamp        :param :reader = undef;
+    # The node's type, a Chalk::MOP::Type, or undef before it has one. Not in
+    # content_hash: a type found later does not make another node.
+    field $stamp :reader = undef;
 
     # Optional compat_class overrides the result of class() for back-compat
     field $compat_class :param :reader = undef;
@@ -116,28 +74,6 @@ class Chalk::IR::Node {
 
     # On a Return: its program's nodes have had integer_intervals run over them.
     field $intervals_analysed :reader = false;
-
-    # NO SEPARATE `representation` FIELD. It was folded into `stamp` above:
-    # `representation`/`set_representation` are a deprecated ALIAS for
-    # `stamp`/`set_stamp` (see the bottom of this class for why, and for the
-    # conditions under which the alias is deleted).
-    #
-    # The machine vocabulary that field carried is recorded here because it is
-    # still what the BACKEND expects to read, until the lowering pass exists to
-    # produce it: 'Boolean' (i1), 'Int' (i64), 'Num' (double/f64),
-    # 'Str' ({ptr,len,encoding}), 'Undef'/'Slot' ({defined,payload}),
-    # 'Array' ({len,cap,Slot*}), 'Hash' (linear-scan table),
-    # 'ArrayRef'/'HashRef' (i8* to the boxed aggregate),
-    # 'Object' (i8* to {vtable*, Slot...}).
-    #
-    # Note 11 of those 12 names are ALSO type-lattice members -- which is what
-    # makes the alias sound. `Slot` is the sole exception and is assigned at
-    # exactly one site; see docs/plans/2026-08-24-there-should-be-no-representation-field.md.
-    #
-    # The exclusion from content_hash still holds and now applies to `stamp`:
-    # two nodes with identical content (same literal, same operation, same
-    # inputs) must hash-cons to one node regardless of what type is later
-    # assigned. Coerce nodes bridge between representations on edges.
 
     # Add a consumer to this node's consumer list
     method add_consumer($node) {
@@ -308,14 +244,22 @@ class Chalk::IR::Node {
         return;
     }
 
-    # Late-binding setter for the stamp (type-lattice hint carried from
-    # B::SoN). A loop header Phi's stamp is only knowable after the body
-    # walk computes the back-edge value's stamp, so the producer patches
-    # it in post-construction, mirroring set_control_in/set_representation.
+    # set_stamp($type) -> the node's type, or undef to take it away.
     method set_stamp($new_stamp) {
+        die "a stamp is a Chalk::MOP::Type, not '$new_stamp'\n" if defined $new_stamp && !( $new_stamp isa Chalk::MOP::Type );
         $stamp = $new_stamp;
         return;
     }
+
+    # stamp_is(@names) -> is the node's type the one of any of these names? A
+    # node with no type is none of them.
+    method stamp_is (@names) { return $stamp ? $stamp->is(@names) : false }
+
+    # stamp_name -> the type's name; '' with no type.
+    method stamp_name () { return $stamp ? $stamp->name : '' }
+
+    # is_untyped -> no type yet, or Unknown.
+    method is_untyped () { return $stamp ? $stamp->is('Unknown') : true }
 
     # Late-binding setter for the effect-chain predecessor.
     # Maintains the bidirectional use-def edge by adjusting consumer
@@ -470,69 +414,4 @@ class Chalk::IR::Node {
         return map { $_->_is_choice && !$_->only_in_choices ? $_ : $_->choices_over($seen) }
             grep { blessed($_) && !$seen->{ refaddr($_) }++ } $consumers->@*;
     }
-
-    # ---------------------------------------------------------------------
-    # DEPRECATED ALIAS. `representation` and `set_representation` are the same
-    # storage as `stamp`/`set_stamp` -- ONE FIELD, TWO NAMES.
-    #
-    # WHY: the loader is moving onto the type axis
-    # (docs/plans/2026-08-24-loader-analysis-pipeline.md, slice 3). The backend
-    # reads `representation` at 43 sites and branches on it 94 times, and the
-    # lowering pass that would produce real machine representations does not
-    # exist yet -- so the field cannot simply stop being written.
-    #
-    # An ALIAS rather than a dual-write, deliberately: a dual-write stores the
-    # same fact twice and the two copies can rot apart, which this project has
-    # a documented instance of (CLAUDE.md: `body` arrayrefs, 15 reader sites
-    # outstanding). One field cannot diverge from itself.
-    #
-    # THE ALIAS IS SILENT ON PURPOSE. No deprecation warning: it would fire on
-    # every one of the backend's 43 reads in every test run, which is noise
-    # standing in for a check the deletion already performs exactly. The
-    # enforcement is that DELETING these two methods breaks compilation at
-    # every remaining caller.
-    #
-    # NOTHING WILL REMIND ANYONE THIS EXISTS. Removal is a named first step of
-    # the lowering-pass work; see the DESIGNED section of
-    # docs/architecture/ir-and-lowering.md.
-    #
-    # WHY IT CANNOT BE THE END STATE: `Unknown` is the correct TYPE for an
-    # un-narrowed node and an invalid REPRESENTATION for the same node --
-    # _repr_to_llvm_type dies on it, and NINE loader passes treat a node that
-    # has one as already-typed. One value, right on one axis and poison on the
-    # other. The two axes must become separate fields again once the lowering
-    # pass can produce the second one.
-    #
-    # THE ALIAS IS DESTRUCTIVE IN ONE DIRECTION -- `set_representation`
-    # OVERWRITES the type rather than naming it:
-    #
-    #     set_stamp('Int')           -> stamp=Int
-    #     set_representation('Slot') -> stamp=Slot     the Int TYPE would be gone
-    #
-    # Every write in lib/ passes a name that is ALSO a lattice type, so the
-    # alias is wrong-vocabulary rather than lossy, and a `->stamp` reader
-    # cannot be poisoned. Pinned by t/bootstrap/ir/stamp-alias-preconditions.t,
-    # which fails if a non-lattice name is written again.
-    # hazard RETURNING rather than documenting a live one.
-    #
-    # THE `representation` ALIAS IS GONE. It was a read/write alias for this
-    # same `stamp` field, kept while ~1700 call sites used the old spelling.
-    # The name was wrong about which axis it named: a stamp is a TYPE
-    # (`Unknown` and `None` are legitimate values), a representation is a
-    # MACHINE ENCODING (neither has one). Calling the type axis by the encoding
-    # axis's name is what let a value correct on one axis be read as poison on
-    # the other -- see the paragraphs above for the concrete case.
-    #
-    # Removed in four recorded steps, deliberately not together:
-    #   1. a notice saying new code must use `stamp`
-    #   2. a `warnings::register` deprecation warning, gated on
-    #      CHALK_WARN_DEPRECATED_REPR so no existing run became noisy
-    #   3. the call sites: 136 in lib/, 1560 in t/ across 101 files
-    #   4. this deletion
-    #
-    # Step 2 was separated from 1 because turning the warning on across every
-    # site at once floods every run, and this project treats non-pristine test
-    # output as a failure rather than as noise to skim. With the sites migrated
-    # the warning went 1438 -> 0 on an ordinary test file, which is what made
-    # this deletion safe to do rather than hope for.
 }

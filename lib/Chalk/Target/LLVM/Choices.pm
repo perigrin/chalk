@@ -88,7 +88,7 @@ class Chalk::Target::LLVM::Choices {
     sub _picks_a_scalar ($c) {
         return 0 unless $c->_is_choice;
         return scalar grep { blessed($_) && ( $_->_is_choice ? _picks_a_scalar($_)
-            : $_->operation eq 'FieldAccess' ? ( $_->stamp // '' ) !~ /\A(?:Array|Hash)\z/   # static type (a field says no sigil)
+            : $_->operation eq 'FieldAccess' ? !$_->stamp_is(qw(Array Hash))   # static type (a field says no sigil)
             : $_->operation =~ /\A(?:LexicalAccess|EntryDef|PostfixDeref)\z/ ? ( $_->sigil // '' ) eq '$' : $_->operation eq 'Subscript' ) }
             $c->inputs->@[ ( $c->operation eq 'TernaryExpr' ? 1 : 0 ) .. $c->inputs->$#* ];
     }
@@ -125,7 +125,7 @@ class Chalk::Target::LLVM::Choices {
                 return 1 if $self->_names_a_variable($u) || grep { $_->[0]->operation ne 'Call' } $s->uses($u);
                 next;
             }
-            return 1 if ( $u->_is_choice || $op eq 'ArrayLiteral' && ( $u->stamp // '' ) ne 'ArrayRef' ) && $self->_names_a_variable($u);   # static type
+            return 1 if ( $u->_is_choice || $op eq 'ArrayLiteral' && !$u->stamp_is('ArrayRef') ) && $self->_names_a_variable($u);   # static type
         }
         return 0;
     }
@@ -182,7 +182,7 @@ class Chalk::Target::LLVM::Choices {
         my @new;
         if ( $c->operation eq 'DefinedOr' ) {
             push @new, $test = $factory->make( 'Defined', inputs => [$test] );
-            $test->set_stamp('Boolean');
+            $test->set_stamp( Chalk::MOP::Type->named('Boolean') );
         }
         $self->_unpin($c) if $c->is_pinned;
         my @after = $at->operation eq 'If' ? $at : grep { $self->_follows( $_, $at ) } $at->consumers->@*;
@@ -235,7 +235,7 @@ class Chalk::Target::LLVM::Choices {
 
     method _phi ( $c, $region, @in ) {
         my $phi = $factory->make( 'Phi', region => $region, values => [@in], predecessors => [ map { $self->_arm_of($_) } $region->inputs->@* ] );
-        $phi->set_stamp( $c->stamp // 'Scalar' );
+        $phi->set_stamp( $c->stamp // Chalk::MOP::Type->named('Scalar') );
         $self->_store_input( $_->[0], $_->[1], $phi ) for $s->uses($c);
         my @in_c = grep { blessed($_) } $c->inputs->@*;
         $_->remove_consumer($c) for @in_c;

@@ -12,31 +12,22 @@ use Chalk::IR::Analysis;
 # assigned a representation?" and skip their work when the answer is yes. They
 # spell that question `defined $node->stamp`.
 #
-# That spelling is only correct while `Unknown` CANNOT REACH THE FIELD. Today
-# it cannot: the wire-stamp seed at Loader.pm:548 gates on
-# %LOWERABLE_STAMP, which lists six committed types and drops everything else
-# -- including `Unknown`, which is precisely how the producer says "I could not
-# type this".
-#
-# Slice 3b of docs/plans/2026-08-24-loader-analysis-pipeline.md removes that
-# gate, so `Unknown` starts landing in the field. Every `defined` guard then
-# reads it as "already decided" and skips -- turning the producer's admission
-# of ignorance into a committed answer. Measured consequence: the OOB->Slot fix
+# That spelling is wrong for `Unknown`, which is how B::SoN says "I could not
+# type this": a `defined`
+# guard reads it as "already decided" and skips, which turns an admission of
+# ignorance into a committed answer. Measured consequence: the OOB->Slot fix
 # at :1459 stops firing and corpus R9 miscompiles (an out-of-bounds read must
 # print `Undef:`, not payload 0).
 #
 # So the guards must ask about COMMITMENT, not defined-ness. That is
-# _is_narrowed. The producer already made this exact split (perl5-son
-# FromOptree.pm:3100, `defined $stamp && $stamp->type ne 'Unknown'`); chalk's
-# field holds a plain string rather than a Stamp object, so the predicate is
-# spelled against the string here.
+# _is_narrowed.
 #
 # This file pins the predicate itself. It is deliberately NOT a test of any one
 # of the nine call sites: the sites are all the same question, and pinning the
 # question once is what makes converting them mechanical.
 
 subtest '_is_narrowed separates committed from undecided' => sub {
-    my $narrowed = \&Chalk::IR::Analysis::_is_narrowed;
+    my $narrowed = sub ($name) { Chalk::IR::Analysis::_is_narrowed( defined $name ? Chalk::MOP::Type->named($name) : undef ) };
 
     ok !$narrowed->(undef), 'undef is not narrowed -- nothing was decided';
     ok !$narrowed->('Unknown'),
@@ -44,11 +35,6 @@ subtest '_is_narrowed separates committed from undecided' => sub {
 
     ok $narrowed->($_), "$_ is narrowed" for qw(Int Num Str Boolean Undef Object);
 
-    # Slot is not a lattice type -- it is the lowering encoding for a value
-    # that may be absent. It is still a COMMITMENT (the OOB path chose it
-    # deliberately at :1459), so a guard must treat it as decided and not
-    # re-derive over it.
-    ok $narrowed->('Slot'), 'Slot is narrowed -- a deliberate commitment';
 
     # The two names 3b widens the seed to admit. They are commitments too:
     # once ArrayRef lands in the field, a later pass must not overwrite it.

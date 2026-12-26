@@ -14,11 +14,11 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $lhs = $f->make('Constant', value => '1', const_type => 'integer');
-    $lhs->set_stamp('Int');
+    $lhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $rhs = $f->make('Constant', value => '2', const_type => 'integer');
-    $rhs->set_stamp('Int');
+    $rhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $add = $f->make('Add', inputs => [$lhs, $rhs]);
-    $add->set_stamp('Int');
+    $add->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$lhs, $rhs, $add]);
     ok($result->{ok}, 'well-formed Add(Int,Int)->Int passes the invariant');
@@ -33,11 +33,11 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $lhs = $f->make('Constant', value => '1', const_type => 'integer');
-    $lhs->set_stamp('Int');
+    $lhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $bad_rhs = $f->make('Constant', value => '2', const_type => 'integer');
-    $bad_rhs->set_stamp('Scalar');  # wrong: Add needs Int
+    $bad_rhs->set_stamp( Chalk::MOP::Type->named('Scalar') );  # wrong: Add needs Int
     my $add = $f->make('Add', inputs => [$lhs, $bad_rhs]);
-    $add->set_stamp('Int');
+    $add->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$lhs, $bad_rhs, $add]);
     ok(!$result->{ok}, 'malformed Add(Int,Scalar) without Coerce FAILS the invariant');
@@ -51,17 +51,17 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $lhs = $f->make('Constant', value => '1', const_type => 'integer');
-    $lhs->set_stamp('Int');
+    $lhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $scalar_val = $f->make('Constant', value => '2', const_type => 'integer');
-    $scalar_val->set_stamp('Scalar');
+    $scalar_val->set_stamp( Chalk::MOP::Type->named('Scalar') );
     my $coerce = $f->make('Coerce',
         from_repr => 'Scalar',
         to_repr   => 'Int',
         inputs    => [$scalar_val],
     );
-    $coerce->set_stamp('Int');
+    $coerce->set_stamp( Chalk::MOP::Type->named('Int') );
     my $add = $f->make('Add', inputs => [$lhs, $coerce]);
-    $add->set_stamp('Int');
+    $add->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$lhs, $scalar_val, $coerce, $add]);
     ok($result->{ok}, 'Coerce-bridged graph passes the invariant');
@@ -74,11 +74,11 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $lhs = $f->make('Constant', value => '1', const_type => 'integer');
-    $lhs->set_stamp('Int');
+    $lhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $bad_rhs = $f->make('Constant', value => '99', const_type => 'integer');
-    $bad_rhs->set_stamp('Num');  # wrong: Add needs Int
+    $bad_rhs->set_stamp( Chalk::MOP::Type->named('Num') );  # wrong: Add needs Int
     my $add = $f->make('Add', inputs => [$lhs, $bad_rhs]);
-    $add->set_stamp('Int');
+    $add->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$lhs, $bad_rhs, $add]);
     ok(!$result->{ok}, 'Add(Int,Num) without Coerce fails');
@@ -109,17 +109,17 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $lhs_i = $f->make('Constant', value => '3', const_type => 'integer');
-    $lhs_i->set_stamp('Int');
+    $lhs_i->set_stamp( Chalk::MOP::Type->named('Int') );
     my $rhs_i = $f->make('Constant', value => '4', const_type => 'integer');
-    $rhs_i->set_stamp('Int');
+    $rhs_i->set_stamp( Chalk::MOP::Type->named('Int') );
     my $coe_lhs = $f->make('Coerce', from_repr => 'Int', to_repr => 'Num',
         inputs => [$lhs_i]);
-    $coe_lhs->set_stamp('Num');
+    $coe_lhs->set_stamp( Chalk::MOP::Type->named('Num') );
     my $coe_rhs = $f->make('Coerce', from_repr => 'Int', to_repr => 'Num',
         inputs => [$rhs_i]);
-    $coe_rhs->set_stamp('Num');
+    $coe_rhs->set_stamp( Chalk::MOP::Type->named('Num') );
     my $div = $f->make('Divide', inputs => [$coe_lhs, $coe_rhs]);
-    $div->set_stamp('Num');
+    $div->set_stamp( Chalk::MOP::Type->named('Num') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes(
         [$lhs_i, $rhs_i, $coe_lhs, $coe_rhs, $div]);
@@ -133,11 +133,11 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $lhs = $f->make('Constant', value => '3', const_type => 'integer');
-    $lhs->set_stamp('Int');
+    $lhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $rhs = $f->make('Constant', value => '4', const_type => 'integer');
-    $rhs->set_stamp('Int');
+    $rhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $div = $f->make('Divide', inputs => [$lhs, $rhs]);
-    $div->set_stamp('Num');
+    $div->set_stamp( Chalk::MOP::Type->named('Num') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$lhs, $rhs, $div]);
     ok(!$result->{ok}, 'Divide(Int, Int) without Coerce fails the invariant');
@@ -151,11 +151,11 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $c1 = $f->make('Constant', value => '1', const_type => 'integer');
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $arr = $f->make('ArrayLiteral', inputs => [$c1]);
-    $arr->set_stamp('ArrayRef');
+    $arr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $len = $f->make('Length', inputs => [$arr]);
-    $len->set_stamp('Int');
+    $len->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$c1, $arr, $len]);
     ok($result->{ok}, 'H2-8 bilateral: Length(ArrayRef)->Int passes the invariant');
@@ -169,9 +169,9 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $wrong = $f->make('Constant', value => '42', const_type => 'integer');
-    $wrong->set_stamp('Int');
+    $wrong->set_stamp( Chalk::MOP::Type->named('Int') );
     my $len = $f->make('Length', inputs => [$wrong]);
-    $len->set_stamp('Int');
+    $len->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$wrong, $len]);
     ok($result->{ok}, 'H2-9: Length(Int) passes the invariant (length requires nothing)');
@@ -185,11 +185,11 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $arr = $f->make('ArrayLiteral', inputs => []);
-    $arr->set_stamp('ArrayRef');
+    $arr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $idx = $f->make('Constant', value => '0', const_type => 'integer');
-    $idx->set_stamp('Int');
+    $idx->set_stamp( Chalk::MOP::Type->named('Int') );
     my $sub = $f->make('Subscript', inputs => [$arr, $idx]);
-    $sub->set_stamp('Int');
+    $sub->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$arr, $idx, $sub]);
     ok($result->{ok}, 'H2-10 bilateral: Subscript(ArrayRef, Int) passes the invariant');
@@ -201,11 +201,11 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $not_ctr = $f->make('Constant', value => '5', const_type => 'integer');
-    $not_ctr->set_stamp('Int');
+    $not_ctr->set_stamp( Chalk::MOP::Type->named('Int') );
     my $idx = $f->make('Constant', value => '0', const_type => 'integer');
-    $idx->set_stamp('Int');
+    $idx->set_stamp( Chalk::MOP::Type->named('Int') );
     my $sub = $f->make('Subscript', inputs => [$not_ctr, $idx]);
-    $sub->set_stamp('Int');
+    $sub->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$not_ctr, $idx, $sub]);
     ok(!$result->{ok}, 'H2-11 bilateral: Subscript(Int, Int) FAILS (Int is not Array or Hash)');
@@ -218,9 +218,9 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $ref = $f->make('ArrayLiteral', inputs => []);
-    $ref->set_stamp('ArrayRef');
+    $ref->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $deref = $f->make('PostfixDeref', inputs => [$ref], sigil => '@');
-    $deref->set_stamp('Array');
+    $deref->set_stamp( Chalk::MOP::Type->named('Array') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$ref, $deref]);
     ok($result->{ok}, 'H2-12 bilateral: PostfixDeref(ArrayRef) passes the invariant');
@@ -232,9 +232,9 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $not_ref = $f->make('Constant', value => '5', const_type => 'integer');
-    $not_ref->set_stamp('Int');
+    $not_ref->set_stamp( Chalk::MOP::Type->named('Int') );
     my $deref = $f->make('PostfixDeref', inputs => [$not_ref], sigil => '@');
-    $deref->set_stamp('Array');
+    $deref->set_stamp( Chalk::MOP::Type->named('Array') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$not_ref, $deref]);
     ok(!$result->{ok}, 'H2-13 bilateral: PostfixDeref(Int) FAILS (Int is not ArrayRef or HashRef)');

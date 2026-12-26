@@ -12,7 +12,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $msg = $f->make('Constant', value => 'hi', const_type => 'string');
-    $msg->set_stamp('Str');
+    $msg->set_stamp( Chalk::MOP::Type->named('Str') );
     my $start = $f->make_cfg('Start');
     my $print = $f->make('Print', inputs => [$msg]);
     $print->set_control_in($start);
@@ -31,7 +31,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $msg = $f->make('Constant', value => 'hi', const_type => 'string');
-    $msg->set_stamp('Str');
+    $msg->set_stamp( Chalk::MOP::Type->named('Str') );
     my $print = $f->make('Print', inputs => [$msg]);
     # No set_control_in call -- control_in stays undef.
 
@@ -49,9 +49,9 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $target = $f->make('Constant', value => '0', const_type => 'integer');
-    $target->set_stamp('Int');
+    $target->set_stamp( Chalk::MOP::Type->named('Int') );
     my $value = $f->make('Constant', value => '1', const_type => 'integer');
-    $value->set_stamp('Int');
+    $value->set_stamp( Chalk::MOP::Type->named('Int') );
     my $start = $f->make_cfg('Start');
     my $assign = $f->make('Assign', inputs => [$target, $value]);
     $assign->set_control_in($start);
@@ -65,9 +65,9 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $target = $f->make('Constant', value => '0', const_type => 'integer');
-    $target->set_stamp('Int');
+    $target->set_stamp( Chalk::MOP::Type->named('Int') );
     my $value = $f->make('Constant', value => '1', const_type => 'integer');
-    $value->set_stamp('Int');
+    $value->set_stamp( Chalk::MOP::Type->named('Int') );
     my $assign = $f->make('Assign', inputs => [$target, $value]);
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$target, $value, $assign]);
@@ -81,7 +81,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $value = $f->make('Constant', value => '1', const_type => 'integer');
-    $value->set_stamp('Int');
+    $value->set_stamp( Chalk::MOP::Type->named('Int') );
     my $start = $f->make_cfg('Start');
     my $ret = $f->make_cfg('Return', inputs => [$value]);
     $ret->set_control_in($start);
@@ -95,7 +95,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $value = $f->make('Constant', value => '1', const_type => 'integer');
-    $value->set_stamp('Int');
+    $value->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ret = $f->make_cfg('Return', inputs => [$value]);
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$value, $ret]);
@@ -109,7 +109,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $arg = $f->make('Constant', value => '1', const_type => 'integer');
-    $arg->set_stamp('Int');
+    $arg->set_stamp( Chalk::MOP::Type->named('Int') );
     my $start = $f->make_cfg('Start');
     my $call = $f->make('Call', inputs => [$arg], dispatch_kind => 'direct', name => 'main::foo');
     $call->set_control_in($start);
@@ -123,7 +123,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $arg = $f->make('Constant', value => '1', const_type => 'integer');
-    $arg->set_stamp('Int');
+    $arg->set_stamp( Chalk::MOP::Type->named('Int') );
     my $call = $f->make('Call', inputs => [$arg], dispatch_kind => 'direct', name => 'main::foo');
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$arg, $call]);
@@ -137,7 +137,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $msg = $f->make('Constant', value => 'died', const_type => 'string');
-    $msg->set_stamp('Str');
+    $msg->set_stamp( Chalk::MOP::Type->named('Str') );
     my $start = $f->make_cfg('Start');
     my $unwind = $f->make_cfg('Unwind', inputs => [$msg]);
     $unwind->set_control_in($start);
@@ -151,7 +151,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $msg = $f->make('Constant', value => 'died', const_type => 'string');
-    $msg->set_stamp('Str');
+    $msg->set_stamp( Chalk::MOP::Type->named('Str') );
     my $unwind = $f->make_cfg('Unwind', inputs => [$msg]);
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$msg, $unwind]);
@@ -166,7 +166,7 @@ use Chalk::IR::Graph::TypedInvariant;
     my $f = Chalk::IR::NodeFactory->new;
 
     my $subject = $f->make('Constant', value => 'x', const_type => 'string');
-    $subject->set_stamp('Str');
+    $subject->set_stamp( Chalk::MOP::Type->named('Str') );
     my $match = $f->make('RegexMatch', inputs => [$subject], pattern => 'x', flags => '');
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$subject, $match]);

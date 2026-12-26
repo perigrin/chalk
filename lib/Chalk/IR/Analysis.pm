@@ -148,6 +148,9 @@ my %_CONST_TYPE_REPR = (
 );
 # _computed_repr($node) -> its row of %_COMPUTED_REPR, or ''; + - * / % under
 # `use integer` give an Int whatever they take.
+# _type($name) -> the type a table, a field's record or a signature names.
+sub _type ($name) { return defined $name ? Chalk::MOP::Type->named($name) : undef }
+
 sub _computed_repr ($node) {
     my $op = $node->operation;
     return 'Int' if $op =~ /\A(?:Add|Subtract|Multiply|Divide|Modulo)\z/ && _under_integer($node);
@@ -318,7 +321,7 @@ sub narrow_return_type ($meta, $type) {
     my $have = $meta->return_type;
     if ( defined $have && $have ne 'Unknown' ) {
         return $have if $type eq $have;
-        unless ( Chalk::Grammar::Perl::TypeLibrary::is_subtype( $type, $have ) ) {
+        unless ( _type($type)->is_subtype( _type($have) ) ) {
             my $where = $meta->class->name . "::" . $meta->name;
             die "MOP: refusing to widen $where return type from "
               . "'$have' to '$type' -- a return type may only narrow.\n";
@@ -402,33 +405,6 @@ sub decimal_is_iv ($d) {
 # int_is_iv($node) -> true where $node is proven an IV (within [IV_MIN, IV_MAX]).
 sub int_is_iv ($node) { return int_within( $node, IV_MIN, IV_MAX ) }
 
-# not_a_value_type($type) -> why $type is no value's type, or undef for one
-# that is. These have no layout at any width on any target -- not "not yet
-# narrowed" but "nothing to narrow to": List is signature vocabulary, None
-# the empty type, Void arity 0. A target narrowing a stamp asks this first.
-my %NOT_A_VALUE = (
-    List => "'List' is signature vocabulary -- it answers 'what does this "
-          . "parameter position accept?' and denotes a SEQUENCE, so no "
-          . "single-value layout exists at any width",
-    None => "'None' is the lattice BOTTOM, the empty type, inhabited by "
-          . "nothing -- there is no value to lay out",
-    Void => "'Void' is arity 0: a position that yields no value, so there "
-          . "is nothing to give a layout to",
-);
-sub not_a_value_type ($type) { return $NOT_A_VALUE{ $type // '' } }
-
-# is_fractional_constant($node) -> true for a Constant whose value is not an
-# integer literal (1.5): a value that can be no integer, whatever represents
-# it. (B::SoN sends 0.0 as 0, so a fractional literal spelled integral is not
-# seen: see t2-narrows-num-from-observations.t.)
-sub is_fractional_constant ($node) {
-    return false unless blessed($node) && $node->can('operation') && $node->operation eq 'Constant';
-    return false unless $node->can('value');
-    my $v = $node->value;
-    return false unless defined $v;
-    return $v !~ /\A-?\d+\z/ ? true : false;
-}
-
 # integer_intervals(@returns): the analysis, over every node of the programs
 # the Returns end (Chalk::IR::Graph::program_nodes: callees included). A
 # Return already analysed is not again.
@@ -490,7 +466,7 @@ sub _iv_modelled ($n) {
     return 0 if _under_integer($n);    # (it wraps)
     my $op = $n->operation;
     return defined _iv_const($n) ? 1 : 0 if $op eq 'Constant';
-    return 0 unless $IV_OPS{$op} && ( $n->stamp // '' ) eq 'Int';    # static type
+    return 0 unless $IV_OPS{$op} && $n->stamp_is('Int');    # static type
     return 0 if $op eq 'Phi' && ( $n->memory || $n->inputs->@* < 1 );
     return 1;
 }
@@ -613,7 +589,7 @@ sub _iv_transfer ( $n, $st ) {
     }
     if ( $op eq 'Coerce' ) {
         my $in = $n->inputs->[0];
-        return [ undef, undef ] unless blessed($in) && ( $in->stamp // '' ) eq 'Int';    # static type
+        return [ undef, undef ] unless blessed($in) && $in->stamp_is('Int');    # static type
         return $x[0];
     }
     if ( $op eq 'Modulo' ) {
@@ -758,7 +734,7 @@ sub _iv_guard ( $L, $p, $st ) {
     my $o = _iv_uncoerce($other);
     return undef unless blessed($o);
     my $known = defined _iv_const($o);
-    return undef unless ( $o->stamp // '' ) eq 'Int' || $known;    # static type
+    return undef unless $o->stamp_is('Int') || $known;    # static type
     my $ov = _iv_of( $o, $st ) // return undef;
     # phi < o: phi <= hi(o) - 1; phi <= o: hi(o); phi > o: lo(o) + 1; phi >= o: lo(o)
     return [ undef, _iv_sub( $ov->[1], 1 ) ] if $c eq 'lt';
@@ -1119,7 +1095,7 @@ sub infer ($class, $graphs) {
         next if grep { !/\A(?:scalar|list|void)\z/ } keys +($wants{$m} // {})->%*;
         $LIST_VALUED_METHOD{$m} = 1;
         for my $g (values %graphs) {
-            $_->set_stamp( ( $_->want // '' ) eq 'list' ? 'Array' : 'Int' ) for grep {
+            $_->set_stamp( _type( ( $_->want // '' ) eq 'list' ? 'Array' : 'Int' ) ) for grep {
                 $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'method'
                     && ( $_->class_name // '' ) . '::' . ( $_->name // '' ) eq $m
             } _all_graph_nodes($g);
@@ -1130,12 +1106,12 @@ sub infer ($class, $graphs) {
         my ($r) = grep { blessed($_) && $_->operation eq 'Return' } $graphs{$m}->returns->@*;
         my $v = $r ? $r->inputs->[0] : undef;
         my ($t) = blessed($v) && $v->operation eq 'Assign' ? grep { blessed($_) && $_->operation eq 'FieldAccess' } $v->inputs->[0] : ();
-        my $agg = $t ? ( $t->stamp // '' ) =~ s/Ref\z//r : '';
+        my $agg = $t ? $t->stamp_name =~ s/Ref\z//r : '';
         next unless $agg eq 'Hash' && $ctx eq 'scalar' || $agg eq 'Array';
         ( $ctx eq 'scalar' ? \%SCALAR_ONLY_METHOD : \%LIST_ONLY_METHOD )->{$m} = 1;
         # Its calls -- every one in that context -- read the count, or the array.
         for my $g (values %graphs) {
-            $_->set_stamp($ctx eq 'scalar' ? 'Int' : 'Array') for grep {
+            $_->set_stamp( _type( $ctx eq 'scalar' ? 'Int' : 'Array' ) ) for grep {
                 $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'method'
                     && ( $_->class_name // '' ) . '::' . ( $_->name // '' ) eq $m
             } _all_graph_nodes($g);
@@ -1150,12 +1126,12 @@ sub infer ($class, $graphs) {
     for my $g (values %graphs) {
         for my $c (grep {
             $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'direct'
-                && ( $_->want // '' ) eq 'scalar' && ( $_->stamp // '' ) eq 'List'
+                && ( $_->want // '' ) eq 'scalar' && $_->stamp_is('List')
                 && blessed($_->target) && $_->target->can('graph') && $_->target->graph
         } _all_graph_nodes($g)) {
             my ($ret) = grep { blessed($_) && $_->operation eq 'Return' } $c->target->graph->returns->@*;
             my $face = $ret && $ret->can('scalar_value') ? $ret->scalar_value : undef;
-            $c->set_stamp($face->stamp) if blessed($face) && !_stamp_is_absent($face) && $face->stamp ne 'List';
+            $c->set_stamp($face->stamp) if blessed($face) && !_stamp_is_absent($face) && !$face->stamp_is('List');
         }
     }
 
@@ -1163,11 +1139,11 @@ sub infer ($class, $graphs) {
     # call takes its scalar face (_resolve_direct_calls), neither side is a
     # list, and its value is their join (pvm 144: `scalar(g()) // "u"`).
     for my $g (values %graphs) {
-        for my $n (grep { $_->operation eq 'DefinedOr' && ( $_->stamp // '' ) eq 'List' }
+        for my $n (grep { $_->operation eq 'DefinedOr' && $_->stamp_is('List') }
                    _all_graph_nodes($g)) {
             my @in = grep { blessed($_) } $n->inputs->@[0, 1];
-            next unless @in == 2 && !grep { _stamp_is_absent($_) || $_->stamp =~ /\A(?:List|Array|Hash|Unknown)\z/ } @in;
-            $n->set_stamp(Chalk::Grammar::Perl::TypeLibrary::join_types($in[0]->stamp, $in[1]->stamp));
+            next unless @in == 2 && !grep { _stamp_is_absent($_) || $_->stamp_is(qw(List Array Hash Unknown)) } @in;
+            $n->set_stamp( $in[0]->stamp->join( $in[1]->stamp ) );
         }
     }
 
@@ -1321,7 +1297,7 @@ sub _type_calls_by_context ($graphs) {
             next unless $n->operation eq 'Call' && _stamp_is_absent($n);
             next unless ( $n->can('dispatch_kind') ? $n->dispatch_kind // '' : '' ) =~ /\A(?:direct|method|indirect)\z/;
             my $want = $n->can('want') ? $n->want // '' : '';
-            $n->set_stamp( $want eq 'list' ? 'List' : 'Scalar' ) if $want =~ /\A(?:scalar|list)\z/;
+            $n->set_stamp( _type( $want eq 'list' ? 'List' : 'Scalar' ) ) if $want =~ /\A(?:scalar|list)\z/;
         }
     }
     return;
@@ -1347,25 +1323,13 @@ sub _assert_value_nodes_are_typed ($graphs) {
       . "lowering can rely on it: @untyped\n";
 }
 
-# _is_narrowed($repr) — has this node COMMITTED to a representation?
+# _is_narrowed($type) -- has this node COMMITTED to a type?
 #
-# Not the same question as `defined $repr`, and the difference is the whole
-# reason this exists. `Unknown` is how the producer says it could not type a
-# value; it is a present answer that answers nothing. A pass asking "was this
-# already decided, so I should leave it alone?" must say no to it.
+# Not the same question as `defined $type`. `Unknown` is how B::SoN says it
+# could not type a value; it is a present answer that answers nothing. A pass
+# asking "was this already decided, so I should leave it alone?" must say no to
+# it, or it silently stops doing its work.
 #
-# The two spellings agree today only because the wire-stamp seed below gates on
-# %LOWERABLE_STAMP, which drops `Unknown` and leaves the field undef. That gate
-# is removed in slice 3b (docs/plans/2026-08-24-loader-analysis-pipeline.md),
-# at which point `defined` would start reading the producer's admission of
-# ignorance as a committed type -- silently, since every such guard would just
-# stop doing its work. The measured casualty is the OOB->Slot fix below: it
-# would stop firing and corpus R9 would miscompile.
-#
-# The producer draws the same line (perl5-son FromOptree.pm:3100). It holds a
-# Stamp object and so tests `$stamp->type ne 'Unknown'`; this field holds a
-# plain string, so the test is against the string. If the field ever becomes a
-# Stamp here too, this is the one site that changes.
 # `Scalar` IS REFINABLE, and is excluded for the same reason `Unknown` is
 # (2026-08-29). Both are answers that commit to nothing: `Unknown` is the
 # lattice top, `Scalar` the top of the SCALAR SPINE -- what the join yields when
@@ -1387,12 +1351,11 @@ sub _assert_value_nodes_are_typed ($graphs) {
 # DOWNWARD along a finite spine -- Scalar -> Str -> Num -> Int, at most three
 # steps -- and every landing point IS a commitment, so the node stops being
 # revisited. Pinned by ir/scalar-is-refinable.t.
-sub _is_narrowed ($repr) {
-    return false if !defined $repr;
-    return false if $repr eq 'Unknown' || $repr eq 'Scalar';
+sub _is_narrowed ($type) {
+    return false if !defined $type || $type->is(qw(Unknown Scalar));
     # A MAYBE[T] is refinable as Scalar is (2026-11-09): it is what a join
     # with Undef yields, and it can still narrow to T, one step down.
-    return false if $repr =~ /\AMaybe\[/;
+    return false if $type->members->@* > 1;   # (T or undef)
     return true;
 }
 
@@ -1439,7 +1402,7 @@ sub _answer_sub_defined ($graphs) {
             my ($by) = grep { $run->{$_} || $called->{$_} || !$wire->{$_} && !$refused->{$_} && ( $called_name->{$_} || $called_name->{ s{\A.*::}{}r } ) } $q->unless->@*;
             die "GAP: `defined &" . $q->name . "` may change as the program runs ($by may run)\n" if defined $by;
             my $k = $factory->make('Constant', const_type => 'boolean', value => ( $q->answer ? 1 : '' ));
-            $k->set_stamp('Boolean');
+            $k->set_stamp( Chalk::MOP::Type->named('Boolean') );
             for my $c (grep { my $c = $_; grep { blessed($_) && refaddr($_) == refaddr($q) } $c->inputs->@* } @nodes) {
                 $_ = $k for grep { blessed($_) && refaddr($_) == refaddr($q) } $c->inputs->@*;
                 $k->add_consumer($c);
@@ -1506,13 +1469,12 @@ sub _rewrite_tied_scalars ($graphs) {
             for my $r (@reads) {
                 my $fetch = $factory->make('Call', dispatch_kind => 'method', name => 'FETCH',
                     inputs => [$tie], want => 'scalar');
-                $fetch->set_stamp('Scalar');   # FETCH's value, by its tag
+                $fetch->set_stamp( Chalk::MOP::Type->named('Scalar') );   # FETCH's value, by its tag
                 # Read as the variable was typed: its readers expect that.
-                my $st = $var->stamp // 'Unknown';
                 my $v = $fetch;
-                if ($st ne 'Unknown' && $st ne 'Scalar') {
-                    $v = $factory->make('Coerce', inputs => [$fetch], from_repr => 'Scalar', to_repr => $st);
-                    $v->set_stamp($st);
+                if (!$var->is_untyped && !$var->stamp_is('Scalar')) {
+                    $v = $factory->make('Coerce', inputs => [$fetch], from_repr => 'Scalar', to_repr => $var->stamp->name);
+                    $v->set_stamp( $var->stamp );
                 }
                 $_ = $v for grep { blessed($_) && refaddr($_) == refaddr($var) } $r->inputs->@*;
                 $var->remove_consumer($r);
@@ -1527,7 +1489,7 @@ sub _rewrite_tied_scalars ($graphs) {
             next if !$tie && grep { $is_call->($_, 'tie') && refaddr($_->inputs->[0] // 0) == refaddr($var) } @nodes;
             my $v = $tie // do {
                 my $u = $factory->make('Constant', const_type => 'undef', value => undef);
-                $u->set_stamp('Undef');
+                $u->set_stamp( Chalk::MOP::Type->named('Undef') );
                 $u;
             };
             for my $c (grep { my $c = $_; grep { blessed($_) && refaddr($_) == refaddr($t) } $c->inputs->@* } @nodes) {
@@ -1616,7 +1578,7 @@ sub _type_calls_through_named_refs ($graphs, $mop) {
     for my $gname (sort keys $graphs->%*) {
         for my $n (_all_graph_nodes($graphs->{$gname})) {
             next unless $n->operation eq 'Call' && ( $n->dispatch_kind // '' ) eq 'indirect'
-                && ( $n->stamp // 'Unknown' ) eq 'Unknown';
+                && $n->is_untyped;
             my ($ref) = $n->inputs->@*;
             next unless blessed($ref) && $ref->operation eq 'Ref';
             my ($code) = $ref->inputs->@*;
@@ -1626,9 +1588,9 @@ sub _type_calls_through_named_refs ($graphs, $mop) {
             my ($sub) = grep { $_->name eq $sym } $cls->subs or next;
             $n->set_target($sub);
             my @r = grep { blessed($_) && $_->operation eq 'Return' } ( $sub->graph->returns // [] )->@*;
-            my %t = map { ( $_->inputs->[0] && $_->inputs->[0]->stamp // '' ) => 1 } @r;
+            my %t = map { ( $_->inputs->[0] ? $_->inputs->[0]->stamp_name : '' ) => 1 } @r;
             my ($t) = keys %t;
-            $n->set_stamp($t) if keys %t == 1 && $t =~ /\A(?:Int|Num|Str|Boolean)\z/;
+            $n->set_stamp( _type($t) ) if keys %t == 1 && $t =~ /\A(?:Int|Num|Str|Boolean)\z/;
         }
     }
     return;
@@ -1676,13 +1638,13 @@ sub _widen_shared_scalar_reads ($graphs) {
         my ($t, $v) = $n->inputs->@[0, 1];
         next unless blessed($t) && $t->operation eq 'LexicalAccess' && $t->shared
             && ( $t->sigil // '' ) eq '$' && blessed($v);
-        push $stored{ $t->symbol }->@*, $v->stamp // 'Unknown';   # static type
+        push $stored{ $t->symbol }->@*, $v->stamp // _type('Unknown');   # static type
     }
     for my $n (grep { $_->operation eq 'LexicalAccess' && $_->shared && ( $_->sigil // '' ) eq '$' } @all) {
         my $kinds = $stored{ $n->symbol } or next;
-        my $own = $n->stamp // 'Unknown';   # static type
+        my $own = $n->stamp // _type('Unknown');   # static type
         my $j = _join_repr($own, @$kinds);
-        $n->set_stamp($j) if defined $j && $j ne $own;
+        $n->set_stamp($j) if $j != $own;
     }
     return;
 }
@@ -1739,7 +1701,7 @@ sub _type_run_time_method_calls ($graphs, $mop) {
     for my $cls ($mop->classes) {
         for my $sub ($cls->subs) {
             my @r = grep { blessed($_) && $_->operation eq 'Return' } ( $sub->graph->returns // [] )->@*;
-            my $all = @r && !grep { !( blessed($_->inputs->[0]) && ( $_->inputs->[0]->stamp // '' ) eq 'Scalar' ) } @r;
+            my $all = @r && !grep { !( blessed($_->inputs->[0]) && $_->inputs->[0]->stamp_is('Scalar') ) } @r;
             push $returns_scalar{ $sub->name }->@*, $all ? 1 : 0;
         }
     }
@@ -1751,7 +1713,7 @@ sub _type_run_time_method_calls ($graphs, $mop) {
                 && !_is_narrowed($n->stamp)
                 && ( $n->want // '' ) !~ /\A(?:list|void)\z/ && ( $n->name // '' ) ne 'new';
             my $c = $returns_scalar{ $n->name // '' } or next;
-            $n->set_stamp('Scalar') unless grep { !$_ } @$c;
+            $n->set_stamp( Chalk::MOP::Type->named('Scalar') ) unless grep { !$_ } @$c;
         }
     }
     return;
@@ -1765,7 +1727,7 @@ sub _type_calls_returning_self ($graphs) {
     for my $gname (sort keys $graphs->%*) {
         for my $n (_all_graph_nodes($graphs->{$gname})) {
             next unless $n->operation eq 'Call' && ( $n->dispatch_kind // '' ) eq 'method'
-                && ( $n->stamp // 'Unknown' ) eq 'Unknown';
+                && $n->is_untyped;
             my $t = $n->target;
             # A CLASS'S method: its `$self` is the class's object. A package
             # sub's `my $self = shift` is a blessed reference, dispatched by
@@ -1779,7 +1741,7 @@ sub _type_calls_returning_self ($graphs) {
                 !( blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->symbol // '' ) eq 'self'
                    && ( $v->sigil // '' ) eq '$' )
             } @r;
-            $n->set_stamp('Object');
+            $n->set_stamp( Chalk::MOP::Type->named('Object') );
             # ...and the method's own signature: a class method is emitted as a
             # function whose return type is its metaobject's.
             narrow_return_type( $t, 'Object' )
@@ -1957,7 +1919,7 @@ sub _attach_call_targets ($graphs, $mop) {
                         context => $want);
                     # The call is this site's alone: a list-context one is typed
                     # as the list it is.
-                    $node->set_stamp('List')
+                    $node->set_stamp( Chalk::MOP::Type->named('List') )
                         if $want eq 'list' && $Chalk::IR::Loader::CONTEXT_COPY_EVAL{$copy};
                 }
                 $node->set_target($sub);
@@ -2075,9 +2037,6 @@ sub return_reading_for_want ($return, $want) {
 # meaning inference ran and failed, and overwriting it with bottom would move a
 # node from top to bottom on no evidence. That is the "preempt a source"
 # mistake, and it is exactly what `!_is_narrowed` would have done here.
-#
-# Reads `stamp`, not the deprecated `representation` alias -- same storage, and
-# the axis this actually asks about is the TYPE.
 sub _stamp_is_absent ($node) {
     return !defined $node->stamp;
 }
@@ -2154,10 +2113,10 @@ sub _resolve_direct_calls ($graphs, $pkg_methods_only = 0, $per_context = 0) {
             # (A package `new` returning a Scalar -- an element, say -- is
             # that, not the Object B::SoN stamped.)
             if ($val && ( _is_narrowed($val->stamp)
-                    || $pkg_method && ( $node->stamp // '' ) eq 'Object' && ( $val->stamp // '' ) eq 'Scalar'
+                    || $pkg_method && $node->stamp_is('Object') && $val->stamp_is('Scalar')
                     # A per-context copy's call, left untyped by the loader,
                     # takes its face's type, Scalar included.
-                    || $per_context && _stamp_is_absent($node) && !_stamp_is_absent($val) && $val->stamp ne 'Unknown' )) {
+                    || $per_context && _stamp_is_absent($node) && !$val->is_untyped )) {
                 my $have = $node->stamp;
                 my $want = $val->stamp;
                 # B::SoN stamps any `->new` Object, a class's instance; a
@@ -2165,13 +2124,13 @@ sub _resolve_direct_calls ($graphs, $pkg_methods_only = 0, $per_context = 0) {
                 # or anything else -- `return $o{ix}`).
                 $node->set_stamp($want)
                     if !_is_narrowed($have)
-                    || ($have ne $want
-                        && Chalk::Grammar::Perl::TypeLibrary::is_subtype($want, $have))
-                    || ($pkg_method && $have eq 'Object');
+                    || ($have != $want
+                        && $want->is_subtype($have))
+                    || ($pkg_method && $have->is('Object'));
             }
             # (An Unknown stamp is the producer saying nothing typed it -- no
             # answer either, for a self-call that cannot be typed but by this.)
-            elsif ( ( _stamp_is_absent($node) || ( $node->stamp // '' ) eq 'Unknown' )
+            elsif ( ( _stamp_is_absent($node) || $node->stamp_is('Unknown') )
                     && refaddr($callee) == refaddr($graphs->{$gname}) ) {
                 # A SELF-RECURSIVE CALL CONTRIBUTES BOTTOM, NOT ABSENCE.
                 #
@@ -2217,7 +2176,7 @@ sub _resolve_direct_calls ($graphs, $pkg_methods_only = 0, $per_context = 0) {
                 # one-typed-arm-plus-one-recursive-arm shape. Mutual recursion
                 # where no arm types on the first pass still needs real
                 # iteration to a fixpoint.
-                $node->set_stamp('None');
+                $node->set_stamp( Chalk::MOP::Type->named('None') );
             }
         }
     }
@@ -2404,7 +2363,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
                     # it resolves.
                     $collect->( $params{$i}, $repr,
                         _arg_is_self_call( $arg, $callee )
-                        || ( $repr eq 'Unknown' && refaddr($graphs->{$gname}) == refaddr($callee) ) );
+                        || ( $repr->is('Unknown') && refaddr($graphs->{$gname}) == refaddr($callee) ) );
                 }
                 next;
             }
@@ -2527,7 +2486,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
         # its bottom, and the `eq` guard below still refuses a no-op re-stamp,
         # so `$stamped` counts only real moves.
         my $narrowed = defined $existing
-            ? Chalk::Grammar::Perl::TypeLibrary::meet_types($existing, $from_sites)
+            ? $existing->meet($from_sites)
             : $from_sites;
 
         # `None` means the two are unrelated -- the prior stamp and the
@@ -2535,12 +2494,12 @@ sub _seed_direct_call_arg_reprs ($graphs) {
         # defect somewhere upstream, not something to paper over by picking
         # one; leave the stamp alone and let the backend GAP on whatever
         # consumes it.
-        next unless defined $narrowed && $narrowed ne 'None';
+        next if $narrowed->is('None');
         my $joined = $narrowed;
 
         # Only a real move counts. `$stamped` drives the caller's `while`, so
         # returning a nonzero for a no-op re-stamp is what would spin it.
-        next if defined $existing && $existing eq $joined;
+        next if defined $existing && $existing == $joined;
         $read->set_stamp($joined);
         $stamped++;
     }
@@ -2596,11 +2555,11 @@ sub _insert_str_coercions ($graphs) {
                 # The backend reports it against the operator, which names the
                 # node that actually needs a type.
                 next unless defined $repr;
-                next if $repr eq $want;
+                next if $repr->is($want);
                 next if $in->isa('Chalk::IR::Node::Coerce');
 
                 # A position that accepts a SET takes this repr as-is.
-                next if Chalk::Grammar::Perl::TypeLibrary::accepts_operand_repr($op, $repr);
+                next if Chalk::Grammar::Perl::TypeLibrary::accepts_operand_repr($op, $repr->name);
 
                 # A COERCION IS A CONVERSION, NOT A SUBSUMPTION. Whether one
                 # exists is a question about the PAIR -- is this conversion
@@ -2622,14 +2581,14 @@ sub _insert_str_coercions ($graphs) {
                 # Aggregates appear in NONE of them -- an ArrayRef reaching a
                 # scalar position is a type error to report, not a missing
                 # conversion to invent.
-                next unless _coercion_exists($repr, $want);
+                next unless _coercion_exists($repr->name, $want);
 
                 my $c = $factory->make('Coerce',
                     inputs    => [$in],
-                    from_repr => $repr,
+                    from_repr => $repr->name,
                     to_repr   => $want,
                 );
-                $c->set_stamp($want);
+                $c->set_stamp( _type($want) );
                 $inputs->[$i] = $c;
                 $c->add_consumer($node);
                 $inserted++;
@@ -2704,9 +2663,9 @@ sub _narrow_unknown_coercions ($graphs) {
                 #
                 # Rebuilding is the same operation either way: mint a Coerce
                 # whose from_repr is what the operand actually is.
-                next if _is_narrowed($c->from_repr)
+                next if _is_narrowed( _type($c->from_repr) )
                     && defined $repr
-                    && $repr eq $c->from_repr;
+                    && $repr->is($c->from_repr);
 
                 # Still untyped: leave the Unknown in place so the backend can
                 # report it. Narrowing to a guess here would recreate exactly
@@ -2731,7 +2690,7 @@ sub _narrow_unknown_coercions ($graphs) {
                 # exists to catch.
                 # A Maybe[T] is an answer for the same reason (2026-11-09).
                 next unless _is_narrowed($repr)
-                         || (defined $repr && $repr =~ /\A(?:Scalar\z|Maybe\[)/);
+                         || !$operand->is_untyped;
 
                 # The operand is ALREADY the target type: the coercion is an
                 # identity edge and the consumer can read the operand directly.
@@ -2763,10 +2722,10 @@ sub _narrow_unknown_coercions ($graphs) {
                 # same question asked in the other direction.
                 my $required = _required_operand_repr($node->operation, $i);
                 my $vacuous  = !defined $required
-                    && $repr ne $c->to_repr
-                    && Chalk::Grammar::Perl::TypeLibrary::is_subtype($repr, $c->to_repr);
+                    && !$repr->is($c->to_repr)
+                    && $repr->is_subtype( _type($c->to_repr) );
 
-                if ($repr eq $c->to_repr || $vacuous) {
+                if ($repr->is($c->to_repr) || $vacuous) {
                     $inputs->[$i] = $operand;
                     $operand->add_consumer($node);
                     $c->remove_consumer($node) if $c->can('remove_consumer');
@@ -2798,11 +2757,11 @@ sub _narrow_unknown_coercions ($graphs) {
 
                 my $new = $factory->make('Coerce',
                     inputs    => [$operand],
-                    from_repr => $repr,
+                    from_repr => $repr->name,
                     to_repr   => $c->to_repr,
                     wire_from => $c->wire_from // $c->from_repr,
                 );
-                $new->set_stamp($c->to_repr);
+                $new->set_stamp( _type($c->to_repr) );
 
                 $inputs->[$i] = $new;
                 $new->add_consumer($node);
@@ -2840,7 +2799,7 @@ sub _ctor_arg_reprs ($graphs) {
             for my $i (0 .. $#$pn) {
                 my $arg  = $args[$i] or next;
                 my $repr = blessed($arg) ? $arg->stamp : undef;
-                next unless defined $repr && $_INFERABLE_FIELD_REPR{$repr};
+                next unless defined $repr && $_INFERABLE_FIELD_REPR{ $repr->name };
 
                 # JOIN over every construction site, never the first one.
                 # `//=` stood here, so the answer depended on the order
@@ -2947,7 +2906,7 @@ sub _replay_classes ($classes, $graphs) {
                     && defined $default_node
                     && $default_node isa Chalk::IR::Value
                     && !_is_narrowed($default_node->stamp)) {
-                $default_node->set_stamp($field_type);
+                $default_node->set_stamp( _type($field_type) );
             }
 
             # THE DEFAULT AS CODE: its graph, which the class's constructor
@@ -3152,11 +3111,9 @@ sub _replay_classes ($classes, $graphs) {
 #
 # Returns undef ONLY for the empty arm list. No arms is not a join with an
 # answer; every other input has one.
-sub _join_repr (@reprs) {
-    return undef unless @reprs;
-
-    my $acc = shift @reprs;
-    $acc = Chalk::Grammar::Perl::TypeLibrary::join_types($acc, $_) for @reprs;
+sub _join_repr (@types) {
+    my ( $acc, @more ) = grep { defined } @types;
+    $acc = $acc->join($_) for @more;
     return $acc;
 }
 
@@ -3189,7 +3146,7 @@ sub _seed_and_propagate_reprs ($graphs) {
             if ($node->operation eq 'Constant'
                 && $node->can('const_type')
                 && ($node->const_type // '') eq 'regex') {
-                $node->set_stamp('Regex');
+                $node->set_stamp( Chalk::MOP::Type->named('Regex') );
                 next;
             }
             # A LITERAL NO STAMP CAME WITH (a graph built by hand, not off the
@@ -3198,11 +3155,11 @@ sub _seed_and_propagate_reprs ($graphs) {
             if ($node->operation eq 'Constant' && _stamp_is_absent($node)
                 && $node->can('const_type')
                 && defined( my $t = $_CONST_TYPE_REPR{ $node->const_type // '' } )) {
-                $node->set_stamp($t);
+                $node->set_stamp( _type($t) );
                 next;
             }
             my $seed = $_SEED_REPR{ $node->operation } // next;
-            $node->set_stamp($seed);
+            $node->set_stamp( _type($seed) );
         }
     }
     _propagate_computed_reprs($graphs);
@@ -3315,8 +3272,8 @@ sub _propagate_computed_reprs ($graphs) {
                     if ($inputs && @operand_reprs == scalar(grep { blessed($_) } $inputs->@*)
                         && @operand_reprs) {
                         my $want = _join_repr(@operand_reprs);
-                        if (defined $want && $want ne $have
-                            && Chalk::Grammar::Perl::TypeLibrary::is_subtype($want, $have)) {
+                        if ($want != $have
+                            && $want->is_subtype($have)) {
                             $node->set_stamp($want);
                             $changed = 1;
                         }
@@ -3358,25 +3315,21 @@ sub _propagate_computed_reprs ($graphs) {
                     if (!$written && _static_miss( $node->inputs->[0], $node->inputs->[1] )) {
                         # `Undef`, not `Slot` (perigrin, 2026-08-27/29). A read
                         # that is not there has a TYPE -- undef -- and `Undef`
-                        # is a lattice member. `Slot` is its ENCODING and is not
-                        # in the lattice at all, so writing it here overwrote
-                        # the type axis with an encoding: the one destructive
-                        # use of the `representation` alias, and the reason
-                        # nothing in lib/ could safely read ->stamp.
+                        # is a type; `Slot` is its ENCODING, and no type.
                         #
                         # The producer already agrees: an out-of-range literal
                         # index and an absent literal hash key both arrive
                         # stamped `Undef` (verified on the wire, producer
                         # 9d23bda). So this now REINFORCES the wire's answer
                         # rather than replacing it.
-                        $node->set_stamp('Undef');
+                        $node->set_stamp( Chalk::MOP::Type->named('Undef') );
                         $changed = 1;
                         next;
                     }
                     my $repr = _element_repr( $node->inputs->[0] );
                     next unless defined $repr;
                     my $prev = $node->stamp;
-                    next if defined $prev && $prev eq $repr;
+                    next if defined $prev && $prev == $repr;
                     $node->set_stamp($repr);
                     $changed = 1;
                     next;
@@ -3392,7 +3345,7 @@ sub _propagate_computed_reprs ($graphs) {
                     next unless defined $value && blessed($value);
                     my $repr = $value->stamp // next;
                     my $prev = $node->stamp;
-                    next if defined $prev && $prev eq $repr;
+                    next if defined $prev && $prev == $repr;
                     $node->set_stamp($repr);
                     $changed = 1;
                     next;
@@ -3403,8 +3356,8 @@ sub _propagate_computed_reprs ($graphs) {
                 if ($op eq 'Call' && ( $node->dispatch_kind // '' ) eq 'builtin'
                         && ( $node->name // '' ) eq 'bless') {
                     my $r  = $node->inputs->[0];
-                    my $st = blessed($r) ? $r->stamp // '' : '';
-                    if ($st =~ /\A(?:Array|Hash|Scalar)Ref\z/ && ( $node->stamp // '' ) ne $st) {
+                    my $st = blessed($r) ? $r->stamp : undef;
+                    if ($st && $st->is(qw(ArrayRef HashRef ScalarRef)) && !$node->stamp_is($st->name)) {
                         $node->set_stamp($st);
                         $changed = 1;
                     }
@@ -3415,18 +3368,17 @@ sub _propagate_computed_reprs ($graphs) {
                 # (TypeLibrary::length_result): re-asked as the operand narrows.
                 if ($op eq 'Length') {
                     my $in   = $node->inputs->[0];
-                    my $want = Chalk::Grammar::Perl::TypeLibrary::length_result( blessed($in) ? $in->stamp : undef );
-                    next if ( $node->stamp // '' ) eq $want;
-                    $node->set_stamp($want);
+                    my $want = Chalk::Grammar::Perl::TypeLibrary::length_result( blessed($in) && $in->stamp ? $in->stamp->name : undef );
+                    next if $node->stamp_is($want);
+                    $node->set_stamp( _type($want) );
                     $changed = 1;
                     next;
                 }
 
                 my $rule = _computed_repr($node) || next;
                 if ($rule ne 'join') {
-                    my $prev = $node->stamp;
-                    next if defined $prev && $prev eq $rule;
-                    $node->set_stamp($rule);
+                    next if $node->stamp_is($rule);
+                    $node->set_stamp( _type($rule) );
                     $changed = 1;
                     next;
                 }
@@ -3453,8 +3405,8 @@ sub _propagate_computed_reprs ($graphs) {
                 # waits on itself: each is Unknown until the other is typed.
                 # Start the cycle from its typed operands -- an Unknown phi
                 # operand will be what this one is.
-                @in = grep { !( $_->operation eq 'Phi' && ( $_->stamp // 'Unknown' ) eq 'Unknown' ) } @in
-                    if $op eq 'Phi' && grep { !( $_->operation eq 'Phi' && ( $_->stamp // 'Unknown' ) eq 'Unknown' ) } @in;
+                @in = grep { !( $_->operation eq 'Phi' && $_->is_untyped ) } @in
+                    if $op eq 'Phi' && grep { !( $_->operation eq 'Phi' && $_->is_untyped ) } @in;
                 my @reprs = map { $_->stamp } @in;
                 next if grep { !defined } @reprs;          # an input still untyped
 
@@ -3503,19 +3455,19 @@ sub _propagate_computed_reprs ($graphs) {
                 # list element of Unknown). Only an arm that is a reference, a
                 # list assignment's target, or a merge this rule boxed.
                 my $boxable = $op eq 'TernaryExpr' || grep {
-                    ( $_->stamp // '' ) =~ /\A(?:ArrayRef|HashRef|CodeRef|ScalarRef)\z/
-                    || ( $_->operation eq 'LexicalAccess' && ( $_->stamp // '' ) eq 'Scalar'
+                    $_->stamp_is(qw(ArrayRef HashRef CodeRef ScalarRef))
+                    || ( $_->operation eq 'LexicalAccess' && $_->stamp_is('Scalar')
                          && !defined $_->inputs->[0] && !blessed( $_->mem_in ) )
-                    || ( $_->operation eq 'Phi' && ( $_->stamp // '' ) eq 'Scalar' )
+                    || ( $_->operation eq 'Phi' && $_->stamp_is('Scalar') )
                 } @in;
-                $widest = 'Scalar'
-                    if $boxable && $op =~ /\A(?:TernaryExpr|Phi|DefinedOr)\z/ && ( $widest // 'Unknown' ) eq 'Unknown'
-                    && !( grep { !/\A(?:Int|Num|Str|Boolean|Undef|Scalar|ArrayRef|HashRef|CodeRef|ScalarRef)\z/ } @reprs )
-                    && ( $op eq 'TernaryExpr' || grep { /\A(?:Scalar|Undef|ArrayRef|HashRef|CodeRef|ScalarRef)\z/ } @reprs )
-                    && ( $node->stamp // 'Unknown' ) =~ /\A(?:Unknown|Int|Num|Str|Boolean|Undef|Scalar)\z/;
+                $widest = _type('Scalar')
+                    if $boxable && $op =~ /\A(?:TernaryExpr|Phi|DefinedOr)\z/ && ( !$widest || $widest->is('Unknown') )
+                    && !( grep { !$_->is(qw(Int Num Str Boolean Undef Scalar ArrayRef HashRef CodeRef ScalarRef)) } @reprs )
+                    && ( $op eq 'TernaryExpr' || grep { $_->is(qw(Scalar Undef ArrayRef HashRef CodeRef ScalarRef)) } @reprs )
+                    && ( $node->is_untyped || $node->stamp_is(qw(Int Num Str Boolean Undef Scalar)) );
                 next unless defined $widest;
                 my $prev = $node->stamp;
-                    next if defined $prev && $prev eq $widest;
+                    next if defined $prev && $prev == $widest;
                     $node->set_stamp($widest);
                 $changed = 1;
             }
@@ -3608,23 +3560,22 @@ sub _element_repr ($container) {
     # SO DOES A DEREF: `my @c = @$r` (Test::Chalk::_isa_ok2's `@classes`, whose
     # element a foreach iterator in memory reads since aliases-as-places).
     # SO DOES @_: `my @c = @_` made where a store may change it (audit 8)
-    return 'Scalar' if grep { /\A(?:List|Hash)\z/ } @reprs
-        or grep { blessed($_) && $_->operation =~ /\A(?:Call|Phi|TernaryExpr|LexicalAccess|PostfixDeref|And|Or|ArgsSource)\z/ && ( $_->stamp // '' ) eq 'Array' } @elems
-        or ( grep { $_ eq 'Array' } @reprs ) && grep { $_ ne 'Array' } @reprs;
+    return _type('Scalar') if grep { $_->is(qw(List Hash)) } @reprs
+        or grep { blessed($_) && $_->operation =~ /\A(?:Call|Phi|TernaryExpr|LexicalAccess|PostfixDeref|And|Or|ArgsSource)\z/ && $_->stamp_is('Array') } @elems
+        or ( grep { $_->is('Array') } @reprs ) && grep { !$_->is('Array') } @reprs;
     # A NESTED aggregate: the elements are themselves aggregates ([[1,2],[3,4]]).
     # Aggregate reprs (ArrayRef/HashRef) are not scalar-widenable, so the element
     # type is that repr only when every element shares it homogeneously; a mixed
     # aggregate/scalar or ArrayRef/HashRef element set has no single element type
     # (references R8). Scalar elements fall through to the widening below.
-    my %uniq = map { $_ => 1 } @reprs;
-    if (keys %uniq == 1 && ($reprs[0] eq 'ArrayRef' || $reprs[0] eq 'HashRef')) {
+    if ($reprs[0]->is(qw(ArrayRef HashRef)) && !grep { $_ != $reprs[0] } @reprs) {
         return $reprs[0];
     }
     # AN ELEMENT IS A SCALAR (perigrin: `$a[0]`, `$h{k}` start with `$`):
     # elements nothing typed join to Unknown, the lattice top, but the read
     # is bounded -- at least Scalar (pvm 143).
     my $j = _join_repr(@reprs);
-    return $j eq 'Unknown' ? 'Scalar' : $j;
+    return $j->is('Unknown') ? _type('Scalar') : $j;
 }
 
 # THE ELEMENT-STORE WALK, shared by the two functions below.
@@ -3734,7 +3685,7 @@ sub _static_miss ($container, $index) {
     my $flattens = grep {
         blessed($_) && do {
             my $op = $_->operation;
-            my $r  = $_ isa Chalk::IR::Node ? ($_->stamp // '') : '';
+            my $r  = $_ isa Chalk::IR::Node ? $_->stamp_name : '';
             $op eq 'ArrayLiteral' || $op eq 'HashLiteral'
                 || $r eq 'List' || $r eq 'Array' || $r eq 'Hash'
                 || $r eq 'Unknown'   # an untyped call (unpack) may return many
@@ -3783,7 +3734,7 @@ sub _may_start_undef ($f, $graphs) {
     my $dg = $graphs->{ $f->{default_ref} };
     my ($dret) = $dg ? $dg->returns->@* : ();
     my $d = $dret ? $dret->inputs->[0] : undef;
-    return blessed($d) && ($d->stamp // '') eq 'Undef';
+    return blessed($d) && $d->stamp_is('Undef');
 }
 
 sub _infer_param_field_types ($classes, $graphs) {
@@ -3797,11 +3748,11 @@ sub _infer_param_field_types ($classes, $graphs) {
             # the producer started being explicit, leaving every :reader return
             # Scalar and reaching the backend as Coerce[Scalar -> Num], which
             # has no arm. _is_narrowed already states the rule.
-            next if _is_narrowed($f->{type});
+            next if _is_narrowed( _type($f->{type}) );
             my $pn = $f->{param_name} // next;
             my $repr = $ctor_arg_repr{"$cname\0$pn"} // next;
             next if _may_start_undef($f, $graphs);
-            $f->{type} = $repr;
+            $f->{type} = $repr->name;
             $inferred++;
         }
     }
@@ -3842,7 +3793,7 @@ sub _infer_field_types_from_stores ($classes, $graphs) {
             # A field written with conflicting reprs across stores is ambiguous;
             # leave it untyped (a GAP) rather than pick one (a possible miscompile).
             $store_repr{$key} = exists $store_repr{$key}
-                && ($store_repr{$key} // '') ne $repr ? undef : $repr;
+                && !( $store_repr{$key} && $store_repr{$key} == $repr ) ? undef : $repr;
         }
     }
 
@@ -3855,9 +3806,9 @@ sub _infer_field_types_from_stores ($classes, $graphs) {
             # the producer started being explicit, leaving every :reader return
             # Scalar and reaching the backend as Coerce[Scalar -> Num], which
             # has no arm. _is_narrowed already states the rule.
-            next if _is_narrowed($f->{type});
+            next if _is_narrowed( _type($f->{type}) );
             my $repr = $store_repr{"$cname\0" . ($f->{fieldix} // -1)} // next;
-            $f->{type} = _may_start_undef($f, $graphs) ? 'Scalar' : $repr;
+            $f->{type} = _may_start_undef($f, $graphs) ? 'Scalar' : $repr->name;
             $inferred++;
         }
     }
@@ -3873,9 +3824,9 @@ sub _stamp_list_assign_targets ($graphs) {
         for my $n (grep { $_->operation eq 'Assign' && $_->can('targets') && $_->targets } $g->nodes->@*) {
             for my $t ($n->inputs->@[ 0 .. $n->targets - 1 ]) {
                 next unless blessed($t) && $t->operation eq 'LexicalAccess' && ( $t->sigil // '' ) eq '$'
-                    && !_is_narrowed($t->stamp) && ( $t->stamp // 'Unknown' ) eq 'Unknown'
+                    && !_is_narrowed($t->stamp) && $t->is_untyped
                     && !defined $t->inputs->[0] && !blessed( $t->mem_in );
-                $t->set_stamp('Scalar');
+                $t->set_stamp( Chalk::MOP::Type->named('Scalar') );
             }
         }
     }
@@ -3939,19 +3890,19 @@ sub _stamp_field_access_reprs ($classes, $graphs) {
             if ($reader && $node->operation eq 'LexicalAccess'
                     && !_is_narrowed($node->stamp)
                     && $node->name() eq $reader->{name}) {
-                $node->set_stamp($reader->{type});
+                $node->set_stamp( _type($reader->{type}) );
                 next;
             }
             # AN AGGREGATE FIELD'S READ is its reference, whatever B::SoN stamped
             # it (Hash or Array for `$h{b}`, Scalar where a foreach walks it).
             if ($node->operation eq 'FieldAccess' && ( !_is_narrowed($node->stamp)
-                    || ( ( $node->stamp // '' ) =~ /\A(?:Array|Hash|Scalar)\z/
+                    || ( $node->stamp_is(qw(Array Hash Scalar))
                          && ( $field_type{ ( $node->field_stash // '' ) . '::' . ( $node->field_index // -1 ) } // '' )
                             =~ /\A(?:Array|Hash)Ref\z/ ) )) {
                 my $stash = $node->field_stash // next;
                 my $fidx  = $node->field_index;
                 my $type  = $field_type{"$stash\::" . ($fidx // -1)} // next;
-                $node->set_stamp($type);
+                $node->set_stamp( _type($type) );
                 next;
             }
             # A Subscript reading an element out of an aggregate FIELD: its repr
@@ -4024,7 +3975,7 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
             # every downstream consumer sees. The RIGHT operand stays the graph
             # walk immediately following -- without it the die would degrade
             # into comparing a value against itself and quietly stop firing.
-            my $wire = $meta->return_type;
+            my $wire = _type($meta->return_type);
             $ret_repr{"$cname\::$mname"} = $wire
                 if _is_narrowed($wire);
 
@@ -4043,7 +3994,7 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
             # A FIELD ARRAY OR HASH RETURNED WHOLE (`return @k`): the read is
             # stamped what the object holds, a reference to it, and the method
             # returns the array -- the wire's word for it.
-            next if $val->operation eq 'FieldAccess' && $wire && $wire =~ /\A(?:Array|Hash)\z/ && $repr eq "${wire}Ref";
+            next if $val->operation eq 'FieldAccess' && $wire && $wire->is(qw(Array Hash)) && $repr->is( $wire->name . 'Ref' );
 
             # ORDERED, NOT ALTERNATIVES. `ne` asks whether two lattice points
             # are the same STRING, so `Scalar` on the wire against `Int` from
@@ -4062,15 +4013,15 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
             #
             # A REAL CONTRADICTION STILL DIES -- two types on different
             # branches, neither refining the other.
-            if (_is_narrowed($wire) && $wire ne $repr) {
+            if (_is_narrowed($wire) && $wire != $repr) {
                 my $wire_narrower
-                    = Chalk::Grammar::Perl::TypeLibrary::is_subtype($wire, $repr);
+                    = $wire->is_subtype($repr);
                 my $repr_narrower
-                    = Chalk::Grammar::Perl::TypeLibrary::is_subtype($repr, $wire);
+                    = $repr->is_subtype($wire);
 
                 if (!$wire_narrower && !$repr_narrower) {
-                    die "IR: method $cname\::$mname has return type '$wire' on "
-                      . "the wire but '$repr' derived from its graph, and "
+                    die "IR: method $cname\::$mname has return type '${\$wire->name}' on "
+                      . "the wire but '${\$repr->name}' derived from its graph, and "
                       . "neither refines the other. One of the two is wrong; "
                       . "refusing rather than picking silently.\n";
                 }
@@ -4089,7 +4040,7 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
                 # value emits a wider return than the call sites stamped below
                 # expect. narrow_return_type only ever narrows, so this cannot
                 # weaken a type some other pass determined.
-                narrow_return_type( $meta, $repr ) if $meta;
+                narrow_return_type( $meta, $repr->name ) if $meta;
             }
             $ret_repr{"$cname\::$mname"} = $repr;
         }
@@ -4108,7 +4059,7 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
         for my $f ($cls->fields) {
             next unless $f->is_reader && defined $f->type;
             my $rname = ($f->name // '') =~ s/^[\$\@%]//r;
-            $ret_repr{"$cname\::$rname"} = $f->type if length $rname;
+            $ret_repr{"$cname\::$rname"} = _type($f->type) if length $rname;
         }
     }
 
@@ -4183,7 +4134,7 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
             # entry in the class's methods record, so this loop never saw one
             # and could not re-stamp it.
             my $prev = $node->stamp;
-            next if defined $prev && $prev eq $repr;
+            next if defined $prev && $prev == $repr;
 
             # DOWNWARD ONLY once a stamp exists. An unnarrowed Call takes the
             # callee's answer outright; a narrowed one moves only to a strict
@@ -4192,7 +4143,7 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
             # keeps it forward inference: the Call is typed by its own callee,
             # never widened back by a later, weaker reading.
             next if _is_narrowed($prev)
-                && !Chalk::Grammar::Perl::TypeLibrary::is_subtype($repr, $prev);
+                && !$repr->is_subtype($prev);
 
             $node->set_stamp($repr);
             $stamped++;

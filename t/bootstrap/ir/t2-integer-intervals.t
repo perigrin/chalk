@@ -62,7 +62,7 @@ sub tap ($src) {
     my ($and) = grep { $_->operation eq 'BitAnd' } @n;
     is interval($and), '0..255', '& 255: 0..255' if $and;
     my ($len) = grep { $_->operation eq 'Length' } @n;
-    is interval($len), '0..9223372036854775807', 'a length: 0..IV_MAX' if $len && ( $len->stamp // '' ) eq 'Int';
+    is interval($len), '0..9223372036854775807', 'a length: 0..IV_MAX' if $len && $len->stamp_name eq 'Int';
     my ($k) = grep { $_->operation eq 'Constant' && ( $_->value // '' ) eq '10' } @n;
     is interval($k), '10..10', 'a constant: itself';
 }

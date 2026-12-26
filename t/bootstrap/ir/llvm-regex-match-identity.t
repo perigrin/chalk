@@ -44,18 +44,18 @@ sub print_returned_value {
     my ($f, $ret_node) = @_;
 
     my $v    = $ret_node->inputs->[0];
-    my $repr = $v->stamp;
+    my $repr = $v->stamp ? $v->stamp->name : undef;
     my $s    = $v;
     if (!defined $repr || $repr ne 'Str') {
         $s = $f->make('Coerce', inputs => [$v],
             from_repr => $repr, to_repr => 'Str');
-        $s->set_stamp('Str');
+        $s->set_stamp( Chalk::MOP::Type->named('Str') );
     }
 
     my $open = $f->make('Constant', value => '[', const_type => 'string');
-    $open->set_stamp('Str');
+    $open->set_stamp( Chalk::MOP::Type->named('Str') );
     my $close = $f->make('Constant', value => "]\n", const_type => 'string');
-    $close->set_stamp('Str');
+    $close->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $ctrl = $ret_node->control_in // $f->make_cfg('Start');
     # The Return this replaces leaves the chain: left hung on $ctrl beside the
@@ -68,7 +68,7 @@ sub print_returned_value {
     }
 
     my $u = $f->make('Constant', value => undef, const_type => 'undef');
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$u]);
     $ret->set_control_in($ctrl);
     return $ret;
@@ -77,7 +77,7 @@ sub print_returned_value {
 sub str_const {
     my ($f, $val) = @_;
     my $c = $f->make('Constant', value => $val, const_type => 'string');
-    $c->set_stamp('Str');
+    $c->set_stamp( Chalk::MOP::Type->named('Str') );
     return $c;
 }
 
@@ -90,7 +90,7 @@ subtest 'match ops have per-call identity at the factory' => sub {
     isnt($m1->id, $m2->id, 'identical RegexMatch nodes are distinct');
 
     my $qr = $f->make('Constant', value => 'b', const_type => 'regex');
-    $qr->set_stamp('Regex');
+    $qr->set_stamp( Chalk::MOP::Type->named('Regex') );
     my $a1 = $f->make('Match', inputs => [$s, $qr]);
     my $a2 = $f->make('Match', inputs => [$s, $qr]);
     isnt($a1->id, $a2->id, 'identical Match (qr-apply) nodes are distinct');
@@ -111,30 +111,30 @@ subtest 'match re-tested after subject reassign sees the new value' => sub {
 
     my $ns = $f->make('Constant', value => '$s', const_type => 'string');
     my $vs = $f->make('VarDecl', inputs => [$ns, str_const($f, 'b')]);
-    $vs->set_stamp('Str');
+    $vs->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $rs1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
-    $rs1->set_stamp('Str');
+    $rs1->set_stamp( Chalk::MOP::Type->named('Str') );
     my $m1 = $f->make('RegexMatch', pattern => 'b', flags => '', inputs => [$rs1]);
-    $m1->set_stamp('Boolean');
+    $m1->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $ny = $f->make('Constant', value => '$y', const_type => 'string');
     my $vy = $f->make('VarDecl', inputs => [$ny, $m1]);
-    $vy->set_stamp('Boolean');
+    $vy->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $rsL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
     my $asg = $f->make('Assign', inputs => [$rsL, str_const($f, 'x')]);
-    $asg->set_stamp('Str');
+    $asg->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $rs2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
     my $m2 = $f->make('RegexMatch', pattern => 'b', flags => '', inputs => [$rs2]);
-    $m2->set_stamp('Boolean');
+    $m2->set_stamp( Chalk::MOP::Type->named('Boolean') );
     isnt($m2->id, $m1->id, 'precondition: the two matches are distinct nodes');
     my $nz = $f->make('Constant', value => '$z', const_type => 'string');
     my $vz = $f->make('VarDecl', inputs => [$nz, $m2]);
-    $vz->set_stamp('Boolean');
+    $vz->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $rzF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'z', inputs => [$vz]);
-    $rzF->set_stamp('Boolean');
+    $rzF->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $ret = $f->make_cfg('Return', inputs => [$rzF]);
     $ret->set_control_in($vz);
     $vz->set_control_in($asg);
@@ -156,40 +156,40 @@ subtest 'capture records are per program point' => sub {
 
     my $ns = $f->make('Constant', value => '$s', const_type => 'string');
     my $vs = $f->make('VarDecl', inputs => [$ns, str_const($f, 'aa x')]);
-    $vs->set_stamp('Str');
+    $vs->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $rs1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
-    $rs1->set_stamp('Str');
+    $rs1->set_stamp( Chalk::MOP::Type->named('Str') );
     my $m1 = $f->make('RegexMatch', pattern => '(a+)', flags => '', inputs => [$rs1]);
-    $m1->set_stamp('Boolean');
+    $m1->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $cap1 = $f->make('RegexCapture', n => 1, inputs => [$m1]);
-    $cap1->set_stamp('Str');
+    $cap1->set_stamp( Chalk::MOP::Type->named('Str') );
     my $np = $f->make('Constant', value => '$p', const_type => 'string');
     my $vp = $f->make('VarDecl', inputs => [$np, $cap1]);
-    $vp->set_stamp('Str');
+    $vp->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $rsL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
     my $asg = $f->make('Assign', inputs => [$rsL, str_const($f, 'aaa x')]);
-    $asg->set_stamp('Str');
+    $asg->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $rs2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
     my $m2 = $f->make('RegexMatch', pattern => '(a+)', flags => '', inputs => [$rs2]);
-    $m2->set_stamp('Boolean');
+    $m2->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $cap2 = $f->make('RegexCapture', n => 1, inputs => [$m2]);
-    $cap2->set_stamp('Str');
+    $cap2->set_stamp( Chalk::MOP::Type->named('Str') );
     my $nq = $f->make('Constant', value => '$q', const_type => 'string');
     my $vq = $f->make('VarDecl', inputs => [$nq, $cap2]);
-    $vq->set_stamp('Str');
+    $vq->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $rp = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'p', inputs => [$vp]);
-    $rp->set_stamp('Str');
+    $rp->set_stamp( Chalk::MOP::Type->named('Str') );
     my $rq = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'q', inputs => [$vq]);
-    $rq->set_stamp('Str');
+    $rq->set_stamp( Chalk::MOP::Type->named('Str') );
     my $dash = str_const($f, '-');
     my $c1 = $f->make('Concat', inputs => [$rp, $dash]);
-    $c1->set_stamp('Str');
+    $c1->set_stamp( Chalk::MOP::Type->named('Str') );
     my $c2 = $f->make('Concat', inputs => [$c1, $rq]);
-    $c2->set_stamp('Str');
+    $c2->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $ret = $f->make_cfg('Return', inputs => [$c2]);
     $ret->set_control_in($vq);
@@ -211,34 +211,34 @@ subtest 'qr-apply (Match) re-applied after subject reassign sees the new value' 
     my $f = Chalk::IR::NodeFactory->new;
 
     my $qr = $f->make('Constant', value => 'b', const_type => 'regex');
-    $qr->set_stamp('Regex');
+    $qr->set_stamp( Chalk::MOP::Type->named('Regex') );
 
     my $ns = $f->make('Constant', value => '$s', const_type => 'string');
     my $vs = $f->make('VarDecl', inputs => [$ns, str_const($f, 'b')]);
-    $vs->set_stamp('Str');
+    $vs->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $rs1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
-    $rs1->set_stamp('Str');
+    $rs1->set_stamp( Chalk::MOP::Type->named('Str') );
     my $m1 = $f->make('Match', inputs => [$rs1, $qr]);
-    $m1->set_stamp('Boolean');
+    $m1->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $ny = $f->make('Constant', value => '$y', const_type => 'string');
     my $vy = $f->make('VarDecl', inputs => [$ny, $m1]);
-    $vy->set_stamp('Boolean');
+    $vy->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $rsL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
     my $asg = $f->make('Assign', inputs => [$rsL, str_const($f, 'x')]);
-    $asg->set_stamp('Str');
+    $asg->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $rs2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 's', inputs => [$vs]);
     my $m2 = $f->make('Match', inputs => [$rs2, $qr]);
-    $m2->set_stamp('Boolean');
+    $m2->set_stamp( Chalk::MOP::Type->named('Boolean') );
     isnt($m2->id, $m1->id, 'precondition: the two qr-applies are distinct nodes');
     my $nz = $f->make('Constant', value => '$z', const_type => 'string');
     my $vz = $f->make('VarDecl', inputs => [$nz, $m2]);
-    $vz->set_stamp('Boolean');
+    $vz->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $rzF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'z', inputs => [$vz]);
-    $rzF->set_stamp('Boolean');
+    $rzF->set_stamp( Chalk::MOP::Type->named('Boolean') );
     my $ret = $f->make_cfg('Return', inputs => [$rzF]);
     $ret->set_control_in($vz);
     $vz->set_control_in($asg);

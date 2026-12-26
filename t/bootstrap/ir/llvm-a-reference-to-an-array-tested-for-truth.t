@@ -49,7 +49,7 @@ sub through_llvm ($pl) {
     require Chalk::IR::Loader;
     my $g = Chalk::IR::Loader->load($json)->{'main::__PROGRAM__'};
     my @refs = grep { $_->operation eq 'Ref' } $g->nodes->@*;
-    is( join(' ', sort map { $_->stamp } @refs ), 'ArrayRef HashRef', 'a ref to an array or hash tested for truth is stamped by its sigil' );
+    is( join(' ', sort map { $_->stamp_name } @refs ), 'ArrayRef HashRef', 'a ref to an array or hash tested for truth is stamped by its sigil' );
 }
 
 # ...SO T2 MAKES IT, beside a scalar deref of a reference it makes.

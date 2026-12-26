@@ -296,7 +296,7 @@ method node ( $op, %a ) {
     $n->{mem_in}     = $a{mem}   if defined $a{mem};
     $n->{mem_out}    = 1          if $a{mem_out};
     $n->{head}       = $a{head}  if defined $a{head};
-    $n->{stamp}      = $a{stamp} if $a{stamp};
+    $n->{stamp}      = Chalk::MOP::Type->named( $a{stamp} ) if $a{stamp};
     push $state{n}->@*, $n;
     return $n->{id};
 }

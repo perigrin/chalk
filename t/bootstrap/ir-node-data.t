@@ -14,14 +14,16 @@ use Chalk::IR::Node::EntryDef;
 use Chalk::IR::Node::Subscript;
 use Chalk::IR::Node::Region;
 
-my $c = Chalk::IR::Node::Constant->new(id => 'c_0', value => '42', stamp => 'Int', const_type => 'integer');
+my $c = Chalk::IR::Node::Constant->new(id => 'c_0', value => '42', const_type => 'integer');
+$c->set_stamp( Chalk::MOP::Type->named('Int') );
 is($c->operation(), 'Constant', 'Constant operation');
 is($c->value(), '42', 'Constant value');
 is($c->const_type(), 'integer', 'Constant const_type');
-is($c->stamp(), 'Int', 'Constant stamp');
+is($c->stamp_name, 'Int', 'Constant stamp');
 like($c->content_hash(), qr/Constant\|const_type=integer\|value=42/, 'Constant content_hash includes const_type and value');
 
-my $undef_c = Chalk::IR::Node::Constant->new(id => 'c_u', value => undef, stamp => 'Undef', const_type => 'string');
+my $undef_c = Chalk::IR::Node::Constant->new(id => 'c_u', value => undef, const_type => 'string');
+$undef_c->set_stamp( Chalk::MOP::Type->named('Undef') );
 like($undef_c->content_hash(), qr/value=undef/, 'undef value in content_hash');
 
 my $region = Chalk::IR::Node::Region->new(id => 'reg_0', inputs => []);

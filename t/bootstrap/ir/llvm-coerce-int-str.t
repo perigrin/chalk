@@ -50,23 +50,23 @@ sub make_stringify_int_graph {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $c = $f->make('Constant', value => $int_val, const_type => 'number');
-    $c->set_stamp('Int');
+    $c->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $s = $f->make('Coerce', inputs => [$c],
                      from_repr => 'Int', to_repr => 'Str');
-    $s->set_stamp('Str');
+    $s->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $lb = $f->make('Constant', value => '[', const_type => 'string');
-    $lb->set_stamp('Str');
+    $lb->set_stamp( Chalk::MOP::Type->named('Str') );
     my $rb = $f->make('Constant', value => ']', const_type => 'string');
-    $rb->set_stamp('Str');
+    $rb->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $start = $f->make_cfg('Start');
     my $print = $f->make('Print', inputs => [$lb, $s, $rb]);
     $print->set_control_in($start);
 
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
 
@@ -95,7 +95,7 @@ subtest q{Coerce(Int -> Str): printed decimal face == perl} => sub {
 
         # The type half of the old Str: tag — unrecoverable from stdout, since
         # a Str "3" and an Int 3 both print as "3".
-        is($str_node->stamp, 'Str',
+        is($str_node->stamp_name, 'Str',
             "$desc: the coerced node is Str-repr (the type half of the old tag)");
 
         my $ll = eval { Chalk::Target::LLVM->lower($ret_node, program_mode => 1) };

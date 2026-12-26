@@ -8,10 +8,8 @@ use Chalk::Test::Temp;
 use Chalk::IR::Loader;
 use Chalk::Sereal::Decoder;
 
-# `%LOWERABLE_STAMP` deliberately drops `List`: it is a real TYPE and an
-# invalid REPRESENTATION -- arity-polymorphic, refused by name in
-# %_REPR_NO_MACHINE_TYPE -- and what enters the representation field must be an
-# encoding.
+# `List` is a real TYPE with no one machine type: it says nothing of how many
+# values there are.
 #
 # A rescue already existed for one shape: a BUILTIN CALL stamped `List` is
 # re-stamped `Array`, because "the encoding of a materialised list of scalars
@@ -101,7 +99,7 @@ subtest 'an already-typed literal keeps the type it had' => sub {
 
     my ($lit) = nodes_of($g, 'ArrayLiteral');
     ok $lit, 'found the array literal' or return;
-    is $lit->stamp, 'Array',
+    is $lit->stamp_name, 'Array',
         'a producer-stamped Array is still Array, not overwritten';
 };
 

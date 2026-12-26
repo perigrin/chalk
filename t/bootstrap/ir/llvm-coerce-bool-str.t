@@ -32,7 +32,7 @@ sub make_not_bool_str_graph {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $cval = $f->make('Constant', value => $int_val, const_type => 'integer');
-    $cval->set_stamp('Int');
+    $cval->set_stamp( Chalk::MOP::Type->named('Int') );
 
     # Coerce Int->Boolean (truthiness)
     my $coerce_ib = $f->make('Coerce',
@@ -40,11 +40,11 @@ sub make_not_bool_str_graph {
         to_repr   => 'Boolean',
         inputs    => [$cval],
     );
-    $coerce_ib->set_stamp('Boolean');
+    $coerce_ib->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     # Not: logical negation
     my $not_node = $f->make('Not', inputs => [$coerce_ib]);
-    $not_node->set_stamp('Boolean');
+    $not_node->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     # Coerce Boolean->Str: string-face "" or "1"
     my $coerce_bs = $f->make('Coerce',
@@ -52,7 +52,7 @@ sub make_not_bool_str_graph {
         to_repr   => 'Str',
         inputs    => [$not_node],
     );
-    $coerce_bs->set_stamp('Str');
+    $coerce_bs->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $ret = $f->make_cfg('Return', inputs => [$coerce_bs]);
     return ($ret, $coerce_bs);
@@ -73,36 +73,36 @@ sub make_not_bool_str_program {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $cval = $f->make('Constant', value => $int_val, const_type => 'integer');
-    $cval->set_stamp('Int');
+    $cval->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $coerce_ib = $f->make('Coerce',
         from_repr => 'Int',
         to_repr   => 'Boolean',
         inputs    => [$cval],
     );
-    $coerce_ib->set_stamp('Boolean');
+    $coerce_ib->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $not_node = $f->make('Not', inputs => [$coerce_ib]);
-    $not_node->set_stamp('Boolean');
+    $not_node->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $coerce_bs = $f->make('Coerce',
         from_repr => 'Boolean',
         to_repr   => 'Str',
         inputs    => [$not_node],
     );
-    $coerce_bs->set_stamp('Str');
+    $coerce_bs->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $lb = $f->make('Constant', value => '[', const_type => 'string');
-    $lb->set_stamp('Str');
+    $lb->set_stamp( Chalk::MOP::Type->named('Str') );
     my $rb = $f->make('Constant', value => ']', const_type => 'string');
-    $rb->set_stamp('Str');
+    $rb->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $start = $f->make_cfg('Start');
     my $print = $f->make('Print', inputs => [$lb, $coerce_bs, $rb]);
     $print->set_control_in($start);
 
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
 
@@ -196,7 +196,7 @@ sub run_ll {
 
     is($exit, 0, 'CBS5: lli exit 0 for truthy->false->empty Str face');
     is($out, '[]', 'CBS5: truthy input: Not(5)->false->"" (empty string face)');
-    is($val->stamp, 'Str',
+    is($val->stamp_name, 'Str',
         'CBS5: the printed value is Str-repr, not Boolean (the type half of the old tag)');
 }
 
@@ -215,7 +215,7 @@ sub run_ll {
 
     is($exit, 0, 'CBS6: lli exit 0 for falsy->true->"1" Str face');
     is($out, '[1]', 'CBS6: falsy input: Not(0)->true->"1" ("1" string face)');
-    is($val->stamp, 'Str',
+    is($val->stamp_name, 'Str',
         'CBS6: the printed value is Str-repr, not Boolean (the type half of the old tag)');
 }
 
@@ -285,14 +285,14 @@ sub run_ll {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $c5 = $f->make('Constant', value => 5, const_type => 'integer');
-    $c5->set_stamp('Int');
+    $c5->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $coerce = $f->make('Coerce', from_repr => 'Int', to_repr => 'Boolean', inputs => [$c5]);
-    $coerce->set_stamp('Boolean');
+    $coerce->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     # Not over an explicit :Boolean operand — _ensure_i1 must pass through as i1.
     my $not_node = $f->make('Not', inputs => [$coerce]);
-    $not_node->set_stamp('Boolean');
+    $not_node->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     # The Not result is Boolean. A program cannot observe a Boolean directly:
     # the backend refuses Print of a Boolean arg ("Print takes Str, so this
@@ -300,24 +300,24 @@ sub run_ll {
     # stringification. So the Boolean-ness is asserted on the node and the
     # value is observed through the Coerce, bracketed to separate "printed
     # empty" from "printed nothing".
-    is($not_node->stamp, 'Boolean',
+    is($not_node->stamp_name, 'Boolean',
         'F3A: Not(Boolean) result is Boolean-repr (the type half of the old Bool: tag)');
 
     my $to_str = $f->make('Coerce',
         from_repr => 'Boolean', to_repr => 'Str', inputs => [$not_node]);
-    $to_str->set_stamp('Str');
+    $to_str->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $lb = $f->make('Constant', value => '[', const_type => 'string');
-    $lb->set_stamp('Str');
+    $lb->set_stamp( Chalk::MOP::Type->named('Str') );
     my $rb = $f->make('Constant', value => ']', const_type => 'string');
-    $rb->set_stamp('Str');
+    $rb->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $start = $f->make_cfg('Start');
     my $print = $f->make('Print', inputs => [$lb, $to_str, $rb]);
     $print->set_control_in($start);
 
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
 
@@ -354,14 +354,14 @@ sub run_ll {
     # where a Boolean-typed value has lost its repr annotation.
 
     my $not_node = $f->make('Not', inputs => [$c5]);
-    $not_node->set_stamp('Boolean');
+    $not_node->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     # (printed: a value the program never reads is no part of what T2 builds)
     my $str = $f->make('Coerce', inputs => [$not_node], from_repr => 'Boolean', to_repr => 'Str');
-    $str->set_stamp('Str');
+    $str->set_stamp( Chalk::MOP::Type->named('Str') );
     my $print = $f->make('Print', inputs => [$str]);
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
 

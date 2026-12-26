@@ -46,21 +46,21 @@ sub print_num ($bits, $label) {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $c = $f->make('Constant', value => $bits, const_type => 'number');
-    $c->set_stamp('Num');
+    $c->set_stamp( Chalk::MOP::Type->named('Num') );
     my $s = $f->make('Coerce', inputs => [$c], from_repr => 'Num', to_repr => 'Str');
-    $s->set_stamp('Str');
+    $s->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $lb = $f->make('Constant', value => '[', const_type => 'string');
-    $lb->set_stamp('Str');
+    $lb->set_stamp( Chalk::MOP::Type->named('Str') );
     my $rb = $f->make('Constant', value => ']', const_type => 'string');
-    $rb->set_stamp('Str');
+    $rb->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $start = $f->make_cfg('Start');
     my $print = $f->make('Print', inputs => [$lb, $s, $rb]);
     $print->set_control_in($start);
 
     my $u = $f->make('Constant', value => undef, const_type => 'undef');
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$u]);
     $ret->set_control_in($print);
 

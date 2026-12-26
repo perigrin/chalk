@@ -67,7 +67,7 @@ subtest 'the explicit method body is typed (it always was)' => sub {
     my ($fa) = grep { $_->operation eq 'FieldAccess' }
         $graphs->{'Box::get'}->nodes->@*;
     ok $fa, 'Box::get reads the field through a FieldAccess';
-    is $fa->stamp, 'Int', 'and it carries the field type';
+    is $fa->stamp_name, 'Int', 'and it carries the field type';
 };
 
 subtest 'the :reader accessor body is typed too' => sub {
@@ -95,7 +95,7 @@ subtest 'the :reader accessor body is typed too' => sub {
 
     my ($read) = grep { $_->operation eq 'FieldAccess' } $g->nodes->@*;
     ok $read, 'Box::v reads the field (through a FieldAccess, as Box::get does)';
-    is $read->stamp, 'Int',
+    is $read->stamp_name, 'Int',
         'and it carries the SAME field type the explicit method does';
 };
 

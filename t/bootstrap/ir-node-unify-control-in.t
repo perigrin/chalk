@@ -44,7 +44,7 @@ sub make_forward_control_ref_graph {
     my $n10 = $f->make('Constant', value => '10', const_type => 'integer');
     my $val = $f->make('Call',
         dispatch_kind => 'builtin', name => 'abs', inputs => [$n10]);
-    $val->set_stamp('Scalar');   # the producer stamps every call
+    $val->set_stamp( Chalk::MOP::Type->named('Scalar') );   # the producer stamps every call
     my $ret = $f->make_cfg('Return', inputs => [$val]);
 
     # The void statement-effect call ($c->inc;) is allocated AFTER Return and
@@ -52,7 +52,7 @@ sub make_forward_control_ref_graph {
     # control_in predecessor (Start -> inc -> Return).
     my $inc = $f->make('Call',
         dispatch_kind => 'method', name => 'inc', inputs => [$n10]);
-    $inc->set_stamp('Int');
+    $inc->set_stamp( Chalk::MOP::Type->named('Int') );
     $inc->set_control_in($start);
     $ret->set_control_in($inc);
     # (the call is a memory version, and the Return names it)

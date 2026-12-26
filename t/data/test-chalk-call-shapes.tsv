@@ -83,7 +83,6 @@ is	2	op:backtick	14	t/bootstrap/ir/llvm-a-list-assign-from-args-into-a-location.
 is	2	captured-scalar	7	t/bootstrap/ir/direct-call-args-join-all-callsites.t:102
 is	2	op:dor	5	t/bootstrap/corpus/logical.t:129
 is	2	op:cond_expr	2	t/bootstrap/control-threading.t:380
-is	2	our-scalar	2	t/bootstrap/ir/lowerable-stamp-admission.t:59
 is	2	compare	1	t/bootstrap/semiring-boolean.t:235
 is	2	op:add	1	t/bootstrap/terminal.t:157
 is	2	ref-of	1	t/bootstrap/ir-graph.t:62

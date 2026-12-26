@@ -343,9 +343,9 @@ class Chalk::Target::LLVM::Schedule {
         return 0 if $self->_checked($n);
 
         my $c = $n->inputs->[0];
-        return 0 if blessed($c) && ( $c->stamp // '' ) =~ /\A(?:Array|Hash|List)\z/;   # static type: no reference to follow
+        return 0 if blessed($c) && $c->stamp_is(qw(Array Hash List));   # static type: no reference to follow
         # (a field says no sigil: one not stamped an array or a hash is a scalar)
-        return 0 if blessed($c) && $c->operation eq 'FieldAccess' && ( $c->stamp // '' ) =~ /\A(?:Array|Hash)\z/;   # static type
+        return 0 if blessed($c) && $c->operation eq 'FieldAccess' && $c->stamp_is(qw(Array Hash));   # static type
         return blessed($c)
             && $c->operation =~ /\A(?:LexicalAccess|EntryDef|ArrayLiteral|HashLiteral|ArgsSource|Parameter)\z/ && ( $c->can('sigil') ? $c->sigil // '' : '' ) ne '$' ? 0 : 1;
     }

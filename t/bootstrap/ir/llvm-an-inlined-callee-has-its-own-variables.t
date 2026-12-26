@@ -13,11 +13,11 @@ use Chalk::MOP;
 use Chalk::CodeGen::Harness::LLI;
 my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 
-sub ic ($f, $v) { my $c = $f->make('Constant', value => "$v", const_type => 'integer'); $c->set_stamp('Int'); $c }
-sub sc ($f, $v) { my $c = $f->make('Constant', value => $v, const_type => 'string'); $c->set_stamp('Str'); $c }
+sub ic ($f, $v) { my $c = $f->make('Constant', value => "$v", const_type => 'integer'); $c->set_stamp( Chalk::MOP::Type->named('Int') ); $c }
+sub sc ($f, $v) { my $c = $f->make('Constant', value => $v, const_type => 'string'); $c->set_stamp( Chalk::MOP::Type->named('Str') ); $c }
 sub pa ($f, $vd, $n) {
     my $p = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => $n, inputs => [$vd]);
-    $p->set_stamp('Int');
+    $p->set_stamp( Chalk::MOP::Type->named('Int') );
     $p;
 }
 
@@ -28,12 +28,12 @@ sub pa ($f, $vd, $n) {
 # `$y + $z` gave 8 for 10.
 my $g  = Chalk::IR::NodeFactory->new;
 my $gs = $g->make('Start');
-my $vy = $g->make('VarDecl', inputs => [sc($g, '$y'), ic($g, 7)]); $vy->set_stamp('Int');
-my $vz = $g->make('VarDecl', inputs => [sc($g, '$z'), ic($g, 0)]); $vz->set_stamp('Int');
+my $vy = $g->make('VarDecl', inputs => [sc($g, '$y'), ic($g, 7)]); $vy->set_stamp( Chalk::MOP::Type->named('Int') );
+my $vz = $g->make('VarDecl', inputs => [sc($g, '$z'), ic($g, 0)]); $vz->set_stamp( Chalk::MOP::Type->named('Int') );
 my $az = $g->make('Assign', inputs => [pa($g, $vz, 'z'), ic($g, 3)]);
-$az->set_stamp('Int');
+$az->set_stamp( Chalk::MOP::Type->named('Int') );
 $az->set_control_in($gs);
-my $sum = $g->make('Add', inputs => [pa($g, $vy, 'y'), pa($g, $vz, 'z')]); $sum->set_stamp('Int');
+my $sum = $g->make('Add', inputs => [pa($g, $vy, 'y'), pa($g, $vz, 'z')]); $sum->set_stamp( Chalk::MOP::Type->named('Int') );
 my $gr  = $g->make_cfg('Return', inputs => [$sum]);
 $gr->set_control_in($az);
 my $target = Chalk::MOP->new->for_class('main')->declare_sub('f',
@@ -41,18 +41,18 @@ my $target = Chalk::MOP->new->for_class('main')->declare_sub('f',
 
 my $f  = Chalk::IR::NodeFactory->new;
 my $s  = $f->make('Start');
-my $vx = $f->make('VarDecl', inputs => [sc($f, '$x'), ic($f, 5)]); $vx->set_stamp('Int');
+my $vx = $f->make('VarDecl', inputs => [sc($f, '$x'), ic($f, 5)]); $vx->set_stamp( Chalk::MOP::Type->named('Int') );
 $vx->set_control_in($s);
 is($vx->id, $vy->id, 'the caller and callee VarDecls share an id (the collision this pins)');
 my $call = $f->make('Call', dispatch_kind => 'direct', name => 'main::f', target => $target);
-$call->set_stamp('Int');
+$call->set_stamp( Chalk::MOP::Type->named('Int') );
 $call->set_control_in($vx);
-my $str = $f->make('Coerce', inputs => [$call], from_repr => 'Int', to_repr => 'Str'); $str->set_stamp('Str');
+my $str = $f->make('Coerce', inputs => [$call], from_repr => 'Int', to_repr => 'Str'); $str->set_stamp( Chalk::MOP::Type->named('Str') );
 my $p   = $f->make('Print', inputs => [$str]);
 $p->set_control_in($call);
 my $nl  = $f->make('Print', inputs => [sc($f, "\n")]);
 $nl->set_control_in($p);
-my $u = $f->make('Constant', value => undef, const_type => 'undef'); $u->set_stamp('Undef');
+my $u = $f->make('Constant', value => undef, const_type => 'undef'); $u->set_stamp( Chalk::MOP::Type->named('Undef') );
 my $r = $f->make_cfg('Return', inputs => [$u]);
 $r->set_control_in($nl);
 

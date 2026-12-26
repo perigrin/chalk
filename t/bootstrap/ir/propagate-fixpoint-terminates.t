@@ -49,7 +49,7 @@ subtest 'the latch and the write discipline stay in step' => sub {
     cmp_ok $writes, '>', 0, "the loop has $writes \$changed writes to account for";
 
     # Does the latch still admit exactly one write per node?
-    my ($pred) = $src =~ /\nsub _is_narrowed \(\$repr\) \{(.*?)\n\}\n/s
+    my ($pred) = $src =~ /\nsub _is_narrowed \(\$type\) \{(.*?)\n\}\n/s
         or die 'could not find _is_narrowed';
     my $latches = $pred !~ /return\s+false\b/;
 
@@ -80,7 +80,7 @@ subtest 'a Scalar-joined merge settles instead of re-joining forever' => sub {
     my $i = 0;
     my @in = map {
         my $n = $f->make( 'Constant', const_type => 'integer', value => ++$i );
-        $n->set_stamp($_);
+        $n->set_stamp( Chalk::MOP::Type->named($_) );
         $n;
     } ( 'Boolean', 'Str' );   # join at Scalar (Undef, Int is Maybe[Int] since 2026-11-09)
 
@@ -103,7 +103,7 @@ subtest 'a Scalar-joined merge settles instead of re-joining forever' => sub {
     ok $done, 'the fixpoint terminated'
         or diag("error: " . ($err // $@ // 'timed out'));
 
-    is $d->stamp, 'Scalar',
+    is $d->stamp_name, 'Scalar',
         'and it settled on Scalar -- written once, then latched';
 };
 

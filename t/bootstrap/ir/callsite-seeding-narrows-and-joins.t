@@ -54,7 +54,7 @@ for my $fixture (sort keys %case) {
         } $g->nodes->@*;
         ok $read, 'found the shift read' or return;
 
-        is $read->stamp, $c->{expect},
+        is $read->stamp_name, $c->{expect},
             "the shift read is $c->{expect}";
     };
 }
@@ -76,7 +76,7 @@ subtest 'the narrowed case reaches the Call result' => sub {
 
     # The corpus spec for F5 pins `Call :Int`. Int <: Num and the only call is
     # f(Int), so f : Int -> Int.
-    is $call->stamp, 'Int',
+    is $call->stamp_name, 'Int',
         'Call(main::f) is Int, matching the corpus spec for F5';
 };
 

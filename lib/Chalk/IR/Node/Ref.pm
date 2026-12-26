@@ -152,7 +152,7 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
         return 0 unless $self->is_pinned && ( my $s = $self->element_subscript );
         my ( $list, $ix ) = $s->inputs->@[ 0, 1 ];
         return blessed($list) && blessed($ix) && $ix->operation eq 'Phi'
-            && ( $list->operation eq 'AliasList' || $list->operation eq 'ArrayLiteral' && !defined $list->symbol && ( $list->stamp // '' ) ne 'ArrayRef' ) ? 1 : 0;   # static type
+            && ( $list->operation eq 'AliasList' || $list->operation eq 'ArrayLiteral' && !defined $list->symbol && !$list->stamp_is('ArrayRef') ) ? 1 : 0;   # static type
     }
 
     sub _nonnegative_constant($ix) {

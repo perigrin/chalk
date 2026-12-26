@@ -20,9 +20,6 @@ use Chalk::IR::Value ();
 #
 # Measured baseline, 247 corpus cases, post-load Value nodes:
 #   ABSENT = 17, Unknown = 0, total = 2020
-# The Unknown=0 IS the symptom spec §4 names: %LOWERABLE_STAMP nulls every
-# wire `Unknown` into an absence before inference runs, so at this boundary
-# the two are already indistinguishable.
 
 my $T1 = 'Chalk::IR::Transform::TypeInference';
 
@@ -36,7 +33,7 @@ subtest 'the transform exists and normalizes at entry' => sub {
     my $t1 = $T1->new;
     $t1->run(TestGraph->new([$bare]));
 
-    is($bare->stamp, 'Unknown',
+    is($bare->stamp_name, 'Unknown',
        'a stamp-less Value is Unknown after entry normalization');
 };
 
@@ -60,7 +57,7 @@ subtest 'a node that ARRIVES Unknown is not counted as absent' => sub {
 
     my $f = Chalk::IR::NodeFactory->new;
     my $stamped = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'z', inputs => []);
-    $stamped->set_stamp('Unknown');
+    $stamped->set_stamp( Chalk::MOP::Type->named('Unknown') );
     my $t1 = $T1->new;
     $t1->run(TestGraph->new([$stamped]));
     my $r = $t1->report;

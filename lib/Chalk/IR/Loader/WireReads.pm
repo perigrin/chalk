@@ -246,7 +246,7 @@ class Chalk::IR::Loader::WireReads {
                 return 'through-ref' if $c->{op} eq 'LexicalAccess' && ( _f($c)->{sigil} // '$' ) eq '$';
                 return __SUB__->($c);
             }
-            return ( $n->{stamp} // '' ) =~ /\A(?:Array|List|Hash)\z/ ? undef : 'through-ref';
+            return $n->{stamp} && $n->{stamp}->is(qw(Array List Hash)) ? undef : 'through-ref';
         };
         for my $n ( grep { !defined $_->{mem_in} && !_f($_)->{place} } @nodes ) {
             my ( $op, $f ) = ( $n->{op}, _f($n) );

@@ -112,7 +112,7 @@ SRC
         $_->operation eq 'Call' && ( $_->name // '' ) eq 'first'
     } map { ( $_->nodes->@* ) } values %$graphs;
     ok $call, 'the call to Bag::first exists' or return;
-    is $call->stamp, 'Int',
+    is $call->stamp_name, 'Int',
         'the NARROWER of the two wins -- the graph refines the wire';
 
     # THE METAOBJECT KEEPS THE WIRE'S Scalar: it is the callee's ABI. The

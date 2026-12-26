@@ -43,11 +43,11 @@ subtest 'an inlined effectful callee used as both a statement and a value lowers
     # control -- a fork the backend refuses rather than drop one of them.
     my $callee_start = $f->make_cfg('Start');
     my $msg = $f->make('Constant', value => "x\n", const_type => 'string');
-    $msg->set_stamp('Str');
+    $msg->set_stamp( Chalk::MOP::Type->named('Str') );
     my $print = $f->make('Print', inputs => [$msg]);
     $print->set_control_in($callee_start);
     my $two = $f->make('Constant', value => 2, const_type => 'integer');
-    $two->set_stamp('Int');
+    $two->set_stamp( Chalk::MOP::Type->named('Int') );
     my $callee_ret = $f->make_cfg('Return', inputs => [$two]);
     $callee_ret->set_control_in($print);
     my $callee_graph = Chalk::IR::Graph->new(
@@ -62,16 +62,16 @@ subtest 'an inlined effectful callee used as both a statement and a value lowers
         name           => 'main::f',
         target         => mk_target($callee_graph),
     );
-    $call->set_stamp('Int');
+    $call->set_stamp( Chalk::MOP::Type->named('Int') );
     $call->set_control_in($start);
 
     my $rname = $f->make('Constant', value => '$r', const_type => 'string');
     my $vdecl = $f->make('VarDecl', inputs => [$rname, $call]);
-    $vdecl->set_stamp('Int');
+    $vdecl->set_stamp( Chalk::MOP::Type->named('Int') );
     $vdecl->set_control_in($call);
 
     my $rread = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'r', inputs => [$vdecl]);
-    $rread->set_stamp('Int');
+    $rread->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = $f->make_cfg('Return', inputs => [$rread]);
     $ret->set_control_in($vdecl);

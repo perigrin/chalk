@@ -38,7 +38,7 @@ sub run_lli {
 sub int_const {
     my ($f, $val) = @_;
     my $c = $f->make('Constant', value => "$val", const_type => 'integer');
-    $c->set_stamp('Int');
+    $c->set_stamp( Chalk::MOP::Type->named('Int') );
     return $c;
 }
 
@@ -54,18 +54,18 @@ sub print_and_return {
     # Print takes a Str, so a non-Str value is bridged with an explicit
     # Coerce -- the same node a source program's producer inserts.
     my $arg  = $value;
-    my $repr = $value->stamp;
+    my $repr = $value->stamp ? $value->stamp->name : undef;
     if (!defined $repr || $repr ne 'Str') {
         $arg = $f->make('Coerce', inputs => [$value],
             from_repr => $repr, to_repr => 'Str');
-        $arg->set_stamp('Str');
+        $arg->set_stamp( Chalk::MOP::Type->named('Str') );
     }
 
     my $print = $f->make('Print', inputs => [$arg]);
     $print->set_control_in($last_effect // $f->make_cfg('Start'));
 
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
     return $ret;
@@ -79,35 +79,35 @@ subtest 'pure Add over reassigned LexicalAccess re-lowers per consumption (C1)' 
 
     my $nx = $f->make('Constant', value => '$x', const_type => 'string');
     my $vx = $f->make('VarDecl', inputs => [$nx, int_const($f, 1)]);
-    $vx->set_stamp('Int');
+    $vx->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $rx1 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
-    $rx1->set_stamp('Int');
+    $rx1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c10 = int_const($f, 10);
     my $add1 = $f->make('Add', inputs => [$rx1, $c10]);
-    $add1->set_stamp('Int');
+    $add1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ny = $f->make('Constant', value => '$y', const_type => 'string');
     my $vy = $f->make('VarDecl', inputs => [$ny, $add1]);
-    $vy->set_stamp('Int');
+    $vy->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $rxL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     my $asg = $f->make('Assign', inputs => [$rxL, int_const($f, 2)]);
-    $asg->set_stamp('Int');
+    $asg->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $rx2 = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     my $add2 = $f->make('Add', inputs => [$rx2, $c10]);
-    $add2->set_stamp('Int');
+    $add2->set_stamp( Chalk::MOP::Type->named('Int') );
     is($add2->id, $add1->id, 'precondition: the two pure Adds hash-cons to one node');
     my $nz = $f->make('Constant', value => '$z', const_type => 'string');
     my $vz = $f->make('VarDecl', inputs => [$nz, $add2]);
-    $vz->set_stamp('Int');
+    $vz->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ryF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'y', inputs => [$vy]);
-    $ryF->set_stamp('Int');
+    $ryF->set_stamp( Chalk::MOP::Type->named('Int') );
     my $rzF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'z', inputs => [$vz]);
-    $rzF->set_stamp('Int');
+    $rzF->set_stamp( Chalk::MOP::Type->named('Int') );
     my $sum = $f->make('Add', inputs => [$ryF, $rzF]);
-    $sum->set_stamp('Int');
+    $sum->set_stamp( Chalk::MOP::Type->named('Int') );
     # Existing chain: vx -> vy -> asg -> vz; the Print goes after vz.
     $vz->set_control_in($asg);
     $asg->set_control_in($vy);
@@ -129,26 +129,26 @@ subtest 'repeat scalar rebind increments twice (C1+C3 interaction)' => sub {
 
     my $nx = $f->make('Constant', value => '$x', const_type => 'string');
     my $vx = $f->make('VarDecl', inputs => [$nx, int_const($f, 1)]);
-    $vx->set_stamp('Int');
+    $vx->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $rx = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
-    $rx->set_stamp('Int');
+    $rx->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c1 = int_const($f, 1);
 
     my $add1 = $f->make('Add', inputs => [$rx, $c1]);
-    $add1->set_stamp('Int');
+    $add1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $asg1 = $f->make('Assign', inputs => [$rx, $add1]);
-    $asg1->set_stamp('Int');
+    $asg1->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $add2 = $f->make('Add', inputs => [$rx, $c1]);
-    $add2->set_stamp('Int');
+    $add2->set_stamp( Chalk::MOP::Type->named('Int') );
     my $asg2 = $f->make('Assign', inputs => [$rx, $add2]);
-    $asg2->set_stamp('Int');
+    $asg2->set_stamp( Chalk::MOP::Type->named('Int') );
 
     isnt($asg1->id, $asg2->id, 'precondition: the two Assigns are distinct (Family-A)');
 
     my $rxF = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
-    $rxF->set_stamp('Int');
+    $rxF->set_stamp( Chalk::MOP::Type->named('Int') );
     # Existing chain: vx -> asg1 -> asg2; the Print goes after asg2.
     $asg2->set_control_in($asg1);
     $asg1->set_control_in($vx);
@@ -168,21 +168,21 @@ subtest 'Subscript read-store-read re-reads the element (C2)' => sub {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $arr = $f->make('ArrayLiteral', inputs => [int_const($f, 1), int_const($f, 2)]);
-    $arr->set_stamp('ArrayRef');
+    $arr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $i0 = int_const($f, 0);
 
     my $rd1 = $f->make('Subscript', inputs => [$arr, $i0]);
-    $rd1->set_stamp('Slot');
+    $rd1->set_stamp( Chalk::MOP::Type->named('Scalar') );
     my $np = $f->make('Constant', value => '$p', const_type => 'string');
     my $vp = $f->make('VarDecl', inputs => [$np, $rd1]);
-    $vp->set_stamp('Slot');
+    $vp->set_stamp( Chalk::MOP::Type->named('Scalar') );
 
     my $st = $f->make('Assign',
         inputs => [$f->make('Subscript', inputs => [$arr, $i0]), int_const($f, 9)]);
-    $st->set_stamp('Int');
+    $st->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $rd2 = $f->make('Subscript', inputs => [$arr, $i0]);
-    $rd2->set_stamp('Slot');
+    $rd2->set_stamp( Chalk::MOP::Type->named('Scalar') );
     is($rd2->id, $rd1->id, 'precondition: the two element reads hash-cons to one node');
 
     # Existing chain: vp -> st; the Print goes after st.
@@ -205,21 +205,21 @@ subtest 'pre-store binding keeps its old value (no over-correction)' => sub {
     my $f = Chalk::IR::NodeFactory->new;
 
     my $arr = $f->make('ArrayLiteral', inputs => [int_const($f, 1), int_const($f, 2)]);
-    $arr->set_stamp('ArrayRef');
+    $arr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $i0 = int_const($f, 0);
 
     my $rd1 = $f->make('Subscript', inputs => [$arr, $i0]);
-    $rd1->set_stamp('Slot');
+    $rd1->set_stamp( Chalk::MOP::Type->named('Scalar') );
     my $np = $f->make('Constant', value => '$p', const_type => 'string');
     my $vp = $f->make('VarDecl', inputs => [$np, $rd1]);
-    $vp->set_stamp('Slot');
+    $vp->set_stamp( Chalk::MOP::Type->named('Scalar') );
 
     my $st = $f->make('Assign',
         inputs => [$f->make('Subscript', inputs => [$arr, $i0]), int_const($f, 9)]);
-    $st->set_stamp('Int');
+    $st->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $rp = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'p', inputs => [$vp]);
-    $rp->set_stamp('Slot');
+    $rp->set_stamp( Chalk::MOP::Type->named('Scalar') );
 
     # Existing chain: vp -> st; the Print goes after st.
     $st->set_control_in($vp);
@@ -242,26 +242,26 @@ subtest 'repeat compound assign fires twice (C3 behavioral)' => sub {
         $f->make('Constant', value => 'x', const_type => 'string'),
         int_const($f, 1),
     ]);
-    $vd->set_stamp('Int');
+    $vd->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $pa = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
-    $pa->set_stamp('Int');
+    $pa->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c2 = int_const($f, 2);
 
     my $add1 = $f->make('Add', inputs => [$pa, $c2]);
-    $add1->set_stamp('Int');
+    $add1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ca1 = $f->make('CompoundAssign', op => '+=', inputs => [$pa, $add1]);
-    $ca1->set_stamp('Int');
+    $ca1->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $add2 = $f->make('Add', inputs => [$pa, $c2]);
-    $add2->set_stamp('Int');
+    $add2->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ca2 = $f->make('CompoundAssign', op => '+=', inputs => [$pa, $add2]);
-    $ca2->set_stamp('Int');
+    $ca2->set_stamp( Chalk::MOP::Type->named('Int') );
 
     isnt($ca1->id, $ca2->id, 'precondition: the two CompoundAssigns are distinct (Family-A)');
 
     my $ret_pad = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vd]);
-    $ret_pad->set_stamp('Int');
+    $ret_pad->set_stamp( Chalk::MOP::Type->named('Int') );
     # Existing chain: vd -> ca1 -> ca2; the Print goes after ca2.
     $ca2->set_control_in($ca1);
     $ca1->set_control_in($vd);

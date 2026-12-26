@@ -32,17 +32,17 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 sub _build_arith_add {
     my $f  = Chalk::IR::NodeFactory->new;
     my $c1 = $f->make( 'Constant', value => '1', const_type => 'integer' );
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c2 = $f->make( 'Constant', value => '2', const_type => 'integer' );
-    $c2->set_stamp('Int');
+    $c2->set_stamp( Chalk::MOP::Type->named('Int') );
     my $add = $f->make( 'Add', inputs => [ $c1, $c2 ] );
-    $add->set_stamp('Int');
+    $add->set_stamp( Chalk::MOP::Type->named('Int') );
     my $str = $f->make( 'Coerce', inputs => [$add], from_repr => 'Int', to_repr => 'Str' );
-    $str->set_stamp('Str');
+    $str->set_stamp( Chalk::MOP::Type->named('Str') );
     my $print = $f->make( 'Print', inputs => [$str] );
     $print->set_control_in( $f->make_cfg('Start') );
     my $u = $f->make( 'Constant', value => undef, const_type => 'undef' );
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg( 'Return', inputs => [$u] );
     $ret->set_control_in($print);
     return $ret;
@@ -56,11 +56,11 @@ sub _build_arith_add {
 sub _build_refused_graph {
     my $f  = Chalk::IR::NodeFactory->new;
     my $xn = $f->make( 'Constant', value => '$x', const_type => 'string' );
-    $xn->set_stamp('Str');
+    $xn->set_stamp( Chalk::MOP::Type->named('Str') );
     my $c1 = $f->make( 'Constant', value => '1', const_type => 'integer' );
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $vx = $f->make( 'VarDecl', inputs => [ $xn, $c1 ] );
-    $vx->set_stamp('Int');
+    $vx->set_stamp( Chalk::MOP::Type->named('Int') );
     $vx->set_control_in( $f->make('Start') );
     my $ret = $f->make_cfg( 'Return', inputs => [$c1] );
     $ret->set_control_in($vx);

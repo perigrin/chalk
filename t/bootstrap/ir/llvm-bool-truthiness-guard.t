@@ -45,10 +45,10 @@ use Chalk::Target::LLVM;
 # A Boolean-valued node: Constant(N :Int) -> Coerce(Int->Boolean) :Boolean
 sub make_bool_node ($f, $val) {
     my $c = $f->make('Constant', value => $val, const_type => 'integer');
-    $c->set_stamp('Int');
+    $c->set_stamp( Chalk::MOP::Type->named('Int') );
     my $coerce = $f->make('Coerce', inputs => [$c],
         from_repr => 'Int', to_repr => 'Boolean');
-    $coerce->set_stamp('Boolean');
+    $coerce->set_stamp( Chalk::MOP::Type->named('Boolean') );
     return $coerce;
 }
 
@@ -56,7 +56,7 @@ sub make_const ($f, $repr, $val) {
     my $c = $f->make('Constant', value => $val,
         const_type => ($repr eq 'Num' ? 'number'
                      : $repr eq 'Str' ? 'string' : 'integer'));
-    $c->set_stamp($repr);
+    $c->set_stamp( Chalk::MOP::Type->named($repr) );
     return $c;
 }
 
@@ -67,14 +67,14 @@ sub make_const ($f, $repr, $val) {
 # pattern the program's own lowering does not emit fails.
 sub lower_binop ($f, $op, $lhs, $rhs, $node_repr) {
     my $node = $f->make($op, inputs => [$lhs, $rhs]);
-    $node->set_stamp($node_repr) if defined $node_repr;
+    $node->set_stamp( Chalk::MOP::Type->named($node_repr) ) if defined $node_repr;
     my $str = $f->make('Coerce', inputs => [$node],
         from_repr => $node_repr // 'Scalar', to_repr => 'Str');
-    $str->set_stamp('Str');
+    $str->set_stamp( Chalk::MOP::Type->named('Str') );
     my $print = $f->make('Print', inputs => [$str]);
     $print->set_control_in($f->make_cfg('Start'));
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
     my $ll  = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };

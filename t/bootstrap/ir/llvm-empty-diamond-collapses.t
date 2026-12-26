@@ -47,15 +47,15 @@ sub build_pure_diamond () {
     my $start = $f->make('Start');
 
     my $zero = $f->make('Constant', value => 0, const_type => 'integer');
-    $zero->set_stamp('Int');
+    $zero->set_stamp( Chalk::MOP::Type->named('Int') );
     my $one = $f->make('Constant', value => 1, const_type => 'integer');
-    $one->set_stamp('Int');
+    $one->set_stamp( Chalk::MOP::Type->named('Int') );
     my $two = $f->make('Constant', value => 2, const_type => 'integer');
-    $two->set_stamp('Int');
+    $two->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $cond = $f->make('NumGt', inputs => [$two, $one],
                         left => $two, right => $one);
-    $cond->set_stamp('Boolean');
+    $cond->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $if   = $f->make('If',   inputs => [$start, $cond]);
     my $then = $f->make('Proj', index => 0, inputs => [$if]);
@@ -68,19 +68,19 @@ sub build_pure_diamond () {
     # recovery). A hand-built graph that omits it leaves head=undef.
     $if->set_region($region);
     my $phi = $f->make('Phi', region => $region, values => [$one, $zero]);
-    $phi->set_stamp('Int');
+    $phi->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $nl = $f->make('Constant', value => "\n", const_type => 'string');
-    $nl->set_stamp('Str');
+    $nl->set_stamp( Chalk::MOP::Type->named('Str') );
     my $co = $f->make('Coerce', inputs => [$phi],
                       from_repr => 'Int', to_repr => 'Str');
-    $co->set_stamp('Str');
+    $co->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $print = $f->make('Print', inputs => [$co, $nl]);
     $print->set_control_in($region);
 
     my $undef = $f->make('Constant', value => 'undef', const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make('Return', inputs => [$undef]);
     $ret->set_control_in($print);
 
@@ -96,20 +96,20 @@ sub build_effectful_diamond () {
     my $start = $f->make('Start');
 
     my $one = $f->make('Constant', value => 1, const_type => 'integer');
-    $one->set_stamp('Int');
+    $one->set_stamp( Chalk::MOP::Type->named('Int') );
     my $two = $f->make('Constant', value => 2, const_type => 'integer');
-    $two->set_stamp('Int');
+    $two->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $cond = $f->make('NumGt', inputs => [$two, $one],
                         left => $two, right => $one);
-    $cond->set_stamp('Boolean');
+    $cond->set_stamp( Chalk::MOP::Type->named('Boolean') );
 
     my $if   = $f->make('If',   inputs => [$start, $cond]);
     my $then = $f->make('Proj', index => 0, inputs => [$if]);
     my $else = $f->make('Proj', index => 1, inputs => [$if]);
 
     my $msg = $f->make('Constant', value => "in\n", const_type => 'string');
-    $msg->set_stamp('Str');
+    $msg->set_stamp( Chalk::MOP::Type->named('Str') );
     my $guarded = $f->make('Print', inputs => [$msg]);
     $guarded->set_control_in($then);          # <-- a FIXED node inside the arm
 
@@ -117,12 +117,12 @@ sub build_effectful_diamond () {
     $if->set_region($region);
 
     my $done = $f->make('Constant', value => "done\n", const_type => 'string');
-    $done->set_stamp('Str');
+    $done->set_stamp( Chalk::MOP::Type->named('Str') );
     my $print = $f->make('Print', inputs => [$done]);
     $print->set_control_in($region);
 
     my $undef = $f->make('Constant', value => 'undef', const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make('Return', inputs => [$undef]);
     $ret->set_control_in($print);
 

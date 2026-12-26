@@ -29,16 +29,16 @@ sub print_returned_value {
 
     my $v = $ret_node->inputs->[0];
     my $s = $v;
-    if (($v->stamp // '') ne 'Str') {
+    if ($v->stamp_name ne 'Str') {
         $s = $f->make('Coerce', inputs => [$v],
-            from_repr => $v->stamp, to_repr => 'Str');
-        $s->set_stamp('Str');
+            from_repr => $v->stamp_name, to_repr => 'Str');
+        $s->set_stamp( Chalk::MOP::Type->named('Str') );
     }
 
     my $open = $f->make('Constant', value => '[', const_type => 'string');
-    $open->set_stamp('Str');
+    $open->set_stamp( Chalk::MOP::Type->named('Str') );
     my $close = $f->make('Constant', value => "]\n", const_type => 'string');
-    $close->set_stamp('Str');
+    $close->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $ctrl = $ret_node->control_in // $f->make_cfg('Start');
     # The Return this replaces leaves the chain: left hung on $ctrl beside the
@@ -51,7 +51,7 @@ sub print_returned_value {
     }
 
     my $u = $f->make('Constant', value => undef, const_type => 'undef');
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$u]);
     $ret->set_control_in($ctrl);
     return $ret;
@@ -73,14 +73,14 @@ sub run_lli {
 sub int_const {
     my ($f, $val) = @_;
     my $c = $f->make('Constant', value => "$val", const_type => 'integer');
-    $c->set_stamp('Int');
+    $c->set_stamp( Chalk::MOP::Type->named('Int') );
     return $c;
 }
 
 sub str_const {
     my ($f, $val) = @_;
     my $c = $f->make('Constant', value => $val, const_type => 'string');
-    $c->set_stamp('Str');
+    $c->set_stamp( Chalk::MOP::Type->named('Str') );
     return $c;
 }
 
@@ -106,29 +106,29 @@ subtest 'identical array literals do not alias' => sub {
 
     my ($one_a, $two_a) = (int_const($f, 1), int_const($f, 2));
     my $lit_a = $f->make('ArrayLiteral', inputs => [$one_a, $two_a]);
-    $lit_a->set_stamp('ArrayRef');
+    $lit_a->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $na = $f->make('Constant', value => '$a', const_type => 'string');
     my $va = $f->make('VarDecl', inputs => [$na, $lit_a]);
-    $va->set_stamp('ArrayRef');
+    $va->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     my $lit_b = $f->make('ArrayLiteral', inputs => [$one_a, $two_a]);
-    $lit_b->set_stamp('ArrayRef');
+    $lit_b->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     isnt($lit_b->id, $lit_a->id, 'precondition: the two literals are distinct nodes');
     my $nb = $f->make('Constant', value => '$b', const_type => 'string');
     my $vb = $f->make('VarDecl', inputs => [$nb, $lit_b]);
-    $vb->set_stamp('ArrayRef');
+    $vb->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     my $rb = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'b', inputs => [$vb]);
-    $rb->set_stamp('ArrayRef');
+    $rb->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $store_lv = $f->make('Subscript', inputs => [$rb, int_const($f, 0)]);
-    $store_lv->set_stamp('Int');
+    $store_lv->set_stamp( Chalk::MOP::Type->named('Int') );
     my $st = $f->make('Assign', inputs => [$store_lv, int_const($f, 9)]);
-    $st->set_stamp('Int');
+    $st->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ra = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'a', inputs => [$va]);
-    $ra->set_stamp('ArrayRef');
+    $ra->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $rd = $f->make('Subscript', inputs => [$ra, int_const($f, 0)]);
-    $rd->set_stamp('Int');
+    $rd->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = $f->make_cfg('Return', inputs => [$rd]);
     $ret->set_control_in($st);

@@ -210,16 +210,16 @@ class Chalk::CodeGen::Harness::Mode2Adapter {
 
         my $v = $ret->inputs->[0];
         my $s = $v;
-        if (($v->stamp // '') ne 'Str') {
+        if ($v->stamp_name ne 'Str') {
             $s = $f->make('Coerce', inputs => [$v],
-                from_repr => $v->stamp, to_repr => 'Str');
-            $s->set_stamp('Str');
+                from_repr => $v->stamp_name, to_repr => 'Str');
+            $s->set_stamp( Chalk::MOP::Type->named('Str') );
         }
 
         my $open = $f->make('Constant', value => '[', const_type => 'string');
-        $open->set_stamp('Str');
+        $open->set_stamp( Chalk::MOP::Type->named('Str') );
         my $close = $f->make('Constant', value => "]\n", const_type => 'string');
-        $close->set_stamp('Str');
+        $close->set_stamp( Chalk::MOP::Type->named('Str') );
 
         # Hang the Prints off the Return's EXISTING control_in, so they run
         # after every effect the case already had. Nothing is reordered.
@@ -231,7 +231,7 @@ class Chalk::CodeGen::Harness::Mode2Adapter {
         }
 
         my $u = $f->make('Constant', value => undef, const_type => 'undef');
-        $u->set_stamp('Undef');
+        $u->set_stamp( Chalk::MOP::Type->named('Undef') );
         my $new_ret = $f->make_cfg('Return', inputs => [$u]);
         $new_ret->set_control_in($ctrl);
         return $new_ret;

@@ -283,7 +283,7 @@ sub build_graph_from_ir {
             # defined AND for one that was deleted -- a guard that degrades
             # silently is what turned 0cc04737 into a miscompile in the first
             # place.
-            $node->set_stamp($repr)
+            $node->set_stamp( Chalk::MOP::Type->named($repr) )
                 if defined $repr && $node isa Chalk::IR::Node;
             $sym{$name} = $node;
             next;
@@ -1394,7 +1394,7 @@ sub _is_valueless_return {
     return false unless blessed($v) && $v->can('operation');
     return false unless $v->operation eq 'Constant';
     return false unless $v isa Chalk::IR::Value;
-    return (($v->stamp // '') eq 'Undef') ? true : false;
+    return ($v->stamp_name eq 'Undef') ? true : false;
 }
 
 # _pad_multi_assigned($spec_return) -> { vardecl_id => 1 }
@@ -1810,8 +1810,8 @@ sub _pair_match {
     # made the comparison VACUOUS: an undef spec repr against an undef real
     # repr agrees, so a declared `:Repr` on any of those four was never checked
     # at all. The shape leg passed without looking.
-    my $srepr = $spec isa Chalk::IR::Node ? $spec->stamp : undef;
-    my $rrepr = $real isa Chalk::IR::Node ? $real->stamp : undef;
+    my $srepr = $spec isa Chalk::IR::Node ? ( $spec->stamp ? $spec->stamp->name : undef ) : undef;
+    my $rrepr = $real isa Chalk::IR::Node ? ( $real->stamp ? $real->stamp->name : undef ) : undef;
     if (defined $srepr && defined $rrepr) {
         return false unless $rrepr eq $srepr;
     }
@@ -1928,7 +1928,7 @@ sub _literal_operand {
         $kind = _node_kind($node);
     }
     return () unless $kind eq 'Constant' && $node->can('value');
-    my $repr = $node isa Chalk::IR::Node ? $node->stamp : undef;
+    my $repr = $node isa Chalk::IR::Node ? ( $node->stamp ? $node->stamp->name : undef ) : undef;
     return ($node->value, $repr, $node);
 }
 
@@ -2033,7 +2033,7 @@ sub _fold_satisfied_ids {
         # Only fold over numeric literals — never coerce a string (warning +
         # spurious value that could coincidentally match a real Constant).
         next unless $_NUMERIC_REPR{ $lrepr // '' } && $_NUMERIC_REPR{ $rrepr // '' };
-        my $repr = $node isa Chalk::IR::Node ? $node->stamp : undef;
+        my $repr = $node isa Chalk::IR::Node ? ( $node->stamp ? $node->stamp->name : undef ) : undef;
         my $value = eval { $fold->($lv, $rv) };
         next unless defined $value;   # e.g. modulo/divide by zero — no fold
         # ponytail: the value-key is string-eq. Both sides are perl-default NV
@@ -2053,7 +2053,7 @@ sub _fold_satisfied_ids {
         next unless _node_kind($node) eq 'TernaryExpr';
         my ($value) = _fold_value($node);
         next unless defined $value;
-        my $repr = $node isa Chalk::IR::Node ? $node->stamp : undef;
+        my $repr = $node isa Chalk::IR::Node ? ( $node->stamp ? $node->stamp->name : undef ) : undef;
         next unless $real_const{ $value . "\0" . ($repr // '') };
         $satisfied{ $node->id } = 1;
     }
@@ -2405,7 +2405,7 @@ sub _visit_node {
 
     # Build the signature for this node
     my $kind = _node_kind($node);
-    my $repr = ($node isa Chalk::IR::Node) ? $node->stamp : undef;
+    my $repr = ($node isa Chalk::IR::Node) ? ( $node->stamp ? $node->stamp->name : undef ) : undef;
 
     my %sig = (kind => $kind, repr => $repr);
 

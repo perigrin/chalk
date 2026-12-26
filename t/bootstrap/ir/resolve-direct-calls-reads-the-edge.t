@@ -97,7 +97,7 @@ subtest 'with the edge present, the name hash is not what is read' => sub {
     $_->set_stamp(undef) for @c;
     Chalk::IR::Analysis::_resolve_direct_calls( \%perturbed );
 
-    is( $_->stamp, 'Int',
+    is( $_->stamp_name, 'Int',
         'the call result is stamped from the callee reached by EDGE' )
         for @c;
 };

@@ -15,7 +15,7 @@ use Chalk::CodeGen::Harness::Rooted qw(rooted);
 sub printed ($f, $v) {
     my $p = $f->make('Print', inputs => [$v]);
     my $u = $f->make('Constant', value => undef, const_type => 'undef');
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $r = $f->make_cfg('Return', inputs => [$u]);
     $r->set_control_in($p);
     return rooted($r);
@@ -58,9 +58,9 @@ subtest 'undef-repr Constant dies loudly instead of silently lowering as Int' =>
 subtest 'an unstamped Add of two Ints is typed from its operands' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     my $a = $f->make('Constant', value => 3, const_type => 'integer');
-    $a->set_stamp('Int');
+    $a->set_stamp( Chalk::MOP::Type->named('Int') );
     my $b = $f->make('Constant', value => 4, const_type => 'integer');
-    $b->set_stamp('Int');
+    $b->set_stamp( Chalk::MOP::Type->named('Int') );
     my $add = $f->make('Add', inputs => [$a, $b]);
     # Intentionally do NOT set representation on Add.
     my $ret = printed($f, $add);
@@ -84,7 +84,7 @@ subtest 'an unstamped Add of two Ints is typed from its operands' => sub {
 subtest 'well-typed graph with explicit repr still lowers correctly' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     my $c = $f->make('Constant', value => 7, const_type => 'integer');
-    $c->set_stamp('Int');
+    $c->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ret = printed($f, $c);
 
     my ($ll, $err);
@@ -109,13 +109,13 @@ subtest 'undef-repr VarDecl dies loudly instead of silently lowering as Int' => 
     my $f = Chalk::IR::NodeFactory->new;
     # Build: my $x = 1; return $x
     my $nx = $f->make('Constant', value => '$x', const_type => 'string');
-    $nx->set_stamp('Str');
+    $nx->set_stamp( Chalk::MOP::Type->named('Str') );
     my $c1 = $f->make('Constant', value => 1, const_type => 'integer');
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]);
     # Intentionally do NOT set representation on vx — this is the gap.
     my $rx = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
-    $rx->set_stamp('Int');
+    $rx->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ret = printed($f, $rx);
 
     my ($ll, $err);
@@ -136,11 +136,11 @@ subtest 'undef-repr VarDecl dies loudly instead of silently lowering as Int' => 
 subtest 'undef-repr LexicalAccess dies loudly instead of silently lowering as Int' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     my $nx = $f->make('Constant', value => '$x', const_type => 'string');
-    $nx->set_stamp('Str');
+    $nx->set_stamp( Chalk::MOP::Type->named('Str') );
     my $c1 = $f->make('Constant', value => 1, const_type => 'integer');
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $vx = $f->make('VarDecl', inputs => [$nx, $c1]);
-    $vx->set_stamp('Int');
+    $vx->set_stamp( Chalk::MOP::Type->named('Int') );
     my $rx = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
     # Intentionally do NOT set representation on LexicalAccess.
     my $ret = printed($f, $rx);
@@ -163,15 +163,15 @@ subtest 'undef-repr LexicalAccess dies loudly instead of silently lowering as In
 subtest 'undef-repr Assign dies loudly instead of silently lowering as Int' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     my $nx = $f->make('Constant', value => '$x', const_type => 'string');
-    $nx->set_stamp('Str');
+    $nx->set_stamp( Chalk::MOP::Type->named('Str') );
     my $c1 = $f->make('Constant', value => 1, const_type => 'integer');
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c2 = $f->make('Constant', value => 2, const_type => 'integer');
-    $c2->set_stamp('Int');
+    $c2->set_stamp( Chalk::MOP::Type->named('Int') );
     my $vx  = $f->make('VarDecl', inputs => [$nx, $c1]);
-    $vx->set_stamp('Int');
+    $vx->set_stamp( Chalk::MOP::Type->named('Int') );
     my $rxL = $f->make('LexicalAccess', targ => 0, sigil => '$', symbol => 'x', inputs => [$vx]);
-    $rxL->set_stamp('Int');
+    $rxL->set_stamp( Chalk::MOP::Type->named('Int') );
     my $asg = $f->make('Assign', inputs => [$rxL, $c2]);
     # Intentionally do NOT set representation on Assign.
     my $ret = printed($f, $asg);
@@ -198,13 +198,13 @@ subtest 'undef-repr TernaryExpr true-branch dies loudly' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     # Condition: Int is valid (truthiness check via icmp ne i64 %v, 0)
     my $cond = $f->make('Constant', value => 1, const_type => 'integer');
-    $cond->set_stamp('Int');
+    $cond->set_stamp( Chalk::MOP::Type->named('Int') );
     my $true_c = $f->make('Constant', value => 10, const_type => 'integer');
     # Intentionally do NOT set representation on true branch — this is the guard site.
     my $fals_c = $f->make('Constant', value => 20, const_type => 'integer');
-    $fals_c->set_stamp('Int');
+    $fals_c->set_stamp( Chalk::MOP::Type->named('Int') );
     my $tern = $f->make('TernaryExpr', inputs => [$cond, $true_c, $fals_c]);
-    $tern->set_stamp('Int');
+    $tern->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ret = printed($f, $tern);
 
     my ($ll, $err);
@@ -232,9 +232,9 @@ subtest 'undef-repr DefinedOr lhs dies loudly' => sub {
     my $lhs = $f->make('Constant', value => 5, const_type => 'integer');
     # Intentionally do NOT set representation on lhs.
     my $rhs = $f->make('Constant', value => 99, const_type => 'integer');
-    $rhs->set_stamp('Int');
+    $rhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $dor = $f->make('DefinedOr', inputs => [$lhs, $rhs]);
-    $dor->set_stamp('Int');
+    $dor->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ret = printed($f, $dor);
 
     my ($ll, $err);
@@ -267,9 +267,9 @@ subtest 'undef-repr DefinedOr lhs dies loudly' => sub {
 subtest 'an unstamped DefinedOr of two Ints is typed from its operands' => sub {
     my $f = Chalk::IR::NodeFactory->new;
     my $lhs = $f->make('Constant', value => 5, const_type => 'integer');
-    $lhs->set_stamp('Int');
+    $lhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $rhs = $f->make('Constant', value => 99, const_type => 'integer');
-    $rhs->set_stamp('Int');
+    $rhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $dor = $f->make('DefinedOr', inputs => [$lhs, $rhs]);
     # Intentionally do NOT set representation on the DefinedOr itself.
     my $ret = printed($f, $dor);

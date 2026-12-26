@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Analysis ();
-my $narrowed = \&Chalk::IR::Analysis::_is_narrowed;
+my $narrowed = sub ($name) { Chalk::IR::Analysis::_is_narrowed( defined $name ? Chalk::MOP::Type->named($name) : undef ) };
 
 subtest 'Unknown and absence are not commitments' => sub {
     ok(!$narrowed->(undef),     'an absent stamp is not narrowed');

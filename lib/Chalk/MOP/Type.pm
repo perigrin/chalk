@@ -15,10 +15,10 @@ class Chalk::MOP::Type {
     # named($name) -> the type of that name; Maybe[T] is the union of T and Undef.
     sub named ( $class, $name ) {
         return $TYPES{$name} if $TYPES{$name};
-        if ( $name =~ /\AMaybe\[(.+)\]\z/ && $TYPES{$1} ) {
-            my $maybe = $TYPES{$1}->maybe;
-            return $maybe if $maybe->name eq $name;   # (Maybe[Scalar] is no name: a Scalar holds undef)
-        }
+        my ($of) = $name =~ /\AMaybe\[(.+)\]\z/;
+        my $t = defined $of ? $TYPES{$of} : undef;
+        $t = $t->maybe if $t;
+        return $t if $t && $t->name eq $name;   # (Maybe[Scalar] is no name: a Scalar holds undef)
         die "Unknown type: $name\n";
     }
 

@@ -51,18 +51,18 @@ sub print_and_return {
     # Print takes a Str, so a non-Str value is bridged with an explicit
     # Coerce -- the same node a source program's producer inserts.
     my $arg  = $value;
-    my $repr = $value->stamp;
+    my $repr = $value->stamp ? $value->stamp->name : undef;
     if (!defined $repr || $repr ne 'Str') {
         $arg = $f->make('Coerce', inputs => [$value],
             from_repr => $repr, to_repr => 'Str');
-        $arg->set_stamp('Str');
+        $arg->set_stamp( Chalk::MOP::Type->named('Str') );
     }
 
     my $print = $f->make('Print', inputs => [$arg]);
     $print->set_control_in($last_effect // $f->make_cfg('Start'));
 
     my $undef = $f->make('Constant', value => undef, const_type => 'undef');
-    $undef->set_stamp('Undef');
+    $undef->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $ret = $f->make_cfg('Return', inputs => [$undef]);
     $ret->set_control_in($print);
     return $ret;
@@ -88,31 +88,31 @@ subtest 'I-A: ArrayRef node used as Subscript container AND PostfixDeref input' 
 
     # Build ArrayRef(10, 20, 30)
     my $c10 = $f->make('Constant', value => '10', const_type => 'integer');
-    $c10->set_stamp('Int');
+    $c10->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c20 = $f->make('Constant', value => '20', const_type => 'integer');
-    $c20->set_stamp('Int');
+    $c20->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c30 = $f->make('Constant', value => '30', const_type => 'integer');
-    $c30->set_stamp('Int');
+    $c30->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $arr = $f->make('ArrayLiteral', inputs => [$c10, $c20, $c30]);
-    $arr->set_stamp('ArrayRef');
+    $arr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # Consumer 1: Subscript($arr, 1) -> Int:20
     my $idx1 = $f->make('Constant', value => '1', const_type => 'integer');
-    $idx1->set_stamp('Int');
+    $idx1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $elem = $f->make('Subscript', inputs => [$arr, $idx1]);
-    $elem->set_stamp('Int');
+    $elem->set_stamp( Chalk::MOP::Type->named('Int') );
 
     # Consumer 2: PostfixDeref(@, $arr) -> Array; Length -> Int:3
     # (Same $arr node as Consumer 1 — this is the poison trigger)
     my $deref = $f->make('PostfixDeref', inputs => [$arr], sigil => '@');
-    $deref->set_stamp('Array');
+    $deref->set_stamp( Chalk::MOP::Type->named('Array') );
     my $len = $f->make('Length', inputs => [$deref]);
-    $len->set_stamp('Int');
+    $len->set_stamp( Chalk::MOP::Type->named('Int') );
 
     # Result: elem(=20) + len(=3) = 23
     my $sum = $f->make('Add', inputs => [$elem, $len]);
-    $sum->set_stamp('Int');
+    $sum->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = print_and_return($f, $sum);
 
@@ -147,38 +147,38 @@ subtest 'I-A(Hash): HashRef node used as Subscript container AND PostfixDeref in
     my $f = _mk();
 
     my $ka = $f->make('Constant', value => 'x', const_type => 'string');
-    $ka->set_stamp('Str');
+    $ka->set_stamp( Chalk::MOP::Type->named('Str') );
     my $v7 = $f->make('Constant', value => '7', const_type => 'integer');
-    $v7->set_stamp('Int');
+    $v7->set_stamp( Chalk::MOP::Type->named('Int') );
     my $kb = $f->make('Constant', value => 'y', const_type => 'string');
-    $kb->set_stamp('Str');
+    $kb->set_stamp( Chalk::MOP::Type->named('Str') );
     my $v8 = $f->make('Constant', value => '8', const_type => 'integer');
-    $v8->set_stamp('Int');
+    $v8->set_stamp( Chalk::MOP::Type->named('Int') );
 
     # One HashRef node, used twice
     my $hash = $f->make('HashLiteral', inputs => [$ka, $v7, $kb, $v8]);
-    $hash->set_stamp('HashRef');
+    $hash->set_stamp( Chalk::MOP::Type->named('HashRef') );
 
     # Consumer 1: Subscript($hash, "x") -> Int:7
     my $lk = $f->make('Constant', value => 'x', const_type => 'string');
-    $lk->set_stamp('Str');
+    $lk->set_stamp( Chalk::MOP::Type->named('Str') );
     my $elem = $f->make('Subscript', inputs => [$hash, $lk]);
     $elem->set_kind('hash');   # (a hash subscript, as B::SoN marks it)
-    $elem->set_stamp('Int');
+    $elem->set_stamp( Chalk::MOP::Type->named('Int') );
 
     # Consumer 2: PostfixDeref(%, $hash) -> Hash; Subscript("y") -> Int:8
     # (Same $hash node — poison trigger)
     my $deref = $f->make('PostfixDeref', inputs => [$hash], sigil => '%');
-    $deref->set_stamp('Hash');
+    $deref->set_stamp( Chalk::MOP::Type->named('Hash') );
     my $lk2 = $f->make('Constant', value => 'y', const_type => 'string');
-    $lk2->set_stamp('Str');
+    $lk2->set_stamp( Chalk::MOP::Type->named('Str') );
     my $elem2 = $f->make('Subscript', inputs => [$deref, $lk2]);
     $elem2->set_kind('hash');   # (a hash subscript, as B::SoN marks it)
-    $elem2->set_stamp('Int');
+    $elem2->set_stamp( Chalk::MOP::Type->named('Int') );
 
     # Result: 7 + 8 = 15
     my $sum = $f->make('Add', inputs => [$elem, $elem2]);
-    $sum->set_stamp('Int');
+    $sum->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = print_and_return($f, $sum);
 
@@ -213,39 +213,39 @@ subtest 'I-B(Array-lvalue): Assign stores ArrayRef value -> ptrtoint needed' => 
 
     # Outer array: 3 zero-slots initially (we will overwrite slot 0)
     my $z0 = $f->make('Constant', value => '0', const_type => 'integer');
-    $z0->set_stamp('Int');
+    $z0->set_stamp( Chalk::MOP::Type->named('Int') );
     my $z1 = $f->make('Constant', value => '0', const_type => 'integer');
-    $z1->set_stamp('Int');
+    $z1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $z2 = $f->make('Constant', value => '0', const_type => 'integer');
-    $z2->set_stamp('Int');
+    $z2->set_stamp( Chalk::MOP::Type->named('Int') );
     my $outer = $f->make('ArrayLiteral', inputs => [$z0, $z1, $z2]);
-    $outer->set_stamp('ArrayRef');
+    $outer->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # Inner array ref: [5, 6, 7]
     my $c5 = $f->make('Constant', value => '5', const_type => 'integer');
-    $c5->set_stamp('Int');
+    $c5->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c6 = $f->make('Constant', value => '6', const_type => 'integer');
-    $c6->set_stamp('Int');
+    $c6->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c7 = $f->make('Constant', value => '7', const_type => 'integer');
-    $c7->set_stamp('Int');
+    $c7->set_stamp( Chalk::MOP::Type->named('Int') );
     my $inner = $f->make('ArrayLiteral', inputs => [$c5, $c6, $c7]);
-    $inner->set_stamp('ArrayRef');
+    $inner->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # Subscript lvalue: $outer[0]
     my $idx0 = $f->make('Constant', value => '0', const_type => 'integer');
-    $idx0->set_stamp('Int');
+    $idx0->set_stamp( Chalk::MOP::Type->named('Int') );
     my $lval = $f->make('Subscript', inputs => [$outer, $idx0]);
-    $lval->set_stamp('ArrayRef');  # storing an ArrayRef
+    $lval->set_stamp( Chalk::MOP::Type->named('ArrayRef') );  # storing an ArrayRef
 
     # Assign: $outer[0] = $inner (storing i8* ref -> needs ptrtoint to i64).
     # Assign returns the rhs value (the ArrayRef i8* pointer).
     my $asgn = $f->make('Assign', inputs => [$lval, $inner]);
-    $asgn->set_stamp('ArrayRef');
+    $asgn->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # Length(Assign(...)) — Assign returns rhs (ArrayRef), Length reads its len=3.
     # This forces Assign to be in the return data path so the store is emitted.
     my $asgn_len = $f->make('Length', inputs => [$asgn]);
-    $asgn_len->set_stamp('Int');
+    $asgn_len->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = print_and_return($f, $asgn_len);
 
@@ -280,29 +280,29 @@ subtest 'I-B(HashRef-value): ref stored in hash slot + read back -> ptrtoint/int
 
     # Inner array: [1, 2]
     my $c1 = $f->make('Constant', value => '1', const_type => 'integer');
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c2 = $f->make('Constant', value => '2', const_type => 'integer');
-    $c2->set_stamp('Int');
+    $c2->set_stamp( Chalk::MOP::Type->named('Int') );
     my $inner = $f->make('ArrayLiteral', inputs => [$c1, $c2]);
-    $inner->set_stamp('ArrayRef');
+    $inner->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # Hash: { "k" => $inner }  -- value is ArrayRef (i8*) (V1: store needs ptrtoint)
     my $key = $f->make('Constant', value => 'k', const_type => 'string');
-    $key->set_stamp('Str');
+    $key->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $hash = $f->make('HashLiteral', inputs => [$key, $inner]);
-    $hash->set_stamp('HashRef');
+    $hash->set_stamp( Chalk::MOP::Type->named('HashRef') );
 
     # Read the ref back OUT of the hash slot (V2: read needs inttoptr).
     my $key2 = $f->make('Constant', value => 'k', const_type => 'string');
-    $key2->set_stamp('Str');
+    $key2->set_stamp( Chalk::MOP::Type->named('Str') );
     my $got = $f->make('Subscript', inputs => [$hash, $key2]);
     $got->set_kind('hash');   # (a hash subscript, as B::SoN marks it)
-    $got->set_stamp('ArrayRef');
+    $got->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # Length of the read-back ref = 2.
     my $got_len = $f->make('Length', inputs => [$got]);
-    $got_len->set_stamp('Int');
+    $got_len->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = print_and_return($f, $got_len);
 
@@ -328,37 +328,37 @@ subtest 'V1: hash element-store of a ref value -> ptrtoint guard' => sub {
 
     # Hash: { "k" => 0 }  (Int placeholder so the key exists for the update scan)
     my $key = $f->make('Constant', value => 'k', const_type => 'string');
-    $key->set_stamp('Str');
+    $key->set_stamp( Chalk::MOP::Type->named('Str') );
     my $zero = $f->make('Constant', value => '0', const_type => 'integer');
-    $zero->set_stamp('Int');
+    $zero->set_stamp( Chalk::MOP::Type->named('Int') );
     my $hash = $f->make('HashLiteral', inputs => [$key, $zero]);
-    $hash->set_stamp('HashRef');
+    $hash->set_stamp( Chalk::MOP::Type->named('HashRef') );
 
     # Inner array: [1, 2]
     my $c1 = $f->make('Constant', value => '1', const_type => 'integer');
-    $c1->set_stamp('Int');
+    $c1->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c2 = $f->make('Constant', value => '2', const_type => 'integer');
-    $c2->set_stamp('Int');
+    $c2->set_stamp( Chalk::MOP::Type->named('Int') );
     my $inner = $f->make('ArrayLiteral', inputs => [$c1, $c2]);
-    $inner->set_stamp('ArrayRef');
+    $inner->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # $h{"k"} = $inner  -- element store of a ref (V1: store needs ptrtoint)
     my $key_w = $f->make('Constant', value => 'k', const_type => 'string');
-    $key_w->set_stamp('Str');
+    $key_w->set_stamp( Chalk::MOP::Type->named('Str') );
     my $lval = $f->make('Subscript', inputs => [$hash, $key_w]);
     $lval->set_kind('hash');   # (a hash subscript, as B::SoN marks it)
-    $lval->set_stamp('ArrayRef');
+    $lval->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $assign = $f->make('Assign', inputs => [$lval, $inner]);
-    $assign->set_stamp('ArrayRef');
+    $assign->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # Read back: Length(Subscript(%h,"k")) = 2
     my $key_r = $f->make('Constant', value => 'k', const_type => 'string');
-    $key_r->set_stamp('Str');
+    $key_r->set_stamp( Chalk::MOP::Type->named('Str') );
     my $got = $f->make('Subscript', inputs => [$hash, $key_r]);
     $got->set_kind('hash');   # (a hash subscript, as B::SoN marks it)
-    $got->set_stamp('ArrayRef');
+    $got->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
     my $got_len = $f->make('Length', inputs => [$got]);
-    $got_len->set_stamp('Int');
+    $got_len->set_stamp( Chalk::MOP::Type->named('Int') );
 
     # Existing chain: the store is the last effect; the Print goes after it,
     # keeping the store emitted before the read this case is testing.
@@ -384,10 +384,10 @@ subtest 'I-C: Length(Str) uses _str_len_table not extractvalue' => sub {
 
     # A string constant "hello" (length=5)
     my $str = $f->make('Constant', value => 'hello', const_type => 'string');
-    $str->set_stamp('Str');
+    $str->set_stamp( Chalk::MOP::Type->named('Str') );
 
     my $len = $f->make('Length', inputs => [$str]);
-    $len->set_stamp('Int');
+    $len->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = print_and_return($f, $len);
 
@@ -426,21 +426,21 @@ subtest 'I-D: Length(PostfixDeref(@$ref)) — scalar(@$ref) — valid IR' => sub
 
     # Build ArrayRef(100, 200, 300)
     my $c100 = $f->make('Constant', value => '100', const_type => 'integer');
-    $c100->set_stamp('Int');
+    $c100->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c200 = $f->make('Constant', value => '200', const_type => 'integer');
-    $c200->set_stamp('Int');
+    $c200->set_stamp( Chalk::MOP::Type->named('Int') );
     my $c300 = $f->make('Constant', value => '300', const_type => 'integer');
-    $c300->set_stamp('Int');
+    $c300->set_stamp( Chalk::MOP::Type->named('Int') );
     my $ref = $f->make('ArrayLiteral', inputs => [$c100, $c200, $c300]);
-    $ref->set_stamp('ArrayRef');
+    $ref->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
 
     # PostfixDeref(@, ref) -> Array
     my $deref = $f->make('PostfixDeref', inputs => [$ref], sigil => '@');
-    $deref->set_stamp('Array');
+    $deref->set_stamp( Chalk::MOP::Type->named('Array') );
 
     # Length(deref) — scalar(@$ref) -> 3
     my $len = $f->make('Length', inputs => [$deref]);
-    $len->set_stamp('Int');
+    $len->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $ret = print_and_return($f, $len);
 
@@ -487,11 +487,11 @@ subtest 'a wide literal element is boxed; a type-changing store is TODO' => sub 
     {
         my $f = _mk();
         my $s = $f->make('Constant', value => 'oops', const_type => 'string');
-        $s->set_stamp('Str');
+        $s->set_stamp( Chalk::MOP::Type->named('Str') );
         my $arr = $f->make('ArrayLiteral', inputs => [$s]);
-        $arr->set_stamp('ArrayRef');
+        $arr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
         my $len = $f->make('Length', inputs => [$arr]);
-        $len->set_stamp('Int');
+        $len->set_stamp( Chalk::MOP::Type->named('Int') );
         my $ret = $f->make_cfg('Return', inputs => [$len]);
         eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
         unlike($@ // '', qr/GAP/,
@@ -505,13 +505,13 @@ subtest 'a wide literal element is boxed; a type-changing store is TODO' => sub 
     {
         my $f = _mk();
         my $k = $f->make('Constant', value => 'k', const_type => 'string');
-        $k->set_stamp('Str');
+        $k->set_stamp( Chalk::MOP::Type->named('Str') );
         my $v = $f->make('Constant', value => 'oops', const_type => 'string');
-        $v->set_stamp('Str');
+        $v->set_stamp( Chalk::MOP::Type->named('Str') );
         my $h = $f->make('HashLiteral', inputs => [$k, $v]);
-        $h->set_stamp('HashRef');
+        $h->set_stamp( Chalk::MOP::Type->named('HashRef') );
         my $len = $f->make('Length', inputs => [$h]);
-        $len->set_stamp('Int');
+        $len->set_stamp( Chalk::MOP::Type->named('Int') );
         my $ret = $f->make_cfg('Return', inputs => [$len]);
         eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
         unlike($@ // '', qr/GAP/,
@@ -537,17 +537,17 @@ subtest 'a wide literal element is boxed; a type-changing store is TODO' => sub 
 
         my $f = _mk();
         my $z = $f->make('Constant', value => '0', const_type => 'integer');
-        $z->set_stamp('Int');
+        $z->set_stamp( Chalk::MOP::Type->named('Int') );
         my $arr = $f->make('ArrayLiteral', inputs => [$z]);
-        $arr->set_stamp('ArrayRef');
+        $arr->set_stamp( Chalk::MOP::Type->named('ArrayRef') );
         my $idx = $f->make('Constant', value => '0', const_type => 'integer');
-        $idx->set_stamp('Int');
+        $idx->set_stamp( Chalk::MOP::Type->named('Int') );
         my $lv = $f->make('Subscript', inputs => [$arr, $idx]);
-        $lv->set_stamp('Int');
+        $lv->set_stamp( Chalk::MOP::Type->named('Int') );
         my $s = $f->make('Constant', value => 'oops', const_type => 'string');
-        $s->set_stamp('Str');
+        $s->set_stamp( Chalk::MOP::Type->named('Str') );
         my $as = $f->make('Assign', inputs => [$lv, $s]);
-        $as->set_stamp('Str');
+        $as->set_stamp( Chalk::MOP::Type->named('Str') );
         my $ret = $f->make_cfg('Return', inputs => [$as]);
         eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
         unlike($@ // '', qr/GAP/,

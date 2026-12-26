@@ -101,8 +101,8 @@ SRC
 
     # And the edge is LOAD-BEARING, not decoration: the repr stamped on each
     # Call is the one resolved through it.
-    is $call{own}->stamp, 'Int', 'own is stamped through the edge';
-    is $call{m}->stamp, 'Int',   'inherited is stamped through the edge';
+    is $call{own}->stamp_name, 'Int', 'own is stamped through the edge';
+    is $call{m}->stamp_name, 'Int',   'inherited is stamped through the edge';
 };
 
 # A `:reader` accessor is a callable method, and since perl5-son 4df7576 the
@@ -137,7 +137,7 @@ SRC
     isa_ok $call{v}->target, 'Chalk::MOP::Method', 'the inherited reader has a metaobject to target';
     is $call{v}->target->class->name, 'Base',
         'the inherited reader resolves onto the DECLARING class';
-    is $call{v}->stamp, 'Int',
+    is $call{v}->stamp_name, 'Int',
         'and is stamped through the edge with the field type';
 };
 

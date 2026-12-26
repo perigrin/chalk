@@ -45,7 +45,7 @@ use Chalk::Grammar::Perl::TypeLibrary;
 # only half of compiling `fib` -- emitting the recursion needs real define+call,
 # which the inliner cannot do and GAPs loudly about.
 
-my $join = \&Chalk::IR::Analysis::_join_repr;
+my $join = sub (@names) { Chalk::IR::Analysis::_join_repr( map { defined ? Chalk::MOP::Type->named($_) : undef } @names )->name };
 
 subtest 'the premise: None is the join identity and Unknown absorbs' => sub {
     # Measured rather than cited: the whole fix rests on these two behaviours

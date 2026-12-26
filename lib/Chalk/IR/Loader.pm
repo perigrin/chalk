@@ -19,90 +19,11 @@ use Chalk::IR::Loader::WireCheck;   # what the wire cannot order, refused
 use Chalk::IR::Loader::WireInvariant; # a v2 wire's memory edges, checked
 use Chalk::IR::Loader::WireAliases;   # L11: an alias carried as a value is private
 
+# (a wire's node, before it is one of the graph's)
+sub _is_untyped ($nd) { return !$nd->{stamp} || $nd->{stamp}->is('Unknown') }
+
 # CFG node operations — these carry control tokens and are never hash-consed.
 my %CFG_OPS = map { $_ => 1 } qw(Start Return Unwind If Proj Region Loop Exc);
-
-# B::SoN carries type info as a `stamp` drawn from the shared lattice (see
-# Chalk::Grammar::Perl::TypeLibrary, which is canonical); Chalk's backend
-# requires an explicit `representation`. The names agree, so the only question
-# at this boundary is which stamps the backend can lower.
-# THIS SET IS A T2 FACT SITTING IN A T1 FILE, and that is a layering defect,
-# not just an awkward home. T1 models perl; T2 decides what a given target can
-# lower. "Which stamps the backend can lower" is entirely the second question,
-# and answering it here means the LOADER -- shared by every target -- is gated
-# on one target's capabilities. A second backend with different gaps would
-# have no say, and would silently inherit LLVM's.
-#
-# It exists only because `stamp` and `representation` are ONE field under the
-# transitional alias, so admitting a name to the type axis simultaneously
-# claims it as a machine encoding. Split the fields and this set dissolves:
-# `stamp` takes every lattice type unconditionally, and `representation` is
-# written by T2 alone, where _repr_to_llvm_type and %_REPR_NO_MACHINE_TYPE
-# already do the refusing at the right layer.
-# See docs/plans/2026-08-24-loader-analysis-pipeline.md (slice 3).
-#
-# The whitelist itself, until then: the stamp names that are also
-# representation names. A WHITELIST, not a translation -- the two vocabularies
-# agree name-for-name, and what this set carries is which stamps the backend
-# can actually lower. A stamp outside it
-# (Scalar, List, DualVar, a ref type) leaves the representation unset so
-# _require_repr reports an honest GAP instead of mislowering.
-# The wire stamps that may enter the representation field. This is a filter on a
-# SHARED field, not a statement about the lattice: `stamp` and `representation`
-# are one field under the transitional alias (Chalk::IR::Node), so a name
-# admitted here is simultaneously claimed as a machine encoding.
-#
-# `Unknown` is excluded and MUST STAY excluded. It is not merely unlowerable --
-# it is a poison value in this field, in two ways at once. It blocks the
-# inference that would have narrowed it (the loader's guards read a present
-# repr as "already decided"; _is_narrowed below softens that but the passes
-# still have nothing to narrow FROM), and any node still holding it at machine
-# type selection dies in _repr_to_llvm_type: "the pessimistic top: INFERENCE
-# never determined a type for this value."
-#
-# That is also the sharpest argument that the alias cannot be the end state:
-# `Unknown` is the CORRECT type for an un-narrowed node and an INVALID
-# representation for that same node. One value, right on one axis and poison on
-# the other, is what a single shared field cannot express -- see
-# docs/plans/2026-08-24-loader-analysis-pipeline.md.
-#
-# `ArrayRef`/`HashRef` are admitted (slice 3b). Both already have machine
-# encodings in %_REPR_LLVM_TYPE (`i8*`, a boxed aggregate pointer), so dropping
-# them was an omission in the original six-name list rather than a deliberate
-# exclusion. Measured over 12 programs, they are 9 of the 86 stamps the producer
-# emits; `Unknown` is another 9.
-#
-# `Array`/`Hash` are admitted too, and they are the CONTAINERS -- `%Array*`
-# ({i64, i64, %Slot*}) and `%Hash*` -- not the ArrayRef/HashRef references that
-# point at them. Both have had machine encodings all along
-# (`Context.pm:3529-3530`); what was missing was a producer that emitted them.
-# An earlier note here recorded that the remaining lattice names "are never
-# emitted at all", which was true when measured and is now false for these two:
-# perl5-son 86d7f73 stamps an aggregate SIGNATURE PARAMETER from its sigil, so
-# `sub f($x, @rest)` sends @rest as Array and `sub g($x, %opt)` sends %opt as
-# Hash. Dropping them here would discard the only type information that end can
-# provide about a slurpy.
-#
-# Note the asymmetry with the element type: the CONTAINER lowers, but
-# `Array[Scalar]`'s ELEMENT does not, for want of a boxed value representation
-# (docs/architecture/ir-and-lowering.md section 5). Admitting `Array` types the
-# container; it does not make an arbitrary element read lowerable.
-my %LOWERABLE_STAMP = map { $_ => 1 }
-    qw(Int Num Str Boolean Undef Object ArrayRef HashRef Array Hash Scalar);
-
-# is_lowerable_stamp($stamp) -> bool
-#
-# The table's one question, asked directly. Exposed because it is a CONTRACT
-# with the backend -- a stamp admitted here is claimed to have a machine
-# encoding -- and a contract with no way to check it drifts. `Scalar` was
-# excluded here long after it gained one (%Slot at both LLVM type
-# authorities), and the cost was the largest single GAP group in the corpus
-# gate: a method returning an un-narrowed Scalar reached lowering with no
-# representation at all.
-sub is_lowerable_stamp ($stamp) {
-    return false if !defined $stamp;
-    return $LOWERABLE_STAMP{$stamp} ? true : false;
-}
 
 
 # -----------------------------------------------------------------------
@@ -462,30 +383,7 @@ sub _serialize_graph ($graph) {
         # Absence stays ABSENT rather than becoming null: the load side
         # distinguishes "no stamp" from "stamped Unknown", and a key that is
         # always present would erase that distinction.
-        # ONLY LATTICE TYPES GO ON THE WIRE. The stamp field is shared with
-        # `representation` under the transitional alias, so a machine ENCODING
-        # can be sitting in it -- the OOB path writes `Slot` (a non-lattice
-        # name) at _seed_and_propagate_reprs. Emitting that would make an
-        # in-memory corruption PERSISTENT and hand the next reader a "type"
-        # no lattice contains.
-        #
-        # t/bootstrap/ir/stamp-alias-preconditions.t exists for exactly this,
-        # and caught it: adding the reader above tripped its "nothing in lib/
-        # reads the type axis" sweep, and `"stamp": "Slot"` was verified
-        # reaching the wire before this guard.
-        #
-        # Dropping is right rather than lossy: `Slot` is not information the
-        # TYPE axis can carry, and the honest type for a statically-missing
-        # read is `Undef` (see docs/architecture/ir-and-lowering.md §5). When
-        # the OOB path records that instead, this filter stops firing on its
-        # own. Until then a dropped Slot is better than a fabricated type.
-        # The read and the membership check are ONE expression deliberately:
-        # reading this field is only safe when the check accompanies it, and
-        # the sweep in stamp-alias-preconditions.t recognises that shape.
-        if ($node isa Chalk::IR::Value
-                && Chalk::Grammar::Perl::TypeLibrary::is_lattice_type($node->stamp)) {
-            $entry{stamp} = $node->stamp;
-        }
+        $entry{stamp} = $node->stamp->name if $node->stamp;
         # Produce-time control: emit the control_in edge as its own wire key
         # so load can decode it back onto control_in directly, instead
         # of the old convention of flattening control into inputs[0] plus a
@@ -578,7 +476,13 @@ sub to_wire ($class, $named_graphs) {
 # (e.g., pattern/replacement on RegexMatch/RegexSubst, scope on VarDecl,
 # stash_name/var_name on EntryDef) are silently dropped.
 # -----------------------------------------------------------------------
+sub _name_types ($nodes) {
+    for my $n (@$nodes) { $n->{stamp} = Chalk::MOP::Type->named( $n->{stamp} ) if defined $n->{stamp} && !ref $n->{stamp} }
+    return;
+}
+
 sub _deserialize_graph ($method_data) {
+    _name_types( $method_data->{nodes} );
     my $factory   = Chalk::IR::NodeFactory->new();
     my @node_data = $method_data->{nodes}->@*;
 
@@ -678,9 +582,9 @@ sub _deserialize_graph ($method_data) {
             # eof() is true or false, and four-argument select a count of
             # ready handles; B::SoN leaves both untyped.
             my %typed = (eof => 'Boolean', sselect => 'Int');
-            $nd->{stamp} = $typed{ $fields->{name} // '' }
+            $nd->{stamp} = Chalk::MOP::Type->named( $typed{ $fields->{name} // '' } )
                 if ( $fields->{dispatch_kind} // '' ) eq 'builtin' && $typed{ $fields->{name} // '' }
-                && ( $nd->{stamp} // 'Unknown' ) eq 'Unknown';
+                && _is_untyped($nd);
             $args{dispatch_kind} = $fields->{dispatch_kind};
             $args{name}          = $fields->{name};
             $args{param_names}   = $fields->{param_names}
@@ -781,16 +685,16 @@ sub _deserialize_graph ($method_data) {
             # a call) is a location too, and likewise.
             my $location = $fields->{shared} || $fields->{place}
                 || ( ( $fields->{sigil} // '' ) eq '$' && blessed( $args{mem_in} ) );
-            $nd->{stamp} = 'Scalar'
-                if $location && ( $nd->{stamp} // 'Unknown' ) eq 'Unknown';
+            $nd->{stamp} = Chalk::MOP::Type->named('Scalar')
+                if $location && _is_untyped($nd);
             # AN @ VARIABLE IS AN ARRAY, a % one a HASH, whatever inference
             # missed: `my @r;` arrives as a bare LexicalAccess stamped Unknown --
             # or Scalar, when a foreach walks it.
             # A SHARED one too: it is its module global's aggregate.
-            if (( $nd->{stamp} // 'Unknown' ) =~ /\A(?:Unknown|Scalar)\z/
+            if (( _is_untyped($nd) || $nd->{stamp}->is('Scalar') )
                     && ( !$fields->{shared} || ( $fields->{sigil} // '' ) =~ /\A[@%]\z/ )) {
-                $nd->{stamp} = 'Array' if ( $fields->{sigil} // '' ) eq '@';
-                $nd->{stamp} = 'Hash'  if ( $fields->{sigil} // '' ) eq '%';
+                $nd->{stamp} = Chalk::MOP::Type->named('Array') if ( $fields->{sigil} // '' ) eq '@';
+                $nd->{stamp} = Chalk::MOP::Type->named('Hash')  if ( $fields->{sigil} // '' ) eq '%';
             }
         }
         elsif ($op =~ /\A(?:Bit(?:And|Or|Xor)|Complement)\z/) {
@@ -804,10 +708,10 @@ sub _deserialize_graph ($method_data) {
             $args{anon} = 1 if $fields->{anon};
             # A REFERENCE TO A SCALAR VARIABLE is a ScalarRef, whatever
             # inference missed (`\$n` arrives Unknown).
-            if (( $nd->{stamp} // 'Unknown' ) eq 'Unknown'
+            if (_is_untyped($nd)
                     && blessed($inputs[0]) && $inputs[0]->operation eq 'LexicalAccess') {
                 my %by_sigil = ('$' => 'ScalarRef', '@' => 'ArrayRef', '%' => 'HashRef');
-                $nd->{stamp} = $by_sigil{ $inputs[0]->sigil // '' } // 'Unknown';
+                $nd->{stamp} = Chalk::MOP::Type->named( $by_sigil{ $inputs[0]->sigil // '' } // 'Unknown' );
             }
             # A REFERENCE TO AN @ OR % VARIABLE is an ArrayRef or a HashRef,
             # WHATEVER THE WIRE SAYS: B::SoN stamps the variable by the value
@@ -817,7 +721,7 @@ sub _deserialize_graph ($method_data) {
             # reference to each element: its stamp is not the array's.)
             if (!$fields->{each} && blessed($inputs[0]) && $inputs[0]->operation eq 'LexicalAccess'
                     && ( $inputs[0]->sigil // '' ) =~ /\A[@%]\z/) {
-                $nd->{stamp} = $inputs[0]->sigil eq '@' ? 'ArrayRef' : 'HashRef';
+                $nd->{stamp} = Chalk::MOP::Type->named( $inputs[0]->sigil eq '@' ? 'ArrayRef' : 'HashRef' );
             }
         }
         elsif ($op eq 'Parameter') {
@@ -1018,54 +922,10 @@ sub _deserialize_graph ($method_data) {
         # the node runtime-free. Chalk's own serializer emits no stamp, so this
         # only fires for B::SoN-produced JSON.
         # AN Exc's VALUE is the exception in flight: a scalar (what a die threw).
-        $nd->{stamp} //= 'Scalar' if $op eq 'Exc';
-        if (is_lowerable_stamp($nd->{stamp})) {
-            $node->set_stamp($nd->{stamp});
-        }
-        # `Unknown` IS A TYPE AND MUST BE CARRIED, even though it is not
-        # lowerable. The gate above answers "does this stamp have a machine
-        # encoding?" and `Unknown` honestly does not -- so widening that gate
-        # would break its stated contract with the backend. This is a separate
-        # admission answering a different question: does T1 have an OPINION
-        # about this node?
-        #
-        # WHY IT MATTERS. Dropping it turns a node the producer typed
-        # `Unknown` ("inference ran and could not decide") into a node with NO
-        # stamp ("inference never reached this"), which are different claims.
-        # Measured on corpus T14 (`exit 4 if $c`): the wire says
-        # `Call(exit) stamp=Unknown` and T1 finished with that node untyped,
-        # because the answer was discarded here -- the comment below already
-        # names the mechanism, "by the time any later pass looks the wire's
-        # answer is gone".
-        #
-        # THE INVARIANT THIS SERVES: every Value node carries a stamp after T1,
-        # with `Unknown` as the honest answer where nothing could be derived
-        # (_assert_value_nodes_are_typed). Absence stops being a state a value
-        # node can be in, which is what lets `_is_narrowed` be the only
-        # question consumers ask.
-        #
-        # NOT A LICENCE TO SYNTHESIZE. This carries an answer the producer
-        # gave; it does not invent one. A node the wire left unstamped stays
-        # unstamped here and is T1's to derive or to declare Unknown for.
-        #
-        # ANY LATTICE TYPE, not just `Unknown`. Measured across the corpus and
-        # the ir/data fixtures, the wire sends four types this gate was
-        # dropping -- `Unknown`, `List`, `Code`, `ScalarRef` -- and every one is
-        # a genuine lattice member that simply has no machine encoding:
-        #
-        #     List       lattice=yes  lowerable=no
-        #     Code       lattice=yes  lowerable=no
-        #     ScalarRef  lattice=yes  lowerable=no
-        #     Unknown    lattice=yes  lowerable=no
-        #
-        # An `Unknown`-only special case was the first fix here and it was too
-        # narrow: it closed the two untyped `Call` roots in the corpus and left
-        # nine ir/ fixtures failing on `AnonSub`(Code), `Ref`(ScalarRef),
-        # `ArrayLiteral`(List) and `FieldAccess`. Same defect, four values.
-        elsif (defined $nd->{stamp}
-               && Chalk::Grammar::Perl::TypeLibrary::is_lattice_type($nd->{stamp})) {
-            $node->set_stamp($nd->{stamp});
-        }
+        $nd->{stamp} //= Chalk::MOP::Type->named('Scalar') if $op eq 'Exc';
+        # (every type of the lattice, Unknown too: "inference ran and could not
+        # say" is not "no type yet")
+        $node->set_stamp( $nd->{stamp} ) if defined $nd->{stamp};
 
         # A BUILTIN CALL STAMPED `List` YIELDS AN AGGREGATE, and its consumers
         # need a representation before lowering -- _require_repr runs as a
@@ -1100,11 +960,11 @@ sub _deserialize_graph ($method_data) {
         # the drop exists because `List` is arity-polymorphic and most things
         # wearing it have no single encoding, and re-stamping all of them
         # `Array` would be exactly the guess the drop prevents.
-        if (($nd->{stamp} // '') eq 'List'
+        if ($node->stamp_is('List')
                 && ( $op eq 'ArrayLiteral'
                   || ($op eq 'Call'
                       && ($fields->{dispatch_kind} // '') eq 'builtin') )) {
-            $node->set_stamp('Array');
+            $node->set_stamp( Chalk::MOP::Type->named('Array') );
         }
 
         # A Print carries no stamp (the producer leaves it unstamped), but perl's
@@ -1115,7 +975,7 @@ sub _deserialize_graph ($method_data) {
         # shortcut: a wire `Scalar` is still overridden; it goes when B::SoN
         # stamps Print Maybe[Boolean] (stage 1 of Maybe[T], t1-shape-from-t2.md).
         if ($op eq 'Print') {
-            $node->set_stamp('Boolean') unless ( $nd->{stamp} // '' ) eq 'Maybe[Boolean]';
+            $node->set_stamp( Chalk::MOP::Type->named('Boolean') ) unless $node->stamp_is('Maybe[Boolean]');
             $node->set_has_filehandle(1) if $fields->{has_filehandle};
         }
 
@@ -1131,12 +991,12 @@ sub _deserialize_graph ($method_data) {
     {
         state %num = map { $_ => 1 } qw(Add Subtract Multiply Divide Modulo Power NumEq NumNe NumLt NumLe NumGt NumGe NumCmp Negate);
         state %str = map { $_ => 1 } qw(Concat StrEq StrNe StrLt StrLe StrGt StrGe StrCmp);
-        for my $n (grep { $_->operation eq 'CellRead' && ( $_->stamp // 'Unknown' ) eq 'Unknown' } @nodes) {
+        for my $n (grep { $_->operation eq 'CellRead' && $_->is_untyped } @nodes) {
             my %uses = map { $num{ $_->operation } ? ( Num => 1 ) : $str{ $_->operation } ? ( Str => 1 ) : ( Scalar => 1 ) }
                 grep { blessed($_) && grep { blessed($_) && refaddr($_) == refaddr($n) } $_->inputs->@* }
                 ( $n->consumers // [] )->@*;
             my @k = keys %uses;
-            $n->set_stamp(@k == 1 ? $k[0] : 'Scalar');
+            $n->set_stamp( Chalk::MOP::Type->named( @k == 1 ? $k[0] : 'Scalar' ) );
         }
     }
 
@@ -1304,7 +1164,7 @@ sub _stash_changes ($data) {
                 if $op =~ /\A(?:Delete|EntryWrite|Assign|ListAssign|CompoundAssign|ElemRestore|LocalAlias)\z/
                 && @in && $to_stash->($in[0]);
             return 'a symbolic dereference'
-                if $op eq 'PostfixDeref' && ( $f->{sigil} // '' ) ne '*' && ( ( $in[0] // {} )->{stamp} // '' ) !~ /Ref\z|\ACode/;
+                if $op eq 'PostfixDeref' && ( $f->{sigil} // '' ) ne '*' && ( ( $in[0] // {} )->{stamp} ? $in[0]{stamp}->name : '' ) !~ /Ref\z|\ACode/;
             return 'a string eval' if $op eq 'Coerce' && ( $f->{to_repr} // '' ) eq 'Code';
             next unless $op eq 'Call';
             my $name = $f->{name} // '';
@@ -1400,6 +1260,8 @@ sub load ($class, $wire) {
     # while the migration ran, is gone too (stage 10): every part is v2, and a
     # wire that lists them was written before -- refused by name, not let off
     # a part it leaves out.
+    # (a wire's types come as names: each the type of that name)
+    _name_types( $_->{nodes} // [] ) for values( ( $data->{methods} // {} )->%* ), ( $data->{phase_blocks} // [] )->@*;
     my $version = $data->{version} // 'none';
     die "GAP: wire version $version is not one chalk reads (wire v2 only)\n" unless $version eq '2';
     die 'GAP: wire v2 `profile` ' . ( ref $data->{profile} eq 'ARRAY' ? '[' . join( ' ', $data->{profile}->@* ) . ']' : $data->{profile} // 'null' )
@@ -1641,7 +1503,7 @@ sub load ($class, $wire) {
     for my $key (map { $_->{list} // () } values %CONTEXT_COPY) {
         for my $r (grep { $_->operation eq 'Region' && ( $_->eval_want // '' ) eq 'list' }
                    Chalk::IR::Analysis::_all_graph_nodes($analysed->{$key})) {
-            $_->set_stamp('List') for grep {
+            $_->set_stamp( Chalk::MOP::Type->named('List') ) for grep {
                 $_->operation eq 'Phi' && blessed($_->region) && $_->region == $r
             } ($r->consumers // [])->@*;
         }

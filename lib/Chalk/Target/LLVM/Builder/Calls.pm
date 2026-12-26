@@ -1629,7 +1629,7 @@ sub func ($b, $sub, $name, %o) {
     # (In a sub's list-context copy -- ctxlist -- the same, its caller's
     # context a list.)
     my $rphi = ( !$listret || $ctxlist && refaddr($ctxlist) == refaddr( $ret->inputs->[0] ) ) && !$tail && $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation eq 'Phi'
-        && ( $ret->inputs->[0]->stamp // '' ) =~ /\A(?:List|Array)\z/   # static type
+        && $ret->inputs->[0]->stamp_is(qw(List Array))   # static type
         && !$ret->inputs->[0]->memory && blessed( $ret->inputs->[0]->region ) && $ret->inputs->[0]->region->operation eq 'Region'
         && ( grep { blessed($_) && $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'direct' } $ret->inputs->[0]->inputs->@* )
         ? $ret->inputs->[0] : undef;
@@ -2042,7 +2042,7 @@ sub ret_way ($b, $want, $w) {
 # is not T2's.
 sub fh_cell ($b, $fh) {
     out('a filehandle that is not a `my $fh` (or DATA)')
-        unless blessed($fh) && $fh->operation eq 'LexicalAccess' && ( $fh->stamp // '' ) eq 'GlobRef' && ( $fh->sigil // '' ) eq '$';   # static type
+        unless blessed($fh) && $fh->operation eq 'LexicalAccess' && $fh->stamp_is('GlobRef') && ( $fh->sigil // '' ) eq '$';   # static type
     # (THE VARIABLE'S OWN STORAGE where any read of it here names one: a call
     # it is handed to, or a closure over it, reads it there)
     my ($at) = grep { $_->operation eq 'LexicalAccess' && $_->is_location && $_->symbol eq $fh->symbol && ( $_->targ // '' ) eq ( $fh->targ // '' ) }
@@ -2060,7 +2060,7 @@ sub _opens_it ($pad) {
 
 # opened_fh($v) -> $v is a read of a `my $fh` an open in this function fills.
 sub opened_fh ($b, $v) {
-    return 0 unless blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->sigil // '' ) eq '$' && ( $v->stamp // '' ) eq 'GlobRef';   # static type
+    return 0 unless blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->sigil // '' ) eq '$' && $v->stamp_is('GlobRef');   # static type
     my $key = ( $v->symbol // '' ) . '#' . ( $v->can('targ') ? $v->targ // '' : '' );
     return scalar grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'opens' }
         grep { blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq q{LexicalAccess} && ( $_->inputs->[0]->symbol // '' ) . '#' . ( $_->inputs->[0]->can('targ') ? $_->inputs->[0]->targ // '' : '' ) eq $key }
@@ -2183,7 +2183,7 @@ sub io_value ($b, $v) {
         out('a select of undef (a `my $fh` never opened)') if $x->operation eq 'Constant' && !defined $x->value;
         my $used = $b->_value_read($v);
         return $b->emit(op => 'FhSelect', type => '%Slot', inputs => [ $b->fh_handle($x) ], attr => { used => $used })
-            if $x->operation eq 'LexicalAccess' && ( $x->stamp // '' ) eq 'GlobRef';   # static type
+            if $x->operation eq 'LexicalAccess' && $x->stamp_is('GlobRef');   # static type
         return $b->emit(op => 'SelectName', type => '%Slot', inputs => [ $b->as( $b->value($x), '%Slot' ) ], attr => { used => $used });
     }
     if ($kind eq 'waits_for_handles') {

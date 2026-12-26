@@ -104,7 +104,7 @@ sub hash_value ($b, $v, $op) {
     if ($op eq 'Call' && $v->reads_call_stack) {
         my ($n) = grep { blessed($_) } @in;
         my $depth = $n ? $b->as( $b->value($n), 'i64' ) : $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
-        return $b->emit(op => 'CallerPkg', type => '%Slot', inputs => [$depth]) if ( $v->stamp // '' ) eq 'Scalar';   # static type
+        return $b->emit(op => 'CallerPkg', type => '%Slot', inputs => [$depth]) if $v->stamp_is('Scalar');   # static type
         # caller(N) GIVES ELEVEN; T2 has the first three. Lowered only where
         # what takes the list reads no more (a list assign of up to three).
         out('a caller(N) read past its third value') if $n && grep {
@@ -653,20 +653,20 @@ sub array_value ($b, $v, $op) {
         # \$x, \"lit", \($c ? $x : 0): a reference to a scalar (scalar_ref).
         return $b->scalar_ref($v, $t) if _scalar_ref_of($t);
         # \%h: a named hash IS its reference here (a %Slot of tag 5), one hash, two names.
-        return $b->value($t) if blessed($t) && ( $t->is_named_hash || $t->is_package_aggregate && $t->sigil eq '%' ) && ( $v->stamp // '' ) eq 'HashRef';   # static type
+        return $b->value($t) if blessed($t) && ( $t->is_named_hash || $t->is_package_aggregate && $t->sigil eq '%' ) && $v->stamp_is('HashRef');   # static type
         # (\%h of a field: its hash)
-        return $b->hash_of($t) if blessed($t) && $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '%' && ( $v->stamp // '' ) eq 'HashRef';   # static type
+        return $b->hash_of($t) if blessed($t) && $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '%' && $v->stamp_is('HashRef');   # static type
         # (\%h of a signature's slurpy hash: its copy made at entry, args_rest's)
-        return $b->hash_of($t) if blessed($t) && $t->operation eq 'Parameter' && ( $t->stamp // '' ) eq 'Hash' && ( $v->stamp // '' ) eq 'HashRef';   # static type
+        return $b->hash_of($t) if blessed($t) && $t->operation eq 'Parameter' && $t->stamp_is('Hash') && $v->stamp_is('HashRef');   # static type
         out('a reference to a glob read other than by ref (its address and slots are the stash\'s)')
             if blessed($t) && $t->operation eq 'Constant' && ( $t->const_type // '' ) eq 'glob';
         out('a reference to what is not an array') unless blessed($t)
             && ( $t->operation eq 'ArrayLiteral' && _is_list($t) || $t->is_array_deref || $t->is_my_array || $t->is_argv
                  || $t->operation eq 'Phi' && $b->type_of($t) eq '%Array*'   # a list a loop builds (`my @c = map ...`), a merge of an array's
                  || $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '@'
-                 || $t->operation eq 'Parameter' && ( $t->stamp // '' ) eq 'Array'   # (a signature's slurpy one: its copy made at entry)
+                 || $t->operation eq 'Parameter' && $t->stamp_is('Array')   # (a signature's slurpy one: its copy made at entry)
                  || $t->is_package_aggregate && $t->sigil eq '@' ) # static
-            && ( $v->stamp // '' ) eq 'ArrayRef';   # \(@a) is a reference to each element type
+            && $v->stamp_is('ArrayRef');   # \(@a) is a reference to each element type
         return $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->array_of($t) ]);
     }
     # A SLICE READ (`@a[1, 2]`, `@h{qw(a b)}`, `$r->@[...]`): a new list of
@@ -1062,7 +1062,7 @@ sub array_var ($b, $pad) {
 # _holds_aliases($list) -> true for a list written out that is made an array
 # of aliases: one of its items is a place, or a hash's `values`.
 sub _holds_aliases ($l) {
-    return blessed($l) && $l->operation eq 'ArrayLiteral' && ( $l->stamp // '' ) ne 'ArrayRef' && scalar grep {   # static type
+    return blessed($l) && $l->operation eq 'ArrayLiteral' && !$l->stamp_is('ArrayRef') && scalar grep {   # static type
         blessed($_) && ( $_->can('place') && $_->place || $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) eq 'values' )
     } $l->inputs->@*;
 }

@@ -61,7 +61,7 @@ sub walk ($b, $ctl) {
             my $to;
             if ( $s->can('has_filehandle') && $s->has_filehandle ) {
                 my $fh = shift @args;
-                my $name = blessed($fh) && $fh->operation eq 'Constant' && ( $fh->stamp // '' ) eq 'Glob' ? $fh->value // '' : '';
+                my $name = blessed($fh) && $fh->operation eq 'Constant' && $fh->stamp_is('Glob') ? $fh->value // '' : '';
                 if ( blessed($fh) && $fh->operation ne 'Constant' ) {
                     $to = $b->fh_handle($fh);
                 }
@@ -132,7 +132,7 @@ sub walk ($b, $ctl) {
             # (one of an element B::SoN knows is not there -- a missing key --
             # would only stop: perl's count is undef, or its die)
             out('a count of @{} over an element known undef')
-                if $b->{fn}{whole_stop} && ( $s->inputs->[0]->stamp // '' ) eq 'Undef';   # static type
+                if $b->{fn}{whole_stop} && $s->inputs->[0]->stamp_is('Undef');   # static type
             # (A WHOLE AGGREGATE THROUGH A REFERENCE B::SoN pinned only to order
             # it, whose value nothing takes -- `my %p = %$h` reads B::SoN's copy
             # beside it -- is not made: its place is passed, what reads at it
@@ -654,7 +654,7 @@ sub _errno_or_status_unread ($b, $t) {
 sub dies_of_a_value ($b, $s) {
     my @m = grep { blessed($_) } $s->inputs->@*;
     return 0 unless @m == 1 && !_is_list( $m[0] ) && $m[0]->operation ne 'Constant'
-        && ( $m[0]->stamp // '' ) !~ /\A(?:Str|Int|Num|Boolean)\z/;   # static type
+        && !$m[0]->stamp_is(qw(Str Int Num Boolean));   # static type
     out('a die of what may be a reference, where %SIG is in use') if $b->special_containers->{'%SIG'};
     my $at = ' at ' . ( $s->can('file') ? $s->file // '-' : '-' ) . ' line ' . ( $s->can('line') ? $s->line // 0 : 0 ) . ".\n";
     my $v = $b->emit(op => 'DieValue', type => '%Slot', inputs => [ $b->as( $b->value( $m[0] ), '%Slot' ), $b->const_str($at) ]);

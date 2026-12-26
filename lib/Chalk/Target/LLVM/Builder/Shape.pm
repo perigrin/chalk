@@ -63,7 +63,7 @@ sub settle_lists ( $b, @nodes ) {
 # as narrow, and made wide where a way in is found wide so, until none is.
 sub settle_types ( $b, @nodes ) {
     my @all    = _with_unread(@nodes);
-    my @number = grep { $_->operation eq 'Phi' && !$_->memory && ( $_->stamp // '' ) =~ /\A(?:Int|Num)\z/ && !defined $_->shape('wide') } @all;
+    my @number = grep { $_->operation eq 'Phi' && !$_->memory && $_->stamp_is(qw(Int Num)) && !defined $_->shape('wide') } @all;
     my $more   = @number;
     while ($more) {
         local $b->{guessed} = {};
@@ -83,7 +83,7 @@ sub _list_rule ($n) {
     return 0 if _unpacks_one_number($n);
     # (AN ELEMENT IS ONE VALUE, whatever its stamp: `$_[0]` may be stamped Array)
     return 0 if $n->operation eq 'Subscript';
-    return 1 if ( $n->stamp // '' ) =~ /\A(?:List|Array|Hash)\z/; # static type
+    return 1 if $n->stamp_is(qw(List Array Hash)); # static type
     return 1 if $n->operation eq 'Call' && $n->gives_a_list;
     # A MATCH IN LIST CONTEXT (B::SoN stamps it Boolean): by what takes it.
     return _match_in_list($n) if $n->operation =~ /\A(?:RegexMatch|Match)\z/;
@@ -120,7 +120,7 @@ sub _refs_each_item ($n) {
     return 0 unless blessed($n) && $n->operation eq 'Ref' && !$n->each;
     my $t = $n->inputs->[0];
     return 0 unless blessed($t) && $t->operation eq 'TernaryExpr';
-    my $lit = sub ($x) { blessed($x) && $x->operation eq 'ArrayLiteral' && !defined $x->symbol && ( $x->stamp // '' ) eq 'Array' };   # static type
+    my $lit = sub ($x) { blessed($x) && $x->operation eq 'ArrayLiteral' && !defined $x->symbol && $x->stamp_is('Array') };   # static type
     my @arms = $t->inputs->@[1, 2];
     return 0 unless grep { $lit->($_) } @arms;
     for my $a (@arms) {
@@ -218,7 +218,7 @@ sub _use_counts ($c, $seen_phi) {
         # (the value of an eval in list context: its last statement is in list context -- trd1138)
         elsif ($op eq 'Phi' && ( _eval_want_of($u) // '' ) eq 'list') { $list++ }
         elsif ($op eq 'Phi' && !$u->memory && blessed( $u->region ) && $u->region->operation eq 'Region'
-               && ( $u->stamp // '' ) =~ /\A(?:List|Array)\z/) {   # static type
+               && $u->stamp_is(qw(List Array))) {   # static type
             # a merge of lists: its own use decides (`my @c = $p ? two() : ()`)
             # (a merge of scalars is one value: T2 takes the call's scalar)
             next if $seen_phi->{ refaddr($u) }++;
@@ -267,7 +267,7 @@ sub _type_rule ($b, $v) {
     return $b->type_of( $v->inputs->[0] ) if $op eq 'Copy' || $op eq 'ReadOnly';   # (B::SoN's new scalar of its input's value)
     return '%Array*' if $op eq 'AliasList';   # (B::SoN's element scalars of an array: an array of its cells)
     return '%Slot' if $op eq 'EnvRead' || $op eq 'DefinedOr' || $op eq 'RegexCapture' || $op eq 'Wantarray';   # may be undef (a capture: its group took no part)
-    return '%Slot' if ( $v->stamp // '' ) eq 'Regex';   # a qr value: an object of class Regexp
+    return '%Slot' if $v->stamp_is('Regex');   # a qr value: an object of class Regexp
     return '%Array*' if $op =~ /\A(?:RegexMatch|Match)\z/ && _is_list($v);   # a match in list context: its list
     if ($op eq 'Call' && $v->splits_a_string) {
         # IN SCALAR CONTEXT split gives its count of fields (not T2's yet)
@@ -284,7 +284,7 @@ sub _type_rule ($b, $v) {
     # AN ARRAY REFERENCE is a %Slot (tag 6) over an %Array: a scalar.
     return '%Slot' if $op eq 'EntryDef' && $v->metaobject_class;   # a special hash (%SIG): its %Slot
     return $v->sigil eq '@' ? '%Array*' : '%Slot' if $v->is_package_aggregate;   # a hash is its %Slot
-    return '%Slot' if $op eq 'ArrayLiteral' && ( $v->stamp // '' ) eq 'ArrayRef'; # static type
+    return '%Slot' if $op eq 'ArrayLiteral' && $v->stamp_is('ArrayRef'); # static type
     return '%Slot' if $op eq 'Ref';
     return '%Slot' if $op eq 'Constant' && ( $v->const_type // '' ) eq 'ref';   # `\1`: a reference (const_ref)
     return '%Slot' if $op eq 'PostfixDeref' && ( $v->sigil // '' ) =~ /\A[\$*]\z/;
@@ -298,26 +298,26 @@ sub _type_rule ($b, $v) {
     return '%Slot' if $op eq 'NumCmp' && $v->may_be_undef && grep { $b->type_of($_) !~ /\A(?:i64|i1)\z/ } $b->num_operands($v);
     return '%Slot' if $op eq 'Subscript';
     # A HASH REFERENCE is a %Slot (tag 5) over a %Hash: it is a scalar.
-    return '%Slot' if $op eq 'HashLiteral' && ( $v->stamp // '' ) =~ /\A(?:HashRef|Hash)\z/; # static type
+    return '%Slot' if $op eq 'HashLiteral' && $v->stamp_is(qw(HashRef Hash)); # static type
     return '%Slot' if $v->is_my_hash;
     # length of a scalar: undef for undef, so a %Slot; of a string, an i64.
-    return ( ( $v->inputs->[0]->stamp // '' ) !~ /\A(?:Array|ArrayRef)\z/ && ( $b->type_of($v->inputs->[0]) eq '%Slot'
+    return ( !$v->inputs->[0]->stamp_is(qw(Array ArrayRef)) && ( $b->type_of($v->inputs->[0]) eq '%Slot'
         # (undef, or what may be: perl's length of undef is undef -- audit 3, N12)
-        || ( $v->inputs->[0]->stamp // '' ) =~ /\A(?:Undef|Maybe\[|Scalar\z|Unknown\z)/ ) ) ? '%Slot' : 'i64' if $op eq 'Length'; # static type
+        || $v->inputs->[0]->stamp_name =~ /\A(?:Undef|Maybe\[|Scalar\z|Unknown\z)/ ) ) ? '%Slot' : 'i64' if $op eq 'Length'; # static type
     my $hk = $v->can('kind') ? $v->kind // '' : '';
     return 'i1' if $op eq 'Exists' && $hk =~ /\A(?:hash|array)\z/;
     return '%Slot' if $op eq 'Delete' && $hk eq 'hash';
-    return ( $v->stamp // '' ) eq 'Scalar' ? '%Slot' : '%Array*'   # static type
+    return $v->stamp_is('Scalar') ? '%Slot' : '%Array*'   # static type
         if $op eq 'Call' && $v->reads_call_stack;
     if ( my $t = builtin_type($v) ) { return $t }
     if ($op eq 'Call' && $v->lists_a_hash) {
         return $v->lists_a_hash eq 'keys' && ( $v->can('want') ? $v->want // '' : '' ) eq 'scalar' ? 'i64' : '%Array*';
     }
     return '%Array*' if $op eq 'Call' && $v->reorders_list
-        && ( $v->stamp // '' ) =~ /\A(?:Array|List)\z/;   # static type
+        && $v->stamp_is(qw(Array List));   # static type
     # localtime: its nine fields in a list, its text in scalar context (B::SoN
     # stamps which: `() = localtime` a List, `my $s = localtime` a Scalar).
-    return ( $v->stamp // '' ) =~ /\A(?:Array|List)\z/ ? '%Array*' : '%Str'   # static type
+    return $v->stamp_is(qw(Array List)) ? '%Array*' : '%Str'   # static type
         if $op eq 'Call' && $v->gives_local_time;
     return '%Str' if $op eq 'Call' && ( $v->changes_case || $v->quotes_metacharacters );
     return '%Array*' if $v->is_argv;
@@ -347,7 +347,7 @@ sub _type_rule ($b, $v) {
     if ( $op eq 'Negate' ) {
         my $t = $b->type_of( $v->inputs->[0] );
         return '%Slot' if $t =~ /\A%(?:Slot|Str)\z/;
-        return Chalk::IR::Analysis::int_is_iv($v) ? 'i64' : '%Slot' if $t eq 'i64' || ( $v->stamp // '' ) eq 'Int';   # static type
+        return Chalk::IR::Analysis::int_is_iv($v) ? 'i64' : '%Slot' if $t eq 'i64' || $v->stamp_is('Int');   # static type
     }
     # A UV CONSTANT (past IV_MAX, a UV perl folded) is a %Slot's UV.
     return '%Slot' if $op eq 'Constant' && defined _uv_constant($v);
@@ -364,20 +364,20 @@ sub _type_rule ($b, $v) {
     return $b->arith_type($v) if $ARITH{$op};
     # NUMIFYING A SCALAR OR A STRING is perl's: an Int stays one, an integer
     # string is parsed whole -- through a double, 9007199254740993 lost its 3.
-    return '%Slot' if $op eq 'Coerce' && ( $v->stamp // '' ) eq 'Num' # static type
+    return '%Slot' if $op eq 'Coerce' && $v->stamp_is('Num') # static type
         && $b->type_of($v->inputs->[0]) =~ /\A%(?:Slot|Str)\z/;
     return $b->phi_type($v) if $op eq 'Phi';
     # ** IS AN INTEGER where perl's is (an integer to a power, small enough),
     # else a number: which, at run time.
     return '%Slot' if $op eq 'Power';
     # readline IN A LIST: every line left.
-    return ( $v->stamp // '' ) =~ /\A(?:List|Array)\z/ ? '%Array*' : '%Slot'   # static type
+    return $v->stamp_is(qw(List Array)) ? '%Array*' : '%Slot'   # static type
         if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'reads_lines';
     # A BITWISE OP's result is a number, or (perl's choice, on two strings) bytes.
     return '%Slot' if $op =~ /\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
     # (LIST) x N: a list.
-    return '%Array*' if $op eq 'Repeat' && ( $v->stamp // '' ) eq 'List';   # static type
-    return '%Slot' if ( $v->stamp // '' ) =~ /\A(?:Unknown|None)\z/; # static type
+    return '%Array*' if $op eq 'Repeat' && $v->stamp_is('List');   # static type
+    return '%Slot' if $v->stamp_is(qw(Unknown None)); # static type
     if ($op eq 'And' || $op eq 'Or') {
         my %t = map { ( $b->type_of($_) => 1 ) } $v->inputs->@[0, 1];
         return keys %t == 1 ? ( keys %t )[0] : '%Slot';
@@ -394,7 +394,7 @@ sub _type_rule ($b, $v) {
     # (list_assign makes it); returned, it is by its caller's context: not T2's.
     return 'i64' if $op eq 'Assign' && defined $v->targets
         && !grep { blessed($_) && $_->operation eq 'Return' && grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@* } ( $v->consumers // [] )->@*;
-    my $st = $v->stamp // ''; # static type
+    my $st = $v->stamp_name; # static type
     return '%Slot' if $st =~ /\AMaybe\[/;
     return '%Slot' if $st =~ /\A(?:Glob|Array|Hash|Code|Scalar)Ref\z/;   # a reference (a handle: of tag 11)
     return $SCALAR{$st} // out("a value stamped $st ($op)");
@@ -427,7 +427,7 @@ sub arith_type ($b, $v) {
 sub num_operands ($b, $v) {
     return map {
         my $n = $_;
-        $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Coerce' && ( $n->stamp // '' ) =~ /\A(?:Int|Num)\z/ && blessed( $n->inputs->[0] );   # static type
+        $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Coerce' && $n->stamp_is(qw(Int Num)) && blessed( $n->inputs->[0] );   # static type
         $n
     } $v->inputs->@[0, 1];
 }
@@ -444,7 +444,7 @@ sub _list_slice_scalar ($n) {
 sub phi_type ($b, $phi) {
     return '%Slot' if $b && $b->{fn}{ret_phi} && $b->{fn}{ret_phi}{ refaddr($phi) };   # (a merge returned: see func)
     return '%Slot' if $b && ( $b->{fn}{unread_phi} // 0 ) == refaddr($phi);
-    my $st = $phi->stamp // ''; # static type
+    my $st = $phi->stamp_name; # static type
     # THE LIST A SUB RETURNS, merged from its returns (`return` in one arm, a
     # last value in the other): an array, each arm's value a list of it.
     return '%Array*' if _way_into_returned_list($phi, {});
@@ -481,7 +481,7 @@ sub phi_type ($b, $phi) {
         # WireReads.pm)
         my ( $merge, $fresh );
         $fresh = sub ($n, $d) {
-            blessed($n) && ( $n->operation eq 'ArrayLiteral' && ( $n->stamp // '' ) eq 'Array'   # static type
+            blessed($n) && ( $n->operation eq 'ArrayLiteral' && $n->stamp_is('Array')   # static type
                 || $n->operation eq 'PostfixDeref' && $n->is_array_deref && $n->copy
                 || $n->operation eq 'AliasList'
                 || $n->operation eq 'Call' && $n->is_sub_call && ( ( $n->can('want') ? $n->want : undef ) // '' ) eq 'list'
@@ -532,7 +532,7 @@ sub _way_into_returned_list ($phi, $seen) {
     return 0 if $seen->{ refaddr($phi) }++;
     my @uses = grep { blessed($_) } ( $phi->consumers // [] )->@*;
     return 1 if grep { $_->operation eq 'Return' && $_->inputs->@* == 2 && refaddr( $_->inputs->[0] ) == refaddr($phi) } @uses;
-    return 0 unless ( $phi->stamp // '' ) =~ /\A(?:List|Array)\z/ && !$phi->memory && @uses;   # static type
+    return 0 unless $phi->stamp_is(qw(List Array)) && !$phi->memory && @uses;   # static type
     return !grep { !( $_->operation eq 'Phi' && !$_->memory && _way_into_returned_list($_, $seen) ) } @uses;
 }
 
@@ -548,7 +548,7 @@ sub number_phi_type ($b, $phi, $st) {
 
 sub _wide_way_in ($b, $phi) {
     my @in = grep { blessed($_) } $phi->inputs->@*;
-    return scalar grep { $b->type_of($_) =~ /\A%(?:Slot|Str)\z/ } @in if $phi->stamp eq 'Num';
+    return scalar grep { $b->type_of($_) =~ /\A%(?:Slot|Str)\z/ } @in if $phi->stamp_is('Num');
     return !Chalk::IR::Analysis::int_is_iv($phi) && scalar grep { $b->type_of($_) !~ /\A(?:i64|i1)\z/ } @in;
 }
 
@@ -571,10 +571,10 @@ sub _eval_want_of ($phi) {
 # _fresh_arrays places an array merge in its variable: its join copies.)
 sub agg_versions ($b, $phi) {
     # (a list a loop builds: phi_type's own)
-    return undef if ( $phi->stamp // '' ) =~ /\A(?:Array|List)\z/ && grep { blessed($_) && $_->operation eq 'ListAppend' } $phi->inputs->@*;   # static type
+    return undef if $phi->stamp_is(qw(Array List)) && grep { blessed($_) && $_->operation eq 'ListAppend' } $phi->inputs->@*;   # static type
     my $pad = {};
     return undef if blessed( $phi->region ) && $phi->region->operation eq 'Region'
-        && _fresh_arrays($phi, {}, $pad) && keys %$pad <= 1 && ( $phi->stamp // '' ) =~ /\A(?:Array|List)\z/;   # static type
+        && _fresh_arrays($phi, {}, $pad) && keys %$pad <= 1 && $phi->stamp_is(qw(Array List));   # static type
     my (%kind, %var, @phis, $alias);
     my %seen;
     my @q = ($phi);
@@ -582,7 +582,7 @@ sub agg_versions ($b, $phi) {
         return undef unless blessed($n);
         next if $seen{ refaddr($n) }++;
         my $op = $n->operation;
-        my $st = $n->stamp // '';   # static type
+        my $st = $n->stamp_name;   # static type
         if ( $op eq 'Phi' ) { return undef if $n->memory; push @phis, $n; push @q, $n->inputs->@*; next }
         if ( $op eq 'TernaryExpr' && $st =~ /\A(?:Array|List)\z/ ) { push @q, $n->inputs->@[1, 2]; next }
         if ( $op eq 'LexicalAccess' && !$n->shared && !( $n->can('file') && $n->file ) && ( $n->is_my_array || $n->is_my_hash ) ) {
@@ -658,7 +658,7 @@ sub _fresh_arrays ($phi, $seen, $pad) {
     return 0 unless blessed( $phi->region ) && $phi->region->operation eq 'Region';
     for my $in ($phi->inputs->@*) {
         return 0 unless blessed($in);
-        next if $in->operation eq 'ArrayLiteral' && ( $in->stamp // '' ) eq 'Array';   # static type
+        next if $in->operation eq 'ArrayLiteral' && $in->stamp_is('Array');   # static type
         next if $in->operation eq 'PostfixDeref' && $in->is_array_deref && $in->copy;   # (a copy of a deref)
         next if $in->operation eq 'Phi' && _fresh_arrays($in, $seen, $pad);
         # (a sub's list: a fresh array, the call's in list context)
@@ -679,11 +679,11 @@ sub _fresh_arrays ($phi, $seen, $pad) {
 # counts and reads by index; not one written in place.)
 sub _items_of_a_list ($phi, $any = 0) {
     my @uses = grep { blessed($_) } ( $phi->consumers // [] )->@*;
-    return ( ( $phi->stamp // '' ) =~ /\A(?:List|Array)\z/ || $any ) && @uses   # static type
+    return ( $phi->stamp_is(qw(List Array)) || $any ) && @uses   # static type
         && !( blessed( $phi->region ) && $phi->region->operation eq 'Loop' )
         && !grep { !( $_->operation eq 'ArrayLiteral' && ( $any || !defined $_->symbol )
             || $any && ( $_->operation =~ /\A(?:HashLiteral|Print)\z/
-                || ( $phi->stamp // '' ) eq 'List' && ( $_->operation eq 'Count' || $_->operation eq 'Subscript' && _only_read($_) )   # static type
+                || $phi->stamp_is('List') && ( $_->operation eq 'Count' || $_->operation eq 'Subscript' && _only_read($_) )   # static type
                 # (what a map's block gives for one item)
                 || $_->operation eq 'ListAppend' && ( $_->collector // '' ) eq 'map' && !_at_first( $_, $phi )
                 || $_->operation eq 'Coerce' && !grep( { blessed($_) && $_->operation ne 'Print' } ( $_->consumers // [] )->@* )

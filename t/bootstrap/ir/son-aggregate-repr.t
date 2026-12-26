@@ -69,13 +69,13 @@ subtest 'ArrayRef container gets the aggregate repr' => sub {
     # `my @a = (1,2,3); $a[1]`: the producer stamps the ArrayLiteral `Array`
     # and the loader keeps it. `ArrayRef` is the repr of a REFERENCE to an
     # aggregate (a boxed pointer); a literal aggregate is the aggregate itself.
-    is($arr->stamp, 'Array', 'the aggregate literal carries the Array repr');
+    is($arr->stamp_name, 'Array', 'the aggregate literal carries the Array repr');
 };
 
 subtest 'Subscript element read gets the element type' => sub {
     my ($sub) = $by_op{Subscript}->@*;
     ok(defined $sub, 'has a Subscript');
-    is($sub->stamp, 'Int',
+    is($sub->stamp_name, 'Int',
         'Subscript(ArrayRef of Int, idx) reads an Int element');
 };
 
@@ -112,7 +112,7 @@ subtest 'a Subscript over an ArrayRef of ArrayRefs reads an ArrayRef element' =>
     my $ng = Chalk::IR::Loader->load($nested)->{'main::f'};
     my ($sub) = grep { $_->operation eq 'Subscript' } $ng->nodes->@*;
     ok(defined $sub, 'has a Subscript');
-    is($sub->stamp, 'Array',
+    is($sub->stamp_name, 'Array',
         'Subscript(Array of Arrays, idx) reads an Array element');
 };
 
@@ -172,7 +172,7 @@ subtest 'an OOB inner index in a nested deref reads a Slot (not the element type
     # before reaching it, on an unstamped ArrayLiteral tripping the
     # every-Value-node-is-stamped invariant. Fixing the fixture made the
     # subtest reachable and the stale expectation visible.
-    is($outer->stamp, 'Undef',
+    is($outer->stamp_name, 'Undef',
         'an OOB inner index reads Undef -- the honest type for a '
       . 'statically-missing read, not the Int element type');
 };

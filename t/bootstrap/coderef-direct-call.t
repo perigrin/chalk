@@ -23,22 +23,22 @@ plan skip_all => "perl5-son not found at $SON" unless -f "$SON/B/SoN.pm";
 # from "printed nothing at all".
 sub print_program ($ret) {
     my $val  = $ret->inputs->[0];
-    my $repr = $val->stamp // 'Int';
+    my $repr = $val->stamp_name || 'Int';
     my $f    = Chalk::IR::NodeFactory->new;
     my $str = $repr eq 'Str' ? $val : do {
         my $c = $f->make( 'Coerce',
             inputs => [$val], from_repr => $repr, to_repr => 'Str' );
-        $c->set_stamp('Str');
+        $c->set_stamp( Chalk::MOP::Type->named('Str') );
         $c;
     };
     my $lb = $f->make( 'Constant', value => '[', const_type => 'string' );
-    $lb->set_stamp('Str');
+    $lb->set_stamp( Chalk::MOP::Type->named('Str') );
     my $rb = $f->make( 'Constant', value => ']', const_type => 'string' );
-    $rb->set_stamp('Str');
+    $rb->set_stamp( Chalk::MOP::Type->named('Str') );
     my $print = $f->make( 'Print', inputs => [ $lb, $str, $rb ] );
     $print->set_control_in( $ret->control_in );
     my $u = $f->make( 'Constant', value => undef, const_type => 'undef' );
-    $u->set_stamp('Undef');
+    $u->set_stamp( Chalk::MOP::Type->named('Undef') );
     my $nret = $f->make_cfg( 'Return', inputs => [$u] );
     $nret->set_control_in($print);
     return $nret;

@@ -70,29 +70,13 @@ subtest 'a non-static list argument still GAPs' => sub {
     } $prog->nodes->@*;
     ok($join, 'the fixture has a join call') or return;
 
-    # Its list argument carries NO representation, and that is deliberate:
-    # %LOWERABLE_STAMP is a whitelist of stamps the backend can lower, and
-    # List is excluded by name ("a stamp outside it -- Scalar, List, DualVar,
-    # a ref type -- leaves the representation unset so _require_repr reports
-    # an honest GAP instead of mislowering", Loader.pm:26).
-    #
-    # So the argument's LOWERABILITY cannot come from its repr. It comes from
-    # its ARITY, which is a structural fact about the node that produces it.
+    # Its list argument's type is List, which says nothing of how many values
+    # there are: that comes from its ARITY, a structural fact about the node
+    # that produces it.
     my $list_arg = $join->inputs->[1];
     ok(blessed($list_arg), 'join has a list argument');
 
-    # ASKED AS AN ENCODING QUESTION, not as an absence. This read
-    # `!defined ->stamp` until the loader began carrying every LATTICE
-    # type -- including the ones with no machine encoding -- so that a value
-    # node is never stampless. `List` is now PRESENT as a type and still has no
-    # encoding, which is exactly the distinction the surrounding comment is
-    # about: lowerability comes from arity, not from the repr.
-    #
-    # The old spelling passed only because two different facts shared one
-    # field. Asking `is_lowerable_stamp` says what this test means.
-    is($list_arg->stamp, 'List', 'the list argument carries the TYPE List');
-    ok(!Chalk::IR::Loader::is_lowerable_stamp($list_arg->stamp),
-        'and List has NO machine encoding -- it is not a lowerable stamp');
+    is($list_arg->stamp_name, 'List', 'the list argument carries the TYPE List');
 };
 
 done_testing;

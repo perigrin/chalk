@@ -172,7 +172,7 @@ class Chalk::IR::Loader::WireCheck {
         my $g = $self->_graph($name);
         for my $n ( grep { $_->{op} eq 'Subscript' && defined $_->{mem_in} } $g->{nodes}->@* ) {
             my $c = $g->{by}{ ( $self->_inputs($n) )[0] // '' } // next;
-            next unless $c->{op} eq 'Subscript' && ( $c->{stamp} // '' ) eq 'Undef';
+            next unless $c->{op} eq 'Subscript' && $c->{stamp} && $c->{stamp}->is('Undef');
             # (a store through it made it: `$r->{a}{b} = 3; print $r->{a}{b}`)
             next if grep { $_->[1] == 0 && ( $_->[0]{op} eq 'Assign' || $_->[0]{op} eq 'Subscript' && !defined $_->[0]{mem_in} ) } ( $g->{cons}{ $c->{id} } // [] )->@*;
             $self->_gap("a read through an element that is not there, which perl makes (autovivification) (in $name)");
@@ -191,13 +191,13 @@ class Chalk::IR::Loader::WireCheck {
         for my $n ( grep { $self->_pinned($_) && !( $g->{cons}{ $_->{id} } // [] )->@* } @derefs ) {
             my ($c) = $self->_inputs($n);
             my $of = $g->{by}{ $c // '' };
-            next if defined $of && ( $of->{stamp} // '' ) =~ /\A(?:ArrayRef|HashRef)\z/;
+            next if defined $of && $of->{stamp} && $of->{stamp}->is(qw(ArrayRef HashRef));
             # (OF A KIND PERL DIES ON, B::SoN's deref stands where it dies and
             # T2 makes it there -- audit 8 R1, ttri0512: a `bless` its operand's kind.
             # Of a reference only: a Str stamp may still be undef, `$ENV{K}`)
             $of = $g->{by}{ ( $self->_inputs($of) )[0] // '' } // $of
                 while defined $of && $of->{op} eq 'Call' && ( $self->_f( $of, 'name' ) // '' ) eq 'bless' && ( $self->_f( $of, 'dispatch_kind' ) // '' ) eq 'builtin' && ( $self->_inputs($of) )[0] && $g->{by}{ ( $self->_inputs($of) )[0] } != $of;
-            next if defined $of && Chalk::Grammar::Perl::TypeLibrary::deref_dies_of( $self->_f( $n, q{sigil} ), $of->{stamp}, 0 );
+            next if defined $of && Chalk::Grammar::Perl::TypeLibrary::deref_dies_of( $self->_f( $n, q{sigil} ), $of->{stamp} ? $of->{stamp}->name : undef, 0 );
             next if grep { $_->{id} != $n->{id} && ( ( $self->_inputs($_) )[0] // -1 ) == ( $c // -2 ) && ( $g->{cons}{ $_->{id} } // [] )->@* } @derefs;
             $self->_gap("a dereference nothing reads, which may still die (of undef, under strict refs) (in $name)");
         }
