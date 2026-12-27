@@ -1473,7 +1473,7 @@ sub _rewrite_tied_scalars ($graphs) {
                 # Read as the variable was typed: its readers expect that.
                 my $v = $fetch;
                 if (!$var->is_untyped && !$var->stamp_is('Scalar')) {
-                    $v = $factory->make('Coerce', inputs => [$fetch], from_repr => 'Scalar', to_repr => $var->stamp->name);
+                    $v = $factory->make('Coerce', inputs => [$fetch], from_repr => 'Scalar', to_repr => $var->stamp->plain->name);
                     $v->set_stamp( $var->stamp );
                 }
                 $_ = $v for grep { blessed($_) && refaddr($_) == refaddr($var) } $r->inputs->@*;
@@ -3368,7 +3368,7 @@ sub _propagate_computed_reprs ($graphs) {
                 # (TypeLibrary::length_result): re-asked as the operand narrows.
                 if ($op eq 'Length') {
                     my $in   = $node->inputs->[0];
-                    my $want = Chalk::Grammar::Perl::TypeLibrary::length_result( blessed($in) && $in->stamp ? $in->stamp->name : undef );
+                    my $want = Chalk::Grammar::Perl::TypeLibrary::length_result( blessed($in) && $in->stamp ? $in->stamp->plain->name : undef );
                     next if $node->stamp_is($want);
                     $node->set_stamp( _type($want) );
                     $changed = 1;

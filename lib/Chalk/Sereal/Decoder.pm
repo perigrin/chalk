@@ -10,7 +10,7 @@ use Chalk::MOP::Type;
 # Sereal's sereal_spec.pod): integers (POS, NEG, VARINT, ZIGZAG), FLOAT and
 # DOUBLE, UNDEF, the booleans, strings (SHORT_BINARY, BINARY, STR_UTF8),
 # arrays and hashes behind a reference, PAD, and types: a frozen object of
-# SoN::MOP::Type or Chalk::MOP::Type (or its ::Union), its name for its body,
+# SoN::MOP::Type or Chalk::MOP::Type (or its ::Object or ::Union), its name for its body,
 # and a reference back to one already read. Anything else -- another object, a
 # back reference to anything else, a copy, an alias, a weak reference, a
 # regexp, a compressed body -- is no part of the wire, and is refused by name
@@ -97,7 +97,7 @@ class Chalk::Sereal::Decoder {
 
     # type($class) -> the type whose frozen body, an array of its name, is next.
     method type ($class) {
-        $self->refuse("an object of class $class, which is no type") unless $class =~ /\A(?:SoN|Chalk)::MOP::Type(?:::Union)?\z/;
+        $self->refuse("an object of class $class, which is no type") unless $class =~ /\A(?:SoN|Chalk)::MOP::Type(?:::(?:Object|Union))?\z/;
         my $ref   = ord( $self->bytes(1) ) & 0x7f;
         my $where = $at - $body;
         my $array = ord( $self->bytes(1) ) & 0x7f;

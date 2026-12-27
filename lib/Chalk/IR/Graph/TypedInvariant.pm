@@ -166,7 +166,7 @@ sub _floating_builtin ($n) {
 sub _check_repr_for_position ($op, $i, $allowed_ref, $input, $violations_ref) {
     my @allowed = $allowed_ref->@*;
 
-    my $input_repr = $input->stamp ? $input->stamp->name : undef;
+    my $input_repr = $input->stamp ? $input->stamp->plain->name : undef;
     return unless defined $input_repr;  # undef = not yet assigned; skip
 
     if ($input->isa('Chalk::IR::Node::Coerce')) {
@@ -417,14 +417,14 @@ sub check_nodes ($class, $nodes) {
             # Skip nested arrayrefs (e.g. Call arg lists)
             next if ref($input) eq 'ARRAY';
 
-            my $input_repr = $input->stamp ? $input->stamp->name : undef;
+            my $input_repr = $input->stamp ? $input->stamp->plain->name : undef;
             # undef = not yet assigned; skip (not a violation)
             next unless defined $input_repr;
 
             # If the input IS a Coerce node, check its to_repr against allowed set
             if ($input->isa('Chalk::IR::Node::Coerce')) {
                 my $to = $input->to_repr();
-                unless (_conforms($to, $op, \@allowed, $node->stamp ? $node->stamp->name : undef)) {
+                unless (_conforms($to, $op, \@allowed, $node->stamp ? $node->stamp->plain->name : undef)) {
                     my $allowed_str = join(' or ', @allowed);
                     push @violations, {
                         node_id => $node->id(),
@@ -439,7 +439,7 @@ sub check_nodes ($class, $nodes) {
 
             # Plain node: representation must conform to the allowed set —
             # exactly, or by subtyping for the ops that permit it.
-            unless (_conforms($input_repr, $op, \@allowed, $node->stamp ? $node->stamp->name : undef)) {
+            unless (_conforms($input_repr, $op, \@allowed, $node->stamp ? $node->stamp->plain->name : undef)) {
                 my $allowed_str = join(' or ', @allowed);
                 push @violations, {
                     node_id => $node->id(),

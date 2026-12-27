@@ -255,8 +255,8 @@ class Chalk::IR::Node {
     # node with no type is none of them.
     method stamp_is (@names) { return $stamp ? $stamp->is(@names) : false }
 
-    # stamp_name -> the type's name; '' with no type.
-    method stamp_name () { return $stamp ? $stamp->name : '' }
+    # stamp_name -> the type's name, a class's object an Object; '' with no type.
+    method stamp_name () { return $stamp ? $stamp->plain->name : '' }
 
     # is_untyped -> no type yet, or Unknown.
     method is_untyped () { return $stamp ? $stamp->is('Unknown') : true }
