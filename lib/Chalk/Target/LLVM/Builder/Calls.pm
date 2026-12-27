@@ -669,10 +669,10 @@ sub call_targets ($b, $c) {
 }
 
 # takes_aliases($Call) -> a sub it may run sees its caller's variables: it
-# reads @_. (One with a signature only copies its arguments.)
+# reads @_, or hands it on (`&f`). (One with a signature only copies its arguments.)
 sub takes_aliases ($b, $c) {
     my @t = $b->call_targets($c) or return 1;
-    return scalar grep { grep { $_->operation eq 'ArgsSource' || $_->is_arg_element } $_->graph->component } @t;
+    return scalar grep { my @n = $_->graph->component; _hands_args_on(@n) || grep { $_->operation eq 'ArgsSource' || $_->is_arg_element } @n } @t;
 }
 
 # _names_a_place($arg) -> an argument that is the caller's own variable: a

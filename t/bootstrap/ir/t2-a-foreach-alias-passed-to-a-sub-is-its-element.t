@@ -25,6 +25,9 @@ for my $src (
     q{my @a=(1); sub f { $a[0]=5; $_[0] } for my $x (@a) { print f($x) } print "\n";},
     q{our @a=(1,2); sub f { $a[$_[1]]=5; $_[0] } my $i=0; for my $x (@a) { print f($x, $i++) } print "\n";},
     q{our @a=(1,2); sub f { $a[0]=7; "$_[0]" } my @r; for my $x (@a) { push @r, f($x) } print "@r|@a\n";},
+    # (through a sub that names no @_, but hands its own on: `&f`)
+    q{my @a = (1,2,3); sub f { $_[0] .= "x" } sub g { &f } for my $x (@a) { g($x) } print "@a\n";},
+    q{my ($p,$q) = (1,2); sub f { $_[0] .= "x" } sub g { &f } for my $c (0,1) { g($c ? $p : $q) } print "$p$q\n";},
 ) {
     my $r = tap("$src\n");
     isnt $r->{verdict}, 'DIFFERS', "never a wrong answer: $src" or diag explain $r;

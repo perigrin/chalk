@@ -55,13 +55,21 @@ class Chalk::Target::LLVM::Schedule {
             # (not one it reads: `($x, $y) = ($y, $x)` binds what each was before)
             if ( $n->binds_a_list ) {
                 my %read = map { ( refaddr($_) => 1 ) } grep { blessed($_) } $in->@[ $n->targets .. $in->$#* ];
-                push $uses{ refaddr($n) }->@*, [ $_, 0 ] for grep { blessed($_) && !$read{ refaddr($_) } } $in->@[ 0 .. $n->targets - 1 ];
+                push $uses{ refaddr($n) }->@*, [ $_, 0 ] for grep { blessed($_) && !$read{ refaddr($_) } && !$self->_had_a_value( $_, $n ) } $in->@[ 0 .. $n->targets - 1 ];
             }
             for my $i ( ( $n->binds_a_list ? $n->targets : $self->_first_value($n) ) .. $in->$#* ) { push $uses{ refaddr( $in->[$i] ) }->@*, [ $n, $i ] if blessed( $in->[$i] ) }
         }
     }
 
     method _deref_key ($n) { return join ',', $n->sigil // '', map { blessed($_) ? refaddr($_) : '' } $n->inputs->[0], $n->memory_operand }
+
+    # _had_a_value($target, $assign) -> true where $assign is not the first to
+    # bind $target: made of what stands after a statement that binds or reads it
+    # (`my ($x, $y) = @a; ($x, $y) = @a[0, 1] = ($y, $x)`). The node is the
+    # variable as first bound; reads after $assign name what it lists.
+    method _had_a_value ( $t, $a ) {
+        return scalar grep { blessed($_) && $_->is_pinned && refaddr($_) != refaddr($a) && $self->_rests_under( $a, $_ ) } $t->consumers->@*;
+    }
 
     # _checked($n) -> the pinned dereference B::SoN writes beside a copy of what
     # it dereferences (`my @a = @$r`: one dies where perl does, the other is the

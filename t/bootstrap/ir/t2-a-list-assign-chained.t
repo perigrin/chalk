@@ -24,6 +24,10 @@ class I { field %u; field %a; field %c; method add ($k) { $u{$k} = $a{$k} = $c{$
     q{use v5.42; use experimental 'class'; no warnings; my $ev = eval { die "x\n" if @ARGV; 1 };
 class I { field %u; field %a; field @x; field @y; method set { %u = %a = (a => 1, b => 2, a => 3); @x = @y = (3, 4, 5); $a{a} = 9; push @y, 6; return $self } method s { join ",", (map { "$_$u{$_}" } sort keys %u), $a{a}, "@x", "@y" } method z { @x = @y = () } method v { my $n = $self->z; my @l = $self->z; return $n . @l . @x . @y } } my $i = I->new; print $i->set->s, "\n", $i->v, $i->s, "\n"; my $r = [1]; my $q = [2]; sub f ($r, $q) { $r->@* = $q->@* = (7, 8); push $q->@*, 1; return "@$r|@$q" } print f($r, $q), "\n";
 },
+    # (scalars bound a second time, by an assign that lists what the one before it stored: a read before is the first's)
+    q{my @a = (1,2,3); my ($x,$y) = @a[1,2]; ($x,$y) = @a[0,1] = ($y,$x); print "$x$y@a\n";},
+    q{my @a = (1,2,3); my ($x,$y) = @a[1,2]; my $k = $x; ($x,$y) = @a[0,1] = ($y,$x); print "$k$x$y@a\n"; $x++; print "$x$y\n";},
+    q{my %h = (p=>1,q=>2); my ($x,$y) = @h{qw(p q)}; ($x,$y) = @h{qw(p q)} = ($y,$x); print "$x$y$h{p}$h{q}\n";},
 ) { my $r = tap($src); is $r->{verdict}, 'SAME', $src or diag $r->{why} // explain $r; }
 
 done_testing;
