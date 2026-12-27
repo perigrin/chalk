@@ -255,3 +255,16 @@ Only a name declared with `method` everywhere proves an object: perl refuses it 
 - [ ] **Step 3:** The probes that call a method, against the last full run. Expected: none newly `WRONG`, `TIMEOUT` or `LOUD`.
 - [ ] **Step 4:** A fresh review of both branches. Fix what is critical or important.
 - [ ] **Step 5:** Report the counts before and after. Push both repositories to wip.
+
+## Later, not in this stage: warn where a method call has no type guard
+
+Perigrin, 2026-12-27: for pvm, and for Chalk's own producer when it is hooked up. B::SoN does not do it.
+
+```perl
+sub _is_list ($n) {
+    $n->shape('list');   # warn: no guard, $n could be anything, and perl may die here
+    $n->value;           # no warning: $n has a shape by now
+```
+
+- **A guard** is one every path to the call passes: `$n isa Foo`, where Foo and every class below it have the method; `$n->can('shape')`; an earlier call on the same value that proves it. `blessed $n` alone does not say which class.
+- **Two cases:** nothing is known of `$n`; or its type includes something without the method.
