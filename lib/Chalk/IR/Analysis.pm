@@ -2526,7 +2526,7 @@ sub _insert_str_coercions ($graphs) {
                 next if $in->isa('Chalk::IR::Node::Coerce');
 
                 # A position that accepts a SET takes this repr as-is.
-                next if Chalk::Grammar::Perl::TypeLibrary::accepts_operand_repr($op, $repr->name);
+                next if Chalk::Grammar::Perl::TypeLibrary::accepts_operand_repr($op, $repr->plain->name);
 
                 # A COERCION IS A CONVERSION, NOT A SUBSUMPTION. Whether one
                 # exists is a question about the PAIR -- is this conversion
@@ -2548,11 +2548,11 @@ sub _insert_str_coercions ($graphs) {
                 # Aggregates appear in NONE of them -- an ArrayRef reaching a
                 # scalar position is a type error to report, not a missing
                 # conversion to invent.
-                next unless _coercion_exists($repr->name, $want);
+                next unless _coercion_exists($repr->plain->name, $want);
 
                 my $c = $factory->make('Coerce',
                     inputs    => [$in],
-                    from_repr => $repr->name,
+                    from_repr => $repr->plain->name,
                     to_repr   => $want,
                 );
                 $c->set_stamp( _type($want) );
@@ -2724,7 +2724,7 @@ sub _narrow_unknown_coercions ($graphs) {
 
                 my $new = $factory->make('Coerce',
                     inputs    => [$operand],
-                    from_repr => $repr->name,
+                    from_repr => $repr->plain->name,
                     to_repr   => $c->to_repr,
                     wire_from => $c->wire_from // $c->from_repr,
                 );
@@ -2766,7 +2766,7 @@ sub _ctor_arg_reprs ($graphs) {
             for my $i (0 .. $#$pn) {
                 my $arg  = $args[$i] or next;
                 my $repr = blessed($arg) ? $arg->stamp : undef;
-                next unless defined $repr && $_INFERABLE_FIELD_REPR{ $repr->name };
+                next unless defined $repr && $_INFERABLE_FIELD_REPR{ $repr->plain->name };
 
                 # JOIN over every construction site, never the first one.
                 # `//=` stood here, so the answer depended on the order
@@ -3324,7 +3324,7 @@ sub _propagate_computed_reprs ($graphs) {
                         && ( $node->name // '' ) eq 'bless') {
                     my $r  = $node->inputs->[0];
                     my $st = blessed($r) ? $r->stamp : undef;
-                    if ($st && $st->is(qw(ArrayRef HashRef ScalarRef)) && !$node->stamp_is($st->name)) {
+                    if ($st && $st->is(qw(ArrayRef HashRef ScalarRef)) && !$node->stamp_is($st->plain->name)) {
                         $node->set_stamp($st);
                         $changed = 1;
                     }
@@ -3719,7 +3719,7 @@ sub _infer_param_field_types ($classes, $graphs) {
             my $pn = $f->{param_name} // next;
             my $repr = $ctor_arg_repr{"$cname\0$pn"} // next;
             next if _may_start_undef($f, $graphs);
-            $f->{type} = $repr->name;
+            $f->{type} = $repr->plain->name;
             $inferred++;
         }
     }
@@ -3775,7 +3775,7 @@ sub _infer_field_types_from_stores ($classes, $graphs) {
             # has no arm. _is_narrowed already states the rule.
             next if _is_narrowed( _type($f->{type}) );
             my $repr = $store_repr{"$cname\0" . ($f->{fieldix} // -1)} // next;
-            $f->{type} = _may_start_undef($f, $graphs) ? 'Scalar' : $repr->name;
+            $f->{type} = _may_start_undef($f, $graphs) ? 'Scalar' : $repr->plain->name;
             $inferred++;
         }
     }

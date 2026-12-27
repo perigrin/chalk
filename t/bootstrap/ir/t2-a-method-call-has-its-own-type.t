@@ -51,6 +51,15 @@ same( 'class A { method m { 1 } } class E :isa(A) { method m { return $self->SUP
 same( 'class C { method m { 1 } } sub f ($x, $n) { return $x->can($n) ? "yes" : "no" } print f(C->new, "m"), f(C->new, "z"), "\n";', "perl's can" );
 same( 'sub f ($c) { my $r = $c->(2); return $r } print f( sub ($n) { $n * 2 } ), f( sub ($n) { "s$n" } ), "\n";', 'a code value' );
 same( 'sub g { my @a = @_; return @a } sub f (@l) { my $r = g(@l); return $r } print f( 5, 6, 7 ), "\n";', "a sub's count" );
+my $A = 'class A { method m { return 1 } method s { return $self } method x { return "v" . $self } method nn ($c = 0) { return $c ? undef : $self } }';
+same( "$A my \$x = A->new; print length(\$x->x) > 5 ? 'object' : 'none', \"\\n\";", '$self made a string' );
+same( "$A my \$x = A->new; my \$s = 'v' . \$x->s; print length(\$s) > 5 ? 'object' : 'none', \"\\n\";", 'what a method gives made a string' );
+same( "$A my \$x = A->new; my \$s = 'v' . ( \$x->nn(1) // 'none' ); print \"\$s\\n\";", '... or a string in its place' );
+same( "$A my \$x = A->new; print \$x->s == \$x ? 'same' : 'other', \"\\n\";", '... or a number' );
+same( "$A my \%h = ( a => A->new ); print \$h{a}->m, \"\\n\";", 'an object in a hash' );
+same( "$A my \$l = [ A->new, 2 ]; print \$l->[0]->m + \$l->[1], \"\\n\";", '... in an array beside an integer' );
+same( "$A class H { field \$a; ADJUST { \$a = A->new } method go { return \$a->m } } print H->new->go, \"\\n\";", '... in a field' );
+same( "$A class H { field \$a :param; method go { return 'v' . \$a->m } } print H->new( a => A->new )->go, \"\\n\";", '... in a field by its argument' );
 same( 'package P; sub new { return 5 } package main; my $o = P->new; print $o + 1, "\n";', "a package's new that gives a number" );
 
 done_testing;
