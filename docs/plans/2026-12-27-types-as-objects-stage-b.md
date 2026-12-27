@@ -20,7 +20,7 @@ Measured on the wire of Chalk's whole library (stage A's final wire, `l7.srl`):
 | reads of `$self` | 4,032 | this stage |
 | `NewObject` (what a constructor makes) | 425 | this stage |
 
-**Every sub returns a list of scalars [decided].** So every call has a type before anything is known of what it reaches: `Scalar` in scalar context, `List` in list context. Everything below narrows from there.
+**Every sub's return type starts as `List[Scalar] | Void | None` [decided]:** it gives a list, or is called for nothing, or never returns. A call's context picks the part: `Scalar` in scalar context, `List` in list context or the caller's, `Void` in void context. A call to a sub that always dies is `None` in any of them. Everything below narrows from there.
 
 Most method calls narrow without knowing the receiver. `$x->operation` can only reach a method called `operation`; the library has 112. One, the abstract parent's, only dies, and the others return a `Str`. So the call is `Str`, whatever `$x` is.
 
@@ -39,7 +39,7 @@ The 6,217 is an estimate: it did not look at the call's context (list or scalar)
 ## Global Constraints
 
 - The two trees are identical except in name; `==` compares types.
-- **A wrong type is a silent wrong answer.** Where a rule is unsure, the call keeps its context's type, `Scalar` or `List`.
+- **A wrong type is a silent wrong answer.** Where a rule is unsure, the call keeps its context's type: `Scalar`, `List` or `Void`.
 - No compiled program's output changes. The LLVM text may.
 - The loader does no type work beyond restoring objects.
 - Chalk's lib loads only Chalk modules and pragmas; classes and signatures only; postfix dereference only; no `\&name` and no array slice `@a[1, 2]` (Chalk's own parser reads neither).
@@ -190,7 +190,7 @@ is( $int->join( Chalk::MOP::Type->named('ArrayRef') )->name, 'Scalar', 'plain ty
 **Interfaces, consumed:** Tasks 1 and 4. **Produced:**
 - `_return_type_in($graph, $want) -> Type | undef`: joins every `Return`; `None` for a sub that always dies. In list context it is `List` when any return is a list or a bare `return`; undef when a return is untyped, or when `$want` is `caller` and the two contexts differ
 - `_stamp_method_calls(\%graphs, \%classes)`: run inside the second loop of `_resolve_deferred_stamps`, after `_stamp_calls_from_callees`; fills only `Unknown`
-- `_floor_calls(\%graphs)`: run last, on every call to a sub still `Unknown`, method or not: `Scalar` in scalar context, `List` in list or the caller's
+- `_floor_calls(\%graphs)`: run last, on every call to a sub still `Unknown`, method or not: `Scalar` in scalar context, `List` in list or the caller's, `Void` in void
 
 - [ ] **Step 1: Write the failing test:**
 
@@ -208,6 +208,8 @@ is( $int->join( Chalk::MOP::Type->named('ArrayRef') )->name, 'Scalar', 'plain ty
 | `B::m` returns an untyped value, scalar context | `Scalar` |
 | the same, list context | `List` |
 | `$code->(1)`, scalar context | `Scalar` |
+| `$x->m;`, void context | `Void` |
+| the same, where every `m` always dies | `None` |
 
 - [ ] **Step 2:** Run it. Expected: FAIL on every row.
 - [ ] **Step 3:** Implement.
