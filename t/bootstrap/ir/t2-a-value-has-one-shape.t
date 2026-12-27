@@ -44,6 +44,18 @@ is types( 'Phi', of('sub f () { my $i = 0; while ($i < 10) { $i = $i + 1 } retur
     close $fh;
     is Chalk::CodeGen::Harness::AuditProbe::run_probe($pl)->[0], 'SAME', "and the sum past an i64 is perl's";
 }
+# A BRANCH AFTER A CALL follows it, and uses no value of it: the call, an item
+# of a hash's list, is still called for a list.
+for my $src (
+    'sub f { 7 } my %h = (b => 1, a => f()); print $h{b} // "u";',
+    'sub f { return } my %h = (b => 1, a => f()); print exists $h{a} ? "e" : "n";',
+    'sub f { (7, "c", 8) } my %h = (b => 1, a => f()); if ($h{c}) { print join ",", map { "$_$h{$_}" } sort keys %h }',
+) {
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
+    print $fh "use v5.42; no warnings; $src";
+    close $fh;
+    is Chalk::CodeGen::Harness::AuditProbe::run_probe($pl)->[0], 'SAME', $src;
+}
 # A REFUSAL IS AN ANSWER: kept, and given to each that asks.
 {
     my ($c) = grep { $_->operation eq 'Constant' } of('sub f () { return 1 + $_[0] } print f(1);');

@@ -203,7 +203,7 @@ sub _use_counts ($c, $seen_phi) {
         my $only_hash = $op eq 'HashLiteral' && !grep {
             my $o = $_;
             blessed($o) && refaddr($o) != refaddr($u) && $o->operation !~ /\A(?:Loop|Region|Proj|Exc)\z/ && !( $o->operation eq 'Phi' && $o->memory )
-                && grep { blessed($_) && refaddr($_) == refaddr($c) } $o->inputs->@*
+                && grep { blessed($_) && refaddr($_) == refaddr($c) } $o->inputs->@[ ( $o->operation eq 'If' ? 1 : 0 ) .. $o->inputs->$#* ]
         } ( $c->consumers // [] )->@*;
         if ($op eq 'ArrayLiteral' || $only_hash || $op eq 'Print'
             || $op eq 'Call' && ( $u->dispatch_kind // '' ) eq 'direct'
