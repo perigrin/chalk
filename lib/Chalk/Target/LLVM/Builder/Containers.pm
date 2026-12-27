@@ -28,7 +28,7 @@ sub grep_of_places ($b, $v) {
 
 # hash_value($v, $op) -> the T2 node of a hash reference, or of an element
 # read through one; undef for what is not.
-sub hash_value ($b, $v, $op) {
+sub hash_value ($b, $v, $op, $aliases = 0) {
     my @in = $v->inputs->@*;
     if ($op eq 'HashLiteral') {
         my $made = !_is_list($v);   # a {...}, not a `my %h`
@@ -121,6 +121,10 @@ sub hash_value ($b, $v, $op) {
             ? $b->emit(op => 'HDerefR', type => '%Slot', inputs => [ $b->whole_hash($in[0], $b->as($b->value( $in[0]->inputs->[0] ), '%Slot')) ])
             : $b->hash_of($in[0]);
         return $b->emit(op => 'HCount', type => 'i64', inputs => [$h]) if $v->lists_a_hash eq 'keys' && ( $v->can('want') ? $v->want // '' : '' ) eq 'scalar';
+        # (`values` some use names an element's place in -- what a grep keeps --
+        # is of the hash's own scalars)
+        return $b->alias_list($v) if $v->lists_a_hash eq 'values'
+            && grep { blessed($_) && $_->operation eq 'Subscript' && $_->place && _at_first( $_, $v ) } ( $v->consumers // [] )->@*;
         return $b->emit(op => $v->lists_a_hash eq 'keys' ? 'HKeys' : 'HValues', type => '%Array*', inputs => [$h]);
     }
     # each %h IN A LIST: its next key and value, or none (and it starts over).
@@ -141,7 +145,7 @@ sub hash_value ($b, $v, $op) {
         return $b->emit(op => 'Each', type => '%Array*', inputs => [ $b->hash_of($in[0]) ]);
     }
     # sort (by string or by number, either way) and reverse, of a list: a new
-    # list. A sort with its own comparator is not T2's yet.
+    # list, of its elements' aliases where $aliases (alias_list: what perl's hand on).
     if ($op eq 'Call' && $v->reorders_list && _is_list($v)) {
         # A SORT WITH ITS OWN COMPARATOR (a block, a named sub): a function of
         # no arguments, called for each pair with $a and $b -- the sort
@@ -168,9 +172,8 @@ sub hash_value ($b, $v, $op) {
             $cmp_envpads = \@envpad;
             out('a sort comparator reading @_') if $cmp_fn->{list} || $cmp_fn->{nargs};
         }
-        my @l = @in;
-        my $arr = $b->emit(op => 'NewArray', type => '%Array*');
-        for my $e (grep { blessed($_) } @l) {
+        my $arr = $aliases ? $b->args_array( grep { blessed($_) } @in ) : $b->emit(op => 'NewArray', type => '%Array*');
+        for my $e ( $aliases ? () : grep { blessed($_) } @in ) {
             if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $arr, $b->array_of($e) ]) }
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as($b->value($e), '%Slot') ]) }
         }
@@ -658,6 +661,8 @@ sub array_value ($b, $v, $op) {
         return $b->hash_of($t) if blessed($t) && $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '%' && $v->stamp_is('HashRef');   # static type
         # (\%h of a signature's slurpy hash: its copy made at entry, args_rest's)
         return $b->hash_of($t) if blessed($t) && $t->operation eq 'Parameter' && $t->stamp_is('Hash') && $v->stamp_is('HashRef');   # static type
+        # (\%h of a merge of the hash's versions: the one the way taken holds)
+        return $b->value($t) if blessed($t) && $t->operation eq 'Phi' && $v->stamp_is('HashRef') && ( $b->agg_versions($t) // '' ) eq '%';   # static type
         out('a reference to a glob read other than by ref (its address and slots are the stash\'s)')
             if blessed($t) && $t->operation eq 'Constant' && ( $t->const_type // '' ) eq 'glob';
         out('a reference to what is not an array') unless blessed($t)
@@ -1099,7 +1104,8 @@ sub list_read_array ($b, $c, $for_arg = undef) {
             # (a scalar a call makes -- `lc $x` -- is a temporary; `values %h`
             # is the hash's own, which the array is)
             # (nor are a hash's keys its own: new strings)
-            next unless $x->operation eq 'Call' && _is_list($x) && !$x->lists_a_hash;
+            next unless $x->operation eq 'Call' && _is_list($x) && !$x->lists_a_hash && !Chalk::IR::Node::AliasList::_makes_its_scalars($x);
+            next if $x->reorders_list && $b->{fn}{of_alias_list};
             my @t = $x->is_sub_call ? $b->call_targets($x) : ();
             out('a list perl may alias (Call) passed where a sub writes @_') unless @t && !grep { $_->can('lvalue') && $_->lvalue } @t;
         }

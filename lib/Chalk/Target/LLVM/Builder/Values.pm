@@ -147,15 +147,16 @@ sub _value ($b, $v) {
         return $b->emit(op => 'Bless', type => '%Slot', inputs => [ $o, $b->const_str( $v->class_name ) ]);
     }
     if ( $v->operation eq 'AliasList' ) {
-        # (a sort's, a reverse's: array_of copies what perl hands on as aliases)
-        my $values = blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call' && ( $v->inputs->[0]->lists_a_hash // '' ) eq 'values';
-        out('an alias list of what a call hands on') if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call' && !$values && !$v->is_of_new_scalars;
+        # (`values`, a sort's, a reverse's: the hash's own, its operands' own)
+        my $own = blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call'
+            && ( ( $v->inputs->[0]->lists_a_hash // '' ) eq 'values' || $v->inputs->[0]->reorders_list && !$v->is_of_new_scalars );
+        out('an alias list of what a call hands on') if blessed( $v->inputs->[0] ) && $v->inputs->[0]->operation eq 'Call' && !$own && !$v->is_of_new_scalars;
         # (a slice's: the elements it names, aliased)
         # (and one item's, or a choice's: a list written out of their places)
         # (handed only to subs that copy their arguments, their values will do)
         my $strict = !$v->consumers->@* || grep { !( blessed($_) && $_->operation eq 'Call' && $_->is_sub_call && !$b->takes_aliases($_) ) } $v->consumers->@*;
-        return do { local $b->{fn}{alias_strict} = $strict; local $b->{fn}{alias_writes} = $strict; $b->alias_list( $v->inputs->[0] ) }
-            if blessed( $v->inputs->[0] ) && ( $values || $v->inputs->[0]->operation =~ /\A(?:Slice|TernaryExpr)\z/
+        return do { local $b->{fn}{alias_strict} = $strict; local $b->{fn}{alias_writes} = $strict; local $b->{fn}{of_alias_list} = 1; $b->alias_list( $v->inputs->[0] ) }
+            if blessed( $v->inputs->[0] ) && ( $own || $v->inputs->[0]->operation =~ /\A(?:Slice|TernaryExpr)\z/
                 || $v->inputs->[0]->operation eq 'ArrayLiteral' && !defined $v->inputs->[0]->symbol );
         my $a = $b->emit(op => 'NewArgs', type => '%Array*');
         $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $a, do { local $b->{fn}{writing} = 1; $b->array_of( $v->inputs->[0] ) } ]);

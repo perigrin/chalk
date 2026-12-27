@@ -6999,12 +6999,27 @@ empty:
 as:
   ret %Slot %r
 }
+; t2_to_order(a) -> a new list of a\'s elements, to be put in another order: of
+; aliases where a is one (perl\'s sort and reverse hand on the elements
+; themselves), moved as they are and compared by what they are aliases of.
+define internal %Array* @t2_to_order(%Array* %a) {
+entry:
+  %al = call i1 @t2_is_args(%Array* %a)
+  br i1 %al, label %aliases, label %plain
+aliases:
+  %ra = call %Array* @t2_new_args()
+  call void @t2_aappend_alias(%Array* %ra, %Array* %a)
+  ret %Array* %ra
+plain:
+  %r = call %Array* @t2_new_array()
+  call void @t2_aappend(%Array* %r, %Array* %a)
+  ret %Array* %r
+}
 ; t2_asort(a, num, desc) -> a new list of a\'s elements in order (stable, as
 ; perl\'s mergesort is).
 define internal %Array* @t2_asort(%Array* %a, i1 %num, i1 %desc) {
 entry:
-  %r = call %Array* @t2_new_array()
-  call void @t2_aappend(%Array* %r, %Array* %a)
+  %r = call %Array* @t2_to_order(%Array* %a)
   %n = call i64 @t2_alen(%Array* %r)
   br label %outer
 outer:
@@ -7013,6 +7028,7 @@ outer:
   br i1 %more, label %take, label %done
 take:
   %v = call %Slot @t2_aget(%Array* %r, i64 %i)
+  %vd = call %Slot @t2_aget_d(%Array* %r, i64 %i)
   br label %inner
 inner:
   %j = phi i64 [ %i, %take ], [ %jm, %shift ]
@@ -7027,10 +7043,11 @@ look:
   %after = icmp sgt i64 %c, 0
   br i1 %after, label %shift, label %place
 shift:
-  call void @t2_aset(%Array* %r, i64 %j, %Slot %p, i8* null, i64 0)
+  %pd = call %Slot @t2_aget_d(%Array* %r, i64 %jm)
+  call void @t2_aset_d(%Array* %r, i64 %j, %Slot %pd, i8* null, i64 0)
   br label %inner
 place:
-  call void @t2_aset(%Array* %r, i64 %j, %Slot %v, i8* null, i64 0)
+  call void @t2_aset_d(%Array* %r, i64 %j, %Slot %vd, i8* null, i64 0)
   br label %placed
 placed:
   %i2 = add i64 %i, 1
@@ -7050,14 +7067,24 @@ define internal %Slot @t2_cmp_env_at(i64 %i) {
 @t2_cur_cmp = internal global %Slot ()* null
 @t2_cur_ga = internal global %Slot* null
 @t2_cur_gb = internal global %Slot* null
+@t2_cur_aliases = internal global i1 0
 ; t2_sort_cmp_ab(a, b): the comparator on a pair -- $a and $b set, it called,
 ; its number given; one that dies leaves the sort (t2_msort_abort).
 define double @t2_sort_cmp_ab(%Slot* %a, %Slot* %b) {
 entry:
   %ga = load %Slot*, %Slot** @t2_cur_ga
   %gb = load %Slot*, %Slot** @t2_cur_gb
-  %va = load %Slot, %Slot* %a
-  %vb = load %Slot, %Slot* %b
+  %ra = load %Slot, %Slot* %a
+  %rb = load %Slot, %Slot* %b
+  %al = load i1, i1* @t2_cur_aliases
+  br i1 %al, label %through, label %set
+through:
+  %ta = call %Slot @t2_alias_val(%Slot %ra)
+  %tb = call %Slot @t2_alias_val(%Slot %rb)
+  br label %set
+set:
+  %va = phi %Slot [ %ra, %entry ], [ %ta, %through ]
+  %vb = phi %Slot [ %rb, %entry ], [ %tb, %through ]
   store %Slot %va, %Slot* %ga
   store %Slot %vb, %Slot* %gb
   %f = load %Slot ()*, %Slot ()** @t2_cur_cmp
@@ -7087,8 +7114,10 @@ entry:
   store %Slot ()* %f, %Slot ()** @t2_cur_cmp
   store %Slot* %ga, %Slot** @t2_cur_ga
   store %Slot* %gb, %Slot** @t2_cur_gb
-  %r = call %Array* @t2_new_array()
-  call void @t2_aappend(%Array* %r, %Array* %a)
+  %oal = load i1, i1* @t2_cur_aliases
+  %al = call i1 @t2_is_args(%Array* %a)
+  store i1 %al, i1* @t2_cur_aliases
+  %r = call %Array* @t2_to_order(%Array* %a)
   %n = call i64 @t2_alen(%Array* %r)
   %ep = getelementptr %Array, %Array* %r, i32 0, i32 2
   %els = load %Slot*, %Slot** %ep
@@ -7098,6 +7127,7 @@ entry:
   store %Slot ()* %of, %Slot ()** @t2_cur_cmp
   store %Slot* %oga, %Slot** @t2_cur_ga
   store %Slot* %ogb, %Slot** @t2_cur_gb
+  store i1 %oal, i1* @t2_cur_aliases
   store %Array* %oe, %Array** @t2_cmp_env
   ret %Array* %r
 }
@@ -7899,7 +7929,12 @@ done:
 ; t2_arev(a) -> a new list of a\'s elements, last first.
 define internal %Array* @t2_arev(%Array* %a) {
 entry:
+  %s = call %Array* @t2_to_order(%Array* %a)
   %r = call %Array* @t2_new_array()
+  %m = getelementptr %Array, %Array* %r, i32 0, i32 3
+  %sm = getelementptr %Array, %Array* %s, i32 0, i32 3
+  %sv = load %Meta*, %Meta** %sm
+  store %Meta* %sv, %Meta** %m
   %n = call i64 @t2_alen(%Array* %a)
   br label %loop
 loop:
@@ -7908,8 +7943,8 @@ loop:
   br i1 %more, label %body, label %done
 body:
   %im = sub i64 %i, 1
-  %v = call %Slot @t2_aget(%Array* %a, i64 %im)
-  call void @t2_apush(%Array* %r, %Slot %v)
+  %v = call %Slot @t2_aget_d(%Array* %s, i64 %im)
+  call void @t2_apush_d(%Array* %r, %Slot %v)
   br label %loop
 done:
   ret %Array* %r

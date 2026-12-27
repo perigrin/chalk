@@ -366,7 +366,8 @@ sub walk ($b, $ctl) {
                                 && blessed( $o->inputs->[1] ) && blessed( $src->inputs->[1] ) && refaddr( $o->inputs->[1] ) == refaddr( $src->inputs->[1] )
                                 && grep { blessed($_) && $_->operation ne 'Ref' } ( $o->consumers // [] )->@*
                         } ( $c->consumers // [] )->@*;
-                    my $raw = do { local $b->{fn}{alias_strict} = 1; local $b->{fn}{alias_refs} = 0; $b->arg_alias($src) };
+                    # (a sort's or a reverse's item, which nothing writes through $_: its operand's own)
+                    my $raw = do { local $b->{fn}{alias_strict} = 1; local $b->{fn}{alias_refs} = 0; local $b->{fn}{of_alias_list} = !$b->topic_written; $b->arg_alias($src) };
                     $b->emit(op => 'GStore', type => 'void', inputs => [$raw], attr => { global => $b->global_named('my::0topic') });
                 }
                 else { $b->emit(op => 'GStore', type => 'void', inputs => [ $b->as( $b->value($src), '%Slot' ) ], attr => { global => $b->global_named('main::_') }) }
@@ -552,12 +553,18 @@ sub walk ($b, $ctl) {
         # A PACKAGE ARRAY OR HASH STORED WHOLE (`@a = LIST`): its one aggregate
         # refilled in place -- a reference taken to it sees the new contents.
         elsif ($op eq 'EntryWrite' && ( $s->inputs->[0] isa Chalk::IR::Node && $s->inputs->[0]->is_package_aggregate ) && blessed($s->inputs->[1])
-               && $s->inputs->[1]->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/) {
+               && ( $s->inputs->[1]->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ || _is_list( $s->inputs->[1] ) )) {
             out('a local') if $s->can('local') && $s->local;
             my ($t, $v) = $s->inputs->@*;
             my $h = $t->sigil eq '%';
             my $list = $b->emit(op => 'NewArray', type => '%Array*');
-            for my $e (grep { blessed($_) } $v->inputs->@*) {
+            # (its list: a literal's items, or the one list it is made of --
+            # which a later use names in place of the variable: only a
+            # literal's is looked through to it, stored_whole_into)
+            my $lit = $v->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/;
+            out('a list stored whole into a package array or hash, and used as it after')
+                if !$lit && grep { blessed($_) && refaddr($_) != refaddr($s) && $_->operation !~ /\A(?:ListAppend|Phi)\z/ } $v->consumers->@*;
+            for my $e ($lit ? ( grep { blessed($_) } $v->inputs->@* ) : ($v)) {
                 if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $list, $b->array_of($e) ]) }
                 else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
             }
@@ -1105,12 +1112,23 @@ sub grep_places_read_out ($b, @nodes) {
         # (A FOREACH WALKING IT -- its count, whether item i is there, item i,
         # and nothing else: its alias is each element scalar grep handed on,
         # as perl's is. B::SoN walks it so only where the body may store.)
-        next unless grep { blessed($_) && $_->operation !~ /\A(?:Count|Exists|Subscript|Phi|ListAppend)\z/ } ( $n->consumers // [] )->@*;
+        # (A SORT OR REVERSE an AliasList names hands the same scalars on.)
+        next unless grep { blessed($_) && $_->operation !~ /\A(?:Count|Exists|Subscript|Phi|ListAppend)\z/ && !_hands_places_on($_) } ( $n->consumers // [] )->@*;
         my $have = $b->{fn}{memo}{ refaddr($n) } // next;
+        $b->{fn}{places_read_out}{ refaddr($n) } = 1;
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $have ]);
         $b->{fn}{memo}{ refaddr($n) } = $copy;
     }
+}
+
+# _hands_places_on($n) -> a sort or a reverse whose list only AliasLists take
+# (and a count of it). One whose block is a call is on the chain besides: the
+# node after it, a loop's or a join's edge, a memory Phi take no list.
+sub _hands_places_on ($n) {
+    return 0 unless $n->operation eq 'Call' && $n->reorders_list;
+    my @by = grep { my $u = $_; blessed($u) && $u->operation !~ /\A(?:Loop|Region|Count)\z/ && !( $u->operation eq 'Phi' && $u->memory ) && grep { blessed($_) && refaddr($_) == refaddr($n) } $u->inputs->@* } ( $n->consumers // [] )->@*;
+    return @by && !grep { $_->operation ne 'AliasList' } @by;
 }
 
 # alias_bind($cond): A FOREACH OVER A HASH'S VALUES (or an element of one) --
@@ -1160,7 +1178,11 @@ sub _element_uses ($n, $depth = undef) {
         my @at = grep { blessed( $u->inputs->[$_] ) && refaddr( $u->inputs->[$_] ) == refaddr($n) } 0 .. $u->inputs->$#*;
         next unless @at;
         my $op = $u->operation;
-        if ( $op eq 'Print' || $op eq 'Concat'
+        # (a sort or a reverse whose operands' own scalars are walked)
+        if ( $op eq 'Call' && $u->reorders_list && grep { blessed($_) && $_->operation eq 'AliasList' } ( $u->consumers // [] )->@* ) {
+            $kind{container} = 1;
+        }
+        elsif ( $op eq 'Print' || $op eq 'Concat'
             || $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && ( defined $u->symbol && $u->symbol !~ /::/ || !_is_list($u) )
             || $op eq 'Call' && !$u->is_sub_call && !$u->mutates_array
                 && ( Chalk::Grammar::Perl::BuiltinTable::fact( $u->name, 'effect_pure' ) || Chalk::Grammar::Perl::BuiltinTable::fact( $u->name, 'reads_list' ) )

@@ -1,5 +1,5 @@
-# ABOUTME: B::SoN's AliasList of what sort, reverse or values hands on is those scalars: T2, which
-# ABOUTME: makes a copy of such a list, refuses it by name and never walks the copy.
+# ABOUTME: B::SoN's AliasList of what sort, reverse or values hands on is those scalars: T2 walks
+# ABOUTME: them, not copies, and refuses by name a sorted array handed to a sub that writes it.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -15,8 +15,17 @@ for my $loop ( 'sort { $a <=> $b } $h->@*', 'reverse 0, $h->@*' ) {
         . 'print f( [ 5, 6 ], sub ($h) { $_ += 10 for $h->@* } ), "\n";' . "\n";
     close $fh;
     my $r = Chalk::CodeGen::Harness::TapDiff->compare($pl);
-    is $r->{verdict}, 'REFUSED', "not walked as a copy: $loop";
-    like $r->{why}, qr/an alias list of what a call hands on/, '... by name';
+    is $r->{verdict}, 'SAME', "not walked as a copy: $loop" or diag $r->{why};
+}
+
+# (B::SoN reads @a after such a call as it was before it)
+for my $list ( 'sort { $a <=> $b } @a', 'reverse @a', 'sort { my $x = $a <=> $b; $x } @a' ) {
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
+    print $fh 'use v5.42; sub w { $_[0] .= "w" } my @a = (3, 1, 2); ' . "w($list); print \"\@a\\n\";\n";
+    close $fh;
+    my $r = Chalk::CodeGen::Harness::TapDiff->compare($pl);
+    is $r->{verdict}, 'REFUSED', "a sub that writes its arguments given $list";
+    like $r->{why}, qr/a list perl may alias \(Call\)/, '... by name';
 }
 
 # (keys makes new scalars: a list of them sorted or reversed is theirs alone,

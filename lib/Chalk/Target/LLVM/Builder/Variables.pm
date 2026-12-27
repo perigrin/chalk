@@ -423,10 +423,12 @@ sub list_assign ($b, $s) {
     # that is its place, the Assign on the chain): stored there, see below.
     my $pinned = $s->is_pinned;
     my $is_cell = sub ($t) { $t->operation eq 'MakeCell' && !( blessed( $t->inputs->[0] ) && $t->inputs->[0]->operation eq 'LexicalAccess' && ( $t->inputs->[0]->sigil // '' ) =~ /\A[\@%]\z/ ) };
+    # (a `my` array or hash made where it stands, in a loop's body: a new one each pass)
+    my $made_here = sub ($t) { $t->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $t->symbol && _is_list($t) };
     out('a list assignment to an array or hash') if grep {
         !( blessed($_) && ( $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$'
                             || $_->operation eq 'Constant' && ( $_->const_type // '' ) eq 'undef'
-                            || $_->is_my_array || $_->is_my_hash || $_->operation eq 'FieldAccess'
+                            || $_->is_my_array || $_->is_my_hash || $_->operation eq 'FieldAccess' || $made_here->($_)
                             || $pinned && ( $_->operation =~ /\A(?:Subscript|Slice)\z/ || $is_cell->($_) ) ) )
     } @t;
     my $list = $b->emit(op => 'NewArray', type => '%Array*');
@@ -488,8 +490,8 @@ sub list_assign ($b, $s) {
             $at = $i + $stores->@*;
             next;
         }
-        next unless $t->operation =~ /\A(?:LexicalAccess|FieldAccess)\z/;
-        my $sigil = $t->operation eq 'FieldAccess' ? ( $b->field_of($t) )[1] : $t->sigil // '';
+        next unless $t->operation =~ /\A(?:LexicalAccess|FieldAccess)\z/ || $made_here->($t);
+        my $sigil = $t->operation eq 'FieldAccess' ? ( $b->field_of($t) )[1] : $made_here->($t) ? _whole($t) : $t->sigil // '';
         if ($sigil ne '$') {
             # THE REST, into the variable's own array or hash (in place: a
             # read made before it is made first); nothing is left for a
@@ -499,7 +501,7 @@ sub list_assign ($b, $s) {
             # does not say this is: a reference kept past the pass would see
             # the next pass's -- "3 6 6" for "3 2 6")
             out('a list assignment to an array or hash a reference is taken of, in a loop')
-                if $b->{fn}{fresh_pass} && ( $t->can('shared') && $t->shared || grep { blessed($_) && $_->operation eq 'Ref' } ( $t->consumers // [] )->@* );
+                if $b->{fn}{fresh_pass} && !$made_here->($t) && ( $t->can('shared') && $t->shared || grep { blessed($_) && $_->operation eq 'Ref' } ( $t->consumers // [] )->@* );
             my $rest = $b->emit(op => 'ArgsFrom', type => '%Array*', inputs => [ $list, $b->emit(op => 'Const', type => 'i64', attr => { value => $i }) ]);
             # AN ODD LIST INTO A HASH: the last key's value undef, as perl's --
             # which warns of it where warnings may be on, and chalk raises none:

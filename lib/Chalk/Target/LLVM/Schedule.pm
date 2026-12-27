@@ -395,7 +395,9 @@ class Chalk::Target::LLVM::Schedule {
 
     # _versions($n) -> the memory versions $n is made at: a read's, a list's
     # items' where it is bound with no store (a pinned one's is itself: what it
-    # lists is live), a choice's arms'.
+    # lists is live), a choice's arms', an array's or hash's list it copies
+    # (`my @q = @p`: @p read there is the array itself, as it is then) -- the
+    # last of them: perl's stack holds the elements, not copies, till then.
     method _versions ($n) {
         my @v = ( $self->_reads_at($n) );
         if ( $n->_is_choice ) {
@@ -403,6 +405,14 @@ class Chalk::Target::LLVM::Schedule {
         }
         elsif ( $n->binds_a_list ) {
             for my $x ( grep { blessed($_) } $n->inputs->@[ $n->targets .. $n->inputs->$#* ] ) { push @v, $self->is_point($x) && $x->is_memory_version ? $x : $self->_reads_at($x) }
+        }
+        elsif ( $self->_is_a_variable_s($n) ) {
+            my $last;
+            for my $m ( map { $self->_reads_at($_) } grep { blessed($_) && $_->operation eq 'PostfixDeref' && !$_->copy && !$self->is_point($_) } $n->inputs->@* ) {
+                $last = $m if !$last || $last->operation eq 'MemStart'
+                    || $m->operation ne 'MemStart' && $self->dominates( map { $_->operation eq 'Phi' ? $_->region : $_ } $last, $m );
+            }
+            push @v, $last;
         }
         return grep { defined } @v;
     }

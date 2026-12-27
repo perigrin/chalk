@@ -161,6 +161,7 @@ sub _extract_fields ($node, $id_remap) {
     }
     # The fields the loader reads for these ops (_deserialize_graph), written
     # under the same keys so a graph round-trips whole.
+    if ($op eq 'Count')         { return { ( $node->presence_test ? ( presence_test => 1 ) : () ) } }
     if ($op eq 'ReadOnly') {
         return { if_false => $node->if_false ? 1 : 0 };
     }
@@ -788,6 +789,9 @@ sub _deserialize_graph ($method_data) {
         }
         elsif ($op =~ /\A(?:Exists|Delete|ElemRestore|Chomp|ChompValue)\z/) {
             $args{kind} = $fields->{kind} if defined $fields->{kind};
+        }
+        elsif ($op eq 'Count') {
+            $args{presence_test} = 1 if $fields->{presence_test};
         }
         elsif ($op eq 'EntryWrite') {
             $args{binds} = $fields->{binds} ? 1 : 0;

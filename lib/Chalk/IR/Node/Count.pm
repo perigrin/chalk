@@ -14,6 +14,14 @@ use Chalk::IR::Node::UnaryOp;
 # that shape (perl5-son 93a2d12), and the split is SUBTRACTIVE: sites that
 # arrived as Length now arrive as Count, and Length narrowed to strings.
 class Chalk::IR::Node::Count :isa(Chalk::IR::Node::UnaryOp) {
+    # The argument count a signature default's branch makes (`@_ > i`), which
+    # the program never wrote. In the content hash: the two never merge.
+    field $presence_test :param :reader = 0;
+
+    method content_hash() {
+        return join('|', 'Count', ( $presence_test ? 'presence_test' : () ), $self->_serialize_inputs());
+    }
+
     method operation() { 'Count' }
 
     method staleness_kind() { 'transparent' }

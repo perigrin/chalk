@@ -626,15 +626,33 @@ sub _written_off_memory ($n) {
     my $is = sub ($x) { blessed($x) && refaddr($x) == refaddr($n) };
     my @use = grep { blessed($_) } ( $n->consumers // [] )->@*;
     # (an element whose place alone is taken is no read; a merge's own reads are asked of it)
-    return 0 unless grep { !( $_->operation =~ /\A(?:Subscript|Exists|Count)\z/ && blessed( $_->mem_in ) || $_->operation =~ /\A(?:ListAppend|Phi)\z/
+    # (nor is a reference to it, its address, nor a builtin that changes it, on the chain)
+    return 0 unless grep { !( $_->operation =~ /\A(?:Subscript|Exists|Count|PostfixDeref)\z/ && blessed( $_->mem_in ) || $_->operation =~ /\A(?:ListAppend|Phi|Ref)\z/
+        || $_->operation eq 'Call' && $_->mutates_array && $is->( $_->inputs->[0] )
         || $_->operation eq 'Subscript' && !grep { blessed($_) && $_->operation ne 'Ref' } ( $_->consumers // [] )->@* ) } @use;
     for my $c (@use) {
         my $op = $c->operation;
-        return 1 if $op eq 'Ref' && $is->( $c->inputs->[0] );
+        return 1 if $op eq 'Ref' && $is->( $c->inputs->[0] ) && !_only_returned($c);
         return 1 if $op eq 'Subscript' && $is->( $c->inputs->[0] )
             && grep { blessed($_) && $_->operation eq 'Ref' && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($c) } ( $c->consumers // [] )->@*;
     }
     return 0;
+}
+
+# _only_returned($Ref) -> true where the reference is what its sub returns, or
+# is stored as the sub's last act (`return $made{$k} = \%w`): what writes
+# through it runs when every read of the sub's has been.
+sub _only_returned ($r) {
+    my @use = grep { blessed($_) } ( $r->consumers // [] )->@*;
+    return @use && !grep { !( $_->operation eq 'Return' || $_->operation eq 'Assign' && _last_act($_)
+        || $_->operation eq 'Phi' && !$_->memory && blessed( $_->region ) && $_->region->operation eq 'Region' && _only_returned($_) ) } @use;
+}
+
+# _last_act($n) -> true where nothing but the sub's return follows $n: a Return
+# after it, or the join of the ways that return.
+sub _last_act ($n) {
+    my @next = grep { blessed($_) && ( $_->operation eq 'Region' || blessed( $_->control_in ) && refaddr( $_->control_in ) == refaddr($n) ) } ( $n->consumers // [] )->@*;
+    return @next && !grep { !( $_->operation eq 'Return' || $_->operation eq 'Region' && _last_act($_) ) } @next;
 }
 
 # _written($n) -> some node writes the aggregate $n in place: a builtin that

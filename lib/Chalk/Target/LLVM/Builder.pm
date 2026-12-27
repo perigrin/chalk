@@ -217,6 +217,8 @@ sub list_only ($b, $n, $what, %o) {
         next if $op eq 'Coerce' && !grep { blessed($_) && $_->operation ne 'Print' && !( $_->operation eq 'Return' && $_->inputs->@* == 2 ) } ( $u->consumers // [] )->@*;
         next if $op =~ /\A(?:ArrayLiteral|HashLiteral|Print|AliasList)\z/;
         next if $op eq 'Count' && $at0;
+        # (the array itself, read at a later version)
+        next if $op eq 'PostfixDeref' && $u->is_array_deref && $n->stamp_is('Array');   # static type
         # (a hash's: its elements, keys and values are the hash's own)
         next if $o{hash_ok} && $at0 && ( $op =~ /\A(?:Subscript|Exists|Delete)\z/
                                          || $op eq 'Call' && $u->takes_a_hash );

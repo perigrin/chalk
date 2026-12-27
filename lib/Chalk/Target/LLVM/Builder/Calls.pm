@@ -923,7 +923,9 @@ sub alias_list ($b, $n) {
     # (an array through an element -- `f(@$_)`, `f(@{$h{l}})` -- is the one
     # it holds: perl's call makes it one, T2's stops where it is none)
     return do { local $b->{fn}{writing} = 1; $b->array_of($n) } if $op eq 'ArgsSource' || $op eq 'ArrayLiteral' && defined $n->symbol
-        || $n->is_my_array || $n->is_array_deref || $n->is_argv || $n->is_package_aggregate && $n->sigil eq '@';
+        || $n->is_my_array || $n->is_array_deref || $n->is_argv;
+    # (a package array read at a version is a copy: its own elements here)
+    return $b->pkg_agg($n) if $n->is_package_aggregate && $n->sigil eq '@';
     # (ONE MADE ALREADY, holding its aliases -- a foreach's, before its loop --
     # is them: listed again after a delete in the body, it had lost the value)
     if ( my $made = _holds_aliases($n) && $b->{fn}{memo}{ refaddr($n) } ) { return $made }
@@ -987,6 +989,11 @@ sub alias_list ($b, $n) {
             : $b->hash_of($in0);
         return $b->emit(op => 'HSliceAlias', type => '%Array*', inputs => [ $h, $b->emit(op => 'HKeys', type => '%Array*', inputs => [$h]) ]);
     }
+    # A SORT'S OR A REVERSE'S an AliasList names: its operands' aliases, in its
+    # order. (HANDED TO A CALL -- `w(sort @a)` -- B::SoN reads @a after it as it
+    # was before: refused below where the sub may write it.)
+    return $b->hash_value( $n, $op, 1 )
+        if $op eq 'Call' && $n->reorders_list && $b->{fn}{of_alias_list} && !Chalk::IR::Node::AliasList::_makes_its_scalars($n);
     # (A LIST A SUB RETURNS is of copies, temporaries none else holds -- not an
     # :lvalue sub's, whose list is its variables: its array, aliased, is them)
     if ( $op eq 'Call' && $n->is_sub_call && $b->may_write_args ) {
@@ -998,6 +1005,9 @@ sub alias_list ($b, $n) {
     # (B::SoN); a `my` array filled by one is its own. Handed to a call
     # whole, the wire does not say which.)
     return $b->array_of($n) if _map_list($n) || $op eq 'Phi' && $b->{fn}{walked} || Chalk::IR::Node::AliasList::_makes_its_scalars($n);
+    # (nor a sort's or reverse's own operand, a grep's list of its items' places)
+    return $b->array_of($n) if $op eq 'Phi' && $b->{fn}{of_alias_list} && !$b->{fn}{places_read_out}{ refaddr($n) }
+        && grep { blessed($_) && $_->operation eq 'ListAppend' && ( $_->collector // '' ) eq 'grep' && $b->grep_of_places($_) } $n->inputs->@*;
     out('a list perl may alias (' . $op . ') passed where a sub writes @_') if $b->may_write_args;
     return $b->array_of($n);
 }
@@ -1379,12 +1389,18 @@ sub func ($b, $sub, $name, %o) {
     my $decl = !$is_method && $sub->can('signature') ? $sub->signature // {} : {};
     my @defaulted = grep { $_->operation eq 'Parameter' && blessed( $_->inputs->[0] ) } $g->component;
     # (AN ANON SUB'S SIGNATURE RECORD may be missing: its counts then from its
-    # Parameters -- the defaulted ones trail, perl's rule. Audit 6, U1 ug06.)
-    if ( !$is_method && $an->signature && @defaulted && !defined $decl->{mandatory}
+    # Parameters -- the defaulted ones trail, perl's rule. Audit 6, U1 ug06 --
+    # and, for a default the body computes, the count it tests, `@_ > 1` for
+    # the parameter 1.)
+    my @tested = map { $_->inputs->[1]->value } grep { $_->operation eq 'NumGt' && $_->inputs->[0]->operation eq 'Count' && $_->inputs->[0]->presence_test } $g->component;
+    if ( !$is_method && $an->signature && ( @defaulted || @tested ) && !defined $decl->{mandatory}
             && !grep { $_->operation eq 'Parameter' && ( $_->sigil // '$' ) ne '$' } $g->component ) {
         my $all = 0;   # (not sort: a sort block's $b is the builder here)
         $all < $_->index + 1 and $all = $_->index + 1 for grep { $_->operation eq 'Parameter' } $g->component;
-        $decl = { mandatory => $all, optional => scalar @defaulted };
+        $all < $_ + 1 and $all = $_ + 1 for @tested;
+        my $first = $all;
+        $first > $_ and $first = $_ for @tested, map { $_->index } @defaulted;
+        $decl = { mandatory => $all, optional => $all - $first };
     }
     # (A DEFAULT THE BODY COMPUTES -- `($x = g())`: B::SoN tests @_'s count
     # and calls g where none was passed -- reads @_ only by counting it.)
@@ -1410,12 +1426,12 @@ sub func ($b, $sub, $name, %o) {
     # parameters from @_, the one array its code value is called with; its
     # arity checked at its entry, at least and at most -- a run-time stop
     # where perl dies (a call through a code value has no count known here).
-    my $sigclosure = $closure && !$@ && $an->signature && !$an->written && !$an->read_as_a_list;
+    my $sigclosure = $closure && !$@ && $an->signature && !$an->written && ( !$an->read_as_a_list || $counted );
     my ($cmin, $cmax);
     if ($sigclosure) {
         $slurpy = $an->slurpy;
         if (( $decl->{optional} // 0 ) > 0 || @defaulted) {
-            out("closure $name has an optional parameter of no default") if $slurpy || defined $decl->{optional} && @defaulted != $decl->{optional};
+            out("closure $name has an optional parameter of no default") if $slurpy || defined $decl->{optional} && @defaulted != $decl->{optional} && !$counted;
             out("closure $name has a default that is not made the same anywhere") if grep { !$_->inputs->[0]->all_made_the_same } @defaulted;
         }
         @positional = grep { defined } @reads;
