@@ -20,7 +20,11 @@ Measured on the wire of Chalk's whole library (stage A's final wire, `l7.srl`):
 | reads of `$self` | 4,032 | this stage |
 | `NewObject` (what a constructor makes) | 425 | this stage |
 
-Most method calls need no knowledge of the receiver. `$x->operation` can only reach a method called `operation`; the library has 112, and each returns a `Str` or undef. So the call is `Maybe[Str]`, whatever `$x` is.
+**Every sub returns a list of scalars [decided].** So every call has a type before anything is known of what it reaches: `Scalar` in scalar context, `List` in list context. Everything below narrows from there.
+
+Most method calls narrow without knowing the receiver. `$x->operation` can only reach a method called `operation`; the library has 112. One, the abstract parent's, only dies, and the others return a `Str`. So the call is `Str`, whatever `$x` is.
+
+The union must take every override, not the parent's type alone: of the library's 342 overrides typed on both sides, 179 return something their parent's type does not cover.
 
 A first count, by name only and with today's return types:
 
@@ -35,7 +39,7 @@ The 6,217 is an estimate: it did not look at the call's context (list or scalar)
 ## Global Constraints
 
 - The two trees are identical except in name; `==` compares types.
-- **A wrong type is a silent wrong answer.** Where a rule is unsure, the call stays `Unknown`.
+- **A wrong type is a silent wrong answer.** Where a rule is unsure, the call keeps its context's type, `Scalar` or `List`.
 - No compiled program's output changes. The LLVM text may.
 - The loader does no type work beyond restoring objects.
 - Chalk's lib loads only Chalk modules and pragmas; classes and signatures only; postfix dereference only; no `\&name` and no array slice `@a[1, 2]` (Chalk's own parser reads neither).
@@ -50,7 +54,9 @@ The 6,217 is an estimate: it did not look at the call's context (list or scalar)
 - **`Object` types stay apart in a join; plain types join as today.** `Object[A]` with `Object[B]` is their union; `Int` with `ArrayRef` is still `Scalar`. Past 8 members a union is its nearest plain type.
 - **T2 and the loader see the plain type.** `is` and `stamp_name` answer `Object` for `Object[Foo]`, so none of their comparisons change.
 - **Return-type records on the wire keep plain names.** Only node stamps carry the class. Nothing reads a class from a record yet.
-- **No repeat-until-stable over recursion.** A call whose answer depends on itself stays `Unknown`. Stage C's shared algorithm (the pvm + Chalk design) covers it.
+- **No repeat-until-stable over recursion.** A call whose answer depends on itself keeps its context's type. Stage C's shared algorithm (the pvm + Chalk design) covers it.
+- **A call that has succeeded says what its receiver is.** After `$n->shape`, `$n` is an object of a class that has `shape`. This picks the subs later calls on `$n` reach. `$n` keeps its own type: giving it a new one partway through a sub is chalk #751.
+- **`List[Scalar]` is written `List`** until stage C has `Parameterized`. In the lattice `Scalar` is already below `List`.
 - **`Parameterized` and `Intersection` wait for stage C**, which first needs them.
 
 ## File Structure
@@ -67,7 +73,7 @@ The 6,217 is an estimate: it did not look at the call's context (list or scalar)
 
 ## Review Focus
 
-1. A method made at run time (`*{"Foo::x"} = sub`, a string `eval`, `AUTOLOAD`): the call stays `Unknown`. (Task 4)
+1. A method made at run time (`*{"Foo::x"} = sub`, a string `eval`, `AUTOLOAD`): the call keeps its context's type. (Task 4)
 2. A method overridden in a subclass, called on the parent's type: both return types count. (Task 4)
 3. A program's own `can` or `isa`: its return type joins perl's. (Task 4)
 4. One method returning a list in one call and a scalar in another: each call has its own context's type. (Task 5)
@@ -182,8 +188,9 @@ is( $int->join( Chalk::MOP::Type->named('ArrayRef') )->name, 'Scalar', 'plain ty
 **Files:** Modify B::SoN `lib/B/SoN.pm`; test `t/a-method-call-is-typed-by-what-it-reaches.t`
 
 **Interfaces, consumed:** Tasks 1 and 4. **Produced:**
-- `_return_type_in($graph, $want) -> Type | undef`: joins every `Return`. In list context it is `List` when any return is a list or a bare `return`; undef when a return is untyped, or when `$want` is `caller` and the two contexts differ
+- `_return_type_in($graph, $want) -> Type | undef`: joins every `Return`; `None` for a sub that always dies. In list context it is `List` when any return is a list or a bare `return`; undef when a return is untyped, or when `$want` is `caller` and the two contexts differ
 - `_stamp_method_calls(\%graphs, \%classes)`: run inside the second loop of `_resolve_deferred_stamps`, after `_stamp_calls_from_callees`; fills only `Unknown`
+- `_floor_calls(\%graphs)`: run last, on every call to a sub still `Unknown`, method or not: `Scalar` in scalar context, `List` in list or the caller's
 
 - [ ] **Step 1: Write the failing test:**
 
@@ -195,17 +202,43 @@ is( $int->join( Chalk::MOP::Type->named('ArrayRef') )->name, 'Scalar', 'plain ty
 | the same, list context | `List` |
 | `m` is `return @a`, scalar context | `Int` |
 | `m` returns `$self`, in A and in B | `Object[A]\|Object[B]` |
-| `m` always dies in A and returns 1 in B | `Int` |
+| `m` always dies in A and returns 1 in B (`operation`'s shape) | `Int` |
 | `$x->can('m')` | `Maybe[CodeRef]` |
 | the same, where a class of the program has `method can { 1 }` | `Scalar` |
-| `B::m` returns an untyped value | `Unknown` |
+| `B::m` returns an untyped value, scalar context | `Scalar` |
+| the same, list context | `List` |
+| `$code->(1)`, scalar context | `Scalar` |
 
-- [ ] **Step 2:** Run it. Expected: FAIL on every row but the last.
+- [ ] **Step 2:** Run it. Expected: FAIL on every row.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run it, B::SoN's `wire-*.t`, and the library's wire with C and with `SON_PP=1`. Expected: PASS, the same wire both ways.
-- [ ] **Step 5:** Count again. Report the untyped method calls left, by reason. Commit.
+- [ ] **Step 5:** Count again. Expected: no `Unknown` call to a sub. Report how many have only their context's type, by reason. Commit.
 
-### Task 6: Chalk stops working it out
+### Task 6: What earlier calls say of the receiver
+
+**Files:** Modify B::SoN `lib/B/SoN.pm`; test `t/a-call-that-succeeded-says-what-its-receiver-is.t`
+
+**Interfaces, consumed:** `_reachable_subs`. **Produced:** `_receiver_classes($call) -> ArrayRef[Str] | undef`: the classes that have every method already called on the same value, at points every path to `$call` passes. `_reachable_subs` asks it.
+
+Only a name declared with `method` everywhere proves an object: perl refuses it on a string and on a blessed hash. One declared with `sub` also takes a class name.
+
+- [ ] **Step 1: Write the failing test:**
+
+| Program | Subs `$n->value` reaches |
+|---|---|
+| `$n->shape; $n->value`, `shape` only in Node and below | those of Node and below |
+| `$n->shape if $c; $n->value` | every `value` |
+| `$n->value; $n->shape` | every `value` |
+| `eval { $n->shape }; $n->value` | every `value` |
+| `$n->shape; $n = $m; $n->value` | every `value` |
+| `shape` is a `sub` in one class | every `value` |
+
+- [ ] **Step 2:** Run it. Expected: FAIL on the first row.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run it. Expected: PASS. Report how many calls reach fewer subs; at most 1,005 by the first count, which ignored order and branches.
+- [ ] **Step 5:** Commit.
+
+### Task 7: Chalk stops working it out
 
 **Files:** Modify `lib/Chalk/IR/Analysis.pm`; test `t/bootstrap/ir/t2-a-method-call-has-its-own-type.t`
 
@@ -213,7 +246,7 @@ is( $int->join( Chalk::MOP::Type->named('ArrayRef') )->name, 'Scalar', 'plain ty
 - [ ] **Step 2:** Delete `_type_calls_returning_self` and its caller. Run chalk's `t/bootstrap/ir`. Expected: PASS.
 - [ ] **Step 3:** Commit.
 
-### Task 7: Validation
+### Task 8: Validation
 
 - [ ] **Step 1:** Both whole suites, the test lists checked against `git ls-files`. Expected: only the failures known after stage A.
 - [ ] **Step 2:** Census, corpus gate, deparser, `wire-verify.t`, `tools/self-host.pl`. Expected: 422, PASS, 427 of 427, PASS, `LOST=0`.
