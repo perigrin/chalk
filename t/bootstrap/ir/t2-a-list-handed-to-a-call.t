@@ -52,3 +52,7 @@ sub g ($r) { sub { push @$r, "c"; "@$r" } } sub f (@n) { my $c = g( \@n ); $c->(
 sub w { $_[0] .= "w" } sub f (@y) { my $c = @y > 2; my @l = (5); w($_) for ( grep { $_ ne "x" } @y ), @l; "@l;" } print f("a", "x", "b"), f(1), "\n";
 sub w { $_[0] .= "w" } sub f (@y) { my $c = @y > 2; my @l = (5); for my $e ( ( grep { $_ ne "x" } @y ), @l ) { w($e) } "@l;" } print f("a", "x", "b"), f(1), "\n";
 sub w { $_[0] .= "w" } sub f (@y) { my $c = @y > 2; my @l = (5); for my $e ( $c ? ( grep { $_ ne "x" } @y ) : @l ) { $e .= "z" } "@l;" } print f("a", "x", "b"), f(1), "\n";
+sub w { $_[0] .= "w" } my @s; for ( map { w($_); $_ } split /,/, "a,b" ) { push @s, $_ } print "@s\n";
+sub u { join "|", @_ } sub mk ($c, $n, @r) { "$c$n@r" } print u( map { /\AObject (.+)\z/ ? mk( "o", split / /, $1 ) : mk( "n", $_ ) } split /\|/, "Object A B|Int" ), "\n";
+my %h = ( a => 1, b => 2 ); my @g = sort map { $_ += 5; $_ } values %h; print "@g|$h{a}$h{b}\n";
+my %h = ( a => 3, b => 4 ); my ($x) = grep { defined } map { $_ > 3 ? $_ : undef } values %h; print "$x\n"; $_->[0]++ for grep { ref } values %{ $h{l} = { q => [1] } }; print $h{l}{q}[0], "\n";
