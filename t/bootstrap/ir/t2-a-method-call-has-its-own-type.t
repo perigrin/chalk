@@ -51,6 +51,8 @@ same( 'class A { method m { 1 } } class E :isa(A) { method m { return $self->SUP
 same( 'class C { method m { 1 } } sub f ($x, $n) { return $x->can($n) ? "yes" : "no" } print f(C->new, "m"), f(C->new, "z"), "\n";', "perl's can" );
 same( 'sub f ($c) { my $r = $c->(2); return $r } print f( sub ($n) { $n * 2 } ), f( sub ($n) { "s$n" } ), "\n";', 'a code value' );
 same( 'sub g { my @a = @_; return @a } sub f (@l) { my $r = g(@l); return $r } print f( 5, 6, 7 ), "\n";', "a sub's count" );
+my $T = 'class T { field $n :param; my %T = ( a => T->new( n => 5 ) ); method n { return $n } sub many ( $c, $k ) { my @r = ( $T{$k} ); return @r } }';
+same( "$T sub f ( \$t ) { return defined \$t ? \$t->n : 'none' } print f( T->many('a') ), \"\\n\";", 'a list of one handed to a parameter, which is a scalar' );
 my $A = 'class A { method m { return 1 } method s { return $self } method x { return "v" . $self } method nn ($c = 0) { return $c ? undef : $self } }';
 same( "$A my \$x = A->new; print length(\$x->x) > 5 ? 'object' : 'none', \"\\n\";", '$self made a string' );
 same( "$A my \$x = A->new; my \$s = 'v' . \$x->s; print length(\$s) > 5 ? 'object' : 'none', \"\\n\";", 'what a method gives made a string' );

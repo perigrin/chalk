@@ -2240,6 +2240,14 @@ sub _seed_direct_call_arg_reprs ($graphs) {
             shift @args if $kind eq 'method';
             next unless @args;
 
+            # A LIST IS ANY NUMBER OF ARGUMENTS: from the first one on, which
+            # parameter an argument is is not known, only that it is a scalar.
+            my $spread = 0;
+            my @types  = map {
+                $spread ||= $_->stamp_is(qw(List Array Hash)) || ( $_->can('sigil') ? $_->sigil // '' : '' ) =~ /\A[\@%]\z/;
+                $spread ? _type('Scalar') : $_->stamp;
+            } @args;
+
             # Find the callee's single positional argument read: either a
             # `shift @_` (Call builtin shift over ArgsSource) or a `$_[0]`
             # subscript (Subscript over Constant("_") at index 0). Both bind the
@@ -2291,7 +2299,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
                     defined $pname && length $pname or next;
                     next if exists $params{$i};   # a real Parameter node wins
                     my $arg  = $args[$i]                    or next;
-                    my $repr = $arg->stamp         or next;
+                    my $repr = $types[$i]          or next;
                     for my $n ($callee->nodes->@*) {
                         next unless blessed($n)
                                  && $n->operation eq 'LexicalAccess'
@@ -2317,7 +2325,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
                     # against the operation that needed a type, rather than
                     # guessing here.
                     my $arg = $args[$i] or next;
-                    my $repr = $arg->stamp // next;
+                    my $repr = $types[$i] // next;
                     # A CALL IN THE CALLEE'S OWN BODY passing what is still
                     # Unknown (`fib($n - 1)`, untyped because $n is) is the
                     # same cycle a self call is: deferred, and counted once
@@ -2358,7 +2366,7 @@ sub _seed_direct_call_arg_reprs ($graphs) {
             }
             next unless @reads == 1 && @args == 1;
 
-            my $arg_repr = $args[0]->stamp // next;
+            my $arg_repr = $types[0] // next;
             $collect->( $reads[0], $arg_repr,
                 _arg_is_self_call( $args[0], $callee ) );
         }

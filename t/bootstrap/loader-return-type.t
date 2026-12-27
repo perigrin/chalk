@@ -50,6 +50,15 @@ subtest 'a Str-returning sub carries Str' => sub {
 # A return no more is known of than that it is a scalar must arrive as `Scalar`,
 # NOT as undef. An absent field is not a type; it forces every consumer to
 # invent a meaning, which is the defect this whole arc keeps hitting.
+# A list is any number of arguments: which parameter the one after it is, no one knows.
+subtest 'an argument after a list types no parameter by its own type' => sub {
+    my $s = sub_meta( 'use v5.42; sub g { return ( 1, "abc" ) } sub f ( $x, $y, $z = 0 ) { return $z ? $y : $x } print f( g(), 5 ), "\n";', 'main', 'f' );
+    ok $s, 'sub f has a metaobject' or return;
+    my ($y) = grep { $_->operation eq 'Parameter' && $_->index == 1 } $s->graph->nodes->@*;
+    ok $y, 'f reads its second parameter' or return;
+    is $y->stamp_name, 'Scalar', q{"abc" reaches $y, not the 5};
+};
+
 subtest 'a return type no more is known of arrives as Scalar, not undef' => sub {
     my $s = sub_meta(
         'sub fib { my $n = shift; $n < 2 ? $n : fib($n-1) + fib($n-2) } print fib(10), "\n";',
