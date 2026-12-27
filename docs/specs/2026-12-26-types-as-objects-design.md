@@ -48,6 +48,9 @@ subclass, and `Object` a class of its own, is a **[proposal]**.
 
 The plain types and their parents are today's lattice, unchanged.
 
+A node nothing is known of yet has no type object at all. `None` is a type: the
+node is proven never to have a value, as a call that always dies. **[decided]**
+
 ### Subtype rules
 
 `A` is a subtype of `B` when the first rule that applies says so:

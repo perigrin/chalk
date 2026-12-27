@@ -902,7 +902,6 @@ sub infer ($class, $graphs) {
     _attach_autoload(\%graphs, $mop);
     _attach_formats(\%graphs, $mop);
     _type_calls_through_named_refs(\%graphs, $mop);
-    _type_calls_returning_self(\%graphs);
     _type_run_time_method_calls(\%graphs, $mop);
     _widen_shared_scalar_reads(\%graphs);
 
@@ -1714,38 +1713,6 @@ sub _type_run_time_method_calls ($graphs, $mop) {
                 && ( $n->want // '' ) !~ /\A(?:list|void)\z/ && ( $n->name // '' ) ne 'new';
             my $c = $returns_scalar{ $n->name // '' } or next;
             $n->set_stamp( Chalk::MOP::Type->named('Scalar') ) unless grep { !$_ } @$c;
-        }
-    }
-    return;
-}
-
-# _type_calls_returning_self($graphs): a method whose every return is its
-# `$self` returns an object (of its class: the invocant), so a call of it
-# nothing typed is an Object -- a fluent `->add("a")->add("b")` dispatches on
-# the result (pvm 243 247). B::SoN leaves `$self` Unknown.
-sub _type_calls_returning_self ($graphs) {
-    for my $gname (sort keys $graphs->%*) {
-        for my $n (_all_graph_nodes($graphs->{$gname})) {
-            next unless $n->operation eq 'Call' && ( $n->dispatch_kind // '' ) eq 'method'
-                && $n->is_untyped;
-            my $t = $n->target;
-            # A CLASS'S method: its `$self` is the class's object. A package
-            # sub's `my $self = shift` is a blessed reference, dispatched by
-            # its bless -- not this (a blessed-hash fluent call went invalid IR).
-            next unless blessed($t) && $t isa Chalk::MOP::Method;
-            my $g = $t->can('graph') ? $t->graph : undef;
-            next unless $g && $g->can('returns');
-            my @r = grep { blessed($_) && $_->operation eq 'Return' } $g->returns->@*;
-            next unless @r && !grep {
-                my $v = $_->inputs->[0];
-                !( blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->symbol // '' ) eq 'self'
-                   && ( $v->sigil // '' ) eq '$' )
-            } @r;
-            $n->set_stamp( Chalk::MOP::Type->named('Object') );
-            # ...and the method's own signature: a class method is emitted as a
-            # function whose return type is its metaobject's.
-            narrow_return_type( $t, 'Object' )
-                if $t->can('set_return_type') && ( $t->return_type // 'Unknown' ) eq 'Unknown';
         }
     }
     return;
@@ -4040,7 +4007,7 @@ sub _stamp_method_call_reprs ($graphs, $mop) {
                 # value emits a wider return than the call sites stamped below
                 # expect. narrow_return_type only ever narrows, so this cannot
                 # weaken a type some other pass determined.
-                narrow_return_type( $meta, $repr->name ) if $meta;
+                narrow_return_type( $meta, $repr->plain->name ) if $meta;
             }
             $ret_repr{"$cname\::$mname"} = $repr;
         }
