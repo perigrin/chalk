@@ -37,6 +37,11 @@ my @phis = value_phis($g);
 ok scalar(@phis), 'the try keeps a value Phi it reads';
 is scalar( grep { !$r->{ refaddr($_) } } @phis ), 0, 'no value Phi nothing reads is left at a merge';
 
+# A CALL'S LIST is no array variable's: the merge of one that nothing reads goes too.
+my $l = graphs('use v5.42; sub mk () { my @i = (1); return { pop => sub () { die "e\n" unless @i; return pop @i } } } my $s = mk(); $s->{pop}->(); my $err; try { $s->{pop}->(); } catch ($e) { $err = $e; } print "p: $err";')->{'main::__PROGRAM__'};
+my $lr = reads($l);
+is scalar( grep { !$lr->{ refaddr($_) } } value_phis($l) ), 0, 'nor one of a list a call gives';
+
 # THE PASS AGAIN finds nothing: it removed what it could.
 my $pass = Chalk::IR::Transform::UnreadPhis->new;
 $pass->run($g);
