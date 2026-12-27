@@ -56,3 +56,4 @@ sub w { $_[0] .= "w" } my @s; for ( map { w($_); $_ } split /,/, "a,b" ) { push 
 sub u { join "|", @_ } sub mk ($c, $n, @r) { "$c$n@r" } print u( map { /\AObject (.+)\z/ ? mk( "o", split / /, $1 ) : mk( "n", $_ ) } split /\|/, "Object A B|Int" ), "\n";
 my %h = ( a => 1, b => 2 ); my @g = sort map { $_ += 5; $_ } values %h; print "@g|$h{a}$h{b}\n";
 my %h = ( a => 3, b => 4 ); my ($x) = grep { defined } map { $_ > 3 ? $_ : undef } values %h; print "$x\n"; $_->[0]++ for grep { ref } values %{ $h{l} = { q => [1] } }; print $h{l}{q}[0], "\n";
+sub w { $_[0] .= "w" } my $u = "a"; w($u); my %h = (b => 1, a => 2); w(sort keys %h); w(split /,/, "a,b"); sub j { $_[0] .= "!"; "@_" } print j(sort keys %h), j(reverse split /,/, "a,b"), join(",", sort keys %h), "\n";

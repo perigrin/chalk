@@ -538,6 +538,9 @@ sub _value ($b, $v) {
             out('a glob read as other than a string') unless $v->stamp_is('Str');   # static type
             return $b->as( $b->const_str("*$g"), $ty );
         }
+        # (A HASH READ WHOLE, as one value: how many keys)
+        return $b->as( $b->emit(op => 'HCount', type => 'i64', inputs => [ $b->hash_of( $v->inputs->[0] ) ]), $ty )
+            if $ty ne '%Array*' && ( _whole( $v->inputs->[0] ) // '' ) eq '%';
         return $b->as($b->value($v->inputs->[0]), $ty);
     }
     if ($op eq 'Divide') {
@@ -1233,10 +1236,20 @@ sub ascii_str ($b, $s, $what) {
 sub sprintf_value ($b, $v, $ty, $f, @args) {
     out('a sprintf of no format') unless blessed($f);
     out('a sprintf of a format made at run time') unless $f->operation eq 'Constant' && defined $f->value;
-    out('a sprintf of a list') if grep { _is_list($_) } @args;
     my $fmt = $f->value;
     my @parts;
-    my $next = sub { @args ? $b->as( $b->value( shift @args ), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot') };
+    # (of a list: how many it holds is known only as it runs, so each
+    # conversion's is the next item of them all, undef past the last)
+    my $all;
+    if ( grep { _is_list($_) } @args ) {
+        $all = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $all, $b->as_list($_) ]) for @args;
+    }
+    my $at = 0;
+    my $next = sub {
+        return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $all, $b->emit(op => 'Const', type => 'i64', attr => { value => $at++ }) ]) if $all;
+        return @args ? $b->as( $b->value( shift @args ), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot');
+    };
     pos($fmt) = 0;
     while (pos($fmt) < length $fmt) {
         if ($fmt =~ /\G([^%]+)/gc) { push @parts, $b->const_str($1); next }

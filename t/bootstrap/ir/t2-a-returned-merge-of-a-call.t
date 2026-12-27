@@ -56,11 +56,5 @@ for my $case (
     is($got->[2], $want->[2], "$name: perl's exit code");
 }
 
-# A WAY THAT IS A LIST of its own (`return (1, 2)` beside a call): refused by name.
-{
-    my ($ll, undef, $why) = lower(q{sub g { return (4, 5) } sub f { my @l = (1, 2); return g() if $_[0]; @l } my @a = f(0); print "@a\n";});
-    ok(!defined $ll, 'a list way beside a call: refused');
-    like($why // '', qr/T2: out of its slices \(/, 'by T2') or diag $why;
-}
 
 done_testing;

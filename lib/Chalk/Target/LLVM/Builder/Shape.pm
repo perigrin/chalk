@@ -207,7 +207,7 @@ sub _use_counts ($c, $seen_phi) {
         } ( $c->consumers // [] )->@*;
         if ($op eq 'ArrayLiteral' || $only_hash || $op eq 'Print'
             || $op eq 'Call' && ( $u->dispatch_kind // '' ) eq 'direct'
-            || $op eq 'Call' && ( $u->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ && !$at0   # not the invocant, nor the code
+            || $op eq 'Call' && ( $u->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ && !( $at0 && $u->has_receiver )   # not the invocant, nor the code
             || $op eq 'Call' && $u->takes_a_list && !$at0   # (push's list, join's: not its array, its separator)
             || $op eq 'Call' && $u->reorders_list   # (sort's list, reverse's: every operand)
             || $op eq 'ListAppend' && $at1

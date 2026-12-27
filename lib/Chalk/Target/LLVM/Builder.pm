@@ -226,10 +226,12 @@ sub list_only ($b, $n, $what, %o) {
         next if $op eq 'TernaryExpr' && !$at0;   # an arm: the choice's own use decides
         # (a sub's one value, a slice: made in its caller's context -- ctx_way)
         next if $op eq 'Return' && $n->operation eq 'Slice' && $u->inputs->@* == 1;
+        # (or a way into the merge a sub returns)
+        next if $op eq 'Phi' && ( $u->memory || ( $b->{fn}{ret_phi} // {} )->{ refaddr($u) } || refaddr($u) == ( $b->{fn}{unread_phi} // 0 ) );
         # (a way into a merge of arrays: the merge is an array, its own use decides)
         next if $op eq 'Phi' && ( ( eval { $b->type_of($u) } // '' ) eq '%Array*' );
         next if $op eq 'Assign' && $u->can('targets') && defined $u->targets;
-        next if $op eq 'Call' && ( $u->is_sub_call && !( $at0 && ( $u->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ )
+        next if $op eq 'Call' && ( $u->is_sub_call && !( $at0 && $u->has_receiver )
                                    || $u->takes_a_list && !$at0
                                    || $u->reorders_list );   # (sort's list, reverse's: every operand)
         out("$what taken as a scalar ($op)");

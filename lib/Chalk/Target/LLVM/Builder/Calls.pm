@@ -546,13 +546,13 @@ sub method_call ($b, $c) {
             my @names = +( $c->can('param_names') ? $c->param_names // [] : [] )->@*;
             my $arr;
             if (@names) {
-                out('a new whose arguments are not name => value') if @names != @in || grep { _is_list($_) } @in;
+                out('a new whose arguments are not name => value') if @names != @in;
                 $arr = $b->emit(op => 'NewArgs', type => '%Array*');
                 $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->const_str( $cls->name ), '%Slot' ) ]);
                 local $b->{fn}{arg_call} = $c;
                 for my $i ( 0 .. $#in ) {
                     $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->const_str( $names[$i] ), '%Slot' ) ]);
-                    $b->emit(op => 'APushAlias', type => 'void', inputs => [ $arr, $b->arg_alias( $in[$i] ) ]);
+                    $b->push_arg( $arr, $in[$i] );
                 }
             }
             else {
@@ -603,12 +603,15 @@ sub args_array ($b, @args) {
     # (WHERE THE CALL MAY WRITE @_ -- alias_writes, its caller's -- an
     # argument perl aliases and T2 cannot reach is refused)
     my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
-    for my $a (@args) {
-        # (a ?: is its arm's alias -- of one scalar or a list: alias_list)
-        if (_is_list($a) || $a->operation eq 'TernaryExpr') { $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $arr, $b->alias_list($a) ]) }
-        else { $b->emit(op => 'APushAlias', type => 'void', inputs => [ $arr, $b->arg_alias($a) ]) }
-    }
+    $b->push_arg( $arr, $_ ) for @args;
     return $arr;
+}
+
+# push_arg($arr, $n): one argument put on the @_ being built, a list's every item.
+sub push_arg ($b, $arr, $n) {
+    # (a ?: is its arm's alias -- of one scalar or a list: alias_list)
+    if (_is_list($n) || $n->operation eq 'TernaryExpr') { $b->emit(op => 'AAppendAlias', type => 'void', inputs => [ $arr, $b->alias_list($n) ]) }
+    else { $b->emit(op => 'APushAlias', type => 'void', inputs => [ $arr, $b->arg_alias($n) ]) }
 }
 
 # _of_args($n) -> @_, or an element of it.
@@ -994,7 +997,7 @@ sub alias_list ($b, $n) {
     # @m`: a grep's keeps its items' places where the walk may store into one
     # (B::SoN); a `my` array filled by one is its own. Handed to a call
     # whole, the wire does not say which.)
-    return $b->array_of($n) if _map_list($n) || $op eq 'Phi' && $b->{fn}{walked} || $op eq 'Call' && ( $n->lists_a_hash // '' ) eq 'keys';
+    return $b->array_of($n) if _map_list($n) || $op eq 'Phi' && $b->{fn}{walked} || Chalk::IR::Node::AliasList::_makes_its_scalars($n);
     out('a list perl may alias (' . $op . ') passed where a sub writes @_') if $b->may_write_args;
     return $b->array_of($n);
 }
@@ -1244,19 +1247,13 @@ sub func ($b, $sub, $name, %o) {
     my $valueless = $ret->can('valueless') && $ret->valueless;   # `()`, a bare return
     # `return values %h` (keys too): one input, B::SoN's, in the caller's
     # context -- the list, or its count. A list return as well.
+    # (a field's sigil is its class's to say: _whole asks the node)
+    $_->set_shape( 'sigil', ( $b->field_of($_) )[1] ) for grep { $_->operation eq 'FieldAccess' } $g->component;
     my $hkv = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation eq 'Call'
         && $ret->inputs->[0]->lists_a_hash
         && ( $ret->inputs->[0]->can('want') ? $ret->inputs->[0]->want // '' : '' ) ne 'scalar'   # `scalar(keys %h)`: a count always
         ? $ret->inputs->[0] : undef;
-    # `return @a` (one input, an array -- a `my` one, or a class's array
-    # field: `method items { return @items }`): in the caller's context, its
-    # elements or its count. A list return too.
-    my $arrret = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && !$hkv
-        && ( $ret->inputs->[0]->is_my_array || $ret->inputs->[0]->operation eq 'ArrayLiteral' && _is_list($ret->inputs->[0])
-             || $ret->inputs->[0]->operation eq 'FieldAccess' && ( $b->field_of( $ret->inputs->[0] ) )[1] eq '@'
-             # (a package array, read at a version: `sub z { @a }`, `sub z { @a = () }`)
-             || $ret->inputs->[0]->is_package_aggregate && $ret->inputs->[0]->sigil eq '@' )
-        ? $ret->inputs->[0] : undef;
+
     # `return /x/` (a match its last statement): its groups in a list, its
     # truth in a scalar.
     my $mret = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation =~ /\A(?:RegexMatch|Match)\z/
@@ -1272,7 +1269,7 @@ sub func ($b, $sub, $name, %o) {
     my $laret = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation eq 'Assign'
         && $ret->inputs->[0]->can('targets') && defined $ret->inputs->[0]->targets
         ? $ret->inputs->[0] : undef;
-    my $listret = $ret->inputs->@* == 2 || $valueless || $hkv || $arrret || $mret || $laret || $ctxlist;
+    my $listret = $ret->inputs->@* == 2 || $valueless || $hkv || $mret || $laret || $ctxlist;
     out("sub $name returns more than one reading") if $ret->inputs->@* > 2;
     # A METHOD OF THE CLASS FEATURE: $self is its first argument, its signature's
     # parameter i the i+1th (B::SoN's Parameter nodes). One reading @_ is not
@@ -1661,8 +1658,8 @@ sub func ($b, $sub, $name, %o) {
     }
     $b->{fn}{ret_two} = \%two;
     $b->{fn}{unread_phi} = $unread ? refaddr($unread) : 0;   # (its ways are the list's, made there)
-    # A SUB'S ONE VALUE MADE IN ITS CALLER'S CONTEXT (`sub w { caller() }`): the same, one way.
-    my $ctxone = !$tail && !$rphi && $ret->inputs->@* == 1 && ( _caller_way( $ret->inputs->[0] ) // '' ) =~ /\A(?:builtin|slice)\z/
+    # A SUB'S ONE VALUE MADE IN ITS CALLER'S CONTEXT (`sub w { caller() }`, `return @a`): the same, one way.
+    my $ctxone = !$tail && !$rphi && $ret->inputs->@* == 1 && ( _caller_way( $ret->inputs->[0] ) // '' ) =~ /\A(?:builtin|slice|items|empty|whole)\z/
         ? $ret->inputs->[0] : undef;
     # A CHOICE OF SUCH A WAY AND ANOTHER (`if ($x) { }` its last statement:
     # B::SoN's And of $x and `()`): each made so, the one chosen returned.
@@ -1764,7 +1761,7 @@ sub func ($b, $sub, $name, %o) {
         my $s1 = $ret->inputs->[1];
         $s1 = $s1->inputs->[0] while blessed($s1) && $s1->operation eq 'Coerce';
         my $tsv;
-        if ( !$mret && !$la && !$arrret && blessed($s1) && $s1->operation eq 'TernaryExpr'
+        if ( !$mret && !$la && blessed($s1) && $s1->operation eq 'TernaryExpr'
             && grep { blessed($_) && _is_list($_) } $s1->inputs->@[1, 2] ) {
             my ( $c, @arm ) = $s1->inputs->@*;
             my $one = sub ($i) { blessed($i) && !_is_list($i) && !defined _caller_way($i) };
@@ -1781,7 +1778,7 @@ sub func ($b, $sub, $name, %o) {
         my $sv = $tsv ? $tsv
                : $mret ? $b->as( $b->value($mret), '%Slot' )
                : $la ? $b->as( $la->[0], '%Slot' )
-               : $arrret ? $b->as( $b->emit(op => 'ALen', type => 'i64', inputs => [ $b->array_of($arrret) ]), '%Slot' )
+
                : blessed( $ret->inputs->[1] ) ? $b->as($b->value( $ret->inputs->[1] ), '%Slot') : $b->emit(op => 'Undef', type => '%Slot');
         $r = $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $l, $sv ]);
     }
@@ -1852,6 +1849,7 @@ sub _caller_way ($w, $seen = undef) {
     if ( $op eq 'ArrayLiteral' && !defined $w->symbol && _is_list($w) ) {
         return ( grep { blessed($_) } $w->inputs->@* ) ? 'items' : 'empty';
     }
+    return 'whole' if defined _whole($w);
     return 'match' if $op =~ /\A(?:RegexMatch|Match)\z/;
     # (a list assign: its targets, or the count assigned)
     return 'assign' if $op eq 'Assign' && $w->can('targets') && defined $w->targets;
@@ -1876,10 +1874,21 @@ sub ctx_way ($b, $want, $w) {
     return $sel->( $b->emit(op => 'NewArray', type => '%Array*'), $b->emit(op => 'Undef', type => '%Slot') ) if $kind eq 'empty';
     if ($kind eq 'items') {
         my @it = grep { blessed($_) } $w->inputs->@*;
-        out('a list written out whose last item is a list, in its caller\'s context') if _is_list( $it[-1] );
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
+        # (an array or hash field's default: only its list is asked for)
+        return $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]) if $b->{fn}{in_field_default};
+        out('a list written out whose last item is a list, in its caller\'s context') if _is_list( $it[-1] );
         return $sel->( $copy, $b->value( $it[-1] ) );
+    }
+    if ($kind eq 'whole') {   # (its elements, or its count)
+        if ( _whole($w) eq '%' ) {
+            my $h = $b->hash_of($w);
+            return $sel->( $b->emit(op => 'HPairs', type => '%Array*', inputs => [$h]), $b->emit(op => 'HCount', type => 'i64', inputs => [$h]) );
+        }
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
+        return $sel->( $copy, $b->emit(op => 'ALen', type => 'i64', inputs => [$copy]) );
     }
     if ($kind eq 'evallist') {
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
@@ -1963,10 +1972,17 @@ sub _listed_choice ($w) {
     return @it == 1 && _choices( $it[0] ) > 1 ? $it[0] : undef;
 }
 
-# _whole_array($n) -> an array, whole: its elements in a list, its count as a scalar.
-sub _whole_array ($n) {
-    return blessed($n) && ( $n->is_my_array || $n->operation eq 'ArrayLiteral' && defined $n->symbol && _is_list($n)
-        || $n->is_package_aggregate && $n->sigil eq '@' ) ? 1 : 0;
+# _whole($n) -> the sigil of an array or a hash read whole (a `my` one, a
+# package's, a field's, a dereferenced one), or undef: its elements in a list,
+# its count as a scalar.
+sub _whole ($n) {
+    return undef unless blessed($n);
+    my $op = $n->operation;
+    return '@' if $n->is_my_array || $op eq 'ArrayLiteral' && defined $n->symbol && _is_list($n);
+    return '%' if $n->is_named_hash;
+    return $n->sigil if $n->is_package_aggregate || $op eq 'PostfixDeref' && ( $n->sigil // '' ) =~ /\A[\@%]\z/;
+    return $n->shape('sigil') =~ /\A([\@%])\z/ ? $1 : undef if $op eq 'FieldAccess' && defined $n->shape('sigil');
+    return undef;
 }
 
 # pick($test, $cond, $way) -> $way->(0) where $test holds, $way->(1) where not,
@@ -1994,10 +2010,8 @@ sub ret_pick ($b, $want, $n, $name) {
     my ( $c, @arm ) = $n->inputs->@*;
     my $op = $n->operation;
     my ( $yes, $no ) = $op eq 'And' ? ( $arm[0], $c ) : $op eq 'TernaryExpr' ? @arm : ( $c, $arm[0] );
-    # (a way that is a list, `@r ? @r : ()`, is made in the caller's
-    # context too -- ret_way would make it one value, its count: ttc44)
     out("sub $name returns a choice of a list and a value, as one value")
-        if grep { blessed($_) && _is_list($_) && !defined _caller_way($_) && !_whole_array($_) } $yes, $no;
+        if grep { blessed($_) && _is_list($_) && !defined _caller_way($_) } $yes, $no;
     my $test = $op eq 'DefinedOr' ? $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->as( $b->value($c), '%Slot' ) ]) : $b->truth( $b->value($c) );
     return $b->pick( $test, $op eq 'TernaryExpr' ? $c : undef, sub ($i) { $b->ret_way( $want, $i ? $no : $yes ) } );
 }
@@ -2012,12 +2026,7 @@ sub ret_way ($b, $want, $w) {
         return $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]), $b->as( $b->value($s), '%Slot' ) ]);
     }
     if ( defined _caller_way($w) ) { return $b->ctx_way($want, $w) }
-    if ( _whole_array($w) ) {
-        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
-        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
-        return $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]),
-            $b->as( $b->emit(op => 'ALen', type => 'i64', inputs => [$copy]), '%Slot' ) ]);
-    }
+
     return $b->ret_pick( $want, $w, 'it' ) if $w->operation =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/ && _needs_context($w);
     my $one = sub ($v) {
         my $l = $b->emit(op => 'NewArray', type => '%Array*');

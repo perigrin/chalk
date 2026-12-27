@@ -47,6 +47,13 @@ class Chalk::IR::Node::Call :isa(Chalk::IR::Value) {
     # Empty/undef for non-constructor calls.
     field $param_names :param :reader = [];
 
+    # has_receiver -> its first input is what it is called on (a method's
+    # object, the code value), no argument: a class's new of param_names names
+    # its class apart, and every input is an argument.
+    method has_receiver() {
+        return ( $dispatch_kind // '' ) =~ /\A(?:method|dynamic_method|indirect)\z/ && !$param_names->@* ? 1 : 0;
+    }
+
     # class_name: the statically-known class for method-dispatch calls
     # (constructors included). Class structure is compile-time context, not
     # dataflow — the backend resolves this name against a registry built
