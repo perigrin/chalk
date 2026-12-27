@@ -60,6 +60,9 @@ same( "$A my \%h = ( a => A->new ); print \$h{a}->m, \"\\n\";", 'an object in a 
 same( "$A my \$l = [ A->new, 2 ]; print \$l->[0]->m + \$l->[1], \"\\n\";", '... in an array beside an integer' );
 same( "$A class H { field \$a; ADJUST { \$a = A->new } method go { return \$a->m } } print H->new->go, \"\\n\";", '... in a field' );
 same( "$A class H { field \$a :param; method go { return 'v' . \$a->m } } print H->new( a => A->new )->go, \"\\n\";", '... in a field by its argument' );
+same( 'my $c = $ENV{NOPE} // sub { return ("x", "y") }; print defined $c ? $c->(1) : "none", "\n";', 'a list from an arm, printed' );
+same( 'sub f { return ("x", "y") } print $ENV{HOME} ? f() : "none", "\n"; print $ENV{NOPE} ? f() : "none", "\n";', '... or the other arm\'s one value' );
+same( 'my @a = (1 .. 6); splice @a, 1, 2, 7, 8, 9; print "@a\n"; if ( @a > 3 ) { splice @a, 0, 1 } print "@a\n";', 'a builtin for its effect' );
 same( 'package P; sub new { return 5 } package main; my $o = P->new; print $o + 1, "\n";', "a package's new that gives a number" );
 
 done_testing;

@@ -45,7 +45,8 @@ sub settle_lists ( $b, @nodes ) {
         # (want=list too: a Coerce before print is also a scalar's -- `my $n =
         # f(); print $n` is the call, coerced, B::SoN having folded $n)
         if ( $n->operation eq 'Print' ) {
-            $_->set_shape( 'printed', 1 ) for grep { blessed($_) && $_->operation eq 'Call' && ( $_->can('want') ? $_->want // '' : '' ) eq 'list' }
+            # (or a merge of such: `print $c ? f() : "none"`)
+            $_->set_shape( 'printed', 1 ) for grep { blessed($_) && ( $_->operation eq 'Call' && ( $_->can('want') ? $_->want // '' : '' ) eq 'list' || $_->operation eq 'Phi' && $_->stamp_is('List') ) }   # static type
                 map { $_->inputs->[0] } grep { blessed($_) && $_->operation eq 'Coerce' } $n->inputs->@*;
         }
         # AN ARRAY OR HASH FIELD is a list wherever a list is asked (B::SoN
@@ -377,7 +378,7 @@ sub _type_rule ($b, $v) {
     return '%Slot' if $op =~ /\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
     # (LIST) x N: a list.
     return '%Array*' if $op eq 'Repeat' && $v->stamp_is('List');   # static type
-    return '%Slot' if $v->stamp_is(qw(Unknown None)); # static type
+    return '%Slot' if $v->stamp_is(qw(Unknown None Void)); # static type (Void: no one reads it)
     if ($op eq 'And' || $op eq 'Or') {
         my %t = map { ( $b->type_of($_) => 1 ) } $v->inputs->@[0, 1];
         return keys %t == 1 ? ( keys %t )[0] : '%Slot';
