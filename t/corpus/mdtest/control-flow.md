@@ -2613,16 +2613,19 @@ context: scalar
 %pj1t = Proj(%if1, index: 0)
 %if2  = If(%pj1t, %c1)
 %pj2t = Proj(%if2, index: 0)
+%pj2f = Proj(%if2, index: 1)
 %in   = Constant("in\n") :Str
 %p1   = Print(%in)
-%reg2 = Region(%pj2t, %p1)
+%reg2 = Region(%p1, %pj2f)
 %pj1f = Proj(%if1, index: 1)
-%reg1 = Region(%pj1f, %reg2)
+%reg1 = Region(%reg2, %pj1f)
 %c0   = Constant(0) :Int
 %c7   = Constant(7) :Int
-%phi2 = Phi(%c0, %c7)
-%phi1 = Phi(%c0, %phi2)
+%phi2 = Phi(%c7, %c0, region: %reg2, predecessors: [%pj2t, %pj2f]) :Int
+%phi1 = Phi(%phi2, %c0, region: %reg1, predecessors: [%pj1t, %pj1f]) :Int
 return %phi1
+branch_control: %pj2t -> %p1
+control: %reg1
 L: GREEN
 ```
 
