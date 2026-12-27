@@ -56,6 +56,8 @@ is( refused( good() ), '', 'the good wire loads' );
 for my $case (
     [ L1 => qr/mem_in Constant#5/, 'a mem_in names no version (a read at a Constant)',
       sub ($n, $all) { $n->{18}{mem_in} = 5 } ],
+    [ L11 => qr/Call#17/, 'an &f that does not name the @_ it hands on',
+      sub ($n, $all) { $n->{17}{fields} = { dispatch_kind => 'direct', name => 'main::f', shares_args => 1 } } ],
     [ L2 => qr/Call#17/, 'a version off the control chain (the shift has no control_in)',
       sub ($n, $all) { delete $n->{17}{control_in} } ],
     [ L3 => qr/Return#21/, 'a Return that names no memory',

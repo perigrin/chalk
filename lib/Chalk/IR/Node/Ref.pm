@@ -224,7 +224,7 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
             return scalar grep {
                 my $u = $_;
                 $u->operation eq 'Call' && ( $u->mutates_array || ( $u->name // '' ) eq 'set_arylen' ) && blessed( $u->inputs->[0] ) && refaddr( $u->inputs->[0] ) == refaddr($arr)
-                    || $u->operation eq 'Call' && $u->can('shares_args') && $u->shares_args
+                    || $u->operation eq 'Call' && $u->shares_args && grep( { blessed($_) && refaddr($_) == refaddr($arr) } $u->inputs->@* )
                     || $u->operation =~ /\A(?:Assign|Delete)\z/ && blessed( $u->inputs->[0] ) && refaddr( $u->inputs->[0] ) == refaddr($arr)
             } @all;
         }

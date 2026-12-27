@@ -1,5 +1,5 @@
 # ABOUTME: `&name;` calls name with its caller's own @_: empty at the top
-# ABOUTME: level, the inlined caller's arguments in a sub; a shift refused.
+# ABOUTME: level, the caller's arguments in a sub, less what either one shifts.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -42,27 +42,13 @@ for my $src (
     q{sub f { return "[@_]" } sub outer { return &f } print outer("x", "y"), "\n";},
     # a shift in the caller first: the callee sees what is left (once refused)
     q{sub f { return "[@_]" } sub outer { my $a = shift; return &f } print outer(1, 2), "\n";},
+    # a shift in the callee: the caller sees what is left (once refused)
+    q{sub f { return shift } sub outer { return &f . "@_" } print outer(1, 2), "\n";},
+    q{sub f { return $_[1] } sub outer { return &f . "|" . f(7) } print outer(3, 4), "\n";},
 ) {
     my $want = qx($^X -e '$src' 2>&1);
     my $got = eval { through_llvm($src) };
     is($got, $want, "perl's answer for $src") or diag $@;
-}
-
-# A shift on either side changes the @_ the other sees.
-for my $src (
-    q{sub f { return shift } sub outer { return &f . "@_" } print outer(1, 2), "\n";},
-) {
-    my $got = eval { through_llvm($src) };
-    like($@, qr/GAP/, "refused by name: $src") or diag "got: ", $got // '';
-}
-
-# T2 REFUSES THESE, each by its reason (only the retired fallback lowered
-# them): refused by name, never a wrong answer.
-{
-    my $src = q{sub f { return $_[1] } sub outer { return &f . "|" . f(7) } print outer(3, 4), "\n";};
-    my $got = eval { through_llvm($src) };
-    ok(!defined $got, "T2 lowers no module for it: $src");
-    like($@, qr/\Alower: GAP: T2: out of its slices \(\Qan & call sharing \E\@\Q_ of a sub not taking it as a list\E\)/, "refused by T2's reason: $src");
 }
 
 done_testing;

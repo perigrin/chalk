@@ -669,10 +669,10 @@ sub call_targets ($b, $c) {
 }
 
 # takes_aliases($Call) -> a sub it may run sees its caller's variables: it
-# reads @_, or hands it on (`&f`). (One with a signature only copies its arguments.)
+# reads @_. (One with a signature only copies its arguments.)
 sub takes_aliases ($b, $c) {
     my @t = $b->call_targets($c) or return 1;
-    return scalar grep { my @n = $_->graph->component; _hands_args_on(@n) || grep { $_->operation eq 'ArgsSource' || $_->is_arg_element } @n } @t;
+    return scalar grep { grep { $_->operation eq 'ArgsSource' || $_->is_arg_element } $_->graph->component } @t;
 }
 
 # _names_a_place($arg) -> an argument that is the caller's own variable: a
@@ -684,10 +684,7 @@ sub _names_a_place ($n) {
 
 # _hands_args_on(@nodes) -> a call among them hands its @_ on (`&g`, `g(@_)`, `g($_[0])`).
 sub _hands_args_on (@n) {
-    return scalar grep {
-        $_->operation eq 'Call' && $_->is_sub_call
-            && ( $_->can('shares_args') && $_->shares_args || grep { _of_args($_) } $_->inputs->@* )
-    } @n;
+    return scalar grep { $_->operation eq 'Call' && $_->is_sub_call && grep { _of_args($_) } $_->inputs->@* } @n;
 }
 
 # call_refs_args($Call) -> what it calls may take a reference into its @_:
@@ -1332,9 +1329,7 @@ sub func ($b, $sub, $name, %o) {
     # $_[N] (the caller's variable) or a signature is not T2's.
     # A CLOSURE takes @_ as one array always (its code value's calling
     # convention), its captured cells as its environment.
-    # A SUB THAT HANDS ITS @_ ON (`&f;`, `&$code;`) takes it as one array too.
-    my $hands_on = grep { $_->operation eq 'Call' && $_->can('shares_args') && $_->shares_args } $g->component;
-    my $list = !$is_method && !$@ && ( $an->read_as_a_list || $closure || $hands_on ) && !$an->written && !$an->slurpy && !$an->signature;
+    my $list = !$is_method && !$@ && ( $an->read_as_a_list || $closure ) && !$an->written && !$an->slurpy && !$an->signature;
     # @_ WRITTEN, OR READ OTHER THAN BY ONE POSITIONAL STYLE (shifts and
     # $_[N] mixed, a pop, @_ handed to an op): the sub takes @_ as the array
     # of aliases its caller builds -- a store into it reaches the caller's
@@ -1365,12 +1360,11 @@ sub func ($b, $sub, $name, %o) {
             # (a method named at run time may be any sub that has a name: no sort block)
             && ( ( $k->dispatch_kind // '' ) eq 'dynamic_method' && !$o{nameless} || grep { refaddr($_) == refaddr($sub) } $b->call_targets($k) )
     } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} );
-    # A SUB A CALL PASSES A LIST (`f(@$r)`): its count is the list's, known at
-    # run time only -- @_ as that one array too.
+    # A SUB A CALL PASSES A LIST (`f(@$r)`, `&f`): its count is the list's, known
+    # at run time only -- @_ as that one array too.
     $list ||= !$is_method && !$declared && grep {
         my $k = $_;
         $k->operation eq 'Call' && ( $k->dispatch_kind // '' ) eq 'direct' && blessed( $k->target ) && refaddr( $k->target ) == refaddr($sub)
-            && !( $k->can('shares_args') && $k->shares_args )
             && grep { blessed($_) && !$_->is_memory_version && _is_list($_) } $k->inputs->@*
     } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} );
     # A SLURPY TAIL (`my ($c, @x) = @_`, `sub f ($c, @x)` -- perigrin: the same)

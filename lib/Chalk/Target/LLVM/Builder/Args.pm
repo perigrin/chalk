@@ -168,7 +168,8 @@ method _collect_positional_arg_reads ($graph, $name) {
                     next if $cop =~ /\A(?:Count|Exists|HashLiteral)\z/;
                     # Read as a number or a truth: its count.
                     next if $cop eq 'Coerce' && ( $c->to_repr // '' ) =~ /\A(?:Int|Num|Str|Boolean)\z/;
-                    next if $cop eq 'Call' && $c->reads_its_list;
+                    # Handed on whole (`&f;`): the callee's to read or write.
+                    next if $cop eq 'Call' && ( $c->reads_its_list || $c->shares_args );
                     next if $cop eq 'Assign' && blessed($c->inputs->[0])
                         && refaddr($c->inputs->[-1]) == refaddr($n)
                         && $c->inputs->[0]->operation eq 'LexicalAccess'
@@ -239,8 +240,9 @@ method _collect_positional_arg_reads ($graph, $name) {
         # every shift in control order. A reader with no control position
         # (or one before a shift) has no such order.
         if (@shifts) {
+            # (`&f;` is handed the array itself, as it is when the call runs)
             my %is_shift = map { refaddr($_) => 1 } @shifts;
-            for my $c (grep { blessed($_) && !$is_shift{ refaddr($_) } } $args_array->consumers->@*) {
+            for my $c (grep { blessed($_) && !$is_shift{ refaddr($_) } && !( $_->operation eq 'Call' && $_->shares_args ) } $args_array->consumers->@*) {
                 # Before it in control order, or in memory order (`join("-",
                 # @_)` takes the shift as its memory).
                 my %before;

@@ -49,6 +49,8 @@ use experimental 'class';
 #       or a Slice's that is no place: a slice a foreach, map or grep
 #       aliases, which makes its elements exist -- a store, a memory version.
 #       (That an alias carried as a value is private is SoN::Verify's V12.)
+#   L11 a call that hands its caller's @_ on (`&f`: shares_args) names it, its
+#       last input: a graph with only the flag reads as one that never uses @_.
 #
 # WHAT IT DOES NOT CHECK: that every read names a version. Telling a read
 # from a place takes its uses and the effect table; that is SoN::Verify's V6,
@@ -194,6 +196,8 @@ class Chalk::IR::Loader::WireInvariant {
             my $f = $n->{fields} // {};
             my $sub_call = $n->{op} eq 'Call' && $SUB_CALL{ $f->{dispatch_kind} // '' };
             next unless $n->{op} eq 'Assign' && !$f->{record} || $sub_call;
+            $gap->( 'L11', $n, 'hands on @_ and has no input that is it' )
+                if $f->{shares_args} && ( ( $by{ ( $n->{inputs} // [] )->[-1] // '' } // {} )->{op} // '' ) ne 'ArgsSource';
             my $what = $sub_call ? 'is a sub call' : 'is no record';
             $gap->( 'L5', $n, "$what that names no memory (mem_in)" ) unless defined $n->{mem_in};
             $gap->( 'L5', $n, "$what and on no control chain (control_in)" ) unless defined $n->{control_in};
