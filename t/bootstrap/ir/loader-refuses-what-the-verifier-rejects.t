@@ -40,9 +40,9 @@ sub rules ($json) { my %r = map { ( $_->{rule} =~ s/:.*//r => 1 ) } SoN::Verify:
 # alias rule is L11's, loader-refuses-an-alias-that-is-not-private.t)
 my %L = ( 'read-unversioned' => 'L13', record => 'L12', 'effect-floating' => 'L14' );
 for my $case (
-    [ 'record',           'our ($x, $y) = (1, 2); my ($p, $q) = ($x, $y) = ($y, $x); print "$x$y$p$q\n";' ],                 # vd84
+
     [ 'read-unversioned', 'my $x = "ab"; sub f { substr($_[0], 0, 1, "z"); $_[0] } print f($x), "$x\n";' ],                    # ve46
-    [ 'read-unversioned', 'our $s = "abc"; sub ed { substr($s, 0, 1) = "z"; 1 } my @l = ($s, ed(), $s); print "@l\n";' ],     # vi161
+
 ) {
     my ( $rule, $src ) = @$case;
     my $w = wire($src);
@@ -64,6 +64,8 @@ for my $src (
     'our $t = "a"; sub id { "@_" } print id(substr($t, 0, 1), $t = "zz"), "\n";',                      # vq117
     'my @t = ("abc"); sub c { $t[0] = "zzz"; 2 } sub id { "@_" } print id(substr($t[0], 0, 1), c()), "\n";',  # vq130
     'my $t = "abc"; sub id { "@_" } print id(pos($t), $t = "z"), "\n";',                               # vq139
+    'our ($x, $y) = (1, 2); my ($p, $q) = ($x, $y) = ($y, $x); print "$x$y$p$q\n";',                   # vd84
+    'our $s = "abc"; sub ed { substr($s, 0, 1) = "z"; 1 } my @l = ($s, ed(), $s); print "@l\n";',      # vi161
 ) {
     my $w    = eval { wire($src) };
     my $why  = $@;
