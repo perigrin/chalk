@@ -1491,12 +1491,15 @@ sub func ($b, $sub, $name, %o) {
         out("sub $name has an optional signature parameter")
             if $decl->{optional} || @defaulted || ( $decl->{mandatory} // scalar @reads ) != ( $slurpy ? @positional : @reads );
     }
-    ( my $id = $name ) =~ s/\W+/_/g;
+    # (a runtime class's -- Runtime/Impl.ll -- named apart: the program may have
+    # a class of its name, chalk's own Chalk::MOP::Class where chalk is compiled)
+    my $id = ( $b->{library} ? 'i_' : '_' ) . $name;
+    $id =~ s/\W+/_/g;
     # Two subs one name (a method call's bare name): the second numbered.
-    $id .= '_' . scalar keys $b->{funcs}->%* if grep { $_->{name} eq "\@f_$id" } values +($b->{funcs} // {})->%*;
+    $id .= '_' . scalar keys $b->{funcs}->%* if grep { $_->{name} eq "\@f$id" } values +($b->{funcs} // {})->%*;
     $list = 1 if $is_method && ( defined $margs{slurpy} || $margs{optional} );
     my $nargs = $is_method ? 1 + $margs{np} : $list ? 1 : scalar @reads;
-    my $fn = $b->{funcs}{ refaddr($sub) } = { name => "\@f_$id", wrapper => "\@w_$id", nargs => $nargs,
+    my $fn = $b->{funcs}{ refaddr($sub) } = { name => "\@f$id", wrapper => "\@w$id", nargs => $nargs,
         # (or hands it on: a call of `want: caller` reads it to pass it -- trl102)
         reads_want => ( ( grep { $_->operation eq 'Wantarray' || $_->operation eq 'Call' && ( ( $_->can('want') ? $_->want : undef ) // '' ) eq 'caller' } $g->component ) ? 1 : 0 ),
         signature => $sig, list => $list, listret => $listret, list_copy => ( $ctxlist ? 1 : 0 ), closure => $closure, blocks => [] , minargs => ( $optional ? ( $decl->{mandatory} // 0 ) - $decl->{optional} : $slurpy && $sig ? scalar @positional : undef ),

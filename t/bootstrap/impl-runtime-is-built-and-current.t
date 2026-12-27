@@ -30,7 +30,7 @@ is( $?, 0, '...and assembles with the runtime' ) or diag($err);
 
 # ITS MANIFEST names each class's functions; a class T2 refuses, by why.
 my %fn = map { my @f = split /\t/; ( "$f[0] $f[1]" => $f[2] ) } split /\n/, slurp("$RT/Impl.tsv") // '';
-is( $fn{'Chalk::Impl::PROCESS_ID FETCH'}, '@f_Chalk_Impl_PROCESS_ID_FETCH', '$$\'s FETCH named' );
+is( $fn{'Chalk::Impl::PROCESS_ID FETCH'}, '@fi_Chalk_Impl_PROCESS_ID_FETCH', '$$\'s FETCH named' );
 like( $fn{'Chalk::Impl::Array -'} // '', qr/\AREFUSED: /, 'a class T2 refuses: named so, with why' );
 
 done_testing;

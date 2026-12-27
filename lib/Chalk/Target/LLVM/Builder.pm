@@ -296,7 +296,13 @@ sub _branch_graph ( $b, $g ) {
 }
 
 # _all_nodes($mop, $ret) -> the program's nodes and every package sub's.
+# Listed once where $NODES is set (lower_program, its passes over T1 run).
+our $NODES;
 sub _all_nodes ($mop, $ret) {
+    return _list_nodes($mop, $ret) unless $NODES;
+    return ( $NODES->{ $ret ? refaddr($ret) : 0 } //= [ _list_nodes($mop, $ret) ] )->@*;
+}
+sub _list_nodes ($mop, $ret) {
     my @n = Chalk::IR::Graph::program_nodes($ret);
     for my $sub ( $mop ? map { ( $_->subs, $_->methods ) } $mop->classes : () ) {   # (a method, called on what no one knows the class of, too)
         push @n, $sub->graph->component if $sub->graph;

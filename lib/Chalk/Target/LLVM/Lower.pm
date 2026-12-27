@@ -31,6 +31,8 @@ sub lower_program ($class, $ret, %opt) {
         Chalk::Target::LLVM::Builder::out('an unsealed MOP') if $opt{mop} && !$opt{mop}->is_sealed;
         # T2'S PASSES OVER T1: its choices branches, which values are lists.
         $b->_branch_choices($ret);
+        # (nothing changes the program's nodes after: listed once)
+        local $Chalk::Target::LLVM::Builder::NODES = {};
         # A LIST ASSIGN TO AN ARRAY OR HASH (which takes the rest of the list)
         # is list_assign's: on wire v2 an Assign is a record or on both chains
         # (the loader's L5), and one on both is placed, its reads at its

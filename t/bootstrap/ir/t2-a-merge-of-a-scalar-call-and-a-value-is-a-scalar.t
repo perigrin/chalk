@@ -23,4 +23,9 @@ my sub tap ($prog) {
 my $r = tap(q{use v5.36; my %c = (1 => [1], 2 => [2, 3], 3 => [1, 2]); my $place = sub ($n) { grep { $_ > 1 } ( $c{$n} // [] )->@* }; my $sc = sub ($n) { $n == 3 }; for my $n (1 .. 4) { next if $place->($n) && !$sc->($n); print $n } print "|"; for my $n (1 .. 4) { my $v = $place->($n) && !$sc->($n); print defined $v ? "[$v]" : "[u]" } print "\n";});
 is $r->{verdict}, 'SAME', 'a list-giving closure called for its truth, && a negation' or diag $r->{why} // explain $r;
 
+# (the closure's value a merge of its returns, a list to a list's caller:
+# `$c` was typed a list with it, and `$c && grep` read a false $c as an array)
+$r = tap(q{use v5.42; sub f ($h, @l) { my $p; $p = sub ($n) { return undef unless $n; if ($n =~ /^z/) { my $c = $h->{z} or return undef; return "t" if $c eq "t"; return __SUB__->($c) } return $n eq "y" ? undef : "y" }; for my $k (1) { my $c; if ($h->{a}) { $c = $p->($h->{c}) } elsif ($h->{b}) { $c = "o" } next unless $c && grep { $_ > $k } @l; print "$c " } } f({ c => "", a => 1 }, 5, 6); f({ a => 1, c => "x" }, 1, 2); f({ a => 1, c => "y" }, 4); f({ a => 1, c => "z", z => "" }, 4); f({ a => 1, c => "z", z => "t" }, 4); f({ b => 1 }, 4); print "\n";});
+is $r->{verdict}, 'SAME', 'a scalar call whose sub merges its returns, && a grep' or diag $r->{why} // explain $r;
+
 done_testing;

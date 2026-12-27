@@ -7,7 +7,7 @@
 @si_Chalk_Impl_ENV_6 = private unnamed_addr constant [7 x i8] c" line \00"
 @si_Chalk_Impl_ENV_7 = private unnamed_addr constant [3 x i8] c".\0A\00"
 @si_Chalk_Impl_ENV_8 = private unnamed_addr constant [35 x i8] c" at Chalk::Impl::ENV::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_ENV_FETCH(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_ENV_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
   %v0.s = alloca %Scalar  ; my $key
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -29,7 +29,7 @@ cont2:
   ret %Slot %v5
 }
 
-define internal %Slot @f_Chalk_Impl_ENV_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_ENV_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_Impl_ENV_1, i64 0, i64 0), i64 23)
   br i1 %aok, label %call, label %bad
@@ -38,12 +38,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_ENV_FETCH(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_ENV_FETCH(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_ENV___INITFIELDS() {
+define internal %Slot @fi_Chalk_Impl_ENV___INITFIELDS() {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -56,13 +56,13 @@ entry0:
   ret %Slot %v7
 }
 
-define internal %Slot @f_Chalk_Impl_ENV___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_ENV___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_ENV___INITFIELDS()
+  %r = call %Slot @fi_Chalk_Impl_ENV___INITFIELDS()
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_ENV_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_ENV_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -100,7 +100,7 @@ entry0:
   %v27 = add i1 0, 1
   store i1 %v26, i1* @t2_want
   store i1 %v27, i1* @t2_void
-  %v29 = call %Slot @f_Chalk_Impl_ENV___INITFIELDS()
+  %v29 = call %Slot @fi_Chalk_Impl_ENV___INITFIELDS()
   %v30 = load i1, i1* @t2_dying
   br i1 %v30, label %unwind1, label %cont2
 unwind1:
@@ -142,9 +142,9 @@ join6:
   ret %Slot %v55
 }
 
-define internal %Slot @f_Chalk_Impl_ENV_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_ENV_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_ENV_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_ENV_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -165,7 +165,7 @@ define internal %Slot @f_Chalk_Impl_ENV_new_w(%Array* %args) {
 @si_Chalk_Impl_Hash_12 = private unnamed_addr constant [7 x i8] c" line \00"
 @si_Chalk_Impl_Hash_13 = private unnamed_addr constant [3 x i8] c".\0A\00"
 @si_Chalk_Impl_Hash_14 = private unnamed_addr constant [36 x i8] c" at Chalk::Impl::Hash::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_Hash_CLEAR(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_Hash_CLEAR(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -187,14 +187,14 @@ entry0:
   ret %Slot %v16
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_CLEAR_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash_CLEAR_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_Hash_CLEAR(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_Hash_CLEAR(%Slot %a0)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_DELETE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_Hash_DELETE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -205,7 +205,7 @@ entry0:
   ret %Slot %v5
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_DELETE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash_DELETE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([26 x i8], [26 x i8]* @si_Chalk_Impl_Hash_3, i64 0, i64 0), i64 25)
   br i1 %aok, label %call, label %bad
@@ -214,12 +214,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_Hash_DELETE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_Hash_DELETE(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_EXISTS(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_Hash_EXISTS(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -231,7 +231,7 @@ entry0:
   ret %Slot %v6
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_EXISTS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash_EXISTS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([26 x i8], [26 x i8]* @si_Chalk_Impl_Hash_4, i64 0, i64 0), i64 25)
   br i1 %aok, label %call, label %bad
@@ -240,12 +240,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_Hash_EXISTS(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_Hash_EXISTS(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_FETCH(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_Hash_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -256,7 +256,7 @@ entry0:
   ret %Slot %v5
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_Hash_5, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -265,12 +265,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_Hash_FETCH(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_Hash_FETCH(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_FIRSTKEY(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_Hash_FIRSTKEY(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -287,15 +287,15 @@ entry0:
   ret %Slot %v11
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_FIRSTKEY_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash_FIRSTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_Hash_FIRSTKEY(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_Hash_FIRSTKEY(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_NEXTKEY(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_Hash_NEXTKEY(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -306,7 +306,7 @@ entry0:
   ret %Slot %v5
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_NEXTKEY_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash_NEXTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_Impl_Hash_6, i64 0, i64 0), i64 26)
   br i1 %aok, label %call, label %bad
@@ -315,12 +315,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_Hash_NEXTKEY(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_Hash_NEXTKEY(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_STORE(%Slot %a0, %Slot %a1, %Slot %a2) {
+define internal %Slot @fi_Chalk_Impl_Hash_STORE(%Slot %a0, %Slot %a1, %Slot %a2) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -337,7 +337,7 @@ entry0:
   ret %Slot %v11
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 2, i64 2, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_Hash_7, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -347,11 +347,11 @@ call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
-  %r = call %Slot @f_Chalk_Impl_Hash_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
+  %r = call %Slot @fi_Chalk_Impl_Hash_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_Hash___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
+define internal %Slot @fi_Chalk_Impl_Hash___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
 entry0:
   %v0.s = alloca %Scalar  ; my $self
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -388,17 +388,17 @@ entry0:
   ret %Slot %v29
 }
 
-define internal %Slot @f_Chalk_Impl_Hash___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
   %a3 = call %Slot @t2_aget(%Array* %args, i64 3)
-  %r = call %Slot @f_Chalk_Impl_Hash___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
+  %r = call %Slot @fi_Chalk_Impl_Hash___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_Hash_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -436,7 +436,7 @@ entry0:
   %v27 = add i1 0, 1
   store i1 %v26, i1* @t2_want
   store i1 %v27, i1* @t2_void
-  %v29 = call %Slot @f_Chalk_Impl_Hash___INITFIELDS(%Slot %v25, %Slot %v9, %Slot %v20, %Slot %v23)
+  %v29 = call %Slot @fi_Chalk_Impl_Hash___INITFIELDS(%Slot %v25, %Slot %v9, %Slot %v20, %Slot %v23)
   %v30 = load i1, i1* @t2_dying
   br i1 %v30, label %unwind1, label %cont2
 unwind1:
@@ -478,9 +478,9 @@ join6:
   ret %Slot %v55
 }
 
-define internal %Slot @f_Chalk_Impl_Hash_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Hash_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_Hash_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_Hash_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -518,13 +518,13 @@ define internal %Slot @f_Chalk_Impl_Hash_new_w(%Array* %args) {
 @si_Chalk_Impl_INC_29 = private unnamed_addr constant [3 x i8] c", \00"
 @si_Chalk_Impl_INC_30 = private unnamed_addr constant [5 x i8] c" at \00"
 @si_Chalk_Impl_INC_31 = private unnamed_addr constant [35 x i8] c" at Chalk::Impl::INC::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_INC_CLEAR(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_INC_CLEAR(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_Impl_INC_4, i64 0, i64 0), i64 30)
   %v3 = call %Slot @t2_box_str(%Str %v2)
-  %v4 = call %Slot @f_Chalk_Impl_INC_refuse(%Slot %v3)
+  %v4 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
 unwind1:
@@ -534,15 +534,15 @@ cont2:
   ret %Slot %v4
 }
 
-define internal %Slot @f_Chalk_Impl_INC_CLEAR_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_CLEAR_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_INC_CLEAR(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_INC_CLEAR(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC_DELETE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_INC_DELETE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -552,7 +552,7 @@ entry0:
   %v5 = call %Str @t2_str(i8* getelementptr ([17 x i8], [17 x i8]* @si_Chalk_Impl_INC_7, i64 0, i64 0), i64 16)
   %v6 = call %Str @t2_concat(%Str %v4, %Str %v5)
   %v7 = call %Slot @t2_box_str(%Str %v6)
-  %v8 = call %Slot @f_Chalk_Impl_INC_refuse(%Slot %v7)
+  %v8 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v7)
   %v9 = load i1, i1* @t2_dying
   br i1 %v9, label %unwind1, label %cont2
 unwind1:
@@ -562,7 +562,7 @@ cont2:
   ret %Slot %v8
 }
 
-define internal %Slot @f_Chalk_Impl_INC_DELETE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_DELETE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_INC_5, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -571,12 +571,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_INC_DELETE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_INC_DELETE(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC_EXISTS(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_INC_EXISTS(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -613,7 +613,7 @@ else4:
   %v24 = call %Str @t2_str(i8* getelementptr ([55 x i8], [55 x i8]* @si_Chalk_Impl_INC_12, i64 0, i64 0), i64 54)
   %v25 = call %Str @t2_concat(%Str %v23, %Str %v24)
   %v26 = call %Slot @t2_box_str(%Str %v25)
-  %v27 = call %Slot @f_Chalk_Impl_INC_refuse(%Slot %v26)
+  %v27 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v26)
   %v28 = load i1, i1* @t2_dying
   br i1 %v28, label %unwind5, label %cont6
 unwind5:
@@ -633,7 +633,7 @@ join8:
   ret %Slot %v35
 }
 
-define internal %Slot @f_Chalk_Impl_INC_EXISTS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_EXISTS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_INC_8, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -642,11 +642,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_INC_EXISTS(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_INC_EXISTS(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_INC_FETCH(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_INC_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
   %v0.s = alloca %Scalar  ; my $key
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -659,7 +659,7 @@ entry0:
   %v6 = add i1 0, 0
   store i1 %v5, i1* @t2_want
   store i1 %v6, i1* @t2_void
-  %v8 = call %Slot @f_Chalk_Impl_INC_EXISTS(%Slot %a0, %Slot %v4)
+  %v8 = call %Slot @fi_Chalk_Impl_INC_EXISTS(%Slot %a0, %Slot %v4)
   %v9 = load i1, i1* @t2_dying
   br i1 %v9, label %unwind1, label %cont2
 unwind1:
@@ -680,7 +680,7 @@ join5:
   ret %Slot %v15
 }
 
-define internal %Slot @f_Chalk_Impl_INC_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_Impl_INC_13, i64 0, i64 0), i64 23)
   br i1 %aok, label %call, label %bad
@@ -689,18 +689,18 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_INC_FETCH(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_INC_FETCH(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC_FIRSTKEY(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_INC_FIRSTKEY(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([64 x i8], [64 x i8]* @si_Chalk_Impl_INC_14, i64 0, i64 0), i64 63)
   %v3 = call %Slot @t2_box_str(%Str %v2)
-  %v4 = call %Slot @f_Chalk_Impl_INC_refuse(%Slot %v3)
+  %v4 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
 unwind1:
@@ -710,21 +710,21 @@ cont2:
   ret %Slot %v4
 }
 
-define internal %Slot @f_Chalk_Impl_INC_FIRSTKEY_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_FIRSTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_INC_FIRSTKEY(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_INC_FIRSTKEY(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC_NEXTKEY(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_INC_NEXTKEY(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([64 x i8], [64 x i8]* @si_Chalk_Impl_INC_14, i64 0, i64 0), i64 63)
   %v3 = call %Slot @t2_box_str(%Str %v2)
-  %v4 = call %Slot @f_Chalk_Impl_INC_refuse(%Slot %v3)
+  %v4 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
 unwind1:
@@ -734,7 +734,7 @@ cont2:
   ret %Slot %v4
 }
 
-define internal %Slot @f_Chalk_Impl_INC_NEXTKEY_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_NEXTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([26 x i8], [26 x i8]* @si_Chalk_Impl_INC_15, i64 0, i64 0), i64 25)
   br i1 %aok, label %call, label %bad
@@ -743,12 +743,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_INC_NEXTKEY(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_INC_NEXTKEY(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC_STORE(%Slot %a0, %Slot %a1, %Slot %a2) {
+define internal %Slot @fi_Chalk_Impl_INC_STORE(%Slot %a0, %Slot %a1, %Slot %a2) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -758,7 +758,7 @@ entry0:
   %v5 = call %Str @t2_str(i8* getelementptr ([16 x i8], [16 x i8]* @si_Chalk_Impl_INC_18, i64 0, i64 0), i64 15)
   %v6 = call %Str @t2_concat(%Str %v4, %Str %v5)
   %v7 = call %Slot @t2_box_str(%Str %v6)
-  %v8 = call %Slot @f_Chalk_Impl_INC_refuse(%Slot %v7)
+  %v8 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v7)
   %v9 = load i1, i1* @t2_dying
   br i1 %v9, label %unwind1, label %cont2
 unwind1:
@@ -768,7 +768,7 @@ cont2:
   ret %Slot %v8
 }
 
-define internal %Slot @f_Chalk_Impl_INC_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 2, i64 2, i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_Impl_INC_16, i64 0, i64 0), i64 23)
   br i1 %aok, label %call, label %bad
@@ -778,12 +778,12 @@ call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
-  %r = call %Slot @f_Chalk_Impl_INC_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
+  %r = call %Slot @fi_Chalk_Impl_INC_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC___DEFAULT_1(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_INC___DEFAULT_1(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -792,15 +792,15 @@ entry0:
   ret %Slot %v3
 }
 
-define internal %Slot @f_Chalk_Impl_INC___DEFAULT_1_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC___DEFAULT_1_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_INC___DEFAULT_1(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_INC___DEFAULT_1(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC___DEFAULT_2(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_INC___DEFAULT_2(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -831,20 +831,17 @@ exit3:
   call void @t2_aappend(%Array* %v19, %Array* %v4)
   call void @t2_aappend(%Array* %v18, %Array* %v19)
   %v22 = call %Slot @t2_aref(%Array* %v18)
-  %v23 = call i64 @t2_alen(%Array* %v19)
-  %v24 = call %Slot @t2_box_i64(i64 %v23)
-  %v25 = select i1 %v0, %Slot %v22, %Slot %v24
-  ret %Slot %v25
+  ret %Slot %v22
 }
 
-define internal %Slot @f_Chalk_Impl_INC___DEFAULT_2_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC___DEFAULT_2_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_INC___DEFAULT_2(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_INC___DEFAULT_2(%Slot %a0)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_INC___INITFIELDS(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_INC___INITFIELDS(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $self
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -908,7 +905,7 @@ then5:
   br label %join9
 else6:
   %v47 = load %Slot, %Slot* %v0
-  %v48 = call %Slot @f_Chalk_Impl_INC___DEFAULT_1(%Slot %v47)
+  %v48 = call %Slot @fi_Chalk_Impl_INC___DEFAULT_1(%Slot %v47)
   %v49 = load i1, i1* @t2_dying
   br i1 %v49, label %unwind7, label %cont8
 unwind7:
@@ -925,7 +922,7 @@ join9:
   %v56 = add i1 0, 0
   store i1 %v55, i1* @t2_want
   store i1 %v56, i1* @t2_void
-  %v58 = call %Slot @f_Chalk_Impl_INC___DEFAULT_2(%Slot %v54)
+  %v58 = call %Slot @fi_Chalk_Impl_INC___DEFAULT_2(%Slot %v54)
   %v59 = load i1, i1* @t2_dying
   br i1 %v59, label %unwind10, label %cont11
 unwind10:
@@ -948,13 +945,13 @@ cont11:
   ret %Slot %v73
 }
 
-define internal %Slot @f_Chalk_Impl_INC___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_INC___INITFIELDS(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_INC___INITFIELDS(%Array* %args)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_INC_enter(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_INC_enter(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -968,7 +965,7 @@ entry0:
   ret %Slot %v8
 }
 
-define internal %Slot @f_Chalk_Impl_INC_enter_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_enter_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_Impl_INC_19, i64 0, i64 0), i64 23)
   br i1 %aok, label %call, label %bad
@@ -977,12 +974,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_INC_enter(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_INC_enter(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_INC_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1028,7 +1025,7 @@ entry0:
   %v35 = add i1 0, 1
   store i1 %v34, i1* @t2_want
   store i1 %v35, i1* @t2_void
-  %v37 = call %Slot @f_Chalk_Impl_INC___INITFIELDS(%Array* %v25)
+  %v37 = call %Slot @fi_Chalk_Impl_INC___INITFIELDS(%Array* %v25)
   %v38 = load i1, i1* @t2_dying
   br i1 %v38, label %unwind1, label %cont2
 unwind1:
@@ -1070,14 +1067,14 @@ join6:
   ret %Slot %v63
 }
 
-define internal %Slot @f_Chalk_Impl_INC_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_INC_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_INC_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INC_refuse(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_INC_refuse(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1095,7 +1092,7 @@ dead1:
   unreachable
 }
 
-define internal %Slot @f_Chalk_Impl_INC_refuse_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INC_refuse_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 0, i64 1, i64 1, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_INC_1, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -1103,7 +1100,7 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_INC_refuse(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1118,7 +1115,7 @@ call:
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_6 = private unnamed_addr constant [7 x i8] c" line \00"
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_7 = private unnamed_addr constant [3 x i8] c".\0A\00"
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_8 = private unnamed_addr constant [54 x i8] c" at Chalk::Impl::INPUT_RECORD_SEPARATOR::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1132,15 +1129,15 @@ cont2:
   ret %Slot %v2
 }
 
-define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_STORE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_STORE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0.s = alloca %Scalar  ; my $value
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1166,7 +1163,7 @@ cont2:
   ret %Slot %v13
 }
 
-define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([43 x i8], [43 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_1, i64 0, i64 0), i64 42)
   br i1 %aok, label %call, label %bad
@@ -1175,11 +1172,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_STORE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_STORE(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS() {
+define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS() {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1192,13 +1189,13 @@ entry0:
   ret %Slot %v7
 }
 
-define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS()
+  %r = call %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS()
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1236,7 +1233,7 @@ entry0:
   %v27 = add i1 0, 1
   store i1 %v26, i1* @t2_want
   store i1 %v27, i1* @t2_void
-  %v29 = call %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS()
+  %v29 = call %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS()
   %v30 = load i1, i1* @t2_dying
   br i1 %v30, label %unwind1, label %cont2
 unwind1:
@@ -1278,9 +1275,9 @@ join6:
   ret %Slot %v55
 }
 
-define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1295,7 +1292,7 @@ define internal %Slot @f_Chalk_Impl_INPUT_RECORD_SEPARATOR_new_w(%Array* %args) 
 @si_Chalk_Impl_OS_ERROR_6 = private unnamed_addr constant [7 x i8] c" line \00"
 @si_Chalk_Impl_OS_ERROR_7 = private unnamed_addr constant [3 x i8] c".\0A\00"
 @si_Chalk_Impl_OS_ERROR_8 = private unnamed_addr constant [40 x i8] c" at Chalk::Impl::OS_ERROR::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_OS_ERROR_FETCH(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_OS_ERROR_FETCH(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1309,15 +1306,15 @@ cont2:
   ret %Slot %v2
 }
 
-define internal %Slot @f_Chalk_Impl_OS_ERROR_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_OS_ERROR_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_OS_ERROR_FETCH(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_OS_ERROR_FETCH(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_OS_ERROR_STORE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_OS_ERROR_STORE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0.s = alloca %Scalar  ; my $value
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1345,7 +1342,7 @@ cont2:
   ret %Slot %v14
 }
 
-define internal %Slot @f_Chalk_Impl_OS_ERROR_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_OS_ERROR_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_Impl_OS_ERROR_1, i64 0, i64 0), i64 28)
   br i1 %aok, label %call, label %bad
@@ -1354,11 +1351,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_OS_ERROR_STORE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_OS_ERROR_STORE(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_OS_ERROR___INITFIELDS() {
+define internal %Slot @fi_Chalk_Impl_OS_ERROR___INITFIELDS() {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1371,13 +1368,13 @@ entry0:
   ret %Slot %v7
 }
 
-define internal %Slot @f_Chalk_Impl_OS_ERROR___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_OS_ERROR___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_OS_ERROR___INITFIELDS()
+  %r = call %Slot @fi_Chalk_Impl_OS_ERROR___INITFIELDS()
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_OS_ERROR_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_OS_ERROR_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1415,7 +1412,7 @@ entry0:
   %v27 = add i1 0, 1
   store i1 %v26, i1* @t2_want
   store i1 %v27, i1* @t2_void
-  %v29 = call %Slot @f_Chalk_Impl_OS_ERROR___INITFIELDS()
+  %v29 = call %Slot @fi_Chalk_Impl_OS_ERROR___INITFIELDS()
   %v30 = load i1, i1* @t2_dying
   br i1 %v30, label %unwind1, label %cont2
 unwind1:
@@ -1457,9 +1454,9 @@ join6:
   ret %Slot %v55
 }
 
-define internal %Slot @f_Chalk_Impl_OS_ERROR_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_OS_ERROR_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_OS_ERROR_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_OS_ERROR_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1476,7 +1473,7 @@ define internal %Slot @f_Chalk_Impl_OS_ERROR_new_w(%Array* %args) {
 @si_Chalk_Impl_PROCESS_ID_8 = private unnamed_addr constant [7 x i8] c" line \00"
 @si_Chalk_Impl_PROCESS_ID_9 = private unnamed_addr constant [3 x i8] c".\0A\00"
 @si_Chalk_Impl_PROCESS_ID_10 = private unnamed_addr constant [42 x i8] c" at Chalk::Impl::PROCESS_ID::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_PROCESS_ID_FETCH(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID_FETCH(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1508,14 +1505,14 @@ join5:
   ret %Slot %v14
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_PROCESS_ID_FETCH(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_PROCESS_ID_FETCH(%Slot %a0)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID_STORE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID_STORE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1534,7 +1531,7 @@ entry0:
   ret %Slot %v13
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_Impl_PROCESS_ID_3, i64 0, i64 0), i64 30)
   br i1 %aok, label %call, label %bad
@@ -1543,11 +1540,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_PROCESS_ID_STORE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_PROCESS_ID_STORE(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID___DEFAULT_1(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID___DEFAULT_1(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1556,15 +1553,15 @@ entry0:
   ret %Slot %v3
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID___DEFAULT_1_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID___DEFAULT_1_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_PROCESS_ID___DEFAULT_1(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_PROCESS_ID___DEFAULT_1(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
 entry0:
   %v0.s = alloca %Scalar  ; my $self
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1589,7 +1586,7 @@ entry0:
   %v18 = call %Str @t2_str(i8* getelementptr ([33 x i8], [33 x i8]* @si_Chalk_Impl_PROCESS_ID_2, i64 0, i64 0), i64 32)
   call void @t2_hset(%Slot %v9, %Str %v18, %Slot %v17)
   %v20 = load %Slot, %Slot* %v0
-  %v21 = call %Slot @f_Chalk_Impl_PROCESS_ID___DEFAULT_1(%Slot %v20)
+  %v21 = call %Slot @fi_Chalk_Impl_PROCESS_ID___DEFAULT_1(%Slot %v20)
   %v22 = load i1, i1* @t2_dying
   br i1 %v22, label %unwind1, label %cont2
 unwind1:
@@ -1606,17 +1603,17 @@ cont2:
   ret %Slot %v30
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
   %a3 = call %Slot @t2_aget(%Array* %args, i64 3)
-  %r = call %Slot @f_Chalk_Impl_PROCESS_ID___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
+  %r = call %Slot @fi_Chalk_Impl_PROCESS_ID___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1654,7 +1651,7 @@ entry0:
   %v27 = add i1 0, 1
   store i1 %v26, i1* @t2_want
   store i1 %v27, i1* @t2_void
-  %v29 = call %Slot @f_Chalk_Impl_PROCESS_ID___INITFIELDS(%Slot %v25, %Slot %v9, %Slot %v20, %Slot %v23)
+  %v29 = call %Slot @fi_Chalk_Impl_PROCESS_ID___INITFIELDS(%Slot %v25, %Slot %v9, %Slot %v20, %Slot %v23)
   %v30 = load i1, i1* @t2_dying
   br i1 %v30, label %unwind1, label %cont2
 unwind1:
@@ -1696,9 +1693,9 @@ join6:
   ret %Slot %v55
 }
 
-define internal %Slot @f_Chalk_Impl_PROCESS_ID_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_PROCESS_ID_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_PROCESS_ID_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_PROCESS_ID_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1713,7 +1710,7 @@ define internal %Slot @f_Chalk_Impl_PROCESS_ID_new_w(%Array* %args) {
 @si_Chalk_Impl_REAL_USER_ID_6 = private unnamed_addr constant [7 x i8] c" line \00"
 @si_Chalk_Impl_REAL_USER_ID_7 = private unnamed_addr constant [3 x i8] c".\0A\00"
 @si_Chalk_Impl_REAL_USER_ID_8 = private unnamed_addr constant [44 x i8] c" at Chalk::Impl::REAL_USER_ID::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_REAL_USER_ID_FETCH(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_FETCH(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1729,15 +1726,15 @@ cont2:
   ret %Slot %v2
 }
 
-define internal %Slot @f_Chalk_Impl_REAL_USER_ID_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_REAL_USER_ID_FETCH(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_REAL_USER_ID_FETCH(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_REAL_USER_ID_STORE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_STORE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0.s = alloca %Scalar  ; my $value
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1768,7 +1765,7 @@ cont2:
   ret %Slot %v15
 }
 
-define internal %Slot @f_Chalk_Impl_REAL_USER_ID_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([33 x i8], [33 x i8]* @si_Chalk_Impl_REAL_USER_ID_1, i64 0, i64 0), i64 32)
   br i1 %aok, label %call, label %bad
@@ -1777,11 +1774,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_REAL_USER_ID_STORE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_REAL_USER_ID_STORE(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_REAL_USER_ID___INITFIELDS() {
+define internal %Slot @fi_Chalk_Impl_REAL_USER_ID___INITFIELDS() {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1794,13 +1791,13 @@ entry0:
   ret %Slot %v7
 }
 
-define internal %Slot @f_Chalk_Impl_REAL_USER_ID___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_REAL_USER_ID___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_REAL_USER_ID___INITFIELDS()
+  %r = call %Slot @fi_Chalk_Impl_REAL_USER_ID___INITFIELDS()
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_REAL_USER_ID_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -1838,7 +1835,7 @@ entry0:
   %v27 = add i1 0, 1
   store i1 %v26, i1* @t2_want
   store i1 %v27, i1* @t2_void
-  %v29 = call %Slot @f_Chalk_Impl_REAL_USER_ID___INITFIELDS()
+  %v29 = call %Slot @fi_Chalk_Impl_REAL_USER_ID___INITFIELDS()
   %v30 = load i1, i1* @t2_dying
   br i1 %v30, label %unwind1, label %cont2
 unwind1:
@@ -1880,9 +1877,9 @@ join6:
   ret %Slot %v55
 }
 
-define internal %Slot @f_Chalk_Impl_REAL_USER_ID_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_REAL_USER_ID_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_REAL_USER_ID_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1911,13 +1908,13 @@ define internal %Slot @f_Chalk_Impl_REAL_USER_ID_new_w(%Array* %args) {
 @si_Chalk_Impl_SIG_20 = private unnamed_addr constant [7 x i8] c" line \00"
 @si_Chalk_Impl_SIG_21 = private unnamed_addr constant [3 x i8] c".\0A\00"
 @si_Chalk_Impl_SIG_22 = private unnamed_addr constant [35 x i8] c" at Chalk::Impl::SIG::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_SIG_CLEAR(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_SIG_CLEAR(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_Impl_SIG_4, i64 0, i64 0), i64 30)
   %v3 = call %Slot @t2_box_str(%Str %v2)
-  %v4 = call %Slot @f_Chalk_Impl_SIG_refuse(%Slot %v3)
+  %v4 = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
 unwind1:
@@ -1927,15 +1924,15 @@ cont2:
   ret %Slot %v4
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_CLEAR_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_CLEAR_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_SIG_CLEAR(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_SIG_CLEAR(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_DELETE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_SIG_DELETE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -1946,7 +1943,7 @@ entry0:
   ret %Slot %v5
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_DELETE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_DELETE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_SIG_5, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -1955,12 +1952,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_SIG_DELETE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_SIG_DELETE(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_EXISTS(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_SIG_EXISTS(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2011,7 +2008,7 @@ else7:
   %v32 = call %Str @t2_str(i8* getelementptr ([51 x i8], [51 x i8]* @si_Chalk_Impl_SIG_11, i64 0, i64 0), i64 50)
   %v33 = call %Str @t2_concat(%Str %v31, %Str %v32)
   %v34 = call %Slot @t2_box_str(%Str %v33)
-  %v35 = call %Slot @f_Chalk_Impl_SIG_refuse(%Slot %v34)
+  %v35 = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %v34)
   %v36 = load i1, i1* @t2_dying
   br i1 %v36, label %unwind8, label %cont9
 unwind8:
@@ -2031,7 +2028,7 @@ join11:
   ret %Slot %v43
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_EXISTS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_EXISTS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_SIG_7, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -2040,11 +2037,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_SIG_EXISTS(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_SIG_EXISTS(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_FETCH(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_SIG_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2055,7 +2052,7 @@ entry0:
   ret %Slot %v5
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_Impl_SIG_12, i64 0, i64 0), i64 23)
   br i1 %aok, label %call, label %bad
@@ -2064,18 +2061,18 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_SIG_FETCH(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_SIG_FETCH(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_FIRSTKEY(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_SIG_FIRSTKEY(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([59 x i8], [59 x i8]* @si_Chalk_Impl_SIG_13, i64 0, i64 0), i64 58)
   %v3 = call %Slot @t2_box_str(%Str %v2)
-  %v4 = call %Slot @f_Chalk_Impl_SIG_refuse(%Slot %v3)
+  %v4 = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
 unwind1:
@@ -2085,21 +2082,21 @@ cont2:
   ret %Slot %v4
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_FIRSTKEY_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_FIRSTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_SIG_FIRSTKEY(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_SIG_FIRSTKEY(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_NEXTKEY(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_SIG_NEXTKEY(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([59 x i8], [59 x i8]* @si_Chalk_Impl_SIG_13, i64 0, i64 0), i64 58)
   %v3 = call %Slot @t2_box_str(%Str %v2)
-  %v4 = call %Slot @f_Chalk_Impl_SIG_refuse(%Slot %v3)
+  %v4 = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
 unwind1:
@@ -2109,7 +2106,7 @@ cont2:
   ret %Slot %v4
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_NEXTKEY_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_NEXTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([26 x i8], [26 x i8]* @si_Chalk_Impl_SIG_14, i64 0, i64 0), i64 25)
   br i1 %aok, label %call, label %bad
@@ -2118,12 +2115,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_SIG_NEXTKEY(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_SIG_NEXTKEY(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_STORE(%Slot %a0, %Slot %a1, %Slot %a2) {
+define internal %Slot @fi_Chalk_Impl_SIG_STORE(%Slot %a0, %Slot %a1, %Slot %a2) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2140,7 +2137,7 @@ entry0:
   ret %Slot %v11
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 2, i64 2, i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_Impl_SIG_15, i64 0, i64 0), i64 23)
   br i1 %aok, label %call, label %bad
@@ -2150,11 +2147,11 @@ call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
-  %r = call %Slot @f_Chalk_Impl_SIG_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
+  %r = call %Slot @fi_Chalk_Impl_SIG_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_SIG___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
+define internal %Slot @fi_Chalk_Impl_SIG___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
 entry0:
   %v0.s = alloca %Scalar  ; my $self
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -2187,17 +2184,17 @@ entry0:
   ret %Slot %v25
 }
 
-define internal %Slot @f_Chalk_Impl_SIG___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
   %a3 = call %Slot @t2_aget(%Array* %args, i64 3)
-  %r = call %Slot @f_Chalk_Impl_SIG___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
+  %r = call %Slot @fi_Chalk_Impl_SIG___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_SIG_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -2235,7 +2232,7 @@ entry0:
   %v27 = add i1 0, 1
   store i1 %v26, i1* @t2_want
   store i1 %v27, i1* @t2_void
-  %v29 = call %Slot @f_Chalk_Impl_SIG___INITFIELDS(%Slot %v25, %Slot %v9, %Slot %v20, %Slot %v23)
+  %v29 = call %Slot @fi_Chalk_Impl_SIG___INITFIELDS(%Slot %v25, %Slot %v9, %Slot %v20, %Slot %v23)
   %v30 = load i1, i1* @t2_dying
   br i1 %v30, label %unwind1, label %cont2
 unwind1:
@@ -2277,14 +2274,14 @@ join6:
   ret %Slot %v55
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_SIG_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_SIG_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_refuse(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2302,7 +2299,7 @@ dead1:
   unreachable
 }
 
-define internal %Slot @f_Chalk_Impl_SIG_refuse_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_SIG_refuse_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 0, i64 1, i64 1, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_SIG_1, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -2310,7 +2307,7 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_SIG_refuse(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2326,7 +2323,7 @@ call:
 @si_Chalk_Impl_Scalar_7 = private unnamed_addr constant [7 x i8] c" line \00"
 @si_Chalk_Impl_Scalar_8 = private unnamed_addr constant [3 x i8] c".\0A\00"
 @si_Chalk_Impl_Scalar_9 = private unnamed_addr constant [38 x i8] c" at Chalk::Impl::Scalar::new line 6.\0A\00"
-define internal %Slot @f_Chalk_Impl_Scalar_FETCH(%Slot %a0) {
+define internal %Slot @fi_Chalk_Impl_Scalar_FETCH(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2335,15 +2332,15 @@ entry0:
   ret %Slot %v3
 }
 
-define internal %Slot @f_Chalk_Impl_Scalar_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Scalar_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_Impl_Scalar_FETCH(%Slot %a0)
+  %r = call %Slot @fi_Chalk_Impl_Scalar_FETCH(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_Impl_Scalar_STORE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_Impl_Scalar_STORE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2358,7 +2355,7 @@ entry0:
   ret %Slot %v9
 }
 
-define internal %Slot @f_Chalk_Impl_Scalar_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Scalar_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_Impl_Scalar_2, i64 0, i64 0), i64 26)
   br i1 %aok, label %call, label %bad
@@ -2367,11 +2364,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_Impl_Scalar_STORE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_Impl_Scalar_STORE(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_Scalar___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
+define internal %Slot @fi_Chalk_Impl_Scalar___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
 entry0:
   %v0.s = alloca %Scalar  ; my $self
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -2403,17 +2400,17 @@ entry0:
   ret %Slot %v24
 }
 
-define internal %Slot @f_Chalk_Impl_Scalar___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Scalar___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
   %a3 = call %Slot @t2_aget(%Array* %args, i64 3)
-  %r = call %Slot @f_Chalk_Impl_Scalar___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
+  %r = call %Slot @fi_Chalk_Impl_Scalar___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_Impl_Scalar_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_Impl_Scalar_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -2451,7 +2448,7 @@ entry0:
   %v27 = add i1 0, 1
   store i1 %v26, i1* @t2_want
   store i1 %v27, i1* @t2_void
-  %v29 = call %Slot @f_Chalk_Impl_Scalar___INITFIELDS(%Slot %v25, %Slot %v9, %Slot %v20, %Slot %v23)
+  %v29 = call %Slot @fi_Chalk_Impl_Scalar___INITFIELDS(%Slot %v25, %Slot %v9, %Slot %v20, %Slot %v23)
   %v30 = load i1, i1* @t2_dying
   br i1 %v30, label %unwind1, label %cont2
 unwind1:
@@ -2493,9 +2490,9 @@ join6:
   ret %Slot %v55
 }
 
-define internal %Slot @f_Chalk_Impl_Scalar_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_Impl_Scalar_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_Impl_Scalar_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_Impl_Scalar_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2566,7 +2563,7 @@ define internal %Slot @f_Chalk_Impl_Scalar_new_w(%Array* %args) {
 @si_Chalk_MOP_Class_62 = private unnamed_addr constant [3 x i8] c", \00"
 @si_Chalk_MOP_Class_63 = private unnamed_addr constant [5 x i8] c" at \00"
 @si_Chalk_MOP_Class_64 = private unnamed_addr constant [36 x i8] c" at Chalk::MOP::Class::new line 6.\0A\00"
-define internal %Slot @f_Chalk_MOP_Class_CLEAR(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class_CLEAR(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2578,7 +2575,7 @@ entry0:
   %v7 = call %Str @t2_str(i8* getelementptr ([63 x i8], [63 x i8]* @si_Chalk_MOP_Class_6, i64 0, i64 0), i64 62)
   %v8 = call %Str @t2_concat(%Str %v6, %Str %v7)
   %v9 = call %Slot @t2_box_str(%Str %v8)
-  %v10 = call %Slot @f_Chalk_MOP_Class__refuse(%Slot %v9)
+  %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
   br i1 %v11, label %unwind1, label %cont2
 unwind1:
@@ -2588,15 +2585,15 @@ cont2:
   ret %Slot %v10
 }
 
-define internal %Slot @f_Chalk_MOP_Class_CLEAR_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_CLEAR_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class_CLEAR(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class_CLEAR(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class_DELETE(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_MOP_Class_DELETE(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2608,7 +2605,7 @@ entry0:
   %v7 = call %Str @t2_str(i8* getelementptr ([37 x i8], [37 x i8]* @si_Chalk_MOP_Class_9, i64 0, i64 0), i64 36)
   %v8 = call %Str @t2_concat(%Str %v6, %Str %v7)
   %v9 = call %Slot @t2_box_str(%Str %v8)
-  %v10 = call %Slot @f_Chalk_MOP_Class__refuse(%Slot %v9)
+  %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
   br i1 %v11, label %unwind1, label %cont2
 unwind1:
@@ -2618,7 +2615,7 @@ cont2:
   ret %Slot %v10
 }
 
-define internal %Slot @f_Chalk_MOP_Class_DELETE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_DELETE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([26 x i8], [26 x i8]* @si_Chalk_MOP_Class_7, i64 0, i64 0), i64 25)
   br i1 %aok, label %call, label %bad
@@ -2627,12 +2624,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_MOP_Class_DELETE(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_MOP_Class_DELETE(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class_EXISTS(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_MOP_Class_EXISTS(%Slot %a0, %Slot %a1) {
 entry0:
   %v0.s = alloca %Scalar  ; my $key
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -2641,7 +2638,7 @@ entry0:
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
   %v4 = load %Slot, %Slot* %v0
-  %v5 = call %Slot @f_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %v4)
+  %v5 = call %Slot @fi_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %v4)
   %v6 = load i1, i1* @t2_dying
   br i1 %v6, label %unwind1, label %cont2
 unwind1:
@@ -2670,7 +2667,7 @@ else4:
   %v23 = call %Str @t2_str(i8* getelementptr ([82 x i8], [82 x i8]* @si_Chalk_MOP_Class_16, i64 0, i64 0), i64 81)
   %v24 = call %Str @t2_concat(%Str %v22, %Str %v23)
   %v25 = call %Slot @t2_box_str(%Str %v24)
-  %v26 = call %Slot @f_Chalk_MOP_Class__refuse(%Slot %v25)
+  %v26 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v25)
   %v27 = load i1, i1* @t2_dying
   br i1 %v27, label %unwind5, label %cont6
 unwind5:
@@ -2687,7 +2684,7 @@ join7:
   ret %Slot %v33
 }
 
-define internal %Slot @f_Chalk_MOP_Class_EXISTS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_EXISTS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([26 x i8], [26 x i8]* @si_Chalk_MOP_Class_10, i64 0, i64 0), i64 25)
   br i1 %aok, label %call, label %bad
@@ -2696,11 +2693,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_MOP_Class_EXISTS(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_MOP_Class_EXISTS(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_MOP_Class_FETCH(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_MOP_Class_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
   %v0.s = alloca %Scalar  ; my $key
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -2709,7 +2706,7 @@ entry0:
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
   %v4 = load %Slot, %Slot* %v0
-  %v5 = call %Slot @f_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %v4)
+  %v5 = call %Slot @fi_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %v4)
   %v6 = load i1, i1* @t2_dying
   br i1 %v6, label %unwind1, label %cont2
 unwind1:
@@ -2749,7 +2746,7 @@ else7:
   %v28 = call %Str @t2_str(i8* getelementptr ([82 x i8], [82 x i8]* @si_Chalk_MOP_Class_16, i64 0, i64 0), i64 81)
   %v29 = call %Str @t2_concat(%Str %v27, %Str %v28)
   %v30 = call %Slot @t2_box_str(%Str %v29)
-  %v31 = call %Slot @f_Chalk_MOP_Class__refuse(%Slot %v30)
+  %v31 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v30)
   %v32 = load i1, i1* @t2_dying
   br i1 %v32, label %unwind8, label %cont9
 unwind8:
@@ -2766,7 +2763,7 @@ join10:
   ret %Slot %v38
 }
 
-define internal %Slot @f_Chalk_MOP_Class_FETCH_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_17, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -2775,11 +2772,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_MOP_Class_FETCH(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_MOP_Class_FETCH(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_MOP_Class_FIRSTKEY(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class_FIRSTKEY(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2791,7 +2788,7 @@ entry0:
   %v7 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @si_Chalk_MOP_Class_19, i64 0, i64 0), i64 45)
   %v8 = call %Str @t2_concat(%Str %v6, %Str %v7)
   %v9 = call %Slot @t2_box_str(%Str %v8)
-  %v10 = call %Slot @f_Chalk_MOP_Class__refuse(%Slot %v9)
+  %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
   br i1 %v11, label %unwind1, label %cont2
 unwind1:
@@ -2801,15 +2798,15 @@ cont2:
   ret %Slot %v10
 }
 
-define internal %Slot @f_Chalk_MOP_Class_FIRSTKEY_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_FIRSTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class_FIRSTKEY(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class_FIRSTKEY(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class_NEXTKEY(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_MOP_Class_NEXTKEY(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2821,7 +2818,7 @@ entry0:
   %v7 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @si_Chalk_MOP_Class_19, i64 0, i64 0), i64 45)
   %v8 = call %Str @t2_concat(%Str %v6, %Str %v7)
   %v9 = call %Slot @t2_box_str(%Str %v8)
-  %v10 = call %Slot @f_Chalk_MOP_Class__refuse(%Slot %v9)
+  %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
   br i1 %v11, label %unwind1, label %cont2
 unwind1:
@@ -2831,7 +2828,7 @@ cont2:
   ret %Slot %v10
 }
 
-define internal %Slot @f_Chalk_MOP_Class_NEXTKEY_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_NEXTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_MOP_Class_20, i64 0, i64 0), i64 26)
   br i1 %aok, label %call, label %bad
@@ -2840,12 +2837,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_MOP_Class_NEXTKEY(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_MOP_Class_NEXTKEY(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class_STORE(%Slot %a0, %Slot %a1, %Slot %a2) {
+define internal %Slot @fi_Chalk_MOP_Class_STORE(%Slot %a0, %Slot %a1, %Slot %a2) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2857,7 +2854,7 @@ entry0:
   %v7 = call %Str @t2_str(i8* getelementptr ([37 x i8], [37 x i8]* @si_Chalk_MOP_Class_9, i64 0, i64 0), i64 36)
   %v8 = call %Str @t2_concat(%Str %v6, %Str %v7)
   %v9 = call %Slot @t2_box_str(%Str %v8)
-  %v10 = call %Slot @f_Chalk_MOP_Class__refuse(%Slot %v9)
+  %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
   br i1 %v11, label %unwind1, label %cont2
 unwind1:
@@ -2867,7 +2864,7 @@ cont2:
   ret %Slot %v10
 }
 
-define internal %Slot @f_Chalk_MOP_Class_STORE_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_STORE_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 2, i64 2, i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_21, i64 0, i64 0), i64 24)
   br i1 %aok, label %call, label %bad
@@ -2877,12 +2874,12 @@ call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
-  %r = call %Slot @f_Chalk_MOP_Class_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
+  %r = call %Slot @fi_Chalk_MOP_Class_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_1(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_1(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2890,15 +2887,15 @@ entry0:
   ret %Slot %v2
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_1_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_1_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class___DEFAULT_1(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_1(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_13(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_13(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2907,15 +2904,15 @@ entry0:
   ret %Slot %v3
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_13_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_13_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class___DEFAULT_13(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_13(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_16(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_16(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2924,15 +2921,15 @@ entry0:
   ret %Slot %v3
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_16_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_16_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class___DEFAULT_16(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_16(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_17(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_17(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2940,15 +2937,15 @@ entry0:
   ret %Slot %v2
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_17_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_17_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class___DEFAULT_17(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_17(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_18(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_18(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2956,15 +2953,15 @@ entry0:
   ret %Slot %v2
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_18_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_18_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class___DEFAULT_18(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_18(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_2(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_2(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2972,15 +2969,15 @@ entry0:
   ret %Slot %v2
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_2_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_2_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class___DEFAULT_2(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_2(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_20(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_20(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -2988,15 +2985,15 @@ entry0:
   ret %Slot %v2
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_20_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_20_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class___DEFAULT_20(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_20(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_4(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_4(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -3005,15 +3002,15 @@ entry0:
   ret %Slot %v3
 }
 
-define internal %Slot @f_Chalk_MOP_Class___DEFAULT_4_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_4_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class___DEFAULT_4(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_4(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class___INITFIELDS(%Array* %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___INITFIELDS(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $self
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -3077,7 +3074,7 @@ then5:
   br label %join9
 else6:
   %v47 = load %Slot, %Slot* %v0
-  %v48 = call %Slot @f_Chalk_MOP_Class___DEFAULT_1(%Slot %v47)
+  %v48 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_1(%Slot %v47)
   %v49 = load i1, i1* @t2_dying
   br i1 %v49, label %unwind7, label %cont8
 unwind7:
@@ -3097,7 +3094,7 @@ then10:
   br label %join14
 else11:
   %v57 = load %Slot, %Slot* %v0
-  %v58 = call %Slot @f_Chalk_MOP_Class___DEFAULT_2(%Slot %v57)
+  %v58 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_2(%Slot %v57)
   %v59 = load i1, i1* @t2_dying
   br i1 %v59, label %unwind12, label %cont13
 unwind12:
@@ -3143,7 +3140,7 @@ then19:
   br label %join23
 else20:
   %v85 = load %Slot, %Slot* %v0
-  %v86 = call %Slot @f_Chalk_MOP_Class___DEFAULT_4(%Slot %v85)
+  %v86 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_4(%Slot %v85)
   %v87 = load i1, i1* @t2_dying
   br i1 %v87, label %unwind21, label %cont22
 unwind21:
@@ -3188,7 +3185,7 @@ join23:
   %v122 = call %Str @t2_str(i8* getelementptr ([34 x i8], [34 x i8]* @si_Chalk_MOP_Class_55, i64 0, i64 0), i64 33)
   call void @t2_hset(%Slot %v41, %Str %v122, %Slot %v121)
   %v124 = load %Slot, %Slot* %v0
-  %v125 = call %Slot @f_Chalk_MOP_Class___DEFAULT_13(%Slot %v124)
+  %v125 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_13(%Slot %v124)
   %v126 = load i1, i1* @t2_dying
   br i1 %v126, label %unwind24, label %cont25
 unwind24:
@@ -3205,7 +3202,7 @@ cont25:
   %v135 = call %Str @t2_str(i8* getelementptr ([30 x i8], [30 x i8]* @si_Chalk_MOP_Class_57, i64 0, i64 0), i64 29)
   call void @t2_hset(%Slot %v41, %Str %v135, %Slot %v134)
   %v137 = load %Slot, %Slot* %v0
-  %v138 = call %Slot @f_Chalk_MOP_Class___DEFAULT_16(%Slot %v137)
+  %v138 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_16(%Slot %v137)
   %v139 = load i1, i1* @t2_dying
   br i1 %v139, label %unwind26, label %cont27
 unwind26:
@@ -3215,7 +3212,7 @@ cont27:
   %v141 = call %Str @t2_str(i8* getelementptr ([38 x i8], [38 x i8]* @si_Chalk_MOP_Class_58, i64 0, i64 0), i64 37)
   call void @t2_hset(%Slot %v41, %Str %v141, %Slot %v138)
   %v143 = load %Slot, %Slot* %v0
-  %v144 = call %Slot @f_Chalk_MOP_Class___DEFAULT_17(%Slot %v143)
+  %v144 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_17(%Slot %v143)
   %v145 = load i1, i1* @t2_dying
   br i1 %v145, label %unwind28, label %cont29
 unwind28:
@@ -3225,7 +3222,7 @@ cont29:
   %v147 = call %Str @t2_str(i8* getelementptr ([32 x i8], [32 x i8]* @si_Chalk_MOP_Class_59, i64 0, i64 0), i64 31)
   call void @t2_hset(%Slot %v41, %Str %v147, %Slot %v144)
   %v149 = load %Slot, %Slot* %v0
-  %v150 = call %Slot @f_Chalk_MOP_Class___DEFAULT_18(%Slot %v149)
+  %v150 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_18(%Slot %v149)
   %v151 = load i1, i1* @t2_dying
   br i1 %v151, label %unwind30, label %cont31
 unwind30:
@@ -3238,7 +3235,7 @@ cont31:
   %v156 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_12, i64 0, i64 0), i64 27)
   call void @t2_hset(%Slot %v41, %Str %v156, %Slot %v155)
   %v158 = load %Slot, %Slot* %v0
-  %v159 = call %Slot @f_Chalk_MOP_Class___DEFAULT_20(%Slot %v158)
+  %v159 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_20(%Slot %v158)
   %v160 = load i1, i1* @t2_dying
   br i1 %v160, label %unwind32, label %cont33
 unwind32:
@@ -3255,13 +3252,13 @@ cont33:
   ret %Slot %v168
 }
 
-define internal %Slot @f_Chalk_MOP_Class___INITFIELDS_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_MOP_Class___INITFIELDS(%Array* %args)
+  %r = call %Slot @fi_Chalk_MOP_Class___INITFIELDS(%Array* %args)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_MOP_Class__assert_unsealed(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_MOP_Class__assert_unsealed(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -3302,7 +3299,7 @@ join4:
   ret %Slot %v27
 }
 
-define internal %Slot @f_Chalk_MOP_Class__assert_unsealed_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class__assert_unsealed_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([36 x i8], [36 x i8]* @si_Chalk_MOP_Class_24, i64 0, i64 0), i64 35)
   br i1 %aok, label %call, label %bad
@@ -3311,11 +3308,11 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_MOP_Class__assert_unsealed(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_MOP_Class__assert_unsealed(%Slot %a0, %Slot %a1)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_MOP_Class__refuse(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class__refuse(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -3333,7 +3330,7 @@ dead1:
   unreachable
 }
 
-define internal %Slot @f_Chalk_MOP_Class__refuse_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class__refuse_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 0, i64 1, i64 1, i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_MOP_Class_1, i64 0, i64 0), i64 26)
   br i1 %aok, label %call, label %bad
@@ -3341,12 +3338,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  %r = call %Slot @f_Chalk_MOP_Class__refuse(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class_declare_symbols(%Slot %a0, %Slot %a1, %Slot %a2) {
+define internal %Slot @fi_Chalk_MOP_Class_declare_symbols(%Slot %a0, %Slot %a1, %Slot %a2) {
 entry0:
   %v0 = call %Slot @t2_hnew()
   %v1 = call %Slot @t2_hnew()
@@ -3358,7 +3355,7 @@ entry0:
   %v7 = add i1 0, 1
   store i1 %v6, i1* @t2_want
   store i1 %v7, i1* @t2_void
-  %v9 = call %Slot @f_Chalk_MOP_Class__assert_unsealed(%Slot %a0, %Slot %v5)
+  %v9 = call %Slot @fi_Chalk_MOP_Class__assert_unsealed(%Slot %a0, %Slot %v5)
   %v10 = load i1, i1* @t2_dying
   br i1 %v10, label %unwind1, label %cont2
 unwind1:
@@ -3416,7 +3413,7 @@ exit8:
   ret %Slot %v47
 }
 
-define internal %Slot @f_Chalk_MOP_Class_declare_symbols_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_declare_symbols_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 2, i64 2, i8* getelementptr ([35 x i8], [35 x i8]* @si_Chalk_MOP_Class_23, i64 0, i64 0), i64 34)
   br i1 %aok, label %call, label %bad
@@ -3426,11 +3423,11 @@ call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
-  %r = call %Slot @f_Chalk_MOP_Class_declare_symbols(%Slot %a0, %Slot %a1, %Slot %a2)
+  %r = call %Slot @fi_Chalk_MOP_Class_declare_symbols(%Slot %a0, %Slot %a1, %Slot %a2)
   ret %Slot %r
 }
 
-define internal %Slot @f_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %a1) {
+define internal %Slot @fi_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %a1) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -3478,7 +3475,7 @@ join9:
   ret %Slot %v24
 }
 
-define internal %Slot @f_Chalk_MOP_Class_has_symbol_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_has_symbol_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %aok = call i1 @t2_arity(%Array* %args, i64 1, i64 1, i64 1, i8* getelementptr ([30 x i8], [30 x i8]* @si_Chalk_MOP_Class_11, i64 0, i64 0), i64 29)
   br i1 %aok, label %call, label %bad
@@ -3487,12 +3484,12 @@ bad:
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
-  %r = call %Slot @f_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %a1)
+  %r = call %Slot @fi_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @f_Chalk_MOP_Class_new(%Array* %a0) {
+define internal %Slot @fi_Chalk_MOP_Class_new(%Array* %a0) {
 entry0:
   %v0.s = alloca %Scalar  ; my $line
   store %Scalar zeroinitializer, %Scalar* %v0.s
@@ -3538,7 +3535,7 @@ entry0:
   %v35 = add i1 0, 1
   store i1 %v34, i1* @t2_want
   store i1 %v35, i1* @t2_void
-  %v37 = call %Slot @f_Chalk_MOP_Class___INITFIELDS(%Array* %v25)
+  %v37 = call %Slot @fi_Chalk_MOP_Class___INITFIELDS(%Array* %v25)
   %v38 = load i1, i1* @t2_dying
   br i1 %v38, label %unwind1, label %cont2
 unwind1:
@@ -3580,9 +3577,9 @@ join6:
   ret %Slot %v63
 }
 
-define internal %Slot @f_Chalk_MOP_Class_new_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class_new_w(%Array* %args) {
   %w = load i1, i1* @t2_want
-  %r = call %Slot @f_Chalk_MOP_Class_new(%Array* %args)
+  %r = call %Slot @fi_Chalk_MOP_Class_new(%Array* %args)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }

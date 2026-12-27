@@ -173,7 +173,8 @@ sub hash_value ($b, $v, $op, $aliases = 0) {
             out('a sort comparator reading @_') if $cmp_fn->{list} || $cmp_fn->{nargs};
         }
         my $arr = $aliases ? $b->args_array( grep { blessed($_) } @in ) : $b->emit(op => 'NewArray', type => '%Array*');
-        for my $e ( $aliases ? () : grep { blessed($_) } @in ) {
+        my @copied = $aliases ? () : grep { blessed($_) } @in;
+        for my $e (@copied) {
             if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $arr, $b->array_of($e) ]) }
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as($b->value($e), '%Slot') ]) }
         }

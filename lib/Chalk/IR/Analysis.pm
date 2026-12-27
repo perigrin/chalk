@@ -2065,12 +2065,13 @@ sub _resolve_direct_calls ($graphs, $pkg_methods_only = 0, $per_context = 0) {
             # ->value() is inputs[0]. Reading [-1] stamped every
             # list-returning sub's callsites from its SCALAR face --
             # the same bug bson hit in _graph_return_type (7b26a89).
-            # IN A PER-CONTEXT COPY a scalar-context call takes the scalar face
-            # where the Return has one -- the reading lowering uses
-            # (return_reading_for_want). Elsewhere the list face, as before.
-            my $val = !$ret ? undef
-                : $per_context ? return_reading_for_want($ret, $node->can('want') ? $node->want : undef)
-                : $ret->value();
+            # A scalar-context call takes the scalar face where the Return has
+            # one -- the reading lowering uses (return_reading_for_want) -- and
+            # is one value, never a list: `$c = f()`, f a merge of returns, was
+            # a List, and `$c && grep {...}` then read $c as an array.
+            my $want_of = $node->can('want') ? $node->want // '' : '';
+            my $val     = $ret ? return_reading_for_want( $ret, $want_of ) : undef;
+            undef $val if $want_of eq 'scalar' && blessed($val) && $val->stamp_is(qw(List Array Hash));
             # (A package `new` returning a Scalar -- an element, say -- is
             # that, not the Object B::SoN stamped.)
             if ($val && ( _is_narrowed($val->stamp)

@@ -23,9 +23,9 @@ my $mop = mop_of('Chalk::Impl::PROCESS_ID');
 my $ll = Chalk::Target::LLVM::Lower->lower_library( mop => $mop, class => 'Chalk::Impl::PROCESS_ID' );
 ok( defined $ll, 'Chalk::Impl::PROCESS_ID lowers alone' ) or diag( $Chalk::Target::LLVM::Lower::PATH->{why} // '' );
 $ll //= '';
-like( $ll, qr/^define \S+ %Slot \@f_Chalk_Impl_PROCESS_ID_FETCH\(/m, '...its FETCH a function named by the sub' );
-like( $ll, qr/^define \S+ %Slot \@f_Chalk_Impl_PROCESS_ID_STORE\(/m, '...its STORE' );
-like( $ll, qr/^define \S+ %Slot \@f_Chalk_Impl_PROCESS_ID_new\(/m, '...its constructor' );
+like( $ll, qr/^define \S+ %Slot \@fi_Chalk_Impl_PROCESS_ID_FETCH\(/m, '...its FETCH a function named by the sub' );
+like( $ll, qr/^define \S+ %Slot \@fi_Chalk_Impl_PROCESS_ID_STORE\(/m, '...its STORE' );
+like( $ll, qr/^define \S+ %Slot \@fi_Chalk_Impl_PROCESS_ID_new\(/m, '...its constructor' );
 unlike( $ll, qr/\@main\b/, '...and no program: no main' );
 unlike( $ll, qr/^\@s\d+ =/m, '...its strings its own, not named as a program\'s are' );
 
@@ -44,8 +44,8 @@ my $cmop = mop_of('Chalk::MOP::Class');
 my $cll = Chalk::Target::LLVM::Lower->lower_library( mop => $cmop, class => 'Chalk::MOP::Class', roots => [qw(new declare_symbols)] );
 ok( defined $cll, 'Chalk::MOP::Class lowers alone from its roots' ) or diag( $Chalk::Target::LLVM::Lower::PATH->{why} // '' );
 $cll //= '';
-like( $cll, qr/^define \S+ %Slot \@f_Chalk_MOP_Class_declare_symbols\(/m, '...a root a function' );
-unlike( $cll, qr/\@f_Chalk_MOP_Class_declare_adjust\b/, '...a sub no root reaches none' );
+like( $cll, qr/^define \S+ %Slot \@fi_Chalk_MOP_Class_declare_symbols\(/m, '...a root a function' );
+unlike( $cll, qr/\@fi_Chalk_MOP_Class_declare_adjust\b/, '...a sub no root reaches none' );
 
 # A CLASS THE MOP DOES NOT HOLD is refused by name.
 is( Chalk::Target::LLVM::Lower->lower_library( mop => $mop, class => 'Chalk::Impl::NOSUCH' ), undef, 'a class the MOP lacks: refused' );

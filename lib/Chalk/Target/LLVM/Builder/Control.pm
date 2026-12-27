@@ -564,7 +564,8 @@ sub walk ($b, $ctl) {
             my $lit = $v->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/;
             out('a list stored whole into a package array or hash, and used as it after')
                 if !$lit && grep { blessed($_) && refaddr($_) != refaddr($s) && $_->operation !~ /\A(?:ListAppend|Phi)\z/ } $v->consumers->@*;
-            for my $e ($lit ? ( grep { blessed($_) } $v->inputs->@* ) : ($v)) {
+            my @items = $lit ? ( grep { blessed($_) } $v->inputs->@* ) : ($v);
+            for my $e (@items) {
                 if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $list, $b->array_of($e) ]) }
                 else { $b->emit(op => 'APush', type => 'void', inputs => [ $list, $b->as($b->value($e), '%Slot') ]) }
             }

@@ -38,7 +38,7 @@ for my $case (
     [ '%ENV', 'Chalk::Impl::ENV',        q{print $ENV{FOO} // "none", "\n";} ],
 ) {
     my ( $name, $class, $src ) = @$case;
-    ( my $fn = "\@f_${class}_FETCH" ) =~ s/::/_/g;
+    ( my $fn = "\@fi_${class}_FETCH" ) =~ s/::/_/g;
     my $r = run($src);
     is $r->{err}, undef, "$name: the wire loads";
     ok( ( $r->{unit}{path} // '' ) eq 't2', "$name: lowers through T2" ) or diag explain $r->{unit};
@@ -50,6 +50,11 @@ for my $case (
 
 # A PROGRAM NAMING NO SPECIAL CONTAINER carries none of their code.
 my $r = run(q{print "hi\n";});
-unlike( $r->{unit}{ll} // '', qr/\@f_Chalk_Impl_/, 'a program with no special container: no Impl function' );
+unlike( $r->{unit}{ll} // '', qr/\@fi_Chalk_Impl_/, 'a program with no special container: no Impl function' );
+
+# A PROGRAM WITH A CLASS OF A RUNTIME CLASS'S NAME (chalk compiling itself):
+# its functions are its own, the runtime's are named apart (`@fi_`).
+$r = run(q{use v5.42; use experimental "class"; class Chalk::MOP::Class { field $n :param; method name { $n } } print Chalk::MOP::Class->new( n => 3 )->name, "\n";});
+is $r->{out}, $r->{perl}, 'a class of the program named as a runtime class: its own functions';
 
 done_testing;
