@@ -47,16 +47,16 @@ subtest 'a Str-returning sub carries Str' => sub {
     is $s->return_type, 'Str', 'declared Str reached MOP::Sub';
 };
 
-# The undetermined case must arrive as `Unknown` -- a real lattice point -- and
+# A return no more is known of than that it is a scalar must arrive as `Scalar`,
 # NOT as undef. An absent field is not a type; it forces every consumer to
 # invent a meaning, which is the defect this whole arc keeps hitting.
-subtest 'an undetermined return type arrives as Unknown, not undef' => sub {
+subtest 'a return type no more is known of arrives as Scalar, not undef' => sub {
     my $s = sub_meta(
         'sub fib { my $n = shift; $n < 2 ? $n : fib($n-1) + fib($n-2) } print fib(10), "\n";',
         'main', 'fib' );
     ok $s, 'sub fib has a metaobject' or return;
-    is $s->return_type, 'Unknown',
-        'Unknown is carried as a value, not collapsed to undef';
+    is $s->return_type, 'Scalar',
+        'Scalar is carried as a value, not collapsed to undef';
 };
 
 # ---------------------------------------------------------------------------

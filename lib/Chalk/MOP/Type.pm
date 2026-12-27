@@ -41,10 +41,10 @@ class Chalk::MOP::Type {
             $plain = $plain ? $plain->join($t) : $t;
         }
         my @all = ( ( values %of ), $plain ? $plain : () );
-        my @kept;
-        for my $t (@all) { push @kept, $t unless grep { $_ != $t && $t->is_subtype($_) } @all }
-        return $kept[0] if @kept == 1;
-        @kept = sort { ( $a == $undef ) <=> ( $b == $undef ) || $a->text cmp $b->text } @kept;
+        my @widest;
+        for my $t (@all) { push @widest, $t unless grep { $_ != $t && $t->is_subtype($_) } @all }
+        return $widest[0] if @widest == 1;
+        my @kept = sort { ( $a == $undef ) <=> ( $b == $undef ) || $a->text cmp $b->text } @widest;
         my $name = join '|', map { $_->name } grep { $_ != $undef } @kept;
         $name = "Maybe[$name]" if grep { $_ == $undef } @kept;
         my $text  = ( grep { $_ isa Chalk::MOP::Type::Object } @kept ) ? join( '|', map { $_->text } @kept ) : $name;

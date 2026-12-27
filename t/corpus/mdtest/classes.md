@@ -33,7 +33,7 @@ context: scalar
 ```ir
 %start = Start()
 %cls    = MOP::Class(name: "Empty")
-%new_e  = Call(dispatch_kind: "method", name: "new", class: "Empty") :Object
+%new_e  = Call(dispatch_kind: "method", name: "new", class: "Empty") :Object[Empty]
 %result = RefType(%new_e) :Str
 %nl = Constant("\n") :Str
 %p  = Print(%result, %nl)
@@ -75,7 +75,7 @@ context: scalar
 %fa     = FieldAccess(field_index: 0, field_stash: "Animal") :Str
 %mi     = MOP::Method(class: %cls, name: "name", body: %fa, return_repr: "Str")
 %nval   = Constant("cat") :Str
-%new_a  = Call(%nval, dispatch_kind: "method", name: "new", class: "Animal", param_names: "name") :Object
+%new_a  = Call(%nval, dispatch_kind: "method", name: "new", class: "Animal", param_names: "name") :Object[Animal]
 %result = Call(%new_a, dispatch_kind: "method", name: "name", class: "Animal") :Str
 %nl = Constant("\n") :Str
 %p  = Print(%result, %nl)
@@ -116,7 +116,7 @@ context: scalar
 %mf     = MOP::Field(class: %cls, name: "msg", fieldix: 0, param: true, reader: false, has_default: true, type: "Str")
 %fa     = FieldAccess(field_index: 0, field_stash: "Greeter") :Str
 %mi     = MOP::Method(class: %cls, name: "hello", body: %fa, return_repr: "Str")
-%new_g  = Call(dispatch_kind: "method", name: "new", class: "Greeter") :Object
+%new_g  = Call(dispatch_kind: "method", name: "new", class: "Greeter") :Object[Greeter]
 # `:Scalar`, NOT `:Str`. A `:param` field admits ANYTHING a caller
 # passes -- measured, `P->new(msg => [1,2])` hands back an ArrayRef --
 # so the field's type is the join of its default with what :param
@@ -163,7 +163,7 @@ context: scalar
 %mf_r   = MOP::Field(class: %cls, name: "right", fieldix: 1, param: true, reader: true, has_default: false, type: "Int")
 %lval   = Constant(10) :Int
 %rval   = Constant(20) :Int
-%new_p  = Call(%lval, %rval, dispatch_kind: "method", name: "new", class: "Pair", param_names: "left,right") :Object
+%new_p  = Call(%lval, %rval, dispatch_kind: "method", name: "new", class: "Pair", param_names: "left,right") :Object[Pair]
 %lr     = Call(%new_p, dispatch_kind: "method", name: "left", class: "Pair")  :Int
 %rr     = Call(%new_p, dispatch_kind: "method", name: "right", class: "Pair") :Int
 %result = Add(%lr, %rr) :Int
@@ -212,7 +212,7 @@ context: scalar
 %mf_r   = MOP::Field(class: %cls, name: "right", fieldix: 1, param: true, reader: true, has_default: false, type: "Int")
 %lval   = Constant(10) :Int
 %rval   = Constant(20) :Int
-%new_p  = Call(%lval, %rval, dispatch_kind: "method", name: "new", class: "Pair", param_names: "alpha,beta") :Object
+%new_p  = Call(%lval, %rval, dispatch_kind: "method", name: "new", class: "Pair", param_names: "alpha,beta") :Object[Pair]
 %lr     = Call(%new_p, dispatch_kind: "method", name: "left", class: "Pair")  :Int
 %rr     = Call(%new_p, dispatch_kind: "method", name: "right", class: "Pair") :Int
 %result = Subtract(%lr, %rr) :Int
@@ -269,7 +269,7 @@ plus 94 sub uses they are the largest single idiom gap between the corpus and
 %cls    = MOP::Class(name: "Greeter")
 %body   = Constant(42) :Int
 %mi     = MOP::Method(class: %cls, name: "greet", body: %body, return_repr: "Int")
-%new_g  = Call(dispatch_kind: "method", name: "new", class: "Greeter") :Object
+%new_g  = Call(dispatch_kind: "method", name: "new", class: "Greeter") :Object[Greeter]
 %result = Call(%new_g, dispatch_kind: "method", name: "greet", class: "Greeter") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%result : Int -> Str) :Str
@@ -319,8 +319,8 @@ context: scalar
 %fa_n2     = FieldAccess(field_index: 0, field_stash: "Counter") :Int
 %mi_val    = MOP::Method(class: %cls, name: "val", body: %fa_n2, return_repr: "Int")
 %ten       = Constant(10) :Int
-%new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object
-%inc_call  = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Int
+%new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
+%inc_call  = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Void
 %result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
 control: %inc_call -> %result
 %nl = Constant("\n") :Str
@@ -364,9 +364,9 @@ context: scalar
 %cls       = MOP::Class(name: "Counter")
 %mf_n      = MOP::Field(class: %cls, name: "n", fieldix: 0, param: true, reader: false, has_default: false, type: "Int")
 %ten       = Constant(10) :Int
-%new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object
-%inc1      = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Int
-%inc2      = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Int
+%new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
+%inc1      = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Void
+%inc2      = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Void
 %result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
 control: %inc1 -> %inc2 -> %result
 %nl = Constant("\n") :Str
@@ -406,7 +406,7 @@ context: scalar
 %kind_body = Constant("base") :Str
 %mi_kind   = MOP::Method(class: %base_cls, name: "kind", body: %kind_body, return_repr: "Str")
 %child_cls = MOP::Class(name: "Child", parent: "Base")
-%new_c     = Call(dispatch_kind: "method", name: "new", class: "Child") :Object
+%new_c     = Call(dispatch_kind: "method", name: "new", class: "Child") :Object[Child]
 %result    = Call(%new_c, dispatch_kind: "method", name: "kind", class: "Child") :Str
 %nl = Constant("\n") :Str
 %p  = Print(%result, %nl)
@@ -458,10 +458,10 @@ context: scalar
 %fa_dbl    = FieldAccess(field_index: 1, field_stash: "Box") :Unknown
 %mi_dbl    = MOP::Method(class: %cls, name: "double", body: %fa_dbl, return_repr: "Int")
 %seven     = Constant(7) :Int
-%new_b     = Call(%seven, dispatch_kind: "method", name: "new", class: "Box", param_names: "val") :Object
-%result    = Call(%new_b, dispatch_kind: "method", name: "double", class: "Box") :Unknown
+%new_b     = Call(%seven, dispatch_kind: "method", name: "new", class: "Box", param_names: "val") :Object[Box]
+%result    = Call(%new_b, dispatch_kind: "method", name: "double", class: "Box") :List
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Unknown -> Str) :Str
+%co_p  = Coerce(%result : List -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -513,14 +513,14 @@ context: scalar
 ```ir
 %start = Start()
 %ten       = Constant(10) :Int
-%new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object
+%new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
 %five      = Constant(5) :Int
 %three     = Constant(3) :Int
 %cmp       = NumGt(%five, %three) :Boolean
 %if        = If(%cmp)
 %proj0     = Proj(%if, index: 0)
 %proj1     = Proj(%if, index: 1)
-%inc       = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Int
+%inc       = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Void
 %region    = Region(%proj1, %inc)
 %result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
 %nl = Constant("\n") :Str
@@ -586,8 +586,8 @@ context: scalar
 %fa_val    = FieldAccess(field_index: 0, field_stash: "Counter") :Int
 %mi_val    = MOP::Method(class: %cls, name: "val", body: %fa_val, return_repr: "Int")
 %ten       = Constant(10) :Int
-%new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object
-%bump_call = Call(%new_c, dispatch_kind: "method", name: "bump", class: "Counter") :Undef
+%new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
+%bump_call = Call(%new_c, dispatch_kind: "method", name: "bump", class: "Counter") :Void
 %result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
 control: %bump_call -> %result
 branch_control: %proj0 -> %store_t
@@ -650,8 +650,8 @@ context: scalar
 %fa_val    = FieldAccess(field_index: 0, field_stash: "Counter") :Int
 %mi_val    = MOP::Method(class: %cls, name: "val", body: %fa_val, return_repr: "Int")
 %c200      = Constant(200) :Int
-%new_c     = Call(%c200, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object
-%bump_call = Call(%new_c, dispatch_kind: "method", name: "bump", class: "Counter") :Undef
+%new_c     = Call(%c200, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
+%bump_call = Call(%new_c, dispatch_kind: "method", name: "bump", class: "Counter") :Void
 %result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
 control: %bump_call -> %result
 branch_control: %proj1 -> %store_f
@@ -692,7 +692,7 @@ context: scalar
 ```ir
 %start = Start()
 %cls    = MOP::Class(name: "Widget")
-%new_w  = Call(dispatch_kind: "method", name: "new", class: "Widget") :Object
+%new_w  = Call(dispatch_kind: "method", name: "new", class: "Widget") :Object[Widget]
 %result = Call(%new_w, dispatch_kind: "method", name: "pick", class: "Widget") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%result : Int -> Str) :Str
@@ -733,7 +733,7 @@ context: scalar
 ```ir
 %start = Start()
 %cls    = MOP::Class(name: "Adder")
-%new_a  = Call(dispatch_kind: "method", name: "new", class: "Adder") :Object
+%new_a  = Call(dispatch_kind: "method", name: "new", class: "Adder") :Object[Adder]
 %result = Call(%new_a, dispatch_kind: "method", name: "plus_one", class: "Adder") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%result : Int -> Str) :Str
@@ -812,7 +812,7 @@ context: scalar
 ```ir
 %start = Start()
 %cls    = MOP::Class(name: "Bag")
-%new_b  = Call(dispatch_kind: "method", name: "new", class: "Bag") :Object
+%new_b  = Call(dispatch_kind: "method", name: "new", class: "Bag") :Object[Bag]
 %result = Call(%new_b, dispatch_kind: "method", name: "first", class: "Bag") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%result : Int -> Str) :Str
@@ -854,7 +854,7 @@ context: scalar
 ```ir
 %start = Start()
 %cls    = MOP::Class(name: "Bag")
-%new_b  = Call(dispatch_kind: "method", name: "new", class: "Bag") :Object
+%new_b  = Call(dispatch_kind: "method", name: "new", class: "Bag") :Object[Bag]
 %result = Call(%new_b, dispatch_kind: "method", name: "total", class: "Bag") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%result : Int -> Str) :Str
@@ -900,7 +900,7 @@ context: scalar
 ```ir
 %start = Start()
 %cls  = MOP::Class(name: "Counter")
-%new  = Call(dispatch_kind: "method", name: "new", class: "Counter") :Object
+%new  = Call(dispatch_kind: "method", name: "new", class: "Counter") :Object[Counter]
 %get  = Call(%new, dispatch_kind: "method", name: "get", class: "Counter") :Int
 %sg   = Coerce(%get, from_repr: "Int", to_repr: "Str") :Str
 %nl   = Constant("\n") :Str
@@ -943,7 +943,7 @@ context: scalar
 %start = Start()
 %cls  = MOP::Class(name: "Counter")
 %ten  = Constant(10) :Int
-%new  = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter") :Object
+%new  = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter") :Object[Counter]
 %k    = Constant(32) :Int
 %plus = Call(%new, %k, dispatch_kind: "method", name: "plus", class: "Counter") :Int
 %sp   = Coerce(%plus, from_repr: "Int", to_repr: "Str") :Str

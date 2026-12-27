@@ -123,7 +123,7 @@ context: scalar
 %fa     = FieldAccess(field_index: 0, field_stash: "_A5Tmp") :Int
 %mi     = MOP::Method(class: %cls, name: "val", body: %fa, return_repr: "Int")
 %v42    = Constant(42) :Int
-%new    = Call(%v42, dispatch_kind: "method", name: "new", class: "_A5Tmp", param_names: "x") :Object
+%new    = Call(%v42, dispatch_kind: "method", name: "new", class: "_A5Tmp", param_names: "x") :Object[_A5Tmp]
 %result = Call(%new, dispatch_kind: "method", name: "val", class: "_A5Tmp") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%result : Int -> Str) :Str

@@ -283,7 +283,7 @@ sub build_graph_from_ir {
             # defined AND for one that was deleted -- a guard that degrades
             # silently is what turned 0cc04737 into a miscompile in the first
             # place.
-            $node->set_stamp( Chalk::MOP::Type->named($repr) )
+            $node->set_stamp( $repr =~ /\AObject\[(\w+)\]\z/ ? Chalk::MOP::Type->object($1) : Chalk::MOP::Type->named($repr) )
                 if defined $repr && $node isa Chalk::IR::Node;
             $sym{$name} = $node;
             next;
