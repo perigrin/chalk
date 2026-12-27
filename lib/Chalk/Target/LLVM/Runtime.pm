@@ -5322,7 +5322,9 @@ define internal %Slot @t2_arylen_alias(%Array* %a) {
 @msg_elemcell = private unnamed_addr constant [113 x i8] c"chalk: refused at run time: a closure over a foreach variable whose element does not exist or is read-only (T2)\0A\00"
 ; t2_elem_cell(alias, written) -> the scalar an alias of a list\'s item names. A
 ; temporary among them (a constant, a value) is a cell of its own, unless a closure
-; stores it (perl\'s literal is read-only); an element not there is a stop.
+; stores it (perl\'s literal is read-only); an element not there is a stop. Where
+; the list holds an alias itself (a slice\'s: `for my $e (@h{...})`), it is the
+; scalar that alias names.
 define internal %Slot* @t2_elem_cell(%Slot %s, i1 %w) {
 entry:
   %t = extractvalue %Slot %s, 0
@@ -5339,25 +5341,36 @@ elv:
   %e = inttoptr i64 %p to %Elv*
   %kp = getelementptr %Elv, %Elv* %e, i32 0, i32 0
   %k = load i8, i8* %kp
-  %arrk = icmp eq i8 %k, 0
-  %nw = xor i1 %w, true
-  %try = and i1 %arrk, %nw
-  br i1 %try, label %arr, label %stop
-arr:
   %cp = getelementptr %Elv, %Elv* %e, i32 0, i32 1
   %cs = load %Slot, %Slot* %cp
-  %ai = extractvalue %Slot %cs, 1
-  %a = inttoptr i64 %ai to %Array*
   %xp = getelementptr %Elv, %Elv* %e, i32 0, i32 2
   %xs = load %Slot, %Slot* %xp
+  switch i8 %k, label %stop [ i8 0, label %arr
+                              i8 4, label %hcell ]
+hcell:
+  %hp = extractvalue %Slot %xs, 1
+  %hc = inttoptr i64 %hp to %Slot*
+  ret %Slot* %hc
+arr:
+  %ai = extractvalue %Slot %cs, 1
+  %a = inttoptr i64 %ai to %Array*
   %i = extractvalue %Slot %xs, 1
   %ex = call i1 @t2_aexists(%Array* %a, i64 %i)
   %m = call %Meta* @t2_meta(%Array* %a)
   %al = icmp eq %Meta* %m, @t2_meta_alias
   %ok = and i1 %ex, %al
-  br i1 %ok, label %temp, label %stop
-temp:
+  br i1 %ok, label %held, label %stop
+held:
   %v = call %Slot @t2_aget_d(%Array* %a, i64 %i)
+  %vt = extractvalue %Slot %v, 0
+  %vel = icmp eq i8 %vt, 10
+  br i1 %vel, label %inner, label %plain
+inner:
+  %ic = call %Slot* @t2_elem_cell(%Slot %v, i1 %w)
+  ret %Slot* %ic
+plain:
+  br i1 %w, label %stop, label %temp
+temp:
   %n = call %Slot* @t2_cell_new()
   store %Slot %v, %Slot* %n
   ret %Slot* %n

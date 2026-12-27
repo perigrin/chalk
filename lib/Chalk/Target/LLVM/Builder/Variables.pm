@@ -55,6 +55,7 @@ sub make_due ($b, $point, $safe = 0) {
 # item's call may push onto the array.
 sub settle_read ($b, $n) {
     return $b->bind_list($n) if $n->binds_a_list;
+    return $b->regex_split($n) if $n->operation eq 'Call' && $n->splits_a_string;
     local $b->{fn}{snapshot} = refaddr($n);
     my $list = $n->operation eq 'TernaryExpr' && _is_list($n);
     return $b->value($n) unless $list
@@ -477,6 +478,7 @@ sub list_assign ($b, $s) {
     }
     my %val;
     my $at = 0;
+    my $all = $list;
     for my $t (@t) {
         my $i = $at++;
         if ( my $stores = $place{ refaddr($t) } ) {
@@ -523,6 +525,17 @@ sub list_assign ($b, $s) {
         $b->{fn}{memo}{ refaddr($t) } = $v unless blessed( $t->mem_in ) && $b->{fn}{memo}{ refaddr($t) };
         $b->emit(op => 'Store', type => 'void', inputs => [ $v, $b->location($t) ]) if $t->is_location;
     }
+    # ITS VALUE, handed back by a sub (its last statement, or a merge's way):
+    # the count of the list assigned, and its targets as they are now.
+    if ( !( grep { !( $_->operation eq 'Constant' || $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' ) } @t )
+        && grep { blessed($_) && ( $_->operation eq 'Return' || $_->operation eq 'Phi' && !$_->memory ) && grep { blessed($_) && refaddr($_) == refaddr($s) } $_->inputs->@* } ( $s->consumers // [] )->@* ) {
+        my $now = $b->emit(op => 'NewArray', type => '%Array*');
+        for my $i ( 0 .. $#t ) {
+            $b->emit(op => 'APush', type => 'void', inputs => [ $now, $t[$i]->operation eq 'Constant'
+                ? $b->emit(op => 'AGet', type => '%Slot', inputs => [ $all, $b->emit(op => 'Const', type => 'i64', attr => { value => $i }) ]) : $val{ $t[$i]->symbol } ]);
+        }
+        $b->{fn}{list_assigned}{ refaddr($s) } = [ $b->emit(op => 'ALen', type => 'i64', inputs => [$all]), $now ];
+    }
     # A READ MADE AFTER IT (its input this Assign): the target's element; a
     # variable it does not assign, what the last list assign before it gave
     # (`my ($t) = @_; my ($f) = caller; ... $t`: $t's version is this Assign).
@@ -540,6 +553,13 @@ sub list_assign ($b, $s) {
         # (an argument is read where it is: as `my (...) = @_` reads keep it)
         if ( $b->{fn}{args_vals}{ refaddr($last) } ) { $b->{fn}{args}{ refaddr($r) } = $last } else { $b->{fn}{memo}{ refaddr($r) } = $last }
     }
+}
+
+# list_assigned($Assign) -> [its count, the list of its targets after it]: a
+# list assign's value, which its sub hands back in its caller's context.
+sub list_assigned ($b, $s) {
+    $b->bind_list($s) if $s->binds_a_list;
+    return $b->{fn}{list_assigned}{ refaddr($s) } // out('the value of a list assignment');
 }
 
 # bind_list($Assign): a list assign that is a record (binds_a_list) bound, once

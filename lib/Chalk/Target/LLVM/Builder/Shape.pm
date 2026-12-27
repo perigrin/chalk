@@ -709,6 +709,13 @@ sub phi_input ($b, $p, $in, $ty) {
     return $b->emit(op => 'Undef', type => '%Slot') if ( $b->{fn}{unread_phi} // 0 ) == refaddr($p);
     local $b->{fn}{carrying} = blessed($in) && ( $b->{fn}{carried} // {} )->{ refaddr($in) };   # (carried_capture)
     return $b->as($b->value($in), $ty) unless $ty eq '%Array*';
+    # (AN EVAL'S VALUE IS OF COPIES, made as it is left: `(eval { $x }, c())`,
+    # c storing $x)
+    if ( ( _eval_want_of($p) // '' ) eq 'list' ) {
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->as_list($in) ]);
+        return $copy;
+    }
     # (its items as they stand, aliased, as perl's stack has them: the array
     # itself would be seen as a later item's call leaves it)
     return $b->items_now($in) if _items_of_a_list($p) || $b->{fn}{items_phi}{ refaddr($p) };

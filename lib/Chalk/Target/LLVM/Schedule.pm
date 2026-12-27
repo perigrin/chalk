@@ -52,7 +52,11 @@ class Chalk::Target::LLVM::Schedule {
             my $in = $n->inputs;
             if ( $n->operation eq 'Region' && ( my $d = $self->idom($n) ) ) { push $joins{ refaddr($d) }->@*, $n }
             # (A LIST BOUND WITH NO STORE -- `my ($x, $y) = @$r` -- is what each of its targets is made of)
-            if ( $n->binds_a_list ) { push $uses{ refaddr($n) }->@*, [ $_, 0 ] for grep { blessed($_) } $in->@[ 0 .. $n->targets - 1 ] }
+            # (not one it reads: `($x, $y) = ($y, $x)` binds what each was before)
+            if ( $n->binds_a_list ) {
+                my %read = map { ( refaddr($_) => 1 ) } grep { blessed($_) } $in->@[ $n->targets .. $in->$#* ];
+                push $uses{ refaddr($n) }->@*, [ $_, 0 ] for grep { blessed($_) && !$read{ refaddr($_) } } $in->@[ 0 .. $n->targets - 1 ];
+            }
             for my $i ( ( $n->binds_a_list ? $n->targets : $self->_first_value($n) ) .. $in->$#* ) { push $uses{ refaddr( $in->[$i] ) }->@*, [ $n, $i ] if blessed( $in->[$i] ) }
         }
     }
@@ -281,6 +285,13 @@ class Chalk::Target::LLVM::Schedule {
         return $n->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $n->symbol && !$n->stored_whole_into;
     }
 
+    # _elements_are_places($n) -> true for a list some use names an element's place
+    # in (`$_ .= "!" for @s`, @s a sort's own value): an array, so made once too.
+    method _elements_are_places ($n) {
+        return 0 unless $n->operation =~ /\A(?:Call|Slice|Range)\z/;
+        return scalar grep { $_->[1] == 0 && $_->[0]->operation eq 'Subscript' && !$_->[0]->memory_operand } $self->uses($n);
+    }
+
     # _rests_under($n, $point) -> true where $n is made of what is at or below $point.
     method _rests_under ( $n, $p ) {
         my %seen;
@@ -305,10 +316,12 @@ class Chalk::Target::LLVM::Schedule {
     }
 
     # in_arm($n) -> true where every use of $n is under an arm of a choice: a
-    # value perl may not make. (A choice's first operand it always makes.)
-    method in_arm ($n) {
+    # value perl may not make. (A choice's first operand it always makes. Two list
+    # assigns that read each other's targets come back round: such a use says nothing.)
+    method in_arm ( $n, $seen = {} ) {
+        return 1 if $seen->{ refaddr($n) }++;
         my @u = ( $uses{ refaddr($n) } // [] )->@* or return 0;
-        return !grep { my ( $u, $i ) = @$_; !( $u->_is_choice && $i > 0 || !$self->is_point($u) && $u->operation ne 'Phi' && $self->in_arm($u) ) } @u;
+        return !grep { my ( $u, $i ) = @$_; !( $u->_is_choice && $i > 0 || !$self->is_point($u) && $u->operation ne 'Phi' && $self->in_arm( $u, $seen ) ) } @u;
     }
 
     # _arm_versions($choice, $at) -> the memory versions of the reads its arms
@@ -386,6 +399,17 @@ class Chalk::Target::LLVM::Schedule {
         return grep { defined } @v;
     }
 
+    # _before_the_die($at) -> $at, or, where a die gets there (a catch's top, its
+    # ways in), the point before what died: $@ is set where that dies, which no
+    # memory version says.
+    method _before_the_die ($at) {
+        my $p = $at;
+        $p = $self->idom($p) while $p && ( $p->operation =~ /\A(?:Exc|Unwind)\z/ || $p->operation eq 'Region' && $p->catch );
+        return $at if !$p || refaddr($p) == refaddr($at);
+        $p = $self->idom($p) // $p while $p->operation ne 'Start' && grep { $_->[0]->operation eq 'Exc' } $self->uses($p);
+        return $p;
+    }
+
     # _seen_from($version, $at) -> what version() says of $version, looked for
     # from $at: its address, 0 for the starting memory. One made on one way of a
     # branch whose ways have met by $at is the merge's there: what reads it runs
@@ -416,12 +440,19 @@ class Chalk::Target::LLVM::Schedule {
             $once = $once ? $self->_meet( $once, $_ ) : $_ for $self->points($n);
             $once = $self->_out_of_loops( $n, $once ) if $once;
         }
+        elsif ( $self->_elements_are_places($n) ) {
+            $once = $once ? $self->_meet( $once, $_ ) : $_ for $self->points($n);
+            $once = $self->_before_its_loop( $n, $once ) if $once;
+        }
+        my $err = @want && $n->is_package_scalar && $n->symbol eq '@';
         for my $p ( $self->points($n) ) {
             my $at = $once ? $once
                 : $n->operation eq 'AliasList' ? $self->_out_of_loops( $n, $p )
                 : $n->operation =~ /\A(?:Slice|Range|ArrayLiteral)\z/ ? $self->_before_its_loop( $n, $p ) : $p;
             my @from = map { $self->_seen_from( $_, $p ) } @want;
-            $at = $self->idom($at) while $at && grep { my $v = $self->version($at); $_ != ( $v ? refaddr($v) : 0 ) } @from;
+            my $current = sub ($at) { !grep { my $v = $self->version($at); $_ != ( $v ? refaddr($v) : 0 ) } @from };
+            $at = $self->idom($at) while $at && !$current->($at);
+            if ( $err && $at ) { my $q = $self->_before_the_die($at); $at = $q if $current->($q) }
             $unplaced{$k} = 'its memory version is current above no use of it' unless $at;
             push $made_at{$k}->@*, [ $p, $at // $p ];
         }

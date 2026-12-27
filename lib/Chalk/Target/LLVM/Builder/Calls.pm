@@ -1759,7 +1759,7 @@ sub func ($b, $sub, $name, %o) {
         # caller may write the list it is handed (`for (f()) { $_ = 0 }`).
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
         out("sub $name returns a /g match") if $mret && ( $mret->flags // '' ) =~ /g/;
-        my $la = $laret ? $b->{fn}{list_assigned}{ refaddr($laret) } // out('the value of a list assignment to scalars') : undef;
+        my $la = $laret ? $b->list_assigned($laret) : undef;
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $mret ? $b->array_of($mret) : $la ? $la->[1] : $b->as_list($v) ]);
         my $l = $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]);
         # (a list-context copy has no scalar reading: no call takes one)
@@ -1859,6 +1859,8 @@ sub _caller_way ($w, $seen = undef) {
         return ( grep { blessed($_) } $w->inputs->@* ) ? 'items' : 'empty';
     }
     return 'match' if $op =~ /\A(?:RegexMatch|Match)\z/;
+    # (a list assign: its targets, or the count assigned)
+    return 'assign' if $op eq 'Assign' && $w->can('targets') && defined $w->targets;
     # (a slice: its elements, or its last element's scalar)
     return 'slice' if $op eq 'Slice';
     # (keys or values an arm of a choice gives: no context of its own on the wire)
@@ -1889,6 +1891,12 @@ sub ctx_way ($b, $want, $w) {
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
         return $b->emit(op => 'ARef', type => '%Slot', inputs => [$copy]);
+    }
+    if ($kind eq 'assign') {
+        my ( $n, $now ) = $b->list_assigned($w)->@*;
+        my $copy = $b->emit(op => 'NewArray', type => '%Array*');
+        $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $now ]);
+        return $sel->( $copy, $n );
     }
     # (a merge within: its own ways were made so, ret_phi)
     return $b->as( $b->value($w), '%Slot' ) if $kind eq 'merge';
@@ -1950,7 +1958,7 @@ sub _needs_context ($w, $seen = {}) {
     return 0 if !blessed($w) || $seen->{ refaddr($w) }++;
     if ( ( _caller_way($w) // '' ) eq 'merge' ) { return ( grep { _needs_context($_, $seen) } $w->inputs->@* ) ? 1 : 0 }
     my @may = _choices($w);
-    return ( grep { ( _caller_way($_) // '' ) =~ /\A(?:match|slice|builtin|call)\z/ || @may > 1 && _is_list($_) } @may ) ? 1 : 0;
+    return ( grep { ( _caller_way($_) // '' ) =~ /\A(?:match|slice|builtin|call|assign)\z/ || @may > 1 && _is_list($_) } @may ) ? 1 : 0;
 }
 
 # _listed_choice($way) -> the choice a list written out holds alone (B::SoN's
