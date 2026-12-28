@@ -15,8 +15,17 @@ class Chalk::Target::LLVM::Node::Alloca :isa(Chalk::Target::LLVM::Node) {
     }
 }
 # ONE COUNT MORE, OR ONE LESS, of a value (Ownership places them): the last one less frees it.
-class Chalk::Target::LLVM::Node::Dup :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void( $self->inputs->[0]->type eq '%Str' ? '@t2_dup_str' : '@t2_dup' ) } }
-class Chalk::Target::LLVM::Node::Drop :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void( $self->inputs->[0]->type eq '%Str' ? '@t2_drop_str' : '@t2_drop' ) } }
+class Chalk::Target::LLVM::Node::Dup :isa(Chalk::Target::LLVM::Node) {
+    our %OF = ( '%Slot' => '', '%Str' => '_str', '%Array*' => '_array', '%Slot*' => '_cell', '%Slot**' => '_env' );
+    method to_ll () { $self->_void( '@t2_dup' . $OF{ $self->inputs->[0]->type } ) }
+}
+class Chalk::Target::LLVM::Node::Drop :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { $self->_void( '@t2_drop' . $Chalk::Target::LLVM::Node::Dup::OF{ $self->inputs->[0]->type } ) }
+}
+# A VARIABLE ON THE STACK, at a way out of its function: undef again.
+class Chalk::Target::LLVM::Node::CellEnd :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { 'call void @t2_cell_give(%Slot* ' . $self->inputs->[0]->name . ', %Slot zeroinitializer)' }
+}
 # A LITERAL'S READ-ONLY CELL (t2_ro_pool's): one per site, a store through it dies.
 class Chalk::Target::LLVM::Node::ROCell :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = getelementptr [256 x %HScalar], [256 x %HScalar]* @t2_ro_pool, i64 0, i64 ' . $self->attr->{index} . ', i32 1, i32 0' }
@@ -32,7 +41,7 @@ class Chalk::Target::LLVM::Node::Load :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = load %Slot, %Slot* ' . $self->inputs->[0]->name }
 }
 class Chalk::Target::LLVM::Node::Store :isa(Chalk::Target::LLVM::Node) {
-    method to_ll () { my @in = $self->inputs->@*; 'store %Slot ' . $in[0]->name . ', %Slot* ' . $in[1]->name }
+    method to_ll () { my @in = $self->inputs->@*; 'call void @t2_cell_set(%Slot* ' . $in[1]->name . ', %Slot ' . $in[0]->name . ')' }
 }
 # A scalar deref of a string: its message and package as constants.
 class Chalk::Target::LLVM::Node::SDeref :isa(Chalk::Target::LLVM::Node) {
@@ -89,7 +98,7 @@ class Chalk::Target::LLVM::Node::BindAddr :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { my @in = $self->inputs->@*; $self->name . ' = call %Slot* @t2_bind_addr(%Slot ' . $in[0]->name . ', %Slot* ' . $in[1]->name . ')' }
 }
 class Chalk::Target::LLVM::Node::GStore :isa(Chalk::Target::LLVM::Node) {
-    method to_ll () { 'store %Slot ' . $self->inputs->[0]->name . ', %Slot* ' . $self->attr->{global} }
+    method to_ll () { 'call void @t2_cell_set(%Slot* ' . $self->attr->{global} . ', %Slot ' . $self->inputs->[0]->name . ')' }
 }
 # A SCALAR CONTAINER read and written through its metaobject (t2_mop_load,
 # t2_mop_store): its cell, and for a store the value.

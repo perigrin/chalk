@@ -31,7 +31,8 @@ sub said ( $ll, $report ) {
     return ( $err, { map { /\Aheap: (.+) blocks (\d+) bytes (\d+)\z/ ? ( $1 => [ $2, $3 ] ) : () } split /\n/, $err } );
 }
 
-my $ARRAYS = 'use v5.42; my @k; for my $i (1 .. %d) { push @k, [ $i ] } print scalar @k, "\n"; %s';
+# (a package array: a `my` one is freed after its last use)
+my $ARRAYS = 'use v5.42; our @k; for my $i (1 .. %d) { push @k, [ $i ] } print scalar @k, "\n"; %s';
 my $few    = lowered( sprintf( $ARRAYS, 5, '' ), 1 );
 my ( undef, $five ) = said( $few, 1 );
 for my $end ( '', 'exit 3;', 'die "x\n";' ) {

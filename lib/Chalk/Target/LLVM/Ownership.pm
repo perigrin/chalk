@@ -1,5 +1,5 @@
-# ABOUTME: Chalk::Target::LLVM::Ownership: where a built function gives up each string it owns -- after its last
-# ABOUTME: use, on every way out -- and where a string takes a count. It adds Dup and Drop nodes, nothing else.
+# ABOUTME: Chalk::Target::LLVM::Ownership: where a built function gives up each value it owns -- after its last
+# ABOUTME: use, on every way out -- and where a value takes a count. It adds Dup and Drop nodes, nothing else.
 use 5.42.0;
 use utf8;
 use experimental 'class';
@@ -11,21 +11,37 @@ use Chalk::Target::LLVM::Node ();
 # its taker's to give up. Which ops keep to it is said here, op by op: they are
 # facts of T2's runtime (Runtime.pm), read there. AN OP NOT NAMED HERE KEEPS
 # WHAT IT IS GIVEN, and its result is never given up: a leak, never a free too
-# many. So far a string alone has a count (t2_dup: another value is let be).
+# many. WHAT IS READ OUT OF MEMORY takes a count as it is read: what is stored
+# there next may be the end of it.
 class Chalk::Target::LLVM::Ownership {
     field $blocks :param;    # a function's: { label, nodes, term }, the first its entry
-    field %unknown;          # op -> how many times one not named here was given an owned string
+    field %unknown;          # op -> how many times one not named here was given a value with a count, or gave one
 
-    # A NEW STRING, or a value holding one.
+    # A NEW VALUE, or one whose count it hands over.
     my %MAKES = map { ( $_ => 1 ) } qw(
         Concat ConcatS Join JoinS SlotUstr Stringify SlotKey StrCase QuoteMeta Substr SubstrRep Chr ConstUtf8
         PackC PackQ PackDouble StrRev Repeat Fmt FormField ChopChar UnpackHex Qx LocalTime FhReadline
         BitOp BitOpMade SlotNeg SlotStep DieMsg KindOfRef ReferentType OvBinop
         Call CallCode MCall
+        NewArray NewArgs ARange ARangeSlots ARepeat ARev ASlice ASliceAlias ASliceAliasViv ASort ASortBy ASplice ArgsFrom
+        Caller Each FhReadlines Glob HKeys HKvSlice HPairs HPairsAlias HSlice HSliceAlias HSliceAliasViv HValues LSlice
+        UnpackC AElemRefs ADerefR AShift APop HNew HDerefR HDelete Fresh ROImmIfFalse ElvA ElvH ElvAViv ElvHViv LvAlias
+        ArylenAlias CodeNew CodeOfFn EnvNew HeapCell NewCell DieValue QrMatch SelectName TieScalar TieArray TieHash
     );
-    # ONE OF ITS OPERANDS, or a piece of one: it takes a count as it is made.
-    my %ALIASES = map { ( $_ => 1 ) } qw(Select RTrim Chomp);
-    # THESE ONLY READ their operands (HSet its key: _takes).
+    # ONE OF ITS OPERANDS, a piece of one, or what memory holds: it takes a count as it is made.
+    my %ALIASES = map { ( $_ => 1 ) } qw(
+        Select RTrim Chomp ARef ADeref ADerefWhole HDerefWhole AGet HGet OneOf Load GLoad MopLoad GHash GArray SRef SCell
+        ElemCell BindAddr SDeref SDerefAlias AElemRef HElemRef AliasOf AliasVal ROImm Bless ClassOf CodeNamed CmpEnv
+        MopIsaArr Argv CallerPkg BitSigned DieHook DynName FhPath TiedA TiedH
+    );
+    # BORROWED for as long as the function runs: its caller's, its own on the stack, or never freed.
+    my %BORROWED = map { ( $_ => 1 ) } qw(Arg EnvGet Alloca GAddr ROCell Const ConstStr ConstBox ConstUV Undef);
+    # A NUMBER, or something else that never has a count.
+    my %PLAIN = map { ( $_ => 1 ) } qw(
+        SlotArith SlotDiv SlotMod SlotNegInteger SlotLength Shift Pow Numify HexOct ReferentAddress RefType Warn
+        HLocal LvRef FhData FhOpened FhSelect FhROpen FhWOpen FhFOpen FhFROpen
+    );
+    # THESE ONLY READ their operands: what they keep, the runtime counts.
     my %READS = map { ( $_ => 1 ) } qw(
         Convert Concat ConcatS StrCmp StrCmpS SlotUstr Stringify SlotKey StrCase QuoteMeta IsAscii StrLen SlotLength
         Join JoinS Substr SubstrRep Index PackC PackQ Chr Ord StrRev Repeat Fmt FormField RTrim Chomp ChompN ChopChar
@@ -33,14 +49,29 @@ class Chalk::Target::LLVM::Ownership {
         BitOp BitNumeric BitSigned BitNumified BitOpMade Shift SlotNeg SlotNegInteger SlotIV Defined Truth HexOct Select
         DieMsg OvBinop ClassOf IsaOp RefType KindOfRef ReferentType ReferentAddress HGet HExists HDelete HSet
         Print FhPrint PrintSel StopUnless ArgsArity FtDir FtFile FtExec FtIs FtSize Call
+        CallCode MCall MResolve Store GStore MopStore SStore AliasStore Fresh ROImm ROImmIfFalse SRef SCell ElemCell BindAddr
+        Load MopLoad SDeref SDerefAlias APush AUnshift ASet AAppend AUnshiftL AAssign APushIf APushAlias APushAliasIf
+        AAppendAlias AShift APop ASplice AExists ASlice LSlice ALen ASetLen AGet OneOf ARef ADeref ADerefR ADerefWhole
+        ARev ARepeat ASort ASortBy ARange ARangeSlots ArgsFrom ArgsMin ArgsMax ArgsPairs AliasBind AElemRef AElemRefs AliasOf
+        AliasVal ASliceAlias ASliceAliasViv HSliceAlias HSliceAliasViv HPairsAlias ElvA ElvH ElvAViv ElvHViv LvAlias
+        ArylenAlias HDerefR HDerefWhole HAssign HFromArray HDeleteList HCount HKeys HValues HPairs HSlice HKvSlice HElemRef
+        HLocal HLocalEnd Each EnvSet EnvGet CodeNew SetErrSlot DieUnwindSlot DieValue DieHook QrMatch PosUpdate FramePush
+        Phi CellEnd
     );
-    # THESE KEEP a value they are given, in a variable or a container.
-    my %KEEPS = map { ( $_ => 1 ) } qw(Convert HSet Store GStore APush AUnshift ASet MopStore SStore AliasStore Fresh);
+
 
     method unknown () { return \%unknown }
 
-    # _counted($node) -> true where its value may hold a string.
-    sub _counted ($n) { return $n->type eq '%Slot' || $n->type eq '%Str' }
+    # _counted($node) -> true where its value may have a count.
+    sub _counted ($n) { return defined $Chalk::Target::LLVM::Node::Dup::OF{ $n->type } }
+
+    # _reads($node) -> true where its value is someone else's: it takes a count as it is made.
+    method _reads ($n) {
+        return 1 if $ALIASES{ $n->op };
+        return 0 if $MAKES{ $n->op } || $BORROWED{ $n->op } || $PLAIN{ $n->op } || $n->op =~ /\A(?:Phi|Convert|NativeCall)\z/;
+        $unknown{ $n->op }++;
+        return 1;
+    }
 
     # _makes($node) -> true where its value is its taker's to give up.
     sub _makes ($n) {
@@ -55,10 +86,10 @@ class Chalk::Target::LLVM::Ownership {
     method _takes ( $n, $i ) {
         my $op = $n->op;
         return $n->type eq '%Slot' if $op eq 'Convert';    # (%Str>%Slot: the box is the bytes' owner)
-        return $i == 2             if $op eq 'HSet';
+        return $i == 1             if $op eq 'Bless';        # (its class's name, boxed)
         return $n->attr->{args}[$i] eq '%Slot' if $op eq 'NativeCall';
         return 0 if $READS{$op};
-        $unknown{$op}++ unless $KEEPS{$op};
+        $unknown{$op}++;
         return 1;
     }
 
@@ -87,12 +118,13 @@ class Chalk::Target::LLVM::Ownership {
         # WHAT IS OWNED: what is made, and a merge any way into which is.
         my %at;       # refaddr of a node -> the block it is made in
         my %owned;    # refaddr of a node -> its number (from 1, as found: the order counts are put in)
-        my @phis;
+        my ( @phis, @cells );    # (its variables on the stack)
         for my $blk (@reached) {
             for my $n ( $blk->{nodes}->@* ) {
                 $at{ refaddr($n) } = $blk;
                 $owned{ refaddr($n) } = 1 + %owned if _makes($n);
                 push @phis, $n if $n->op eq 'Phi' && _counted($n);
+                push @cells, $n if $n->op eq 'Alloca';
             }
         }
         for ( my $more = 1; $more; ) {
@@ -133,7 +165,7 @@ class Chalk::Target::LLVM::Ownership {
             $live_from->( $t->[1], $blk ) if ( $t->[0] // '' ) eq 'retval' && $owned{ refaddr( $t->[1] ) };
         }
 
-        $self->_in_block( $_, \%owned, \%live, \%merged ) for @reached;
+        $self->_in_block( $_, \%owned, \%live, \%merged, \@cells ) for @reached;
         $self->_on_ways( $_, \%live, \%merged, \%in, \%owned ) for @reached;
         return;
     }
@@ -151,7 +183,7 @@ class Chalk::Target::LLVM::Ownership {
 
     # _in_block: a count for each value kept, unless it is the last use of one
     # owned: that hands over its own. One read last is given up after.
-    method _in_block ( $blk, $owned, $live, $merged ) {
+    method _in_block ( $blk, $owned, $live, $merged, $cells ) {
         my $out   = _leaves( $blk, $live, $merged );
         my @nodes = $blk->{nodes}->@*;
         my $ret   = ( $blk->{term} // [''] )->[0] eq 'retval' ? $blk->{term}[1] : undef;
@@ -187,7 +219,7 @@ class Chalk::Target::LLVM::Ownership {
                 push @drop, _count( 'Drop', $v ) if $ends && !$hand;
             }
             push @made, $n;
-            push @made, _count( 'Dup', $n ) if $ALIASES{ $n->op } && _counted($n);
+            push @made, _count( 'Dup', $n ) if _counted($n) && $self->_reads($n);
             push @made, @drop;
             push @made, _count( 'Drop', $n )
                 if $owned->{ refaddr($n) } && !defined $last{ refaddr($n) } && !$out->{ refaddr($n) } && !( $ret && $ret == $n );
@@ -195,6 +227,7 @@ class Chalk::Target::LLVM::Ownership {
         push @made, map { _count( 'Drop', $_ ) } @unused;
         # (a sub's value is its caller's to give up)
         push @made, _count( 'Dup', $ret ) if $ret && !$owned->{ refaddr($ret) };
+        push @made, map { _count( 'CellEnd', $_ ) } @$cells if ( $blk->{term} // [''] )->[0] =~ /\Aret/;
         $blk->{nodes}->@* = @made;
         return;
     }
@@ -203,7 +236,7 @@ class Chalk::Target::LLVM::Ownership {
     # of a value that may have a count (a constant's never changes).
     method _wanted ( $n, $j, $owned ) {
         my $v = $n->inputs->[$j];
-        return 0 if $v->op =~ /\A(?:Const|ConstStr|ConstBox|ConstUV|Undef)\z/;
+        return 0 if $v->op =~ /\A(?:Const|ConstStr|ConstBox|ConstUV|Undef|Alloca|GAddr|ROCell)\z/;
         return 0 if $v->op eq 'Convert' && !$owned->{ refaddr($v) };    # (a number)
         return $self->_takes( $n, $j );
     }

@@ -58,7 +58,7 @@ class Chalk::Target::LLVM::Node::GetVoid :isa(Chalk::Target::LLVM::Node) { metho
 class Chalk::Target::LLVM::Node::Argv :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Array* @t2_argv()' } }
 class Chalk::Target::LLVM::Node::CodeOfFn :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
-        return $self->name . ' = call %Slot @t2_code_new(i8* bitcast (%Slot (%Array*, %Slot**)* @t2_stash_tramp to i8*), %Slot** bitcast (%Slot (%Array*)* '
+        return $self->name . ' = call %Slot @t2_code_make(i8* bitcast (%Slot (%Array*, %Slot**)* @t2_stash_tramp to i8*), %Slot** bitcast (%Slot (%Array*)* '
             . $self->attr->{fn} . '_w to %Slot**))';
     }
 }

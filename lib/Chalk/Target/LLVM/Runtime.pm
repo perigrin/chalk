@@ -128,6 +128,9 @@ sub prelude { return '%Str = type { i8*, i64, i8 }
 %Meta = type { i8**, %Slot }
 %Scalar = type { %Slot, %Meta* }
 %HScalar = type { i64, %Scalar }   ; one with its header
+%Array = type { i64, i64, %Slot*, %Meta*, %Slot, i64* }
+%Elv = type { i8, %Slot, %Slot }
+%HLocal = type { %Slot, %Str, %Slot }
 declare i32 @snprintf(i8*, i64, i8*, ...)
 declare i8* @malloc(i64)
 ; EVERY BLOCK A VALUE CAN POINT AT is t2_alloc\'s: its contents, and in the 8
@@ -360,31 +363,317 @@ done:
 ; of a value: a boxed string\'s box, which owns its bytes. (Another tag has no
 ; count of its own yet: stage 3.)
 define internal void @t2_dup(%Slot %s) {
+entry:
   %t = extractvalue %Slot %s, 0
-  %isstr = icmp eq i8 %t, 3
-  br i1 %isstr, label %box, label %done
-box:
+  switch i8 %t, label %done [ i8 3, label %look
+                              i8 5, label %array
+                              i8 6, label %array
+                              i8 8, label %code
+                              i8 9, label %cell
+                              i8 10, label %alias ]
+array:
+  br label %look
+code:
+  br label %look
+cell:
+  br label %look
+alias:
+  br label %look
+look:
+  %kind = phi i64 [ 2, %entry ], [ 3, %array ], [ 8, %code ], [ 6, %cell ], [ 9, %alias ]
   %v = extractvalue %Slot %s, 1
   %p = inttoptr i64 %v to i8*
-  call void @t2_dup_block(i8* %p, i64 2)
+  call void @t2_dup_block(i8* %p, i64 %kind)
   br label %done
 done:
   ret void
 }
 define internal void @t2_drop(%Slot %s) {
+entry:
   %t = extractvalue %Slot %s, 0
-  %isstr = icmp eq i8 %t, 3
-  br i1 %isstr, label %box, label %done
-box:
+  switch i8 %t, label %done [ i8 3, label %look
+                              i8 5, label %array
+                              i8 6, label %array
+                              i8 8, label %code
+                              i8 9, label %cell
+                              i8 10, label %alias ]
+array:
+  br label %look
+code:
+  br label %look
+cell:
+  br label %look
+alias:
+  br label %look
+look:
+  %kind = phi i64 [ 2, %entry ], [ 3, %array ], [ 8, %code ], [ 6, %cell ], [ 9, %alias ]
   %v = extractvalue %Slot %s, 1
   %p = inttoptr i64 %v to i8*
-  %last = call i1 @t2_drop_block(i8* %p, i64 2)
-  br i1 %last, label %free, label %done
-free:
-  %sp = inttoptr i64 %v to %Str*
-  %str = load %Str, %Str* %sp
-  call void @t2_drop_str(%Str %str)
+  call void @t2_drop_ptr(i8* %p, i64 %kind)
+  br label %done
+done:
+  ret void
+}
+; t2_drop_ptr(p, kind): one count less of any block; the last gives up what it holds.
+define internal void @t2_drop_ptr(i8* %p, i64 %kind) {
+  %last = call i1 @t2_drop_block(i8* %p, i64 %kind)
+  br i1 %last, label %end, label %done
+end:
+  %str = icmp ule i64 %kind, 2
+  br i1 %str, label %now, label %later
+now:
+  call void @t2_end_one(i8* %p, i64 %kind)
   call void @t2_free(i8* %p)
+  ret void
+later:
+  call void @t2_end(i8* %p, i64 %kind)
+  br label %done
+done:
+  ret void
+}
+; t2_end(p, kind): p, whose last count went, is given up with what it holds. ONE
+; HOLDING ANOTHER DOES NOT RECURSE: it waits, linked to the next through its
+; header (the next\'s address, and its own kind in the low byte), and the
+; outermost call ends them all.
+@t2_ending = internal global i8* null
+@t2_ends_on = internal global i1 0
+define internal void @t2_end(i8* %p, i64 %kind) {
+entry:
+  %b = getelementptr i8, i8* %p, i64 -8
+  %h = bitcast i8* %b to i64*
+  %next = load i8*, i8** @t2_ending
+  %ni = ptrtoint i8* %next to i64
+  %link = shl i64 %ni, 8
+  %w = or i64 %link, %kind
+  store i64 %w, i64* %h
+  store i8* %p, i8** @t2_ending
+  %on = load i1, i1* @t2_ends_on
+  br i1 %on, label %out, label %loop
+loop:
+  store i1 1, i1* @t2_ends_on
+  %q = load i8*, i8** @t2_ending
+  %none = icmp eq i8* %q, null
+  br i1 %none, label %done, label %one
+one:
+  %qb = getelementptr i8, i8* %q, i64 -8
+  %qh = bitcast i8* %qb to i64*
+  %qw = load i64, i64* %qh
+  %qk = and i64 %qw, 255
+  %qn = lshr i64 %qw, 8
+  %qnp = inttoptr i64 %qn to i8*
+  store i8* %qnp, i8** @t2_ending
+  %qk32 = shl i64 %qk, 32
+  %whole = or i64 %qk32, 8372931678607245312
+  store i64 %whole, i64* %qh
+  call void @t2_end_one(i8* %q, i64 %qk)
+  call void @t2_free(i8* %q)
+  br label %loop
+done:
+  store i1 0, i1* @t2_ends_on
+  br label %out
+out:
+  ret void
+}
+; t2_end_one(p, kind): a count given up of each thing p holds.
+define internal void @t2_end_one(i8* %p, i64 %kind) {
+entry:
+  switch i64 %kind, label %done [ i64 2, label %box
+                                  i64 3, label %array
+                                  i64 6, label %cell
+                                  i64 7, label %env
+                                  i64 8, label %code
+                                  i64 9, label %alias
+                                  i64 10, label %saved
+                                  i64 11, label %meta ]
+box:
+  %bp = bitcast i8* %p to %Str*
+  %bs = load %Str, %Str* %bp
+  call void @t2_drop_str(%Str %bs)
+  ret void
+array:
+  %a = bitcast i8* %p to %Array*
+  %av = load %Array, %Array* %a
+  %els = extractvalue %Array %av, 2
+  call void @t2_acut(%Array* %a, i64 0)
+  %e8 = bitcast %Slot* %els to i8*
+  %noels = icmp eq i8* %e8, null
+  br i1 %noels, label %index, label %elements
+elements:
+  call void @t2_free(i8* %e8)
+  br label %index
+index:
+  %ix = extractvalue %Array %av, 5
+  %i8p = bitcast i64* %ix to i8*
+  %noix = icmp eq i8* %i8p, null
+  br i1 %noix, label %class, label %freeix
+freeix:
+  call void @t2_free(i8* %i8p)
+  br label %class
+class:
+  %cs = extractvalue %Array %av, 4
+  call void @t2_drop(%Slot %cs)
+  %am = extractvalue %Array %av, 3
+  %am8 = bitcast %Meta* %am to i8*
+  call void @t2_drop_ptr(i8* %am8, i64 11)
+  ret void
+cell:
+  %sc = bitcast i8* %p to %Scalar*
+  %scv = load %Scalar, %Scalar* %sc
+  %cv = extractvalue %Scalar %scv, 0
+  call void @t2_drop(%Slot %cv)
+  %cm = extractvalue %Scalar %scv, 1
+  %cm8 = bitcast %Meta* %cm to i8*
+  call void @t2_drop_ptr(i8* %cm8, i64 11)
+  ret void
+env:
+  %cells = bitcast i8* %p to i8**
+  br label %each
+each:
+  %i = phi i64 [ 0, %env ], [ %i1, %give ]
+  %ep = getelementptr i8*, i8** %cells, i64 %i
+  %c = load i8*, i8** %ep
+  %end = icmp eq i8* %c, null
+  br i1 %end, label %done, label %give
+give:
+  call void @t2_drop_ptr(i8* %c, i64 6)
+  %i1 = add i64 %i, 1
+  br label %each
+code:
+  %cp = bitcast i8* %p to i8**
+  ; (a named sub\'s has its function there, for the trampoline)
+  %fn = load i8*, i8** %cp
+  %named = icmp eq i8* %fn, bitcast (%Slot (%Array*, %Slot**)* @t2_stash_tramp to i8*)
+  br i1 %named, label %done, label %cells8
+cells8:
+  %envp = getelementptr i8*, i8** %cp, i64 1
+  %e = load i8*, i8** %envp
+  call void @t2_drop_ptr(i8* %e, i64 7)
+  ret void
+alias:
+  %al = bitcast i8* %p to %Elv*
+  %alv = load %Elv, %Elv* %al
+  %ac = extractvalue %Elv %alv, 1
+  %ak = extractvalue %Elv %alv, 2
+  %act = extractvalue %Slot %ac, 0
+  %bare = icmp eq i8 %act, 1
+  br i1 %bare, label %inarray, label %inslot
+inarray:
+  %aci = extractvalue %Slot %ac, 1
+  %acp = inttoptr i64 %aci to i8*
+  call void @t2_drop_ptr(i8* %acp, i64 3)
+  br label %key
+inslot:
+  call void @t2_drop(%Slot %ac)
+  br label %key
+key:
+  call void @t2_drop(%Slot %ak)
+  ret void
+saved:
+  %hl = bitcast i8* %p to %HLocal*
+  %hlv = load %HLocal, %HLocal* %hl
+  %hh = extractvalue %HLocal %hlv, 0
+  call void @t2_drop(%Slot %hh)
+  %hk = extractvalue %HLocal %hlv, 1
+  call void @t2_drop_str(%Str %hk)
+  %ho = extractvalue %HLocal %hlv, 2
+  call void @t2_drop(%Slot %ho)
+  ret void
+meta:
+  %m = bitcast i8* %p to %Meta*
+  %mdp = getelementptr %Meta, %Meta* %m, i32 0, i32 1
+  %md = load %Slot, %Slot* %mdp
+  call void @t2_drop(%Slot %md)
+  ret void
+done:
+  ret void
+}
+; the same of a pointer in the program: an array, a cell, a closure\'s cells
+define internal void @t2_dup_array(%Array* %a) {
+  %p = bitcast %Array* %a to i8*
+  call void @t2_dup_block(i8* %p, i64 3)
+  ret void
+}
+define internal void @t2_drop_array(%Array* %a) {
+  %p = bitcast %Array* %a to i8*
+  call void @t2_drop_ptr(i8* %p, i64 3)
+  ret void
+}
+define internal void @t2_dup_cell(%Slot* %c) {
+  %p = bitcast %Slot* %c to i8*
+  call void @t2_dup_block(i8* %p, i64 6)
+  ret void
+}
+define internal void @t2_drop_cell(%Slot* %c) {
+  %p = bitcast %Slot* %c to i8*
+  call void @t2_drop_ptr(i8* %p, i64 6)
+  ret void
+}
+define internal void @t2_dup_env(%Slot** %e) {
+  %p = bitcast %Slot** %e to i8*
+  call void @t2_dup_block(i8* %p, i64 7)
+  ret void
+}
+define internal void @t2_drop_env(%Slot** %e) {
+  %p = bitcast %Slot** %e to i8*
+  call void @t2_drop_ptr(i8* %p, i64 7)
+  ret void
+}
+; t2_acut(a, n): a\'s elements from n on given up, n left (of n or more).
+define internal void @t2_acut(%Array* %a, i64 %n) {
+entry:
+  %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
+  %len = load i64, i64* %lp
+  %ep = getelementptr %Array, %Array* %a, i32 0, i32 2
+  %els = load %Slot*, %Slot** %ep
+  store i64 %n, i64* %lp
+  br label %loop
+loop:
+  %i = phi i64 [ %n, %entry ], [ %i1, %body ]
+  %more = icmp slt i64 %i, %len
+  br i1 %more, label %body, label %done
+body:
+  %p = getelementptr %Slot, %Slot* %els, i64 %i
+  %v = load %Slot, %Slot* %p
+  call void @t2_drop(%Slot %v)
+  %i1 = add i64 %i, 1
+  br label %loop
+done:
+  ret void
+}
+; A SCALAR WRITTEN. t2_cell_set(c, v): it takes a count of v, and gives up what
+; it held. t2_cell_give(c, v): the caller\'s count of v is the scalar\'s now.
+define internal void @t2_cell_set(%Slot* %c, %Slot %v) {
+  call void @t2_dup(%Slot %v)
+  call void @t2_cell_give(%Slot* %c, %Slot %v)
+  ret void
+}
+define internal void @t2_cell_give(%Slot* %c, %Slot %v) {
+  %old = load %Slot, %Slot* %c
+  store %Slot %v, %Slot* %c
+  call void @t2_drop(%Slot %old)
+  ret void
+}
+; t2_pin(s): s is never freed. ITS ADDRESS IS A NUMBER the program has: perl
+; gives no other value that address while s is in scope, and T2 may be done with
+; s sooner.
+define internal void @t2_pin(%Slot %s) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  switch i8 %t, label %done [ i8 5, label %look
+                              i8 6, label %look
+                              i8 8, label %look
+                              i8 9, label %look ]
+look:
+  %v = extractvalue %Slot %s, 1
+  %h0 = inttoptr i64 %v to i64*
+  %h = getelementptr i64, i64* %h0, i64 -1
+  %w = load i64, i64* %h
+  %c = trunc i64 %w to i32
+  %never = icmp slt i32 %c, 0
+  br i1 %never, label %done, label %pin
+pin:
+  %w1 = or i64 %w, 2147483648
+  store i64 %w1, i64* %h
   br label %done
 done:
   ret void
@@ -914,6 +1203,7 @@ enc:
   call void @t2_share(%Str %u, %Str %str)
   %ub = call %Slot @t2_box_str(%Str %u)
   call void @t2_aset(%Array* %a, i64 0, %Slot %ub, i8* %m, i64 %mn)
+  call void @t2_drop(%Slot %ub)
   ret %Slot { i8 0, i64 0 }
 }
 ; t2_utf8_decode(@_, at) -> perl\'s true or false: utf8::decode of @_\'s one
@@ -950,6 +1240,7 @@ set:
   call void @t2_dup_str(%Str %u)
   %ub = call %Slot @t2_box_str(%Str %u)
   call void @t2_aset(%Array* %a, i64 0, %Slot %ub, i8* %m, i64 %mn)
+  call void @t2_drop(%Slot %ub)
   store i1 1, i1* @t2_utf8_seen
   br label %yes
 yes:
@@ -990,10 +1281,12 @@ ok:
 }
 define internal void @t2_frame_push(%Str %p, %Str %f, i64 %l) {
   %a = call %Array* @t2_frames_get()
+  call void @t2_dup_str(%Str %p)
   %sp = call %Slot @t2_box_str(%Str %p)
-  call void @t2_apush_d(%Array* %a, %Slot %sp)
+  call void @t2_apush_own(%Array* %a, %Slot %sp)
+  call void @t2_dup_str(%Str %f)
   %sf = call %Slot @t2_box_str(%Str %f)
-  call void @t2_apush_d(%Array* %a, %Slot %sf)
+  call void @t2_apush_own(%Array* %a, %Slot %sf)
   %sl = call %Slot @t2_box_i64(i64 %l)
   call void @t2_apush_d(%Array* %a, %Slot %sl)
   ret void
@@ -1003,6 +1296,8 @@ define internal void @t2_frame_pop() {
   %x = call %Slot @t2_apop_d(%Array* %a)
   %y = call %Slot @t2_apop_d(%Array* %a)
   %z = call %Slot @t2_apop_d(%Array* %a)
+  call void @t2_drop(%Slot %y)
+  call void @t2_drop(%Slot %z)
   ret void
 }
 ; t2_frame_at(n) -> the index of frame n\'s package (n up from the innermost), or -1.
@@ -2723,6 +3018,7 @@ entry:
   %c = call %Slot @t2_class_of(%Slot %s)
   br label %h
 h:
+  call void @t2_pin(%Slot %s)
   %ct = extractvalue %Slot %c, 0
   %blessed = icmp eq i8 %ct, 3
   br i1 %blessed, label %obj, label %fmt
@@ -2762,7 +3058,6 @@ fmt:
 ; %Array: { len, cap, elements } -- a `my @a`, its elements %Slot.
 ; (field 4: the class a bless gave it, undef until -- an array\'s or a hash\'s)
 ; (field 5: a hash\'s index, null until it has more than eight pairs: t2_hindex)
-%Array = type { i64, i64, %Slot*, %Meta*, %Slot, i64* }
 declare i8* @realloc(i8*, i64)
 declare i8* @memmove(i8*, i8*, i64)
 define internal %Array* @t2_new_array() {
@@ -2820,6 +3115,12 @@ done:
   ret void
 }
 define internal void @t2_apush_d(%Array* %a, %Slot %v) {
+  call void @t2_dup(%Slot %v)
+  call void @t2_apush_own(%Array* %a, %Slot %v)
+  ret void
+}
+; t2_apush_own(a, v): the caller\'s count of v is a\'s now.
+define internal void @t2_apush_own(%Array* %a, %Slot %v) {
   %n = call i64 @t2_alen(%Array* %a)
   %n1 = add i64 %n, 1
   call void @t2_agrow(%Array* %a, i64 %n1)
@@ -2835,6 +3136,7 @@ define internal void @t2_apush_d(%Array* %a, %Slot %v) {
 ; t2_aunshift(a, v): v in front, every element one further on.
 define internal void @t2_aunshift_d(%Array* %a, %Slot %v) {
 entry:
+  call void @t2_dup(%Slot %v)
   %n = call i64 @t2_alen(%Array* %a)
   %n1 = add i64 %n, 1
   call void @t2_agrow(%Array* %a, i64 %n1)
@@ -2947,6 +3249,7 @@ entry:
   call void @t2_apush(%Array* %args, %Slot %ns)
   %m = call %Str @t2_str(i8* getelementptr ([10 x i8], [10 x i8]* @lit_tm_storesize, i64 0, i64 0), i64 9)
   %r = call %Slot @t2_tie_call(%Array* %args, %Str %m)
+  call void @t2_drop(%Slot %r)
   ret void
 }
 define internal i1 @t2_aexists(%Array* %a, i64 %i) {
@@ -2971,6 +3274,7 @@ entry:
   %shrink = icmp sle i64 %nl, %len
   br i1 %shrink, label %cut, label %grow
 cut:
+  call void @t2_acut(%Array* %a, i64 %nl)
   %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
   store i64 %nl, i64* %lp
   call void @t2_hstale(%Array* %a)
@@ -2996,7 +3300,7 @@ set:
   %vt = extractvalue %Slot %v, 0
   %vu = icmp eq i8 %vt, 0
   %vn = select i1 %vu, %Slot zeroinitializer, %Slot %v
-  store %Slot %vn, %Slot* %p
+  call void @t2_cell_set(%Slot* %p, %Slot %vn)
   ret void
 die:
   %m = getelementptr [64 x i8], [64 x i8]* @lit_aset, i64 0, i64 0
@@ -3019,7 +3323,8 @@ pop:
   %n1 = sub i64 %n, 1
   %v = call %Slot @t2_aget(%Array* %a, i64 %n1)
   %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
-  store i64 %n1, i64* %lp
+  call void @t2_dup(%Slot %v)
+  call void @t2_acut(%Array* %a, i64 %n1)
   ret %Slot %v
 undef:
   ret %Slot zeroinitializer
@@ -3033,6 +3338,8 @@ shift:
   %v = call %Slot @t2_aget(%Array* %a, i64 0)
   %ep = getelementptr %Array, %Array* %a, i32 0, i32 2
   %els = load %Slot*, %Slot** %ep
+  call void @t2_dup(%Slot %v)
+  %own = load %Slot, %Slot* %els
   %d = bitcast %Slot* %els to i8*
   %s1 = getelementptr %Slot, %Slot* %els, i64 1
   %s = bitcast %Slot* %s1 to i8*
@@ -3041,6 +3348,7 @@ shift:
   call i8* @memmove(i8* %d, i8* %s, i64 %bytes)
   %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
   store i64 %n1, i64* %lp
+  call void @t2_drop(%Slot %own)
   ret %Slot %v
 undef:
   ret %Slot zeroinitializer
@@ -3090,6 +3398,8 @@ one:
   %at_i = add i64 %o, %i
   %v = call %Slot @t2_aget(%Array* %a, i64 %at_i)
   call void @t2_apush_d(%Array* %out, %Slot %v)
+  %gone = call %Slot @t2_aget_d(%Array* %a, i64 %at_i)
+  call void @t2_drop(%Slot %gone)
   %i1 = add i64 %i, 1
   br label %take
 taken:
@@ -3726,10 +4036,12 @@ other:
   %side = or i1 %issc, %iscd
   br i1 %side, label %table, label %bad
 table:
+  call void @t2_pin(%Slot %h)
   %tb = call %Slot @t2_ghash(%Slot* @t2_blessings)
   %k = call %Str @t2_addr_key(%Slot %h)
   %tcs = call %Slot @t2_box_str(%Str %c)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %tcs)
+  call void @t2_drop(%Slot %tcs)
   call void @t2_drop_str(%Str %k)
   ret %Slot %h
 bad:
@@ -3740,7 +4052,7 @@ set:
   %v = extractvalue %Slot %h, 1
   %a = inttoptr i64 %v to %Array*
   %cp = getelementptr %Array, %Array* %a, i32 0, i32 4
-  store %Slot %cs, %Slot* %cp
+  call void @t2_cell_give(%Slot* %cp, %Slot %cs)
   ret %Slot %h
 }
 ; t2_class_of(s) -> the class a hash or array reference was blessed into
@@ -3832,9 +4144,10 @@ new:
   %pk = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_qrpat, i64 0, i64 0), i64 7)
   %pv = call %Slot @t2_hget(%Slot %q, %Str %pk)
   %nc = call %Slot* @t2_cell_new()
-  store %Slot %pv, %Slot* %nc
+  call void @t2_cell_set(%Slot* %nc, %Slot %pv)
   %ns = call %Slot @t2_sref(%Slot* %nc)
   call void @t2_hset(%Slot %q, %Str %k, %Slot %ns)
+  call void @t2_drop(%Slot %ns)
   ret %Slot* %nc
 }
 ; t2_qr_written(qr): a store through a qr value leaves perl\'s REGEXP a
@@ -3851,8 +4164,10 @@ entry:
   %pk = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_qrpat, i64 0, i64 0), i64 7)
   %sv = call %Slot @t2_box_str(%Str %shown)
   call void @t2_hset(%Slot %q, %Str %pk, %Slot %sv)
+  call void @t2_drop(%Slot %sv)
   %mk = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_matcher, i64 0, i64 0), i64 7)
   %gone = call %Slot @t2_hdelete(%Slot %q, %Str %mk)
+  call void @t2_drop(%Slot %gone)
   ret void
 }
 ; t2_sderef_cell(r, strict, at, n) -> the cell r refers to; null after
@@ -4007,6 +4322,7 @@ new:
   %nc = call %Slot* @t2_cell_new()
   %ns = call %Slot @t2_sref(%Slot* %nc)
   call void @t2_hset(%Slot %t, %Str %full, %Slot %ns)
+  call void @t2_drop(%Slot %ns)
   ret %Slot* %nc
 }
 ; AN LVALUE REFERENCE (`\substr($s, o, l)`): a SCALAR reference to a fresh
@@ -4020,6 +4336,7 @@ new:
 define internal %Slot @t2_lvref(%Slot* %target, %Slot %off, %Slot %len) {
   %c = call %Slot* @t2_cell_new()
   %r = call %Slot @t2_sref(%Slot* %c)
+  call void @t2_pin(%Slot %r)
   %a = call %Array* @t2_new_array()
   %tr = call %Slot @t2_sref(%Slot* %target)
   call void @t2_apush_d(%Array* %a, %Slot %tr)
@@ -4029,6 +4346,8 @@ define internal %Slot @t2_lvref(%Slot* %target, %Slot %off, %Slot %len) {
   %tb = call %Slot @t2_ghash(%Slot* @t2_lvalues)
   %k = call %Str @t2_addr_key(%Slot %r)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %as)
+  call void @t2_drop(%Slot %as)
+  call void @t2_drop_str(%Str %k)
   ret %Slot %r
 }
 ; t2_lvalue_of(r) -> r\'s entry in @t2_lvalues (an ARRAY reference), else undef.
@@ -4130,7 +4449,7 @@ die:
 put:
   %vs = call %Str @t2_slot_str(%Slot %v)
   %new = call %Slot @t2_substr_rep(%Str %ts, i64 %oi, i64 %li, %Str %vs)
-  store %Slot %new, %Slot* %tc
+  call void @t2_cell_give(%Slot* %tc, %Slot %new)
   %ps = call %Str @t2_slot_str(%Slot %part)
   %oldl = extractvalue %Str %ps, 1
   %newl = extractvalue %Str %vs, 1
@@ -4183,7 +4502,7 @@ rodie:
   call void @t2_die_unwind(%Str %m)
   br label %done
 st:
-  store %Slot %v, %Slot* %c
+  call void @t2_cell_set(%Slot* %c, %Slot %v)
   %isqr = call i1 @t2_is_qr(%Slot %r)
   br i1 %isqr, label %qr, label %done
 qr:
@@ -4298,6 +4617,7 @@ entry:
 undef:
   ret %Slot zeroinitializer
 ref:
+  call void @t2_pin(%Slot %s)
   %a = extractvalue %Slot %s, 1
   %r = call %Slot @t2_box_i64(i64 %a)
   ret %Slot %r
@@ -4363,7 +4683,7 @@ body:
   %n = call i64 @strlen(i8* %p)
   %s = call %Str @t2_str_copy(i8* %p, i64 %n)
   %sl = call %Slot @t2_box_str(%Str %s)
-  call void @t2_apush(%Array* %a, %Slot %sl)
+  call void @t2_apush_own(%Array* %a, %Slot %sl)
   %i2 = add i64 %i, 1
   br label %loop
 store:
@@ -4389,6 +4709,8 @@ undef:
   ret %Array* %e
 go:
   %a = call %Array* @t2_aderef(%Slot %s)
+  %a8 = bitcast %Array* %a to i8*
+  call void @t2_dup_block(i8* %a8, i64 3)
   ret %Array* %a
 }
 define internal %Array* @t2_aderef(%Slot %s) {
@@ -4559,7 +4881,7 @@ entry:
   br i1 %w, label %list, label %one
 list:
   %a = call %Array* @t2_new_array()
-  call void @t2_apush(%Array* %a, %Slot %v)
+  call void @t2_apush_own(%Array* %a, %Slot %v)
   %r = call %Slot @t2_aref(%Array* %a)
   ret %Slot %r
 one:
@@ -4612,7 +4934,7 @@ entry:
   %plain = icmp eq %Meta* %m, null
   br i1 %plain, label %slot, label %meta
 slot:
-  store %Slot %v, %Slot* %c
+  call void @t2_cell_set(%Slot* %c, %Slot %v)
   ret void
 meta:
   %vtp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
@@ -4645,16 +4967,18 @@ define internal void @t2_objscalar_store(%Slot* %c, %Meta* %m, %Slot %v) {
   call void @t2_apush(%Array* %a, %Slot %o)
   call void @t2_apush(%Array* %a, %Slot %v)
   %n = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_store, i64 0, i64 0), i64 5)
-  call %Slot @t2_tie_call(%Array* %a, %Str %n)
+  %r = call %Slot @t2_tie_call(%Array* %a, %Str %n)
+  call void @t2_drop(%Slot %r)
   ret void
 }
 ; t2_objscalar_bind(c, o): the scalar c\'s metaobject becomes the object o
 define internal void @t2_objscalar_bind(%Slot* %c, %Slot %o) {
-  %mem = call i8* @t2_alloc(i8 6, i64 24)
+  %mem = call i8* @t2_alloc(i8 11, i64 24)
   %m = bitcast i8* %mem to %Meta*
   %vtp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
   store i8** getelementptr ([2 x i8*], [2 x i8*]* @t2_vt_objscalar, i64 0, i64 0), i8*** %vtp
   %dp = getelementptr %Meta, %Meta* %m, i32 0, i32 1
+  call void @t2_dup(%Slot %o)
   store %Slot %o, %Slot* %dp
   %sc = bitcast %Slot* %c to %Scalar*
   %mp = getelementptr %Scalar, %Scalar* %sc, i32 0, i32 1
@@ -4672,12 +4996,15 @@ define internal %Slot** @t2_env_new(i64 %n) {
   %b = mul i64 %n, 8
   %b1 = add i64 %b, 8
   %m = call i8* @t2_alloc(i8 7, i64 %b1)
+  call i8* @memset(i8* %m, i32 0, i64 %b1)
   %e = bitcast i8* %m to %Slot**
   ret %Slot** %e
 }
 define internal void @t2_env_set(%Slot** %e, i64 %i, %Slot* %c) {
   %p = getelementptr %Slot*, %Slot** %e, i64 %i
   store %Slot* %c, %Slot** %p
+  %c8 = bitcast %Slot* %c to i8*
+  call void @t2_dup_block(i8* %c8, i64 6)
   ret void
 }
 define internal %Slot* @t2_env_get(%Slot** %e, i64 %i) {
@@ -4686,6 +5013,13 @@ define internal %Slot* @t2_env_get(%Slot** %e, i64 %i) {
   ret %Slot* %c
 }
 define internal %Slot @t2_code_new(i8* %f, %Slot** %e) {
+  %e8 = bitcast %Slot** %e to i8*
+  call void @t2_dup_block(i8* %e8, i64 7)
+  %s = call %Slot @t2_code_make(i8* %f, %Slot** %e)
+  ret %Slot %s
+}
+; t2_code_make(f, e): e no block with a count (t2_code_named: a function), or one whose count is given.
+define internal %Slot @t2_code_make(i8* %f, %Slot** %e) {
   %m = call i8* @t2_alloc(i8 8, i64 16)
   %pf = bitcast i8* %m to i8**
   store i8* %f, i8** %pf
@@ -4774,7 +5108,7 @@ define internal void @t2_die_raw(%Str %mu) {
 @t2_dying = internal global i1 0
 define internal void @t2_set_err(%Str %m) {
   %s = call %Slot @t2_box_str(%Str %m)
-  store %Slot %s, %Slot* @t2_err
+  call void @t2_cell_give(%Slot* @t2_err, %Slot %s)
   ret void
 }
 define internal void @t2_eval_enter() {
@@ -4803,6 +5137,7 @@ entry:
                              i8 9, label %ref
                                i8 11, label %ref ]
 ref:
+  call void @t2_dup(%Slot %v)
   ret %Slot %v
 str:
   %s = call %Str @t2_slot_ustr(%Slot %v)
@@ -4812,7 +5147,7 @@ str:
   ret %Slot %b
 }
 define internal void @t2_set_err_slot(%Slot %v) {
-  store %Slot %v, %Slot* @t2_err
+  call void @t2_cell_set(%Slot* @t2_err, %Slot %v)
   ret void
 }
 define internal void @t2_die_unwind_slot(%Slot %v) {
@@ -4821,7 +5156,7 @@ entry:
   %open = icmp sgt i64 %d, 0
   br i1 %open, label %catch, label %exit
 catch:
-  store %Slot %v, %Slot* @t2_err
+  call void @t2_cell_set(%Slot* @t2_err, %Slot %v)
   store i1 1, i1* @t2_dying
   ret void
 exit:
@@ -4860,7 +5195,7 @@ exit:
 @msg_h_named = private unnamed_addr constant [101 x i8] c"chalk: refused at run time: a %SIG handler other than a code value (a sub by its name, a reference)\0A\00"
 @msg_warn_empty = private unnamed_addr constant [103 x i8] c"chalk: refused at run time: a warn of an empty message (perl warns of $@, or that something is wrong)\0A\00"
 define internal void @t2_sig_set(%Slot %h) {
-  store %Slot %h, %Slot* @t2_sig
+  call void @t2_cell_set(%Slot* @t2_sig, %Slot %h)
   ret void
 }
 ; t2_sig_handler(name) -> the code value %SIG holds for name, or undef where
@@ -4903,8 +5238,9 @@ none:
 ; t2_call_handler(code, msg): a handler called with the message, as perl calls it.
 define internal void @t2_call_handler(%Slot %c, %Str %m) {
   %args = call %Array* @t2_new_array()
+  call void @t2_dup_str(%Str %m)
   %ms = call %Slot @t2_box_str(%Str %m)
-  call void @t2_apush(%Array* %args, %Slot %ms)
+  call void @t2_apush_own(%Array* %args, %Slot %ms)
   store %Str zeroinitializer, %Str* @t2_call_at
   %f = call i8* @t2_code_fn(%Slot %c)
   %e = call %Slot** @t2_code_env(%Slot %c)
@@ -4914,6 +5250,9 @@ define internal void @t2_call_handler(%Slot %c, %Str %m) {
   store i1 0, i1* @t2_void
   %r = call %Slot %fn(%Array* %args, %Slot** %e)
   store i1 %w, i1* @t2_want
+  %args8 = bitcast %Array* %args to i8*
+  call void @t2_drop_ptr(i8* %args8, i64 3)
+  call void @t2_drop(%Slot %r)
   ret void
 }
 ; t2_warn(msg, at) -> 1: perl\'s warn -- its message (" at FILE line N.\n",
@@ -5177,6 +5516,7 @@ entry:
 make:
   %n = call %Slot @t2_hnew()
   call void @t2_hset(%Slot %t, %Str %c, %Slot %n)
+  call void @t2_drop(%Slot %n)
   ret %Slot %n
 ok:
   ret %Slot %s
@@ -5212,6 +5552,7 @@ define internal void @t2_mop_class(%Str %c) {
   %t = call %Slot @t2_stash_table()
   %s = call %Slot @t2_hnew()
   call void @t2_hset(%Slot %t, %Str %c, %Slot %s)
+  call void @t2_drop(%Slot %s)
   ret void
 }
 define internal %Str @t2_isa_key() {
@@ -5240,6 +5581,7 @@ push:
   %arr = inttoptr i64 %cv to %Array*
   %ps = call %Slot @t2_box_str(%Str %p)
   call void @t2_apush(%Array* %arr, %Slot %ps)
+  call void @t2_drop(%Slot %ps)
   ret void
 }
 define internal void @t2_mop_def(%Str %c, %Str %m, i8* %f) {
@@ -5263,6 +5605,7 @@ entry:
   %s = call %Slot @t2_stash(%Str %c)
   %v = call %Slot @t2_box_str(%Str %m)
   call void @t2_hset(%Slot %s, %Str %k, %Slot %v)
+  call void @t2_drop(%Slot %v)
   store i1 1, i1* @t2_ov_any
   ret void
 }
@@ -5810,6 +6153,8 @@ call:
   %p = call i8* @t2_code_fn(%Slot %code)
   %f = bitcast i8* %p to %Slot (%Array*, %Slot**)*
   %r = call %Slot %f(%Array* %args, %Slot** %e)
+  %args8 = bitcast %Array* %args to i8*
+  call void @t2_drop_ptr(i8* %args8, i64 3)
   ret %Slot %r
 }
 ; t2_pos_update(r, pos, z, keep): after an m//g -- matched ([start, end, ..]):
@@ -5866,7 +6211,7 @@ done:
   ret %Slot %c
 make:
   %e = bitcast i8* %w to %Slot**
-  %n = call %Slot @t2_code_new(i8* bitcast (%Slot (%Array*, %Slot**)* @t2_stash_tramp to i8*), %Slot** %e)
+  %n = call %Slot @t2_code_make(i8* bitcast (%Slot (%Array*, %Slot**)* @t2_stash_tramp to i8*), %Slot** %e)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %n)
   call void @t2_drop_str(%Str %k)
   ret %Slot %n
@@ -5884,6 +6229,7 @@ entry:
   %have = icmp eq i8 %t, 8
   br i1 %have, label %done, label %make
 done:
+  call void @t2_dup(%Slot %c)
   call void @t2_drop_str(%Str %k)
   ret %Slot %c
 make:
@@ -5917,6 +6263,7 @@ undef:
   ret %Slot %un
 code:
   %cv = call %Slot @t2_code_named(i8* %fp)
+  call void @t2_dup(%Slot %cv)
   %cn = call %Slot @t2_list_of(%Slot %cv, i1 %w)
   ret %Slot %cn
 }
@@ -6196,7 +6543,6 @@ die:
 ; as perl\'s deferred element is; or a value as it is, READ-ONLY (a literal:
 ; perl dies on a store). Its metaobject reads through the alias and stores
 ; there; what moves an element (shift, pop, splice) moves the alias.
-%Elv = type { i8, %Slot, %Slot }
 @t2_vt_alias = internal global [20 x i8*] [
   i8* bitcast (%Slot (%Array*, i64)* @t2_alias_aget to i8*),
   i8* bitcast (void (%Array*, i64, %Slot, i8*, i64)* @t2_alias_aset to i8*),
@@ -6268,6 +6614,19 @@ define internal i1 @t2_is_args(%Array* %a) {
 define internal %Slot @t2_elv(i8 %k, %Slot %c, %Slot %key) {
   %m = call i8* @t2_alloc(i8 9, i64 48)
   %e = bitcast i8* %m to %Elv*
+  %ct = extractvalue %Slot %c, 0
+  %bare = icmp eq i8 %ct, 1
+  br i1 %bare, label %inarray, label %inslot
+inarray:
+  %ci = extractvalue %Slot %c, 1
+  %cb = inttoptr i64 %ci to i8*
+  call void @t2_dup_block(i8* %cb, i64 3)
+  br label %made
+inslot:
+  call void @t2_dup(%Slot %c)
+  br label %made
+made:
+  call void @t2_dup(%Slot %key)
   %kp = getelementptr %Elv, %Elv* %e, i32 0, i32 0
   store i8 %k, i8* %kp
   %cp = getelementptr %Elv, %Elv* %e, i32 0, i32 1
@@ -6329,9 +6688,11 @@ raw:
   %rc = icmp eq i8 %rt, 9
   br i1 %rc, label %rawcell, label %elv
 rawcell:
+  call void @t2_dup(%Slot %r)
   ret %Slot %r
 cell:
   %c = call %Slot @t2_aelem_ref(%Array* %a, i64 %i, i8* null, i64 0)
+  call void @t2_dup(%Slot %c)
   ret %Slot %c
 elv:
   %e = call %Slot @t2_elv_a(%Array* %a, i64 %i)
@@ -6366,6 +6727,7 @@ ent:
   call void @t2_dup_str(%Str %k)
   %x = call %Slot @t2_box_str(%Str %k)
   %s = call %Slot @t2_elv(i8 1, %Slot %h, %Slot %x)
+  call void @t2_drop(%Slot %x)
   ret %Slot %s
 }
 @msg_freed_iter = private unnamed_addr constant [47 x i8] c"chalk: Use of freed value in iteration (perl)\0A\00"
@@ -6436,6 +6798,7 @@ define internal %Slot @t2_lv_alias(%Slot* %target, %Slot %off, %Slot %len) {
   call void @t2_apush_d(%Array* %a, %Slot %len)
   %as = call %Slot @t2_aref(%Array* %a)
   %s = call %Slot @t2_elv(i8 2, %Slot %as, %Slot zeroinitializer)
+  call void @t2_drop(%Slot %as)
   ret %Slot %s
 }
 define internal %Slot @t2_arylen_alias(%Array* %a) {
@@ -6500,7 +6863,7 @@ plain:
   br i1 %w, label %stop, label %temp
 temp:
   %n = call %Slot* @t2_cell_new()
-  store %Slot %v, %Slot* %n
+  call void @t2_cell_set(%Slot* %n, %Slot %v)
   ret %Slot* %n
 stop:
   call void @t2_stop(i8* getelementptr ([113 x i8], [113 x i8]* @msg_elemcell, i64 0, i64 0), i64 112)
@@ -6595,7 +6958,7 @@ cell:
   %isro = call i1 @t2_is_ro(%Slot* %c)
   br i1 %isro, label %ro, label %cellst
 cellst:
-  store %Slot %v, %Slot* %c
+  call void @t2_cell_set(%Slot* %c, %Slot %v)
   ret i1 1
 elv:
   %e = inttoptr i64 %p to %Elv*
@@ -6612,7 +6975,7 @@ elv:
 hcell:
   %hcp = extractvalue %Slot %xs, 1
   %hcc = inttoptr i64 %hcp to %Slot*
-  store %Slot %v, %Slot* %hcc
+  call void @t2_cell_set(%Slot* %hcc, %Slot %v)
   ret i1 1
 lv:
   call void @t2_lvwrite(%Slot %cs, %Slot %v, i8* %at, i64 %atn)
@@ -6648,6 +7011,7 @@ ro:
 ; t2_fresh(v) -> a scalar reference to a new cell holding v
 define internal %Slot @t2_fresh(%Slot %v) {
   %c = call %Slot* @t2_cell_new()
+  call void @t2_dup(%Slot %v)
   store %Slot %v, %Slot* %c
   %s = call %Slot @t2_sref(%Slot* %c)
   ret %Slot %s
@@ -6661,7 +7025,7 @@ define internal %Slot @t2_ro_imm(%Slot %v) {
   %i1 = select i1 %t, i64 254, i64 255
   %i = select i1 %d, i64 %i1, i64 253
   %c = getelementptr [256 x %HScalar], [256 x %HScalar]* @t2_ro_pool, i64 0, i64 %i, i32 1, i32 0
-  store %Slot %v, %Slot* %c
+  call void @t2_cell_set(%Slot* %c, %Slot %v)
   %s = call %Slot @t2_sref(%Slot* %c)
   ret %Slot %s
 }
@@ -6701,18 +7065,20 @@ have:
 fresh:
   %f = call %Slot @t2_fresh(%Slot %v)
   call void @t2_aset_d(%Array* %a, i64 %i, %Slot %f, i8* %at, i64 %atn)
+  call void @t2_drop(%Slot %f)
   br label %ok
 ok:
   ret void
 }
 define internal void @t2_alias_apush(%Array* %a, %Slot %v) {
   %f = call %Slot @t2_fresh(%Slot %v)
-  call void @t2_apush_d(%Array* %a, %Slot %f)
+  call void @t2_apush_own(%Array* %a, %Slot %f)
   ret void
 }
 define internal void @t2_alias_aunshift(%Array* %a, %Slot %v) {
   %f = call %Slot @t2_fresh(%Slot %v)
   call void @t2_aunshift_d(%Array* %a, %Slot %f)
+  call void @t2_drop(%Slot %f)
   ret void
 }
 define internal void @t2_alias_aunshiftl(%Array* %a, %Array* %l) {
@@ -6746,7 +7112,7 @@ body:
   %is = call %Slot @t2_aget(%Array* %ix, i64 %k)
   %i = call i64 @t2_slot_i64(%Slot %is)
   %e = call %Slot @t2_elv_a_cell(%Array* %a, i64 %i)
-  call void @t2_apush_d(%Array* %r, %Slot %e)
+  call void @t2_apush_own(%Array* %r, %Slot %e)
   %k2 = add i64 %k, 1
   br label %loop
 done:
@@ -6765,7 +7131,8 @@ body:
   %ksl = call %Slot @t2_aget(%Array* %ks, i64 %k)
   %key = call %Str @t2_slot_key(%Slot %ksl)
   %e = call %Slot @t2_elv_h(%Slot %h, %Str %key)
-  call void @t2_apush_d(%Array* %r, %Slot %e)
+  call void @t2_apush_own(%Array* %r, %Slot %e)
+  call void @t2_drop_str(%Str %key)
   %k2 = add i64 %k, 1
   br label %loop
 done:
@@ -6787,7 +7154,7 @@ body:
   %is = call %Slot @t2_aget(%Array* %ix, i64 %k)
   %i = call i64 @t2_slot_i64(%Slot %is)
   %e = call %Slot @t2_elv_a_viv(%Array* %a, i64 %i)
-  call void @t2_apush_d(%Array* %r, %Slot %e)
+  call void @t2_apush_own(%Array* %r, %Slot %e)
   %k2 = add i64 %k, 1
   br label %loop
 done:
@@ -6806,7 +7173,8 @@ body:
   %ksl = call %Slot @t2_aget(%Array* %ks, i64 %k)
   %key = call %Str @t2_slot_key(%Slot %ksl)
   %e = call %Slot @t2_elv_h_viv(%Slot %h, %Str %key)
-  call void @t2_apush_d(%Array* %r, %Slot %e)
+  call void @t2_apush_own(%Array* %r, %Slot %e)
+  call void @t2_drop_str(%Str %key)
   %k2 = add i64 %k, 1
   br label %loop
 done:
@@ -6826,10 +7194,11 @@ loop:
 body:
   %ksl = call %Slot @t2_aget(%Array* %ks, i64 %k)
   %kc = call %Slot @t2_fresh(%Slot %ksl)
-  call void @t2_apush_d(%Array* %r, %Slot %kc)
+  call void @t2_apush_own(%Array* %r, %Slot %kc)
   %key = call %Str @t2_slot_key(%Slot %ksl)
   %e = call %Slot @t2_elv_h(%Slot %h, %Str %key)
-  call void @t2_apush_d(%Array* %r, %Slot %e)
+  call void @t2_apush_own(%Array* %r, %Slot %e)
+  call void @t2_drop_str(%Str %key)
   %k2 = add i64 %k, 1
   br label %loop
 done:
@@ -6871,7 +7240,7 @@ raw:
   br label %next
 el:
   %e = call %Slot @t2_elv_a_cell(%Array* %s, i64 %i)
-  call void @t2_apush_d(%Array* %d, %Slot %e)
+  call void @t2_apush_own(%Array* %d, %Slot %e)
   br label %next
 next:
   %i2 = add i64 %i, 1
@@ -6922,6 +7291,7 @@ body:
 wrap:
   %f = call %Slot @t2_fresh(%Slot %v)
   store %Slot %f, %Slot* %p
+  call void @t2_drop(%Slot %v)
   br label %next
 next:
   %i2 = add i64 %i, 1
@@ -6993,7 +7363,7 @@ hcell:
   %ep4 = getelementptr %Array, %Array* %a, i32 0, i32 2
   %els4 = load %Slot*, %Slot** %ep4
   %p4 = getelementptr %Slot, %Slot* %els4, i64 %j
-  store %Slot %xs, %Slot* %p4
+  call void @t2_cell_set(%Slot* %p4, %Slot %xs)
   ret %Slot %xs
 magic:
   call void @t2_stop(i8* getelementptr ([81 x i8], [81 x i8]* @msg_eref_magic, i64 0, i64 0), i64 80)
@@ -7011,7 +7381,7 @@ keep:
   %ep2 = getelementptr %Array, %Array* %a, i32 0, i32 2
   %els2 = load %Slot*, %Slot** %ep2
   %p2 = getelementptr %Slot, %Slot* %els2, i64 %j
-  store %Slot %ir, %Slot* %p2
+  call void @t2_cell_set(%Slot* %p2, %Slot %ir)
   ret %Slot %ir
 hash:
   %hk = call %Str @t2_slot_str(%Slot %xs)
@@ -7019,7 +7389,7 @@ hash:
   %ep3 = getelementptr %Array, %Array* %a, i32 0, i32 2
   %els3 = load %Slot*, %Slot** %ep3
   %p3 = getelementptr %Slot, %Slot* %els3, i64 %j
-  store %Slot %hr, %Slot* %p3
+  call void @t2_cell_set(%Slot* %p3, %Slot %hr)
   ret %Slot %hr
 ro:
   call void @t2_stop(i8* getelementptr ([65 x i8], [65 x i8]* @msg_eref_ro, i64 0, i64 0), i64 64)
@@ -7106,6 +7476,7 @@ body:
   %v = load %Slot, %Slot* %p
   %f = call %Slot @t2_fresh(%Slot %v)
   store %Slot %f, %Slot* %p
+  call void @t2_drop(%Slot %v)
   %i2 = add i64 %i, 2
   br label %loop
 mark:
@@ -7128,8 +7499,8 @@ add:
   %f = call %Slot @t2_fresh(%Slot zeroinitializer)
   call void @t2_dup_str(%Str %k)
   %ks = call %Slot @t2_box_str(%Str %k)
-  call void @t2_apush_d(%Array* %a, %Slot %ks)
-  call void @t2_apush_d(%Array* %a, %Slot %f)
+  call void @t2_apush_own(%Array* %a, %Slot %ks)
+  call void @t2_apush_own(%Array* %a, %Slot %f)
   ret %Slot %f
 have:
   %j = add i64 %i, 1
@@ -7139,7 +7510,6 @@ have:
 ; A `local` OF h\'s ELEMENT k. What it saves: the hash, the key and the
 ; element\'s scalar (its cell; undef where there was no element). A tied hash\'s
 ; element (%SIG\'s, a MOP object\'s) is its class\'s to keep: its value is saved.
-%HLocal = type { %Slot, %Str, %Slot }
 define internal i1 @t2_hlocal_plain(%Slot %h) {
   %a = call %Array* @t2_harr(%Slot %h)
   %m = call %Meta* @t2_meta(%Array* %a)
@@ -7160,7 +7530,7 @@ entry:
 add:
   call void @t2_dup_str(%Str %k)
   %ks = call %Slot @t2_box_str(%Str %k)
-  call void @t2_apush_d(%Array* %a, %Slot %ks)
+  call void @t2_apush_own(%Array* %a, %Slot %ks)
   call void @t2_apush_d(%Array* %a, %Slot %cell)
   ret void
 put:
@@ -7168,7 +7538,7 @@ put:
   %ep = getelementptr %Array, %Array* %a, i32 0, i32 2
   %els = load %Slot*, %Slot** %ep
   %p = getelementptr %Slot, %Slot* %els, i64 %j
-  store %Slot %cell, %Slot* %p
+  call void @t2_cell_set(%Slot* %p, %Slot %cell)
   ret void
 }
 ; t2_hlocal(h, k, fresh) -> the save, as an integer slot (never undef: a slot
@@ -7180,8 +7550,10 @@ entry:
   %m = call i8* @t2_alloc(i8 10, i64 %sz)
   %l = bitcast i8* %m to %HLocal*
   %hp = getelementptr %HLocal, %HLocal* %l, i32 0, i32 0
+  call void @t2_dup(%Slot %h)
   store %Slot %h, %Slot* %hp
   %kp = getelementptr %HLocal, %HLocal* %l, i32 0, i32 1
+  call void @t2_dup_str(%Str %k)
   store %Str %k, %Str* %kp
   %op = getelementptr %HLocal, %HLocal* %l, i32 0, i32 2
   store %Slot zeroinitializer, %Slot* %op
@@ -7192,6 +7564,7 @@ have:
   br i1 %plain, label %cell, label %value
 cell:
   %c = call %Slot @t2_helem_ref(%Slot %h, %Str %k)
+  call void @t2_dup(%Slot %c)
   store %Slot %c, %Slot* %op
   br label %bind
 value:
@@ -7205,6 +7578,7 @@ bind:
 put:
   %f = call %Slot @t2_fresh(%Slot zeroinitializer)
   call void @t2_hbind(%Slot %h, %Str %k, %Slot %f)
+  call void @t2_drop(%Slot %f)
   br label %done
 done:
   %i = ptrtoint i8* %m to i64
@@ -7233,16 +7607,21 @@ go:
   br i1 %gone, label %del, label %back
 del:
   %d = call %Slot @t2_hdelete(%Slot %h, %Str %k)
-  br label %done
+  call void @t2_drop(%Slot %d)
+  br label %end
 back:
   %plain = call i1 @t2_hlocal_plain(%Slot %h)
   br i1 %plain, label %bind, label %set
 bind:
   call void @t2_hbind(%Slot %h, %Str %k, %Slot %o)
-  br label %done
+  br label %end
 set:
   %v = call %Slot @t2_alias_val(%Slot %o)
   call void @t2_hset(%Slot %h, %Str %k, %Slot %v)
+  br label %end
+end:
+  %l8 = bitcast %HLocal* %l to i8*
+  call void @t2_drop_ptr(i8* %l8, i64 10)
   br label %done
 done:
   ret void
@@ -7263,20 +7642,22 @@ add:
   %f = call %Slot @t2_fresh(%Slot %v)
   call void @t2_dup_str(%Str %k)
   %ks = call %Slot @t2_box_str(%Str %k)
-  call void @t2_apush_d(%Array* %a, %Slot %ks)
-  call void @t2_apush_d(%Array* %a, %Slot %f)
+  call void @t2_apush_own(%Array* %a, %Slot %ks)
+  call void @t2_apush_own(%Array* %a, %Slot %f)
   ret void
 put:
   %j = add i64 %i, 1
   %r = call %Slot @t2_aget_d(%Array* %a, i64 %j)
   %rp = extractvalue %Slot %r, 1
   %c = inttoptr i64 %rp to %Slot*
-  store %Slot %v, %Slot* %c
+  call void @t2_cell_set(%Slot* %c, %Slot %v)
   ret void
 }
 define internal %Slot @t2_hc_hdelete(%Slot %h, %Str %k) {
   %r = call %Slot @t2_hdelete_d(%Slot %h, %Str %k)
   %v = call %Slot @t2_alias_val(%Slot %r)
+  call void @t2_dup(%Slot %v)
+  call void @t2_drop(%Slot %r)
   ret %Slot %v
 }
 ; t2_hc_vals(l): each cell of l (from index 0 on, every other one from start) read
@@ -7294,7 +7675,7 @@ body:
   %p = getelementptr %Slot, %Slot* %els, i64 %i
   %r = load %Slot, %Slot* %p
   %v = call %Slot @t2_alias_val(%Slot %r)
-  store %Slot %v, %Slot* %p
+  call void @t2_cell_set(%Slot* %p, %Slot %v)
   %i2 = add i64 %i, %step
   br label %loop
 done:
@@ -7484,6 +7865,7 @@ define internal %Slot @t2_tie_call(%Array* %args, %Str %m) {
   %f = bitcast i8* %fp to %Slot (%Array*)*
   %r = call %Slot %f(%Array* %args)
   store i1 %w, i1* @t2_want
+  call void @t2_drop_array(%Array* %args)   ; (each caller makes it for this)
   ret %Slot %r
 }
 define internal i64 @t2_tie_alen(%Array* %p0) {
@@ -7495,6 +7877,7 @@ entry:
   %t0.m = call %Str @t2_str(i8* getelementptr ([10 x i8], [10 x i8]* @lit_tm_fetchsize, i64 0, i64 0), i64 9)
   %t0 = call %Slot @t2_tie_call(%Array* %t0.args, %Str %t0.m)
   %n = call i64 @t2_slot_i64(%Slot %t0)
+  call void @t2_drop(%Slot %t0)
   ret i64 %n
 }
 define internal %Slot @t2_tie_aget(%Array* %p0, i64 %p1) {
@@ -7536,6 +7919,7 @@ go:
   call void @t2_apush(%Array* %t2.args, %Slot %p2)
   %t2.m = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_store, i64 0, i64 0), i64 5)
   %t2 = call %Slot @t2_tie_call(%Array* %t2.args, %Str %t2.m)
+  call void @t2_drop(%Slot %t2)
   ret void
 }
 define internal void @t2_tie_apush(%Array* %p0, %Slot %p1) {
@@ -7547,6 +7931,7 @@ entry:
   call void @t2_apush(%Array* %t3.args, %Slot %p1)
   %t3.m = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_tm_push, i64 0, i64 0), i64 4)
   %t3 = call %Slot @t2_tie_call(%Array* %t3.args, %Str %t3.m)
+  call void @t2_drop(%Slot %t3)
   ret void
 }
 define internal %Slot @t2_tie_apop(%Array* %p0) {
@@ -7578,6 +7963,7 @@ entry:
   call void @t2_apush(%Array* %t6.args, %Slot %p1)
   %t6.m = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_tm_unshift, i64 0, i64 0), i64 7)
   %t6 = call %Slot @t2_tie_call(%Array* %t6.args, %Str %t6.m)
+  call void @t2_drop(%Slot %t6)
   ret void
 }
 define internal void @t2_tie_aappend(%Array* %p0, %Array* %p1) {
@@ -7589,6 +7975,7 @@ entry:
   call void @t2_aappend(%Array* %args, %Array* %p1)
   %m = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_tm_push, i64 0, i64 0), i64 4)
   %r = call %Slot @t2_tie_call(%Array* %args, %Str %m)
+  call void @t2_drop(%Slot %r)
   ret void
 }
 define internal void @t2_tie_aunshiftl(%Array* %p0, %Array* %p1) {
@@ -7600,6 +7987,7 @@ entry:
   call void @t2_aappend(%Array* %args, %Array* %p1)
   %m = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_tm_unshift, i64 0, i64 0), i64 7)
   %r = call %Slot @t2_tie_call(%Array* %args, %Str %m)
+  call void @t2_drop(%Slot %r)
   ret void
 }
 define internal %Slot @t2_tie_hget(%Slot %p0, %Str %p1) {
@@ -7611,6 +7999,7 @@ entry:
   %t7.args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %t7.args, %Slot %o)
   call void @t2_apush(%Array* %t7.args, %Slot %ks)
+  call void @t2_drop(%Slot %ks)
   %t7.m = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_fetch, i64 0, i64 0), i64 5)
   %t7 = call %Slot @t2_tie_call(%Array* %t7.args, %Str %t7.m)
   ret %Slot %t7
@@ -7624,9 +8013,11 @@ entry:
   %t8.args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %t8.args, %Slot %o)
   call void @t2_apush(%Array* %t8.args, %Slot %ks)
+  call void @t2_drop(%Slot %ks)
   call void @t2_apush(%Array* %t8.args, %Slot %p2)
   %t8.m = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_store, i64 0, i64 0), i64 5)
   %t8 = call %Slot @t2_tie_call(%Array* %t8.args, %Str %t8.m)
+  call void @t2_drop(%Slot %t8)
   ret void
 }
 define internal i1 @t2_tie_hexists(%Slot %p0, %Str %p1) {
@@ -7638,9 +8029,11 @@ entry:
   %t9.args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %t9.args, %Slot %o)
   call void @t2_apush(%Array* %t9.args, %Slot %ks)
+  call void @t2_drop(%Slot %ks)
   %t9.m = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_tm_exists, i64 0, i64 0), i64 6)
   %t9 = call %Slot @t2_tie_call(%Array* %t9.args, %Str %t9.m)
   %b = call i1 @t2_truth_slot(%Slot %t9)
+  call void @t2_drop(%Slot %t9)
   ret i1 %b
 }
 define internal %Slot @t2_tie_hdelete(%Slot %p0, %Str %p1) {
@@ -7652,6 +8045,7 @@ entry:
   %t10.args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %t10.args, %Slot %o)
   call void @t2_apush(%Array* %t10.args, %Slot %ks)
+  call void @t2_drop(%Slot %ks)
   %t10.m = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_tm_delete, i64 0, i64 0), i64 6)
   %t10 = call %Slot @t2_tie_call(%Array* %t10.args, %Str %t10.m)
   ret %Slot %t10
@@ -7678,6 +8072,7 @@ more:
   call void @t2_apush(%Array* %t12.args, %Slot %k)
   %t12.m = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_tm_nextkey, i64 0, i64 0), i64 7)
   %t12 = call %Slot @t2_tie_call(%Array* %t12.args, %Str %t12.m)
+  call void @t2_drop(%Slot %k)
   br label %loop
 end:
   ret %Array* %ks
@@ -7709,10 +8104,11 @@ body:
   call void @t2_apush(%Array* %t13.args, %Slot %k)
   %t13.m = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_fetch, i64 0, i64 0), i64 5)
   %t13 = call %Slot @t2_tie_call(%Array* %t13.args, %Str %t13.m)
-  call void @t2_apush(%Array* %out, %Slot %t13)
+  call void @t2_apush_own(%Array* %out, %Slot %t13)
   %i2 = add i64 %i, 1
   br label %loop
 end:
+  call void @t2_drop_array(%Array* %ks)
   ret %Array* %out
 }
 define internal %Array* @t2_tie_hpairs(%Slot %p0) {
@@ -7735,10 +8131,11 @@ body:
   call void @t2_apush(%Array* %t14.args, %Slot %k)
   %t14.m = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_fetch, i64 0, i64 0), i64 5)
   %t14 = call %Slot @t2_tie_call(%Array* %t14.args, %Str %t14.m)
-  call void @t2_apush(%Array* %out, %Slot %t14)
+  call void @t2_apush_own(%Array* %out, %Slot %t14)
   %i2 = add i64 %i, 1
   br label %loop
 end:
+  call void @t2_drop_array(%Array* %ks)
   ret %Array* %out
 }
 define internal void @t2_tie_hfroma(%Slot %p0, %Array* %p1) {
@@ -7749,6 +8146,7 @@ entry:
   call void @t2_apush(%Array* %t15.args, %Slot %o)
   %t15.m = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_clear, i64 0, i64 0), i64 5)
   %t15 = call %Slot @t2_tie_call(%Array* %t15.args, %Str %t15.m)
+  call void @t2_drop(%Slot %t15)
   %n = call i64 @t2_alen(%Array* %p1)
   br label %loop
 loop:
@@ -7765,6 +8163,7 @@ body:
   call void @t2_apush(%Array* %t16.args, %Slot %val)
   %t16.m = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_store, i64 0, i64 0), i64 5)
   %t16 = call %Slot @t2_tie_call(%Array* %t16.args, %Str %t16.m)
+  call void @t2_drop(%Slot %t16)
   %i2 = add i64 %i, 2
   br label %loop
 end:
@@ -7782,6 +8181,7 @@ define internal %Slot @t2_tie(%Array* %a, i8** %vt, %Slot %cls, %Array* %rest, %
   %vp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
   store i8** %vt, i8*** %vp
   %dp = getelementptr %Meta, %Meta* %m, i32 0, i32 1
+  call void @t2_dup(%Slot %o)
   store %Slot %o, %Slot* %dp
   %sp8 = getelementptr i8, i8* %mm, i64 32
   %sp = bitcast i8* %sp8 to %Meta**
@@ -7869,6 +8269,7 @@ define internal void @t2_mop_hash(%Slot %h, %Slot %o) {
   %vp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
   store i8** getelementptr ([20 x i8*], [20 x i8*]* @t2_vt_mophash, i64 0, i64 0), i8*** %vp
   %dp = getelementptr %Meta, %Meta* %m, i32 0, i32 1
+  call void @t2_dup(%Slot %o)
   store %Slot %o, %Slot* %dp
   %mp = getelementptr %Array, %Array* %a, i32 0, i32 3
   store %Meta* %m, %Meta** %mp
@@ -8130,6 +8531,7 @@ empty:
   %h = call %Slot @t2_hnew()
   ret %Slot %h
 as:
+  call void @t2_dup(%Slot %r)
   ret %Slot %r
 }
 ; t2_to_order(a) -> a new list of a\'s elements, to be put in another order: of
@@ -8254,7 +8656,11 @@ put:
   %o = load i64, i64* %op
   %sp = getelementptr %Slot, %Slot* %raws, i64 %o
   %s = load %Slot, %Slot* %sp
-  call void @t2_aset_d(%Array* %r, i64 %p, %Slot %s, i8* null, i64 0)
+  ; (the same values in another order: no count changes)
+  %rep = getelementptr %Array, %Array* %r, i32 0, i32 2
+  %rels = load %Slot*, %Slot** %rep
+  %rp = getelementptr %Slot, %Slot* %rels, i64 %p
+  store %Slot %s, %Slot* %rp
   %p1 = add i64 %p, 1
   %pmore = icmp slt i64 %p1, %n
   br i1 %pmore, label %put, label %done
@@ -8295,8 +8701,8 @@ through:
 set:
   %va = phi %Slot [ %ra, %entry ], [ %ta, %through ]
   %vb = phi %Slot [ %rb, %entry ], [ %tb, %through ]
-  store %Slot %va, %Slot* %ga
-  store %Slot %vb, %Slot* %gb
+  call void @t2_cell_set(%Slot* %ga, %Slot %va)
+  call void @t2_cell_set(%Slot* %gb, %Slot %vb)
   %f = load %Slot ()*, %Slot ()** @t2_cur_cmp
   %c = call %Slot %f()
   %d = load i1, i1* @t2_dying
@@ -8306,6 +8712,7 @@ die:
   unreachable
 ok:
   %n = call double @t2_slot_num(%Slot %c)
+  call void @t2_drop(%Slot %c)
   ret double %n
 }
 ; t2_asort_by(a, env, f, ga, gb) -> a new list of a\'s elements in the order
@@ -8317,6 +8724,8 @@ entry:
   %oe = load %Array*, %Array** @t2_cmp_env
   %oa = load %Slot, %Slot* %ga
   %ob = load %Slot, %Slot* %gb
+  call void @t2_dup(%Slot %oa)
+  call void @t2_dup(%Slot %ob)
   %of = load %Slot ()*, %Slot ()** @t2_cur_cmp
   %oga = load %Slot*, %Slot** @t2_cur_ga
   %ogb = load %Slot*, %Slot** @t2_cur_gb
@@ -8332,8 +8741,8 @@ entry:
   %ep = getelementptr %Array, %Array* %r, i32 0, i32 2
   %els = load %Slot*, %Slot** %ep
   %died = call i32 @t2_msort(%Slot* %els, i64 %n)
-  store %Slot %oa, %Slot* %ga
-  store %Slot %ob, %Slot* %gb
+  call void @t2_cell_give(%Slot* %ga, %Slot %oa)
+  call void @t2_cell_give(%Slot* %gb, %Slot %ob)
   store %Slot ()* %of, %Slot ()** @t2_cur_cmp
   store %Slot* %oga, %Slot** @t2_cur_ga
   store %Slot* %ogb, %Slot** @t2_cur_gb
@@ -9157,6 +9566,7 @@ body:
   call void @t2_apush_d(%Array* %r, %Slot %v)
   br label %loop
 done:
+  call void @t2_drop_array(%Array* %s)
   ret %Array* %r
 }
 ; WHOLE ASSIGN IN PLACE (`@a = LIST`, `%h = LIST` on the container a tie or a
@@ -9175,8 +9585,10 @@ entry:
   br i1 %d, label %plain, label %tied
 plain:
   %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
-  store i64 0, i64* %lp
+  call void @t2_acut(%Array* %a, i64 0)
   call void @t2_aappend(%Array* %a, %Array* %c)
+  %c8 = bitcast %Array* %c to i8*
+  call void @t2_drop_ptr(i8* %c8, i64 3)
   ret void
 tied:
   %o = call %Slot @t2_tie_obj(%Array* %a)
@@ -9184,12 +9596,14 @@ tied:
   call void @t2_apush(%Array* %ca, %Slot %o)
   %cm = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_tm_clear, i64 0, i64 0), i64 5)
   %cr = call %Slot @t2_tie_call(%Array* %ca, %Str %cm)
+  call void @t2_drop(%Slot %cr)
   %xa = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %xa, %Slot %o)
   %ns = call %Slot @t2_box_i64(i64 %n)
   call void @t2_apush(%Array* %xa, %Slot %ns)
   %xm = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_tm_extend, i64 0, i64 0), i64 6)
   %xr = call %Slot @t2_tie_call(%Array* %xa, %Str %xm)
+  call void @t2_drop(%Slot %xr)
   br label %loop
 loop:
   %i = phi i64 [ 0, %tied ], [ %i2, %body ]
@@ -9216,8 +9630,10 @@ entry:
 plain:
   ; (element 0 is the hash\'s class: kept)
   %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
-  store i64 1, i64* %lp
+  call void @t2_acut(%Array* %a, i64 1)
   call void @t2_hfroma(%Slot %h, %Array* %c)
+  %c8 = bitcast %Array* %c to i8*
+  call void @t2_drop_ptr(i8* %c8, i64 3)
   ret void
 tied:
   ; (a tie\'s hfroma is CLEAR, then STORE each pair)
@@ -9336,6 +9752,7 @@ entry:
 none:
   ret %Slot zeroinitializer
 take:
+  %key = call %Slot @t2_aget_d(%Array* %a, i64 %i)
   %j = add i64 %i, 1
   %v = call %Slot @t2_aget(%Array* %a, i64 %j)
   %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
@@ -9359,6 +9776,7 @@ done:
   %n2 = sub i64 %n, 2
   store i64 %n2, i64* %lp
   call void @t2_hstale(%Array* %a)
+  call void @t2_drop(%Slot %key)
   ret %Slot %v
 }
 ; t2_hdelete_list(h, keys): `delete @h{LIST}` in void context -- each key,
@@ -9376,6 +9794,7 @@ body:
   %k = call %Str @t2_slot_key(%Slot %ks)
   %gone = call %Slot @t2_hdelete(%Slot %h, %Str %k)
   call void @t2_drop_str(%Str %k)
+  call void @t2_drop(%Slot %gone)
   %i2 = add i64 %i, 1
   br label %loop
 done:
@@ -9438,6 +9857,8 @@ define internal %Array* @t2_lslice(%Array* %l, %Array* %ix) {
   %e = icmp eq i64 %n, 0
   br i1 %e, label %none, label %some
 none:
+  %l8 = bitcast %Array* %l to i8*
+  call void @t2_dup_block(i8* %l8, i64 3)
   ret %Array* %l
 some:
   %r = call %Array* @t2_aslice(%Array* %l, %Array* %ix)
@@ -9574,7 +9995,7 @@ push:
   %len = call i64 @strlen(i8* %s)
   %str = call %Str @t2_str_copy(i8* %s, i64 %len)
   %v = call %Slot @t2_box_str(%Str %str)
-  call void @t2_apush(%Array* %r, %Slot %v)
+  call void @t2_apush_own(%Array* %r, %Slot %v)
   %i1 = add i64 %i, 1
   br label %loop
 done:
@@ -9935,6 +10356,7 @@ ints:
   %ra = call %Array* @t2_range(i64 %il, i64 %ir)
   ret %Array* %ra
 str:
+  call void @t2_dup_str(%Str %ls)   ; (the first item\'s)
   %out = call %Array* @t2_new_array()
   %len = extractvalue %Str %rs, 1
   br label %sloop
@@ -9945,7 +10367,7 @@ sloop:
   br i1 %fits, label %spush, label %sdone
 spush:
   %sv = call %Slot @t2_box_str(%Str %s)
-  call void @t2_apush(%Array* %out, %Slot %sv)
+  call void @t2_apush_own(%Array* %out, %Slot %sv)
   %at = call i1 @t2_streq_c(%Str %s, %Str %rs)
   br i1 %at, label %sdone, label %smagic
 smagic:
@@ -10041,7 +10463,7 @@ entry:
 add:
   call void @t2_dup_str(%Str %k)
   %ks = call %Slot @t2_box_str(%Str %k)
-  call void @t2_apush(%Array* %a, %Slot %ks)
+  call void @t2_apush_own(%Array* %a, %Slot %ks)
   call void @t2_apush(%Array* %a, %Slot %v)
   ret void
 put:
@@ -10049,7 +10471,7 @@ put:
   %ep = getelementptr %Array, %Array* %a, i32 0, i32 2
   %els = load %Slot*, %Slot** %ep
   %p = getelementptr %Slot, %Slot* %els, i64 %j
-  store %Slot %v, %Slot* %p
+  call void @t2_cell_set(%Slot* %p, %Slot %v)
   ret void
 }
 ; ---- builtins of one value: chr, ord, time, reverse of a string, x, -e, sprintf ----
@@ -10853,6 +11275,8 @@ define internal %Slot @t2_fh_new(i8* %d, i64 %n, %Slot* %t) {
   store i64 0, i64* %f2
   %f3 = getelementptr %Fh, %Fh* %f, i32 0, i32 3
   store %Slot* %t, %Slot** %f3
+  %t8 = bitcast %Slot* %t to i8*
+  call void @t2_dup_block(i8* %t8, i64 6)
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
   store i64 -1, i64* %f4
   %i = ptrtoint i8* %m to i64
@@ -11025,7 +11449,7 @@ val:
   ret %Slot %v
 }
 define internal void @t2_rs_set(%Slot %v) {
-  store %Slot %v, %Slot* @t2_rs
+  call void @t2_cell_set(%Slot* @t2_rs, %Slot %v)
   store i1 1, i1* @t2_rs_on
   ret void
 }
@@ -11151,7 +11575,7 @@ loop:
   %end = icmp eq i8 %t, 0
   br i1 %end, label %done, label %push
 push:
-  call void @t2_apush(%Array* %a, %Slot %l)
+  call void @t2_apush_own(%Array* %a, %Slot %l)
   br label %loop
 done:
   ret %Array* %a
@@ -11276,7 +11700,7 @@ write:
   %ns = call %Str @t2_concat(%Str %os, %Str %s)
   call void @t2_drop_read(%Str %os, %Slot %old)
   %nv = call %Slot @t2_box_str(%Str %ns)
-  store %Slot %nv, %Slot* %t
+  call void @t2_cell_give(%Slot* %t, %Slot %nv)
   ret i1 1
 no:
   ret i1 0
@@ -11518,6 +11942,7 @@ define internal %Str @t2_chomp(%Str %s, i1 %chop) {
 define internal %Array* @t2_each(%Slot %h) {
 entry:
   %tb = call %Slot @t2_ghash(%Slot* @t2_iters)
+  call void @t2_pin(%Slot %h)
   %k = call %Str @t2_addr_key(%Slot %h)
   %ps = call %Slot @t2_hget(%Slot %tb, %Str %k)
   %pos = call i64 @t2_slot_i64(%Slot %ps)
@@ -11537,6 +11962,8 @@ next:
   call void @t2_apush(%Array* %r, %Slot %kv)
   call void @t2_apush(%Array* %r, %Slot %vv)
   %p1 = add i64 %pos, 1
+  call void @t2_drop_array(%Array* %ks)
+  call void @t2_drop_array(%Array* %vs)
   %ns = call %Slot @t2_box_i64(i64 %p1)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %ns)
   ret %Array* %r
