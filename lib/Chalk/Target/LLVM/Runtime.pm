@@ -92,6 +92,40 @@ sub prelude { return '%Str = type { i8*, i64, i8 }
 %Scalar = type { %Slot, %Meta* }
 declare i32 @snprintf(i8*, i64, i8*, ...)
 declare i8* @malloc(i64)
+; EVERY BLOCK A VALUE CAN POINT AT is t2_alloc\'s: its contents, and in the 8
+; bytes before them a header, one i64: bits 0-31 a count (1 for the maker\'s),
+; 32-39 the kind, 40-63 the mark 0x7432A1, which tells a header from other
+; bytes. A count whose top bit is set (a constant\'s) never changes. The
+; address is the contents\', as refaddr shows it. Kinds: 1 string bytes, 2 a
+; boxed string, 3 array/hash/object, 4 an array\'s elements, 5 a hash\'s index,
+; 6 cell, 7 a closure\'s cells, 8 closure, 9 element alias, 10 a saved local
+; entry, 11 metaobject, 12 file handle, 13 its buffer, 14 scratch.
+; t2_msort\'s and t2_asort\'s buffers never leave them: plain malloc and free.
+define internal noalias i8* @t2_alloc(i8 %kind, i64 %size) {
+  %n = add i64 %size, 8
+  %b = call i8* @malloc(i64 %n)
+  %h = bitcast i8* %b to i64*
+  %k = zext i8 %kind to i64
+  %k32 = shl i64 %k, 32
+  %w = or i64 %k32, 8372931678607245313
+  store i64 %w, i64* %h
+  %p = getelementptr i8, i8* %b, i64 8
+  ret i8* %p
+}
+; t2_realloc(kind, p, size) -> p\'s block at that size, its header kept; of null, a new one.
+define internal i8* @t2_realloc(i8 %kind, i8* %p, i64 %size) {
+  %none = icmp eq i8* %p, null
+  br i1 %none, label %make, label %grow
+make:
+  %m = call i8* @t2_alloc(i8 %kind, i64 %size)
+  ret i8* %m
+grow:
+  %n = add i64 %size, 8
+  %b = getelementptr i8, i8* %p, i64 -8
+  %g = call i8* @realloc(i8* %b, i64 %n)
+  %r = getelementptr i8, i8* %g, i64 8
+  ret i8* %r
+}
 declare i8* @memcpy(i8*, i8*, i64)
 declare i8* @getenv(i8*)
 declare i64 @strlen(i8*)
@@ -132,7 +166,7 @@ conv:
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %n1)
   br label %loop
 loop:
   %i = phi i64 [ 0, %conv ], [ %inext, %cont ]
@@ -222,7 +256,7 @@ entry:
   %past = icmp ugt i64 %w, %all
   %n = select i1 %past, i64 %all, i64 %w
   %n1 = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %n1)
   br label %loop
 loop:
   %i = phi i64 [ 0, %entry ], [ %in, %body ]
@@ -372,7 +406,7 @@ same:
 conv:
   %n2 = mul i64 %n, 2
   %n3 = add i64 %n2, 1
-  %buf = call i8* @malloc(i64 %n3)
+  %buf = call i8* @t2_alloc(i8 1, i64 %n3)
   br label %loop
 loop:
   %i = phi i64 [ 0, %conv ], [ %in, %cont ]
@@ -770,7 +804,7 @@ clamp:
   %b2 = call i64 @t2_coff(%Str %s, i64 %p2)
   %l = sub i64 %b2, %b1
   %l1b = add i64 %l, 1
-  %buf = call i8* @malloc(i64 %l1b)
+  %buf = call i8* @t2_alloc(i8 1, i64 %l1b)
   %src = getelementptr i8, i8* %p, i64 %b1
   call i8* @memcpy(i8* %buf, i8* %src, i64 %l)
   %end = getelementptr i8, i8* %buf, i64 %l
@@ -826,7 +860,7 @@ entry:
   %l0 = add i64 %b1, %rn
   %l = add i64 %l0, %tail
   %l1 = add i64 %l, 1
-  %buf = call i8* @malloc(i64 %l1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %l1)
   call i8* @memcpy(i8* %buf, i8* %p, i64 %b1)
   %mid = getelementptr i8, i8* %buf, i64 %b1
   call i8* @memcpy(i8* %mid, i8* %rp, i64 %rn)
@@ -919,7 +953,7 @@ define internal %Str @t2_concat(%Str %x, %Str %y) {
   %yn = extractvalue %Str %y, 1
   %n = add i64 %xn, %yn
   %n1 = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %n1)
   call i8* @memcpy(i8* %buf, i8* %xp, i64 %xn)
   %mid = getelementptr i8, i8* %buf, i64 %xn
   call i8* @memcpy(i8* %mid, i8* %yp, i64 %yn)
@@ -929,7 +963,7 @@ define internal %Str @t2_concat(%Str %x, %Str %y) {
   ret %Str %r
 }
 define internal %Str @t2_i64_str(i64 %v) {
-  %buf = call i8* @malloc(i64 24)
+  %buf = call i8* @t2_alloc(i8 1, i64 24)
   %f = getelementptr [4 x i8], [4 x i8]* @fmt_d, i64 0, i64 0
   %n32 = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %buf, i64 24, i8* %f, i64 %v)
   %n = sext i32 %n32 to i64
@@ -966,7 +1000,7 @@ iszero:
   %rz = call %Str @t2_str(i8* %pz, i64 1)
   ret %Str %rz
 nonzero:
-  %buf = call i8* @malloc(i64 32)
+  %buf = call i8* @t2_alloc(i8 1, i64 32)
   %f = getelementptr [6 x i8], [6 x i8]* @fmt_g, i64 0, i64 0
   %n32 = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %buf, i64 32, i8* %f, double %v)
   %n = sext i32 %n32 to i64
@@ -977,7 +1011,7 @@ define internal double @t2_str_num(%Str %s) {
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 14, i64 %n1)
   call i8* @memcpy(i8* %buf, i8* %p, i64 %n)
   %end = getelementptr i8, i8* %buf, i64 %n
   store i8 0, i8* %end
@@ -998,7 +1032,7 @@ entry:
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 14, i64 %n1)
   call i8* @memcpy(i8* %buf, i8* %p, i64 %n)
   %end = getelementptr i8, i8* %buf, i64 %n
   store i8 0, i8* %end
@@ -1137,7 +1171,7 @@ define internal void @t2_set_errno(i32 %e) {
 }
 @fmt_u = private unnamed_addr constant [4 x i8] c"%lu\00"
 define internal %Str @t2_u64_str(i64 %v) {
-  %buf = call i8* @malloc(i64 24)
+  %buf = call i8* @t2_alloc(i8 1, i64 24)
   %f = getelementptr [4 x i8], [4 x i8]* @fmt_u, i64 0, i64 0
   %n32 = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %buf, i64 24, i8* %f, i64 %v)
   %n = sext i32 %n32 to i64
@@ -1361,7 +1395,7 @@ define internal i8* @t2_cstr_raw(%Str %s) {
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 1
-  %c = call i8* @malloc(i64 %n1)
+  %c = call i8* @t2_alloc(i8 14, i64 %n1)
   call i8* @memmove(i8* %c, i8* %p, i64 %n)
   %e = getelementptr i8, i8* %c, i64 %n
   store i8 0, i8* %e
@@ -1372,7 +1406,7 @@ define internal i8* @t2_cstr(%Str %s) {
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 1
-  %c = call i8* @malloc(i64 %n1)
+  %c = call i8* @t2_alloc(i8 14, i64 %n1)
   call i8* @memmove(i8* %c, i8* %p, i64 %n)
   %e = getelementptr i8, i8* %c, i64 %n
   store i8 0, i8* %e
@@ -1537,7 +1571,7 @@ define internal %Slot @t2_box_num(double %v) {
   ret %Slot %s
 }
 define internal %Slot @t2_box_str(%Str %v) {
-  %m = call i8* @malloc(i64 24)
+  %m = call i8* @t2_alloc(i8 2, i64 24)
   %p = bitcast i8* %m to %Str*
   store %Str %v, %Str* %p
   %i = ptrtoint %Str* %p to i64
@@ -1889,7 +1923,7 @@ entry:
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 2
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %n1)
   %dst = getelementptr i8, i8* %buf, i64 1
   call i8* @memcpy(i8* %dst, i8* %p, i64 %n)
   %last = sub i64 %n, 1
@@ -2184,7 +2218,7 @@ stop:
   unreachable
 flip:
   %n1 = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %n1)
   call i8* @memcpy(i8* %buf, i8* %p, i64 %n1)
   %to = select i1 %plus, i8 45, i8 43
   store i8 %to, i8* %buf
@@ -2329,7 +2363,7 @@ fmt:
   %pl = extractvalue %Str %pre, 1
   %pl32 = trunc i64 %pl to i32
   %cap = add i64 %pl, 32
-  %buf = call i8* @malloc(i64 %cap)
+  %buf = call i8* @t2_alloc(i8 1, i64 %cap)
   %n32 = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %buf, i64 %cap, i8* getelementptr ([12 x i8], [12 x i8]* @fmt_ref, i64 0, i64 0), i32 %pl32, i8* %pp, i64 %addr)
   %n = sext i32 %n32 to i64
   %r = call %Str @t2_str(i8* %buf, i64 %n)
@@ -2343,7 +2377,7 @@ fmt:
 declare i8* @realloc(i8*, i64)
 declare i8* @memmove(i8*, i8*, i64)
 define internal %Array* @t2_new_array() {
-  %m = call i8* @malloc(i64 56)
+  %m = call i8* @t2_alloc(i8 3, i64 56)
   %a = bitcast i8* %m to %Array*
   store %Array zeroinitializer, %Array* %a
   %mp = getelementptr %Array, %Array* %a, i32 0, i32 3
@@ -2371,7 +2405,7 @@ grow:
   %bytes = mul i64 %c4, 16
   %old = load %Slot*, %Slot** %ep
   %o8 = bitcast %Slot* %old to i8*
-  %new8 = call i8* @realloc(i8* %o8, i64 %bytes)
+  %new8 = call i8* @t2_realloc(i8 4, i8* %o8, i64 %bytes)
   %new = bitcast i8* %new8 to %Slot*
   store %Slot* %new, %Slot** %ep
   store i64 %c4, i64* %cp
@@ -2704,7 +2738,7 @@ rot:
   %e1 = load %Slot*, %Slot** %ep
   %np = getelementptr %Slot, %Slot* %e1, i64 %left
   %nb = bitcast %Slot* %np to i8*
-  %tmp = call i8* @malloc(i64 %kb)
+  %tmp = call i8* @t2_alloc(i8 14, i64 %kb)
   call i8* @memcpy(i8* %tmp, i8* %nb, i64 %kb)
   %hp = getelementptr %Slot, %Slot* %e1, i64 %o
   %hb = bitcast %Slot* %hp to i8*
@@ -2806,7 +2840,7 @@ here:
   br i1 %full, label %grow, label %put
 grow:
   %c2 = mul i64 %need, 2
-  %g = call i8* @realloc(i8* %p, i64 %c2)
+  %g = call i8* @t2_realloc(i8 1, i8* %p, i64 %c2)
   store i64 %c2, i64* %cap
   br label %put
 put:
@@ -2829,7 +2863,7 @@ asis:
 cut:
   %n = extractvalue %Str %acc, 1
   %n1 = add i64 %n, 1
-  %q = call i8* @realloc(i8* %p, i64 %n1)
+  %q = call i8* @t2_realloc(i8 1, i8* %p, i64 %n1)
   %r = call %Str @t2_like(%Str %acc, i8* %q, i64 %n)
   ret %Str %r
 }
@@ -3162,7 +3196,7 @@ alloc:
   %words = add i64 %s2, 2
   %bytes = mul i64 %words, 8
   %o8 = bitcast i64* %old to i8*
-  %m = call i8* @realloc(i8* %o8, i64 %bytes)
+  %m = call i8* @t2_realloc(i8 5, i8* %o8, i64 %bytes)
   call i8* @memset(i8* %m, i32 0, i64 %bytes)
   %new = bitcast i8* %m to i64*
   store i64 %s2, i64* %new
@@ -4215,7 +4249,7 @@ define internal void @t2_objscalar_store(%Slot* %c, %Meta* %m, %Slot %v) {
 }
 ; t2_objscalar_bind(c, o): the scalar c\'s metaobject becomes the object o
 define internal void @t2_objscalar_bind(%Slot* %c, %Slot %o) {
-  %mem = call i8* @malloc(i64 24)
+  %mem = call i8* @t2_alloc(i8 6, i64 24)
   %m = bitcast i8* %mem to %Meta*
   %vtp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
   store i8** getelementptr ([2 x i8*], [2 x i8*]* @t2_vt_objscalar, i64 0, i64 0), i8*** %vtp
@@ -4227,7 +4261,7 @@ define internal void @t2_objscalar_bind(%Slot* %c, %Slot %o) {
   ret void
 }
 define internal %Slot* @t2_cell_new() {
-  %m = call i8* @malloc(i64 24)
+  %m = call i8* @t2_alloc(i8 6, i64 24)
   %sc = bitcast i8* %m to %Scalar*
   store %Scalar zeroinitializer, %Scalar* %sc
   %c = getelementptr %Scalar, %Scalar* %sc, i32 0, i32 0
@@ -4236,7 +4270,7 @@ define internal %Slot* @t2_cell_new() {
 define internal %Slot** @t2_env_new(i64 %n) {
   %b = mul i64 %n, 8
   %b1 = add i64 %b, 8
-  %m = call i8* @malloc(i64 %b1)
+  %m = call i8* @t2_alloc(i8 7, i64 %b1)
   %e = bitcast i8* %m to %Slot**
   ret %Slot** %e
 }
@@ -4251,7 +4285,7 @@ define internal %Slot* @t2_env_get(%Slot** %e, i64 %i) {
   ret %Slot* %c
 }
 define internal %Slot @t2_code_new(i8* %f, %Slot** %e) {
-  %m = call i8* @malloc(i64 16)
+  %m = call i8* @t2_alloc(i8 8, i64 16)
   %pf = bitcast i8* %m to i8**
   store i8* %f, i8** %pf
   %pe0 = getelementptr i8*, i8** %pf, i64 1
@@ -4600,7 +4634,7 @@ entry:
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %cap = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %cap)
+  %buf = call i8* @t2_alloc(i8 1, i64 %cap)
   %up = icmp eq i64 %mode, 0
   %up1 = icmp eq i64 %mode, 2
   %toup = or i1 %up, %up1
@@ -4658,7 +4692,7 @@ entry:
   %n = extractvalue %Str %s, 1
   %cap2 = shl i64 %n, 1
   %cap = add i64 %cap2, 1
-  %buf = call i8* @malloc(i64 %cap)
+  %buf = call i8* @t2_alloc(i8 1, i64 %cap)
   br label %loop
 loop:
   %i = phi i64 [ 0, %entry ], [ %i2, %put ]
@@ -5819,7 +5853,7 @@ define internal i1 @t2_is_args(%Array* %a) {
 ; container\'s payload the %Array*, the key its index -- one from the end
 ; fixed now, as perl\'s is the element there at the call), 1 a hash\'s.
 define internal %Slot @t2_elv(i8 %k, %Slot %c, %Slot %key) {
-  %m = call i8* @malloc(i64 48)
+  %m = call i8* @t2_alloc(i8 9, i64 48)
   %e = bitcast i8* %m to %Elv*
   %kp = getelementptr %Elv, %Elv* %e, i32 0, i32 0
   store i8 %k, i8* %kp
@@ -6727,7 +6761,7 @@ define internal %Slot @t2_hlocal(%Slot %h, %Str %k, i1 %fresh) {
 entry:
   %szp = getelementptr %HLocal, %HLocal* null, i64 1
   %sz = ptrtoint %HLocal* %szp to i64
-  %m = call i8* @malloc(i64 %sz)
+  %m = call i8* @t2_alloc(i8 10, i64 %sz)
   %l = bitcast i8* %m to %HLocal*
   %hp = getelementptr %HLocal, %HLocal* %l, i32 0, i32 0
   store %Slot %h, %Slot* %hp
@@ -7322,7 +7356,7 @@ define internal %Slot @t2_tie(%Array* %a, i8** %vt, %Slot %cls, %Array* %rest, %
   call void @t2_aappend(%Array* %args, %Array* %rest)
   %o = call %Slot @t2_tie_call(%Array* %args, %Str %ctor)
   %own = call %Meta* @t2_own_meta(%Array* %a)
-  %mm = call i8* @malloc(i64 40)
+  %mm = call i8* @t2_alloc(i8 11, i64 40)
   %m = bitcast i8* %mm to %Meta*
   %vp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
   store i8** %vt, i8*** %vp
@@ -7409,7 +7443,7 @@ yes:
 ; protocol\'s name. No tie: tied is false.
 define internal void @t2_mop_hash(%Slot %h, %Slot %o) {
   %a = call %Array* @t2_harr(%Slot %h)
-  %mm = call i8* @malloc(i64 32)
+  %mm = call i8* @t2_alloc(i8 11, i64 32)
   %m = bitcast i8* %mm to %Meta*
   %vp = getelementptr %Meta, %Meta* %m, i32 0, i32 0
   store i8** getelementptr ([20 x i8*], [20 x i8*]* @t2_vt_mophash, i64 0, i64 0), i8*** %vp
@@ -9040,7 +9074,6 @@ done:
 ; at 8 (x86-64), its 72 bytes allocated as 128. A pattern with whitespace is
 ; several patterns to perl: a stop too.
 declare i32 @glob(i8*, i32, i8*, i8*)
-declare i8* @calloc(i64, i64)
 declare void @qsort(i8*, i64, i64, i32 (i8*, i8*)*)
 declare i32 @strcasecmp(i8*, i8*)
 declare i32 @strcmp(i8*, i8*)
@@ -9088,12 +9121,13 @@ ws:
   unreachable
 go:
   %sz = add i64 %l, 1
-  %z = call i8* @malloc(i64 %sz)
+  %z = call i8* @t2_alloc(i8 14, i64 %sz)
   call i8* @memcpy(i8* %z, i8* %p, i64 %l)
   %end = getelementptr i8, i8* %z, i64 %l
   store i8 0, i8* %end
   %r = call %Array* @t2_new_array()
-  %g = call i8* @calloc(i64 1, i64 128)
+  %g = call i8* @t2_alloc(i8 14, i64 128)
+  call i8* @memset(i8* %g, i32 0, i64 128)
   %rc = call i32 @glob(i8* %z, i32 7172, i8* null, i8* %g)
   %ok = icmp eq i32 %rc, 0
   br i1 %ok, label %got, label %done
@@ -9136,13 +9170,13 @@ entry:
   %p = extractvalue %Str %cmd, 0
   %l = extractvalue %Str %cmd, 1
   %sz = add i64 %l, 1
-  %z = call i8* @malloc(i64 %sz)
+  %z = call i8* @t2_alloc(i8 14, i64 %sz)
   call i8* @memcpy(i8* %z, i8* %p, i64 %l)
   %end = getelementptr i8, i8* %z, i64 %l
   store i8 0, i8* %end
   %f = call i8* @popen(i8* %z, i8* getelementptr ([2 x i8], [2 x i8]* @lit_popen_r, i64 0, i64 0))
   %none = icmp eq i8* %f, null
-  %b0 = call i8* @malloc(i64 4096)
+  %b0 = call i8* @t2_alloc(i8 1, i64 4096)
   br i1 %none, label %out, label %read
 read:
   %buf = phi i8* [ %b0, %entry ], [ %buf2, %grown ]
@@ -9158,7 +9192,7 @@ grow:
   %full = icmp eq i64 %len2, %cap
   %capd = mul i64 %cap, 2
   %cap2 = select i1 %full, i64 %capd, i64 %cap
-  %buf2 = call i8* @realloc(i8* %buf, i64 %cap2)
+  %buf2 = call i8* @t2_realloc(i8 1, i8* %buf, i64 %cap2)
   br label %grown
 grown:
   br label %read
@@ -9179,7 +9213,7 @@ declare i64 @strftime(i8*, i64, i8*, i8*)
 @fmt_ctime = private unnamed_addr constant [21 x i8] c"%a %b %e %H:%M:%S %Y\00"
 define internal i8* @t2_localtime_tm(i64 %t, i1 %now) {
 entry:
-  %tp = call i8* @malloc(i64 8)
+  %tp = call i8* @t2_alloc(i8 14, i64 8)
   %tq = bitcast i8* %tp to i64*
   br i1 %now, label %clock, label %given
 clock:
@@ -9190,7 +9224,7 @@ given:
 have:
   %v = phi i64 [ %c, %clock ], [ %t, %given ]
   store i64 %v, i64* %tq
-  %tm = call i8* @malloc(i64 128)
+  %tm = call i8* @t2_alloc(i8 14, i64 128)
   %u = call i8* @localtime_r(i64* %tq, i8* %tm)
   ret i8* %tm
 }
@@ -9222,7 +9256,7 @@ done:
 define internal %Str @t2_localtime_str(i64 %t, i1 %now) {
 entry:
   %tm = call i8* @t2_localtime_tm(i64 %t, i1 %now)
-  %buf = call i8* @malloc(i64 64)
+  %buf = call i8* @t2_alloc(i8 1, i64 64)
   %n = call i64 @strftime(i8* %buf, i64 64, i8* getelementptr ([21 x i8], [21 x i8]* @fmt_ctime, i64 0, i64 0), i8* %tm)
   %s = call %Str @t2_str(i8* %buf, i64 %n)
   ret %Str %s
@@ -9607,7 +9641,7 @@ stop:
   call void @t2_stop(i8* getelementptr ([55 x i8], [55 x i8]* @msg_chr, i64 0, i64 0), i64 54)
   unreachable
 enc:
-  %b = call i8* @malloc(i64 5)
+  %b = call i8* @t2_alloc(i8 1, i64 5)
   %is3 = icmp ugt i64 %n, 2047
   %is4 = icmp ugt i64 %n, 65535
   %l3 = select i1 %is3, i64 3, i64 2
@@ -9637,7 +9671,7 @@ head:
   store i1 1, i1* @t2_utf8_seen
   ret %Str %u
 ok:
-  %buf = call i8* @malloc(i64 2)
+  %buf = call i8* @t2_alloc(i8 1, i64 2)
   %c = trunc i64 %n to i8
   store i8 %c, i8* %buf
   %e = getelementptr i8, i8* %buf, i64 1
@@ -9661,7 +9695,7 @@ define internal %Str @t2_pack_c(%Slot %v) {
 ; pack\'s Q of v: its unsigned number\'s 8 bytes, least significant first.
 define internal %Str @t2_pack_q(%Slot %v) {
   %n = call i64 @t2_bit_uv(%Slot %v)
-  %buf = call i8* @malloc(i64 9)
+  %buf = call i8* @t2_alloc(i8 1, i64 9)
   %q = bitcast i8* %buf to i64*
   store i64 %n, i64* %q, align 1
   %e = getelementptr i8, i8* %buf, i64 8
@@ -9673,7 +9707,7 @@ define internal %Str @t2_pack_q(%Slot %v) {
 define internal %Str @t2_pack_double(double %d) {
   %n = bitcast double %d to i64
   %be = call i64 @llvm.bswap.i64(i64 %n)
-  %buf = call i8* @malloc(i64 9)
+  %buf = call i8* @t2_alloc(i8 1, i64 9)
   %q = bitcast i8* %buf to i64*
   store i64 %be, i64* %q, align 1
   %e = getelementptr i8, i8* %buf, i64 8
@@ -9734,7 +9768,7 @@ entry:
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %n1)
   %e = getelementptr i8, i8* %buf, i64 %n
   store i8 0, i8* %e
   br label %loop
@@ -9764,7 +9798,7 @@ entry:
   %k1 = select i1 %neg, i64 0, i64 %k
   %tot = mul i64 %n, %k1
   %t1 = add i64 %tot, 1
-  %buf = call i8* @malloc(i64 %t1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %t1)
   %e = getelementptr i8, i8* %buf, i64 %tot
   store i8 0, i8* %e
   br label %loop
@@ -9901,7 +9935,7 @@ int:
   %ni = call i32 (i8*, i64, i8*, ...) @snprintf(i8* null, i64 0, i8* %sp, i32 %w32, i32 %p32, i64 %i)
   %ni64 = sext i32 %ni to i64
   %ni1 = add i64 %ni64, 1
-  %bi = call i8* @malloc(i64 %ni1)
+  %bi = call i8* @t2_alloc(i8 1, i64 %ni1)
   %xi = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bi, i64 %ni1, i8* %sp, i32 %w32, i32 %p32, i64 %i)
   %ri = call %Str @t2_str(i8* %bi, i64 %ni64)
   ret %Str %ri
@@ -9910,7 +9944,7 @@ num:
   %nd = call i32 (i8*, i64, i8*, ...) @snprintf(i8* null, i64 0, i8* %sp, i32 %w32, i32 %p32, double %d)
   %nd64 = sext i32 %nd to i64
   %nd1 = add i64 %nd64, 1
-  %bd = call i8* @malloc(i64 %nd1)
+  %bd = call i8* @t2_alloc(i8 1, i64 %nd1)
   %xd = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bd, i64 %nd1, i8* %sp, i32 %w32, i32 %p32, double %d)
   %rd = call %Str @t2_str(i8* %bd, i64 %nd64)
   ret %Str %rd
@@ -9920,7 +9954,7 @@ str:
   %ns = call i32 (i8*, i64, i8*, ...) @snprintf(i8* null, i64 0, i8* %sp, i32 %w32, i32 %p32, i8* %cs)
   %ns64 = sext i32 %ns to i64
   %ns1 = add i64 %ns64, 1
-  %bs = call i8* @malloc(i64 %ns1)
+  %bs = call i8* @t2_alloc(i8 1, i64 %ns1)
   %xs = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bs, i64 %ns1, i8* %sp, i32 %w32, i32 %p32, i8* %cs)
   %rs = call %Str @t2_str(i8* %bs, i64 %ns64)
   ret %Str %rs
@@ -9930,7 +9964,7 @@ chr:
   %nc = call i32 (i8*, i64, i8*, ...) @snprintf(i8* null, i64 0, i8* %sp, i32 %w32, i32 %c32)
   %nc64 = sext i32 %nc to i64
   %nc1 = add i64 %nc64, 1
-  %bc = call i8* @malloc(i64 %nc1)
+  %bc = call i8* @t2_alloc(i8 1, i64 %nc1)
   %xc = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bc, i64 %nc1, i8* %sp, i32 %w32, i32 %c32)
   %rc = call %Str @t2_str(i8* %bc, i64 %nc64)
   ret %Str %rc
@@ -10216,7 +10250,7 @@ str:
   %n0 = select i1 %isand, i64 %mn, i64 %mx
   %n = select i1 %isnot, i64 %an, i64 %n0
   %n1 = add i64 %n, 1
-  %buf = call i8* @malloc(i64 %n1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %n1)
   %e = getelementptr i8, i8* %buf, i64 %n
   store i8 0, i8* %e
   br label %loop
@@ -10365,7 +10399,7 @@ define internal %Fh* @t2_fh_ptr(%Slot %h) {
   ret %Fh* %r
 }
 define internal %Slot @t2_fh_new(i8* %d, i64 %n, %Slot* %t) {
-  %m = call i8* @malloc(i64 40)
+  %m = call i8* @t2_alloc(i8 12, i64 40)
   %f = bitcast i8* %m to %Fh*
   %f0 = getelementptr %Fh, %Fh* %f, i32 0, i32 0
   store i8* %d, i8** %f0
@@ -10475,7 +10509,7 @@ go:
   %pos = load i64, i64* %f2
   %rest = sub i64 %n, %pos
   %cap = add i64 %rest, 65537
-  %nb = call i8* @malloc(i64 %cap)
+  %nb = call i8* @t2_alloc(i8 13, i64 %cap)
   %src = getelementptr i8, i8* %d, i64 %pos
   %some = icmp sgt i64 %rest, 0
   br i1 %some, label %keep, label %rd
@@ -10650,7 +10684,7 @@ line:
   %np = add i64 %p0, %len
   store i64 %np, i64* %f2
   %len1 = add i64 %len, 1
-  %buf = call i8* @malloc(i64 %len1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %len1)
   call i8* @memcpy(i8* %buf, i8* %src, i64 %len)
   %end = getelementptr i8, i8* %buf, i64 %len
   store i8 0, i8* %end
@@ -10920,7 +10954,7 @@ entry:
   %long = icmp sgt i64 %l0, %w
   %l = select i1 %long, i64 %w, i64 %l0
   %w1 = add i64 %w, 1
-  %buf = call i8* @malloc(i64 %w1)
+  %buf = call i8* @t2_alloc(i8 1, i64 %w1)
   call i8* @memset(i8* %buf, i32 32, i64 %w)
   %pad = sub i64 %w, %l
   %at = select i1 %right, i64 %pad, i64 0
