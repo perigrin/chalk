@@ -39,8 +39,9 @@ class Chalk::Grammar::Perl::BuiltinTable {
         push    => { list_args => 1 },
         unshift => { list_args => 1 },
         join    => { list_args => 1, reads_list => 1 },
-        sprintf => { list_args => 1 },
-        printf  => { list_args => 1 },
+        sprintf => { list_args => 1, reads_list => 1 },
+        printf  => { list_args => 1, reads_list => 1 },
+        prtf    => { list_args => 1, reads_list => 1 },   # (B::SoN's name for it)
         die     => { list_args => 1 },
         warn    => { list_args => 1 },
 
@@ -67,7 +68,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
 
         # ITS LIST IN ANOTHER ORDER (perlfunc: sort, reverse): the elements of
         # its LIST, none added or taken away.
-        # READS ITS LIST, AND NO ELEMENT OF IT IS WRITTEN (join, sort, reverse;
+        # READS ITS LIST, AND NO ELEMENT OF IT IS WRITTEN (join, sprintf, sort, reverse;
         # column reads_list): a sub that hands its @_ to one only reads its
         # arguments. Not every such builtin is listed -- the ones a backend asks
         # about are.

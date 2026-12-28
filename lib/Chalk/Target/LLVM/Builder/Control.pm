@@ -342,8 +342,11 @@ sub walk ($b, $ctl) {
                 # perl's $_ is a fresh temporary of it each pass, no variable's)
                 my $counter = blessed($src) && $src->operation eq 'Phi' && $b->{fn}{loopx} && blessed( $src->region )
                     && blessed( $b->{fn}{loopx}{loop} ) && refaddr( $src->region ) == refaddr( $b->{fn}{loopx}{loop} );
+                my @kinds = sort keys _elements_of($elem_of)->%*;
+                @kinds = ( $src->kind // 'array' ) if !@kinds && $elem_of;
                 if ( $b->topic_alias && ( $counter || $b->{fn}{loopx} && $elem_of && !$named_item
-                     && ( _grep_values($elem_of) && !$b->topic_written || $b->topic_quiet( $b->{fn}{loopx}{loop}, $src->kind // 'array' ) ) ) ) {
+                     && ( _grep_values($elem_of) && !$b->topic_written
+                         || !grep { !$b->topic_quiet( $b->{fn}{loopx}{loop}, $_ ) } @kinds ) ) ) {
                     my $raw = $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as( $b->value($src), '%Slot' ) ]);
                     $b->emit(op => 'GStore', type => 'void', inputs => [$raw], attr => { global => $b->global_named('my::0topic') });
                 }
@@ -1275,6 +1278,9 @@ sub topic_put_back ($b, $f = undef) {
     $b->emit(op => 'GStore', type => 'void', inputs => [ $out->{save} ], attr => { global => $b->global_named( $b->topic_alias ? 'my::0topic' : 'main::_' ) });
 }
 
+# _is_sderef($n) -> it is `$$r`.
+sub _is_sderef ($n) { return $n->operation eq 'PostfixDeref' && ( $n->sigil // '' ) eq '$' }
+
 # topic_alias -> $_ IS AN ALIAS: the program aliases $_ (a foreach, a map)
 # and writes it -- a store, or an s///, tr or chomp of it. Its global
 # (my::0topic, a name no lexical has) then holds what $_ is now, as an element of @_ does: a
@@ -1294,9 +1300,10 @@ sub topic_alias ($b) {
         # (AND WHERE THE PROGRAM READS $_ BY ITS NAME and stores into an
         # element by another: the element as it is where $_ is read, which
         # that store -- `$a[0]++` in a callee -- changes; a copy made at the
-        # pass's start did not see it -- fifth final audit, Q17)
+        # pass's start did not see it -- fifth final audit, Q17; a store
+        # through a reference, `$$r = 9`, may be to the element too)
         my $elem_store = grep {
-            $_->operation eq 'Assign' && blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation =~ /\A(?:Subscript|Slice)\z/
+            $_->operation eq 'Assign' && blessed( $_->inputs->[0] ) && ( $_->inputs->[0]->operation =~ /\A(?:Subscript|Slice)\z/ || _is_sderef( $_->inputs->[0] ) )
                 || $_->operation =~ /\A(?:Delete|ElemRestore)\z/ || $_->operation eq 'Call' && $_->mutates_array
         } @all;
         # (an alias to an element of a named aggregate: one of a temporary --
@@ -1309,7 +1316,7 @@ sub topic_alias ($b) {
             my $c = blessed($x) && $x->operation eq 'Subscript' ? $x->inputs->[0] : undef;
             # (an unnamed list, or a choice of them, names what its items are)
             push @listed, _listed_items($c);
-            blessed($c) && !( $c->operation =~ /\A(?:Call|Range)\z/
+            _elements_of($c)->%* || blessed($c) && !( $c->operation =~ /\A(?:Call|Range)\z/
                 || $c->operation eq 'ArrayLiteral' && !defined $c->symbol
                     && !grep { $_->operation =~ /\A(?:Subscript|Slice)\z/ } _listed_items($c) )
         } grep { $_->operation eq 'LocalAlias' && ( $_->name // '' ) eq '_' } @all;
@@ -1339,6 +1346,34 @@ sub _grep_values ($c) {
         && !( blessed( $_->inputs->[1] ) && $_->inputs->[1]->can('place') && $_->inputs->[1]->place ) ) } @made;
 }
 
+# _elements_of($list) -> { array => 1, hash => 1 }: what an unnamed list's items
+# are elements of; neither for temporaries and variables. A whole array in it hands
+# on its elements, `values %h` the hash's; a sort, a reverse and a grep the
+# scalars they were given.
+sub _elements_of ($c) {
+    my ( %seen, %kind );
+    my $unnamed = sub ($x) { blessed($x) && ( $x->operation =~ /\A(?:AliasList|TernaryExpr|Phi|ListAppend|Call|Slice)\z/ || $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) };
+    my @todo = grep { $unnamed->($_) } $c;
+    while ( defined( my $x = shift @todo ) ) {
+        next unless blessed($x) && !$seen{ refaddr($x) }++;
+        my $op = $x->operation;
+        if ( $op =~ /\A(?:Subscript|Slice)\z/ ) {
+            my $of = $x->inputs->[ $op eq 'Slice' ? -1 : 0 ];
+            if ( $unnamed->($of) ) { push @todo, $of }
+            else { $kind{ ( $x->kind // 'array' ) =~ /hash/ ? 'hash' : 'array' } = 1 }
+        }
+        elsif ( $op eq 'Call' ) {
+            $kind{hash} = 1 if ( $x->lists_a_hash // '' ) eq 'values';
+            push @todo, $x->inputs->@* if $x->reorders_list;
+        }
+        elsif ( $op eq 'TernaryExpr' ) { push @todo, $x->inputs->@[ 1, 2 ] }
+        elsif ( $unnamed->($x) ) { push @todo, $x->inputs->@* }
+        elsif ( $op =~ /\A(?:ArgsSource|FieldAccess)\z/ ) { @kind{qw(array hash)} = ( 1, 1 ) }
+        elsif ( $x->can('sigil') && ( $x->sigil // '' ) =~ /\A[\@%]\z/ ) { $kind{ $x->sigil eq '@' ? 'array' : 'hash' } = 1 }
+    }
+    return \%kind;
+}
+
 # _listed_items($list) -> the items of an unnamed list, through a choice of
 # lists and the scalars one holds (an AliasList).
 sub _listed_items ($c) {
@@ -1354,7 +1389,7 @@ sub _listed_items ($c) {
 }
 
 # topic_quiet($Loop) -> true where nothing the loop's body runs writes $_ or
-# stores into an element of its item's kind ($kind: array or hash -- a
+# stores into an element of its item's kind ($kind: array or hash, _elements_of -- a
 # hash store, a vivified `$n->{l}`, is no array element's): its own memory versions (back from its memory
 # phi's back edge) and every sub they may call, transitively. There a copy
 # of the element is what perl's alias would read: $_ aliases a fresh cell of
@@ -1397,8 +1432,14 @@ sub _calls_if_quiet ($b, $kind, @nodes) {
         my $in0 = $x->inputs->[0];
         return undef if $op eq 'EntryWrite' && blessed($in0) && ( $in0->symbol // '' ) eq '_' && $in0->is_package_scalar;
         return undef if $op =~ /\A(?:RegexSubst|Transliterate|Chomp)\z/ && blessed($in0) && ( $in0->can('symbol') ? $in0->symbol // '' : '' ) eq '_';
-        my $el = $op =~ /\A(?:Assign|Delete|ElemRestore)\z/ && blessed($in0) && $in0->operation =~ /\A(?:Subscript|Slice)\z/ ? $in0 : undef;
+        my $to = $op =~ /\A(?:Assign|CompoundAssign|Delete|ElemRestore)\z/ && blessed($in0) ? $in0 : undef;
+        my $el = $to && $to->operation =~ /\A(?:Subscript|Slice)\z/ ? $to : undef;
         return undef if $el ? ( $el->kind // 'array' ) eq $kind : $op =~ /\A(?:Delete|ElemRestore)\z/;
+        # (an item of @_ or of a list written out is whatever scalar was put
+        # there, and what a reference points at may be any)
+        my $of = $el ? $el->inputs->[ $el->operation eq 'Slice' ? -1 : 0 ] : undef;
+        return undef if blessed($of) && ( $of->operation =~ /\A(?:ArgsSource|AliasList|Call|TernaryExpr|Phi)\z/ || $of->operation eq 'ArrayLiteral' && !defined $of->symbol );
+        return undef if $to && _is_sderef($to);
         next if $op ne 'Call';
         return undef if $x->mutates_array && $kind eq 'array';
         my $how = $x->dispatch_kind // '';
