@@ -171,7 +171,8 @@ Who owns and who borrows, and whether a sub keeps its argument, follow from the
 graph alone. They are an analysis on T1, so another target can use them:
 `Chalk::IR::Analysis::Ownership`. `Chalk::IR::Analysis` is only the parent class
 that defines what an analysis is; the type inference it holds today moves to
-`Chalk::IR::Analysis::Types`. **[decided]**
+`Chalk::IR::Analysis::Types`, until `Chalk::IR::Analysis::Flow` (type inference
+by flow analysis, the project after this one) replaces it. **[decided]**
 
 Which builtins keep an argument is a fact about perl. It goes in
 `BuiltinTable`'s effect columns, not in T2.
