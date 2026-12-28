@@ -21,7 +21,7 @@ sub ran ( $cmd, $n ) {
     $out .= 'exit ' . ( $? >> 8 );
     open my $fh, '<', $err or die $!;
     my $said = join '', readline $fh;
-    my $left = 0;
+    my $left = $said =~ /^heap: /m ? 0 : undef;    # (undef: nothing was counted)
     $left += $1 while $said =~ /^heap: (?:boxed )?string blocks (\d+) /mg;
     return ( $out . ( $said =~ /^(T2: .*)/m ? $1 : '' ), $left );
 }
@@ -90,7 +90,8 @@ for my $case ( ( map { [ @$_, 1 ] } @PROGRAMS ), @KEPT ) {
     is( $out, $perl, "$name: as perl" );
     next unless $freed;
     my ( undef, $few ) = ran( "$LLI $ll", 20 );
-    is( $many - $few, 0, '...and 100 more passes leave no more strings' );
+    ok( defined $many && defined $few, '...and what is left was counted' );
+    is( ( $many // 1 ) - ( $few // 0 ), 0, '...and 100 more passes leave no more strings' );
 }
 
 done_testing;
