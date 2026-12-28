@@ -97,10 +97,12 @@ destroyed. That refusal goes once stage 4 passes.
 | merge (Phi) | owned if any arm is owned; a borrowing arm takes a count |
 | `die` flag set after a call | the exit edge drops what the frame owns |
 
-perl does not count what is on its argument stack. A sub that destroys its
-caller's variable can leave `$_[0]` pointing at freed memory. **[proposal]** T2
-takes a count in that case, so it is safe where perl is not. The cost is that
-the value then lives until the call returns.
+perl does not count what is on its argument stack. A sub that empties its
+caller's array can leave `$_[0]` pointing at freed memory: on 5.44.0,
+`our @a = ("hello"); sub f { @a = (); my @new = ("other") x 3; print $_[0] } f($a[0])`
+prints "other". **[decided]** T2 keeps the argument alive until the call
+returns, so it prints "hello". A `DESTROY` on such a value runs when the call
+returns, later than perl's: the one place T2's drop points differ on purpose.
 
 ### 4. When the analysis is unsure
 
@@ -138,8 +140,8 @@ already knows where each value is made and used. It adds `Dup` and `Drop` nodes;
 `Printer` prints them. **T1 and the wire do not change.** Ownership is about how
 T2 stores values, so it belongs to T2.
 
-Which builtins keep an argument is a fact about perl. It goes in `EffectTable`,
-not in T2.
+Which builtins keep an argument is a fact about perl. It goes in
+`BuiltinTable`'s effect columns, not in T2.
 
 Perceus requires exceptions to be ordinary control flow. T2's already are: `die`
 sets a flag that is tested after the call. The one exception is `setjmp` in the
@@ -185,11 +187,6 @@ Peak memory of the three programs measured above is recorded at each stage.
   that is affordable for one compilation, not for a server.
 - **Cost.** Stage 3 may be slower than today. Stage 5 is meant to win it back.
   Lobster reports removing about 95% of counts; that is for Lobster programs.
-
-## Questions for perigrin
-
-1. **Arguments.** Should T2 keep an argument alive for the call where perl would
-   leave `$_[0]` freed?
 
 ## Sources
 
