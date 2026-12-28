@@ -14,6 +14,9 @@ class Chalk::Target::LLVM::Node::Alloca :isa(Chalk::Target::LLVM::Node) {
             . "\n  $nm = getelementptr %HScalar, %HScalar* $nm.s, i32 0, i32 1, i32 0";
     }
 }
+# ONE COUNT MORE, OR ONE LESS, of a value (Ownership places them): the last one less frees it.
+class Chalk::Target::LLVM::Node::Dup :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void( $self->inputs->[0]->type eq '%Str' ? '@t2_dup_str' : '@t2_dup' ) } }
+class Chalk::Target::LLVM::Node::Drop :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void( $self->inputs->[0]->type eq '%Str' ? '@t2_drop_str' : '@t2_drop' ) } }
 # A LITERAL'S READ-ONLY CELL (t2_ro_pool's): one per site, a store through it dies.
 class Chalk::Target::LLVM::Node::ROCell :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = getelementptr [256 x %HScalar], [256 x %HScalar]* @t2_ro_pool, i64 0, i64 ' . $self->attr->{index} . ', i32 1, i32 0' }

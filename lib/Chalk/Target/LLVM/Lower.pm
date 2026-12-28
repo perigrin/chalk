@@ -6,8 +6,16 @@ use utf8;
 package Chalk::Target::LLVM::Lower;
 
 use Chalk::Target::LLVM::Builder;
+use Chalk::Target::LLVM::Ownership;
 use Chalk::Target::LLVM::Printer;
 use Chalk::IR::ReferenceFlow;   # may a reference's value reach a deref: T1's question
+
+# _own($builder): the counts, in each function it built.
+sub _own ($bld) {
+    Chalk::Target::LLVM::Ownership->new( blocks => $_->{blocks} )->place
+        for grep { $_->{blocks} && $_->{blocks}->@* } $bld->{fn}, values +( $bld->{funcs} // {} )->%*;
+    return;
+}
 
 # lower_program($return_node) -> the module's text, or undef when T2 refuses
 # the program.
@@ -90,7 +98,7 @@ sub lower_program ($class, $ret, %opt) {
     unless ($ok) { $PATH = { path => 'refused', why => ( $@ =~ s/\n.*//sr ) }; return undef }
     # A PRINTING FAILURE (a conversion T2 lacks) is a refusal too, by its reason:
     # it once escaped as a bare death (pvm 140).
-    my $ir = eval { Chalk::Target::LLVM::Printer::print_module($b) };
+    my $ir = eval { _own($b); Chalk::Target::LLVM::Printer::print_module($b) };
     $PATH = defined $ir ? { path => 't2' } : { path => 'refused', why => 'T2 printing: ' . ( $@ =~ s/\n.*//sr ) };
     return $ir;
 }
@@ -131,7 +139,7 @@ sub lower_library ($class, %opt) {
         }
         1 };
     unless ($ok) { $PATH = { path => 'refused', why => ( $@ =~ s/\n.*//sr ) }; return undef }
-    my $ir = eval { Chalk::Target::LLVM::Printer::print_library($b) };
+    my $ir = eval { _own($b); Chalk::Target::LLVM::Printer::print_library($b) };
     # (functions: [sub name, function] for each sub the runtime registers)
     $PATH = defined $ir ? { path => 't2', functions => \@fns } : { path => 'refused', why => 'T2 printing: ' . ( $@ =~ s/\n.*//sr ) };
     return $ir;

@@ -28,6 +28,9 @@ ADJUST {
         $text =~ s/^(  store i64 %w, i64\* %h\n)/$1  call void \@t2_count_block(i8 %kind, i8* %b, i64 1)\n/m;
         $text =~ s/^(  %g = call i8\* \@realloc\(i8\* %b, i64 %n\)\n)/  call void \@t2_count_block(i8 %kind, i8* %b, i64 -1)\n$1  call void \@t2_count_block(i8 %kind, i8* %g, i64 1)\n/m;
         $text =~ s/^(define internal void \@t2_run_ends\(\) \{\n.*?^done:\n)/$1  call void \@t2_heap_report()\n/ms;
+        # (a freed block is counted gone, spoiled and kept; a count of one is looked at first)
+        $text =~ s/^(define internal void \@t2_free\(i8\* %p\) \{\n.*?)^  call void \@free\(i8\* %b\)\n/$1  call void \@t2_spoil(i8* %b)\n/ms;
+        $text =~ s/^(define internal (?:void \@t2_dup_block|i1 \@t2_drop_block)\(i8\* %p, i64 %kind\) \{\n)/$1  call void \@t2_check(i8* %p, i64 %kind, i32 0)\n/mg;
         $text =~ s/^(  %r = call i32 %program\(i32 %argc, i8\*\* %argv\)\n)/$1  call void \@t2_run_ends()\n/mg;
     }
     my ( @pending, $head, $close );
@@ -275,6 +278,117 @@ grow:
   %r = getelementptr i8, i8* %g, i64 8
   ret i8* %r
 }
+; t2_free(p): p\'s block, given back.
+define internal void @t2_free(i8* %p) {
+  %b = getelementptr i8, i8* %p, i64 -8
+  call void @free(i8* %b)
+  ret void
+}
+; t2_spoil(b): what a checking program does with a freed block: its kind none,
+; its contents 0xDD, never used again -- a use of it is t2_check\'s to stop.
+define internal void @t2_spoil(i8* %b) {
+  %h = bitcast i8* %b to i64*
+  %w = load i64, i64* %h
+  %k = lshr i64 %w, 32
+  %kind = trunc i64 %k to i8
+  call void @t2_count_block(i8 %kind, i8* %b, i64 -1)
+  store i64 8372931678607245312, i64* %h
+  %size = call i64 @malloc_usable_size(i8* %b)
+  %n = sub i64 %size, 8
+  %p = getelementptr i8, i8* %b, i64 8
+  call i8* @memset(i8* %p, i32 221, i64 %n)
+  ret void
+}
+; COUNTS. t2_dup_block(p, kind): one owner more. t2_drop_block(p, kind) -> one
+; less; true where it was the last, whose block is the caller\'s to free. A
+; constant\'s count (its top bit set, its memory read-only) is only read.
+define internal void @t2_dup_block(i8* %p, i64 %kind) {
+  %none = icmp eq i8* %p, null
+  br i1 %none, label %done, label %look
+look:
+  %b = getelementptr i8, i8* %p, i64 -8
+  %h = bitcast i8* %b to i64*
+  %w = load i64, i64* %h
+  %c = trunc i64 %w to i32
+  %never = icmp slt i32 %c, 0
+  br i1 %never, label %done, label %one
+one:
+  %w1 = add i64 %w, 1
+  store i64 %w1, i64* %h
+  br label %done
+done:
+  ret void
+}
+define internal i1 @t2_drop_block(i8* %p, i64 %kind) {
+  %none = icmp eq i8* %p, null
+  br i1 %none, label %kept, label %look
+look:
+  %b = getelementptr i8, i8* %p, i64 -8
+  %h = bitcast i8* %b to i64*
+  %w = load i64, i64* %h
+  %c = trunc i64 %w to i32
+  %never = icmp slt i32 %c, 0
+  br i1 %never, label %kept, label %one
+one:
+  %last = icmp eq i32 %c, 1
+  br i1 %last, label %gone, label %less
+less:
+  %w1 = sub i64 %w, 1
+  store i64 %w1, i64* %h
+  br label %kept
+gone:
+  ret i1 1
+kept:
+  ret i1 0
+}
+; of a string\'s bytes
+define internal void @t2_dup_str(%Str %s) {
+  %p = extractvalue %Str %s, 0
+  call void @t2_dup_block(i8* %p, i64 1)
+  ret void
+}
+define internal void @t2_drop_str(%Str %s) {
+  %p = extractvalue %Str %s, 0
+  %last = call i1 @t2_drop_block(i8* %p, i64 1)
+  br i1 %last, label %free, label %done
+free:
+  call void @t2_free(i8* %p)
+  br label %done
+done:
+  ret void
+}
+; of a value: a boxed string\'s box, which owns its bytes. (Another tag has no
+; count of its own yet: stage 3.)
+define internal void @t2_dup(%Slot %s) {
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %box, label %done
+box:
+  %v = extractvalue %Slot %s, 1
+  %p = inttoptr i64 %v to i8*
+  call void @t2_dup_block(i8* %p, i64 2)
+  br label %done
+done:
+  ret void
+}
+define internal void @t2_drop(%Slot %s) {
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %box, label %done
+box:
+  %v = extractvalue %Slot %s, 1
+  %p = inttoptr i64 %v to i8*
+  %last = call i1 @t2_drop_block(i8* %p, i64 2)
+  br i1 %last, label %free, label %done
+free:
+  %sp = inttoptr i64 %v to %Str*
+  %str = load %Str, %Str* %sp
+  call void @t2_drop_str(%Str %str)
+  call void @t2_free(i8* %p)
+  br label %done
+done:
+  ret void
+}
 declare i8* @memcpy(i8*, i8*, i64)
 declare i8* @getenv(i8*)
 declare i64 @strlen(i8*)
@@ -390,6 +504,7 @@ body:
   %in = add i64 %i, 1
   br label %loop
 done:
+  call void @t2_drop_new(%Str %s, %Str %s0)
   ret i64 %acc
 }
 declare i64 @llvm.bswap.i64(i64)
@@ -431,6 +546,7 @@ done:
   %e = getelementptr i8, i8* %buf, i64 %n
   store i8 0, i8* %e
   %r = call %Str @t2_str(i8* %buf, i64 %n)
+  call void @t2_drop_new(%Str %s, %Str %s0)
   ret %Str %r
 }
 ; t2_unpack_float(s, w) -> unpack \'d<\' (w 8) or \'f<\' (w 4) of s.
@@ -701,13 +817,14 @@ plain:
   %ps = call %Str @t2_slot_str(%Slot %s)
   ret %Str %ps
 }
-; t2_stringify(v) -> v as a string, still of its kind.
+; t2_stringify(v) -> v as a string, still of its kind; its taker\'s to give up.
 define internal %Slot @t2_stringify(%Slot %s) {
 entry:
   %t = extractvalue %Slot %s, 0
   %isstr = icmp eq i8 %t, 3
   br i1 %isstr, label %same, label %plain
 same:
+  call void @t2_dup(%Slot %s)
   ret %Slot %s
 plain:
   %ps = call %Str @t2_slot_str(%Slot %s)
@@ -734,6 +851,8 @@ entry:
   %xm = call %Str @t2_meet(%Str %x, %Str %y)
   %ym = call %Str @t2_meet(%Str %y, %Str %x)
   %r = call %Str @t2_concat(%Str %xm, %Str %ym)
+  call void @t2_drop_new(%Str %xm, %Str %x)
+  call void @t2_drop_new(%Str %ym, %Str %y)
   %tag = extractvalue %Str %xm, 2
   %isu = icmp eq i8 %tag, 1
   br i1 %isu, label %chars, label %bytes
@@ -749,6 +868,8 @@ define internal %Slot @t2_concat_s(%Slot %x, %Slot %y) {
   %xs = call %Str @t2_slot_ustr(%Slot %x)
   %ys = call %Str @t2_slot_ustr(%Slot %y)
   %r = call %Str @t2_concat_u(%Str %xs, %Str %ys)
+  call void @t2_drop_read(%Str %xs, %Slot %x)
+  call void @t2_drop_read(%Str %ys, %Slot %y)
   %b = call %Slot @t2_box_str(%Str %r)
   ret %Slot %b
 }
@@ -758,6 +879,10 @@ define internal i64 @t2_strcmp_s(%Slot %x, %Slot %y) {
   %xm = call %Str @t2_meet(%Str %xs, %Str %ys)
   %ym = call %Str @t2_meet(%Str %ys, %Str %xs)
   %r = call i64 @t2_strcmp(%Str %xm, %Str %ym)
+  call void @t2_drop_new(%Str %xm, %Str %xs)
+  call void @t2_drop_new(%Str %ym, %Str %ys)
+  call void @t2_drop_read(%Str %xs, %Slot %x)
+  call void @t2_drop_read(%Str %ys, %Slot %y)
   ret i64 %r
 }
 ; t2_const_utf8(p, n) -> a string constant with a character past 0xFF, its n
@@ -786,6 +911,7 @@ plain:
 enc:
   %str = phi %Str [ %raw, %boxed ], [ %ps, %plain ]
   %u = call %Str @t2_utf8_octets(%Str %str)
+  call void @t2_share(%Str %u, %Str %str)
   %ub = call %Slot @t2_box_str(%Str %u)
   call void @t2_aset(%Array* %a, i64 0, %Slot %ub, i8* %m, i64 %mn)
   ret %Slot { i8 0, i64 0 }
@@ -821,6 +947,7 @@ check:
                                    i8 2, label %no ]
 set:
   %u = call %Str @t2_str_utf8(i8* %p, i64 %n)
+  call void @t2_dup_str(%Str %u)
   %ub = call %Slot @t2_box_str(%Str %u)
   call void @t2_aset(%Array* %a, i64 0, %Slot %ub, i8* %m, i64 %mn)
   store i1 1, i1* @t2_utf8_seen
@@ -1032,6 +1159,8 @@ entry:
   store i8 0, i8* %end
   %str = call %Str @t2_like(%Str %s, i8* %buf, i64 %l)
   %box = call %Slot @t2_box_str(%Str %str)
+  call void @t2_drop_new(%Str %s, %Str %s0)
+  call void @t2_drop_new(%Str %r, %Str %r0)
   ret %Slot %box
 }
 ; index(s, t, pos): the first place at or after pos (clamped into the string) t is, or -1.
@@ -1066,8 +1195,12 @@ next:
 found:
   %before = call %Str @t2_like(%Str %s, i8* %p, i64 %i)
   %k = call i64 @t2_clen(%Str %before)
+  call void @t2_drop_new(%Str %s, %Str %s0)
+  call void @t2_drop_new(%Str %t, %Str %t0)
   ret i64 %k
 none:
+  call void @t2_drop_new(%Str %s, %Str %s0)
+  call void @t2_drop_new(%Str %t, %Str %t0)
   ret i64 -1
 }
 ; END BLOCKS: the program\'s, in the order they run (t2_atexit adds one);
@@ -1177,6 +1310,7 @@ define internal double @t2_str_num(%Str %s) {
   %end = getelementptr i8, i8* %buf, i64 %n
   store i8 0, i8* %end
   %d = call double @strtod(i8* %buf, i8** null)
+  call void @t2_free(i8* %buf)
   ret double %d
 }
 define internal i64 @t2_str_i64(%Str %s) {
@@ -1235,13 +1369,16 @@ uvq:
   br i1 %range, label %num, label %uv
 uv:
   %su = call %Slot @t2_box_uv(i64 %u)
+  call void @t2_free(i8* %buf)
   ret %Slot %su
 int:
   %si = call %Slot @t2_box_i64(i64 %i)
+  call void @t2_free(i8* %buf)
   ret %Slot %si
 num:
   %d = call double @strtod(i8* %buf, i8** null)
   %sn = call %Slot @t2_box_num(double %d)
+  call void @t2_free(i8* %buf)
   ret %Slot %sn
 }
 define internal %Slot @t2_slot_numify(%Slot %s) {
@@ -1283,6 +1420,7 @@ ovconv:
   br i1 %ovd, label %ovn, label %addr
 ovn:
   %ovv = call %Slot @t2_slot_numify(%Slot %ovr)
+  call void @t2_drop(%Slot %ovr)
   ret %Slot %ovv
 addr:
   ; A REFERENCE AS A NUMBER is its address (perl\'s refaddr): == compares them.
@@ -1582,9 +1720,11 @@ entry:
 dir:
   call i32 @closedir(i8* %d)
   %one = call %Slot @t2_box_i64(i64 1)
+  call void @t2_free(i8* %c)
   ret %Slot %one
 other:
   %a = call i32 @access(i8* %c, i32 0)
+  call void @t2_free(i8* %c)
   %there = icmp eq i32 %a, 0
   br i1 %there, label %file, label %none
 file:
@@ -1599,6 +1739,7 @@ define internal %Slot @t2_chdir(%Str %s) {
 entry:
   %c = call i8* @t2_cstr(%Str %s)
   %r = call i32 @chdir(i8* %c)
+  call void @t2_free(i8* %c)
   %ok = icmp eq i32 %r, 0
   br i1 %ok, label %yes, label %no
 yes:
@@ -1638,6 +1779,7 @@ define internal %Slot @t2_mkdir(%Str %s) {
 entry:
   %c = call i8* @t2_cstr(%Str %s)
   %r = call i32 @mkdir(i8* %c, i32 511)
+  call void @t2_free(i8* %c)
   %ok = icmp eq i32 %r, 0
   %v = zext i1 %ok to i64
   %b = call %Slot @t2_box_i64(i64 %v)
@@ -2103,6 +2245,7 @@ bump:
   %c1 = add i8 %c, 1
   store i8 %c1, i8* %cp
   %r = call %Str @t2_str_copy(i8* %dst, i64 %n)
+  call void @t2_free(i8* %buf)
   ret %Str %r
 carry:
   %low = select i1 %isz, i8 97, i8 48
@@ -2220,6 +2363,7 @@ ovconv:
   br i1 %ovd, label %ovn, label %addr
 ovn:
   %ovv = call double @t2_slot_num(%Slot %ovr)
+  call void @t2_drop(%Slot %ovr)
   ret double %ovv
 addr:
   %da = sitofp i64 %v to double
@@ -2354,6 +2498,7 @@ first:
 prefix:
   %m = call %Str @t2_str(i8* getelementptr ([2 x i8], [2 x i8]* @lit_minus, i64 0, i64 0), i64 1)
   %j = call %Str @t2_concat(%Str %m, %Str %s)
+  call void @t2_drop_read(%Str %s, %Slot %x)
   %jb = call %Slot @t2_box_str(%Str %j)
   ret %Slot %jb
 sign:
@@ -2385,6 +2530,7 @@ flip:
   store i8 %to, i8* %buf
   %f = call %Str @t2_str(i8* %buf, i64 %n)
   %fb = call %Slot @t2_box_str(%Str %f)
+  call void @t2_drop_read(%Str %s, %Slot %x)
   ret %Slot %fb
 }
 @lit_minus = private unnamed_addr constant [2 x i8] c"-\00"
@@ -2474,7 +2620,8 @@ ovconv:
   %ovd = icmp ne i8 %ovt, 0
   br i1 %ovd, label %ovs, label %ovnone
 ovs:
-  %ovrs = call %Str @t2_slot_str(%Slot %ovr)
+  %ovrs = call %Str @t2_slot_str_own(%Slot %ovr)
+  call void @t2_drop(%Slot %ovr)
   ret %Str %ovrs
 ovnone:
   %ovfb = icmp eq i8 %ovst, 2
@@ -2485,6 +2632,84 @@ ovdie:
 plainref:
   %rs = call %Str @t2_ref_str(%Slot %s)
   ret %Str %rs
+}
+; A STRING MADE ONLY SOMETIMES, given up by the runtime: t2_drop_new(r, of)
+; drops r unless it is `of` itself (t2_meet\'s, t2_downgrade\'s); t2_drop_read
+; one read from a value (t2_slot_str\'s, t2_slot_ustr\'s) unless the value\'s own;
+; t2_share(r, of) takes a count for r where it is `of` itself.
+define internal void @t2_drop_new(%Str %r, %Str %of) {
+  %rp = extractvalue %Str %r, 0
+  %op = extractvalue %Str %of, 0
+  %same = icmp eq i8* %rp, %op
+  br i1 %same, label %done, label %new
+new:
+  call void @t2_drop_str(%Str %r)
+  br label %done
+done:
+  ret void
+}
+define internal void @t2_share(%Str %r, %Str %of) {
+  %rp = extractvalue %Str %r, 0
+  %op = extractvalue %Str %of, 0
+  %same = icmp eq i8* %rp, %op
+  br i1 %same, label %one, label %done
+one:
+  call void @t2_dup_str(%Str %r)
+  br label %done
+done:
+  ret void
+}
+define internal void @t2_drop_read(%Str %r, %Slot %s) {
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %boxed, label %new
+boxed:
+  %v = extractvalue %Slot %s, 1
+  %pp = inttoptr i64 %v to %Str*
+  %raw = load %Str, %Str* %pp
+  call void @t2_drop_new(%Str %r, %Str %raw)
+  ret void
+new:
+  call void @t2_drop_str(%Str %r)
+  ret void
+}
+; t2_slot_ustr_own(v) -> t2_slot_ustr\'s, the caller\'s to drop.
+define internal %Str @t2_slot_ustr_own(%Slot %s) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %boxed, label %plain
+boxed:
+  %v = extractvalue %Slot %s, 1
+  %pp = inttoptr i64 %v to %Str*
+  %raw = load %Str, %Str* %pp
+  call void @t2_dup_str(%Str %raw)
+  ret %Str %raw
+plain:
+  %ps = call %Str @t2_slot_str(%Slot %s)
+  ret %Str %ps
+}
+; t2_slot_str_own(v) -> t2_slot_str\'s, the caller\'s to drop: only a string\'s
+; own bytes are the box\'s, and take a count; any other is made new.
+define internal %Str @t2_slot_str_own(%Slot %s) {
+entry:
+  %r = call %Str @t2_slot_str(%Slot %s)
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %boxed, label %own
+boxed:
+  %v = extractvalue %Slot %s, 1
+  %pp = inttoptr i64 %v to %Str*
+  %raw = load %Str, %Str* %pp
+  %bp = extractvalue %Str %raw, 0
+  %rp = extractvalue %Str %r, 0
+  %same = icmp eq i8* %bp, %rp
+  br i1 %same, label %share, label %own
+share:
+  call void @t2_dup_str(%Str %r)
+  br label %own
+own:
+  ret %Str %r
 }
 @fmt_ref = private unnamed_addr constant [12 x i8] c"%.*s(0x%lx)\00"
 @lit_eqhash = private unnamed_addr constant [6 x i8] c"=HASH\00"
@@ -2510,22 +2735,25 @@ obj:
 qr:
   %pk = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_qrpat, i64 0, i64 0), i64 7)
   %pv = call %Slot @t2_hget(%Slot %s, %Str %pk)
-  %ps = call %Str @t2_slot_str(%Slot %pv)
+  %ps = call %Str @t2_slot_str_own(%Slot %pv)
   ret %Str %ps
 obj2:
   %eq = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_eqhash, i64 0, i64 0), i64 1)
   %bt = call %Str @t2_basetype(%Slot %s)
   %eh = call %Str @t2_concat(%Str %eq, %Str %bt)
   %ck = call %Str @t2_concat(%Str %kind, %Str %eh)
+  call void @t2_drop_str(%Str %eh)
   br label %fmt
 fmt:
   %pre = phi %Str [ %kind, %h ], [ %ck, %obj2 ]
+  %mine = phi %Str [ zeroinitializer, %h ], [ %ck, %obj2 ]
   %pp = extractvalue %Str %pre, 0
   %pl = extractvalue %Str %pre, 1
   %pl32 = trunc i64 %pl to i32
   %cap = add i64 %pl, 32
   %buf = call i8* @t2_alloc(i8 1, i64 %cap)
   %n32 = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %buf, i64 %cap, i8* getelementptr ([12 x i8], [12 x i8]* @fmt_ref, i64 0, i64 0), i32 %pl32, i8* %pp, i64 %addr)
+  call void @t2_drop_str(%Str %mine)
   %n = sext i32 %n32 to i64
   %r = call %Str @t2_str(i8* %buf, i64 %n)
   ret %Str %r
@@ -2908,6 +3136,7 @@ rot:
   %tpb = bitcast %Slot* %tp to i8*
   call i8* @memmove(i8* %tpb, i8* %hb, i64 %tb)
   call i8* @memcpy(i8* %hb, i8* %tmp, i64 %kb)
+  call void @t2_free(i8* %tmp)
   br label %done
 done:
   ret %Array* %out
@@ -2936,11 +3165,13 @@ item:
   %v = call %Slot @t2_aget(%Array* %a, i64 %i)
   %vs = call %Str @t2_slot_ustr(%Slot %v)
   %acc2 = call %Str @t2_append(%Str %acc1, i64* %cap, %Str %vs)
+  call void @t2_drop_read(%Str %vs, %Slot %v)
   %i1 = add i64 %i, 1
   br label %loop
 done:
   %r = call %Str @t2_append_end(%Str %acc)
   %b = call %Slot @t2_box_str(%Str %r)
+  call void @t2_drop_read(%Str %sep, %Slot %seps)
   ret %Slot %b
 }
 define internal %Str @t2_join(%Str %sep, %Array* %a) {
@@ -2966,6 +3197,7 @@ item:
   %v = call %Slot @t2_aget(%Array* %a, i64 %i)
   %vs = call %Str @t2_slot_str(%Slot %v)
   %acc2 = call %Str @t2_append(%Str %acc1, i64* %cap, %Str %vs)
+  call void @t2_drop_read(%Str %vs, %Slot %v)
   %i1 = add i64 %i, 1
   br label %loop
 done:
@@ -2985,6 +3217,8 @@ entry:
   br i1 %same, label %here, label %anew
 anew:
   %new = call %Str @t2_concat_u(%Str %acc, %Str %v)
+  call void @t2_drop_str(%Str %acc)
+  call void @t2_drop_new(%Str %vm, %Str %v)
   %newn = extractvalue %Str %new, 1
   %newcap = add i64 %newn, 1
   store i64 %newcap, i64* %cap
@@ -3008,6 +3242,7 @@ put:
   %buf = phi i8* [ %p, %here ], [ %g, %grow ]
   %at = getelementptr i8, i8* %buf, i64 %n
   call i8* @memcpy(i8* %at, i8* %vp, i64 %vn)
+  call void @t2_drop_new(%Str %vm, %Str %v)
   %end = getelementptr i8, i8* %buf, i64 %n2
   store i8 0, i8* %end
   %r = call %Str @t2_like(%Str %acc, i8* %buf, i64 %n2)
@@ -3098,6 +3333,7 @@ ovdie:
   unreachable
 ovb:
   %ovv = call i1 @t2_truth_slot(%Slot %ovr)
+  call void @t2_drop(%Slot %ovr)
   ret i1 %ovv
 yes:
   ret i1 1
@@ -3253,7 +3489,7 @@ yes:
 ; and their bytes are.
 define internal %Str @t2_slot_key(%Slot %v) {
 entry:
-  %s = call %Str @t2_slot_ustr(%Slot %v)
+  %s = call %Str @t2_slot_ustr_own(%Slot %v)
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %tag = extractvalue %Str %s, 2
@@ -3275,6 +3511,7 @@ same:
   ret %Str %s
 bytes:
   %d = call %Str @t2_downgrade(%Str %s)
+  call void @t2_drop_str(%Str %s)
   ret %Str %d
 }
 ; t2_hhash(k) -> a hash of its bytes (FNV-1a).
@@ -3493,6 +3730,7 @@ table:
   %k = call %Str @t2_addr_key(%Slot %h)
   %tcs = call %Slot @t2_box_str(%Str %c)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %tcs)
+  call void @t2_drop_str(%Str %k)
   ret %Slot %h
 bad:
   call void @t2_stop(i8* getelementptr ([78 x i8], [78 x i8]* @msg_blessnot, i64 0, i64 0), i64 77)
@@ -3529,6 +3767,7 @@ table:
   %tb = call %Slot @t2_ghash(%Slot* @t2_blessings)
   %k = call %Str @t2_addr_key(%Slot %s)
   %tc = call %Slot @t2_hget(%Slot %tb, %Str %k)
+  call void @t2_drop_str(%Str %k)
   ret %Slot %tc
 none:
   ret %Slot zeroinitializer
@@ -3851,6 +4090,7 @@ define internal %Slot @t2_lvread(%Slot %lv) {
   %has = icmp ne i8 %lnt, 0
   %li = call i64 @t2_slot_i64(%Slot %len)
   %sub = call %Slot @t2_substr(%Str %ts, i64 %oi, i64 %li, i1 %has, i1 1)
+  call void @t2_drop_read(%Str %ts, %Slot %tv)
   ret %Slot %sub
 }
 @msg_sstore_undef = private unnamed_addr constant [75 x i8] c"chalk: refused at run time: a store through an undefined scalar reference\0A\00"
@@ -4506,6 +4746,7 @@ addat:
   %r = call %Str @t2_concat_u(%Str %m, %Str %at)
   ret %Str %r
 done:
+  call void @t2_dup_str(%Str %m)
   ret %Str %m
 }
 ; t2_die(msg): the __DIE__ handler first (t2_die_hook), then perl\'s uncaught die.
@@ -4566,6 +4807,7 @@ ref:
 str:
   %s = call %Str @t2_slot_ustr(%Slot %v)
   %m = call %Str @t2_die_msg(%Str %s, %Str %at)
+  call void @t2_drop_read(%Str %s, %Slot %v)
   %b = call %Slot @t2_box_str(%Str %m)
   ret %Slot %b
 }
@@ -4776,6 +5018,7 @@ undef:
 len:
   %str = call %Str @t2_slot_ustr(%Slot %s)
   %n = call i64 @t2_clen(%Str %str)
+  call void @t2_drop_read(%Str %str, %Slot %s)
   %r = call %Slot @t2_box_i64(i64 %n)
   ret %Slot %r
 }
@@ -5155,7 +5398,8 @@ trystr:
   br i1 %sg, label %str, label %none
 str:
   %sr = call %Slot @t2_ov_call(%Slot %x, %Slot %sh, %Slot zeroinitializer, i1 0)
-  %ss = call %Str @t2_slot_str(%Slot %sr)
+  %ss = call %Str @t2_slot_str_own(%Slot %sr)
+  call void @t2_drop(%Slot %sr)
   %sb = call %Slot @t2_box_str(%Str %ss)
   ret %Slot %sb
 none:
@@ -5173,6 +5417,7 @@ entry:
   br i1 %hag, label %calla, label %tryb
 calla:
   %ra = call %Slot @t2_ov_call(%Slot %a, %Slot %ha, %Slot %b, i1 0)
+  call void @t2_drop_str(%Str %k)
   ret %Slot %ra
 tryb:
   %hb = call %Slot @t2_ov_handler(%Slot %b, %Str %k)
@@ -5181,9 +5426,11 @@ tryb:
   br i1 %hbg, label %callb, label %state
 callb:
   %rb = call %Slot @t2_ov_call(%Slot %b, %Slot %hb, %Slot %a, i1 1)
+  call void @t2_drop_str(%Str %k)
   ret %Slot %rb
 state:
   %sa = call i8 @t2_ov_state(%Slot %a)
+  call void @t2_drop_str(%Str %k)
   %sb = call i8 @t2_ov_state(%Slot %b)
   %da = icmp eq i8 %sa, 1
   %db = icmp eq i8 %sb, 1
@@ -5615,11 +5862,13 @@ entry:
   %have = icmp eq i8 %t, 8
   br i1 %have, label %done, label %make
 done:
+  call void @t2_drop_str(%Str %k)
   ret %Slot %c
 make:
   %e = bitcast i8* %w to %Slot**
   %n = call %Slot @t2_code_new(i8* bitcast (%Slot (%Array*, %Slot**)* @t2_stash_tramp to i8*), %Slot** %e)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %n)
+  call void @t2_drop_str(%Str %k)
   ret %Slot %n
 }
 ; t2_code_once(cw, e) -> THE code value of an anonymous sub that closes over
@@ -5635,10 +5884,12 @@ entry:
   %have = icmp eq i8 %t, 8
   br i1 %have, label %done, label %make
 done:
+  call void @t2_drop_str(%Str %k)
   ret %Slot %c
 make:
   %n = call %Slot @t2_code_new(i8* %cw, %Slot** %e)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %n)
+  call void @t2_drop_str(%Str %k)
   ret %Slot %n
 }
 ; t2_unloaded_w: an unloaded sub\'s stash entry (can() finds it by name): a
@@ -5788,6 +6039,7 @@ check:
   %req = icmp sgt i64 %na, 1
   br i1 %req, label %need, label %give
 give:
+  call void @t2_dup(%Slot %v)
   %rn = call %Slot @t2_list_of(%Slot %v, i1 %w)
   ret %Slot %rn
 need:
@@ -6111,6 +6363,7 @@ cell:
   %s4 = call %Slot @t2_elv(i8 4, %Slot %h, %Slot %c)
   ret %Slot %s4
 ent:
+  call void @t2_dup_str(%Str %k)
   %x = call %Slot @t2_box_str(%Str %k)
   %s = call %Slot @t2_elv(i8 1, %Slot %h, %Slot %x)
   ret %Slot %s
@@ -6873,6 +7126,7 @@ entry:
   br i1 %miss, label %add, label %have
 add:
   %f = call %Slot @t2_fresh(%Slot zeroinitializer)
+  call void @t2_dup_str(%Str %k)
   %ks = call %Slot @t2_box_str(%Str %k)
   call void @t2_apush_d(%Array* %a, %Slot %ks)
   call void @t2_apush_d(%Array* %a, %Slot %f)
@@ -6904,6 +7158,7 @@ entry:
   %miss = icmp slt i64 %i, 0
   br i1 %miss, label %add, label %put
 add:
+  call void @t2_dup_str(%Str %k)
   %ks = call %Slot @t2_box_str(%Str %k)
   call void @t2_apush_d(%Array* %a, %Slot %ks)
   call void @t2_apush_d(%Array* %a, %Slot %cell)
@@ -7006,6 +7261,7 @@ entry:
   br i1 %miss, label %add, label %put
 add:
   %f = call %Slot @t2_fresh(%Slot %v)
+  call void @t2_dup_str(%Str %k)
   %ks = call %Slot @t2_box_str(%Str %k)
   call void @t2_apush_d(%Array* %a, %Slot %ks)
   call void @t2_apush_d(%Array* %a, %Slot %f)
@@ -7350,6 +7606,7 @@ define internal %Slot @t2_tie_hget(%Slot %p0, %Str %p1) {
 entry:
   %a = call %Array* @t2_harr(%Slot %p0)
   %o = call %Slot @t2_tie_obj(%Array* %a)
+  call void @t2_dup_str(%Str %p1)
   %ks = call %Slot @t2_box_str(%Str %p1)
   %t7.args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %t7.args, %Slot %o)
@@ -7362,6 +7619,7 @@ define internal void @t2_tie_hset(%Slot %p0, %Str %p1, %Slot %p2) {
 entry:
   %a = call %Array* @t2_harr(%Slot %p0)
   %o = call %Slot @t2_tie_obj(%Array* %a)
+  call void @t2_dup_str(%Str %p1)
   %ks = call %Slot @t2_box_str(%Str %p1)
   %t8.args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %t8.args, %Slot %o)
@@ -7375,6 +7633,7 @@ define internal i1 @t2_tie_hexists(%Slot %p0, %Str %p1) {
 entry:
   %a = call %Array* @t2_harr(%Slot %p0)
   %o = call %Slot @t2_tie_obj(%Array* %a)
+  call void @t2_dup_str(%Str %p1)
   %ks = call %Slot @t2_box_str(%Str %p1)
   %t9.args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %t9.args, %Slot %o)
@@ -7388,6 +7647,7 @@ define internal %Slot @t2_tie_hdelete(%Slot %p0, %Str %p1) {
 entry:
   %a = call %Array* @t2_harr(%Slot %p0)
   %o = call %Slot @t2_tie_obj(%Array* %a)
+  call void @t2_dup_str(%Str %p1)
   %ks = call %Slot @t2_box_str(%Str %p1)
   %t10.args = call %Array* @t2_new_array()
   call void @t2_apush(%Array* %t10.args, %Slot %o)
@@ -9115,6 +9375,7 @@ body:
   %ks = call %Slot @t2_aget(%Array* %l, i64 %i)
   %k = call %Str @t2_slot_key(%Slot %ks)
   %gone = call %Slot @t2_hdelete(%Slot %h, %Str %k)
+  call void @t2_drop_str(%Str %k)
   %i2 = add i64 %i, 1
   br label %loop
 done:
@@ -9134,6 +9395,7 @@ body:
   %j = add i64 %i, 1
   %v = call %Slot @t2_aget(%Array* %l, i64 %j)
   call void @t2_hset(%Slot %h, %Str %k, %Slot %v)
+  call void @t2_drop_str(%Str %k)
   %i2 = add i64 %i, 2
   br label %loop
 done:
@@ -9290,6 +9552,7 @@ go:
   %g = call i8* @t2_alloc(i8 14, i64 128)
   call i8* @memset(i8* %g, i32 0, i64 128)
   %rc = call i32 @glob(i8* %z, i32 7172, i8* null, i8* %g)
+  call void @t2_free(i8* %z)
   %ok = icmp eq i32 %rc, 0
   br i1 %ok, label %got, label %done
 got:
@@ -9336,6 +9599,7 @@ entry:
   %end = getelementptr i8, i8* %z, i64 %l
   store i8 0, i8* %end
   %f = call i8* @popen(i8* %z, i8* getelementptr ([2 x i8], [2 x i8]* @lit_popen_r, i64 0, i64 0))
+  call void @t2_free(i8* %z)
   %none = icmp eq i8* %f, null
   %b0 = call i8* @t2_alloc(i8 1, i64 4096)
   br i1 %none, label %out, label %read
@@ -9387,6 +9651,7 @@ have:
   store i64 %v, i64* %tq
   %tm = call i8* @t2_alloc(i8 14, i64 128)
   %u = call i8* @localtime_r(i64* %tq, i8* %tm)
+  call void @t2_free(i8* %tp)
   ret i8* %tm
 }
 ; t2_localtime_list(t, now) -> localtime in a list: (sec, min, hour, mday,
@@ -9410,6 +9675,7 @@ body:
   %i2 = add i64 %i, 1
   br label %loop
 done:
+  call void @t2_free(i8* %tm)
   ret %Array* %r
 }
 ; t2_localtime_str(t, now) -> localtime in scalar context: ctime(3)\'s text
@@ -9419,6 +9685,7 @@ entry:
   %tm = call i8* @t2_localtime_tm(i64 %t, i1 %now)
   %buf = call i8* @t2_alloc(i8 1, i64 64)
   %n = call i64 @strftime(i8* %buf, i64 64, i8* getelementptr ([21 x i8], [21 x i8]* @fmt_ctime, i64 0, i64 0), i8* %tm)
+  call void @t2_free(i8* %tm)
   %s = call %Str @t2_str(i8* %buf, i64 %n)
   ret %Str %s
 }
@@ -9709,6 +9976,7 @@ body:
   %ks = call %Slot @t2_aget(%Array* %keys, i64 %k)
   %key = call %Str @t2_slot_key(%Slot %ks)
   %v = call %Slot @t2_hget(%Slot %h, %Str %key)
+  call void @t2_drop_str(%Str %key)
   call void @t2_apush(%Array* %r, %Slot %v)
   %k2 = add i64 %k, 1
   br label %loop
@@ -9730,6 +9998,7 @@ body:
   %ks = call %Slot @t2_aget(%Array* %keys, i64 %k)
   %key = call %Str @t2_slot_key(%Slot %ks)
   %v = call %Slot @t2_hget(%Slot %h, %Str %key)
+  call void @t2_drop_str(%Str %key)
   call void @t2_apush(%Array* %r, %Slot %ks)
   call void @t2_apush(%Array* %r, %Slot %v)
   %k2 = add i64 %k, 1
@@ -9770,6 +10039,7 @@ entry:
   %miss = icmp slt i64 %i, 0
   br i1 %miss, label %add, label %put
 add:
+  call void @t2_dup_str(%Str %k)
   %ks = call %Slot @t2_box_str(%Str %k)
   call void @t2_apush(%Array* %a, %Slot %ks)
   call void @t2_apush(%Array* %a, %Slot %v)
@@ -10003,6 +10273,7 @@ entry:
   %buf = alloca [256 x i8]
   %bp = getelementptr [256 x i8], [256 x i8]* %buf, i64 0, i64 0
   %r = call i32 @statx(i32 -100, i8* %c, i32 0, i32 1, i8* %bp)
+  call void @t2_free(i8* %c)
   %ok = icmp eq i32 %r, 0
   br i1 %ok, label %there, label %none
 there:
@@ -10031,6 +10302,7 @@ entry:
   %buf = alloca [256 x i8]
   %bp = getelementptr [256 x i8], [256 x i8]* %buf, i64 0, i64 0
   %r = call i32 @statx(i32 -100, i8* %c, i32 0, i32 512, i8* %bp)
+  call void @t2_free(i8* %c)
   %ok = icmp eq i32 %r, 0
   br i1 %ok, label %there, label %none
 there:
@@ -10053,6 +10325,7 @@ entry:
   br i1 %there, label %chk, label %none
 chk:
   %x = call i32 @euidaccess(i8* %c, i32 1)
+  call void @t2_free(i8* %c)
   %can = icmp eq i32 %x, 0
   br i1 %can, label %yes, label %no
 yes:
@@ -10063,6 +10336,7 @@ no:
   %es = call %Slot @t2_box_str(%Str %e)
   ret %Slot %es
 none:
+  call void @t2_free(i8* %c)
   %u = call %Slot @t2_slot(i8 0, i64 0)
   ret %Slot %u
 }
@@ -10071,6 +10345,7 @@ define internal %Slot @t2_ftis(%Str %s) {
 entry:
   %c = call i8* @t2_cstr(%Str %s)
   %a = call i32 @access(i8* %c, i32 0)
+  call void @t2_free(i8* %c)
   %there = icmp eq i32 %a, 0
   br i1 %there, label %yes, label %no
 yes:
@@ -10099,6 +10374,7 @@ int:
   %bi = call i8* @t2_alloc(i8 1, i64 %ni1)
   %xi = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bi, i64 %ni1, i8* %sp, i32 %w32, i32 %p32, i64 %i)
   %ri = call %Str @t2_str(i8* %bi, i64 %ni64)
+  call void @t2_free(i8* %sp)
   ret %Str %ri
 num:
   %d = call double @t2_slot_num(%Slot %v)
@@ -10108,6 +10384,7 @@ num:
   %bd = call i8* @t2_alloc(i8 1, i64 %nd1)
   %xd = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bd, i64 %nd1, i8* %sp, i32 %w32, i32 %p32, double %d)
   %rd = call %Str @t2_str(i8* %bd, i64 %nd64)
+  call void @t2_free(i8* %sp)
   ret %Str %rd
 str:
   %s = call %Str @t2_slot_str(%Slot %v)
@@ -10118,6 +10395,9 @@ str:
   %bs = call i8* @t2_alloc(i8 1, i64 %ns1)
   %xs = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bs, i64 %ns1, i8* %sp, i32 %w32, i32 %p32, i8* %cs)
   %rs = call %Str @t2_str(i8* %bs, i64 %ns64)
+  call void @t2_free(i8* %sp)
+  call void @t2_free(i8* %cs)
+  call void @t2_drop_read(%Str %s, %Slot %v)
   ret %Str %rs
 chr:
   %ci = call i64 @t2_slot_i64(%Slot %v)
@@ -10128,6 +10408,7 @@ chr:
   %bc = call i8* @t2_alloc(i8 1, i64 %nc1)
   %xc = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bc, i64 %nc1, i8* %sp, i32 %w32, i32 %c32)
   %rc = call %Str @t2_str(i8* %bc, i64 %nc64)
+  call void @t2_free(i8* %sp)
   ret %Str %rc
 }
 ; t2_pow(l, r): perl\'s ** (pp_pow). Two integers (as perl reads them), the
@@ -10444,6 +10725,8 @@ body:
   br label %loop
 done:
   %rs = call %Str @t2_str(i8* %buf, i64 %n)
+  call void @t2_drop_read(%Str %as, %Slot %a)
+  call void @t2_drop_read(%Str %bs, %Slot %b)
   %rb = call %Slot @t2_box_str(%Str %rs)
   ret %Slot %rb
 }
@@ -10601,6 +10884,7 @@ path:
 define internal %Slot @t2_fh_fopen(%Str %s, i32 %flags) {
   %c = call i8* @t2_cstr(%Str %s)
   %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 %flags, i32 438)
+  call void @t2_free(i8* %c)
   %h = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
@@ -10643,6 +10927,7 @@ define internal %Slot @t2_fh_ropen(%Str %s) {
 define internal %Slot @t2_fh_fropen(%Str %s) {
   %c = call i8* @t2_cstr(%Str %s)
   %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 0)
+  call void @t2_free(i8* %c)
   %h = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
@@ -10989,6 +11274,7 @@ write:
   %old = load %Slot, %Slot* %t
   %os = call %Str @t2_slot_str(%Slot %old)
   %ns = call %Str @t2_concat(%Str %os, %Str %s)
+  call void @t2_drop_read(%Str %os, %Slot %old)
   %nv = call %Slot @t2_box_str(%Str %ns)
   store %Slot %nv, %Slot* %t
   ret i1 1
@@ -11124,6 +11410,7 @@ entry:
   %e = getelementptr i8, i8* %buf, i64 %w
   store i8 0, i8* %e
   %r = call %Str @t2_str(i8* %buf, i64 %w)
+  call void @t2_drop_read(%Str %s, %Slot %v)
   ret %Str %r
 }
 ; t2_rtrim(s): s without its trailing spaces (a format line\'s, as formline chops them).
