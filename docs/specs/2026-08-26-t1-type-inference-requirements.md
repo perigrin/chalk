@@ -137,12 +137,15 @@ Three rules, each with the failure it prevents:
 | never fold the narrow stamp back onto the guarded input | a fact true only under the guard escaping to where it is false |
 | two independent bits: `_floating` (may it move?) vs `_narrows_type` (removable when the input is that narrow?) | C2 collapsed them and an array access floated above its range check |
 
-**Lifecycle — three owners, and all three must be assigned or the obligation
-falls between them:**
+**Lifecycle — four owners, and all four must be assigned or the obligation
+falls between them.** (Decided 2026-12-28: a pass adds the Pis, not the front
+end. It is written once and runs on either front end's graph; no Pi is on the
+wire, which keeps the guard — the `If` — as its one statement of the fact.)
 
 | phase | job |
 |---|---|
-| **frontend** | CREATES a Pi at the guard — the only phase that sees `if (defined $x)` as syntax. |
+| **frontend** | Builds the guard as an `If` with its `Proj`s, and no Pi. |
+| **Pi pass**, after the graph is built | CREATES a Pi for each value an `If`'s condition tests, on the `Proj` it holds on, and points the uses that `Proj` dominates at it. A floating node used both under the guard and outside it keeps the wider type, which is safe. |
 | **T1** | STRENGTHENS `piStamp` monotonically, never widening. It does not create the structure. |
 | **Scheduler** | DELETES every Pi once nodes are pinned; position then says what the Pi said. |
 
