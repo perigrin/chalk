@@ -139,12 +139,15 @@ Three rules, each with the failure it prevents:
 
 **Lifecycle — four owners, and all four must be assigned or the obligation
 falls between them.** (Decided 2026-12-28: a pass adds the Pis, not the front
-end. It is written once and runs on either front end's graph; no Pi is on the
-wire, which keeps the guard — the `If` — as its one statement of the fact.)
+end. It is written once and runs on either front end's graph, and the wire
+needs no Pi: the guard — the `If` — is its one statement of the fact.
+**Today B::SoN makes one narrow form itself**: in some `if (defined X) {…}`
+bodies, X of type `Maybe[T]` is read through `Coerce(X : Maybe[T] -> T)`, with
+no edge to the guard. The pass replaces that code.)
 
 | phase | job |
 |---|---|
-| **frontend** | Builds the guard as an `If` with its `Proj`s, and no Pi. |
+| **frontend** | Builds the guard as an `If` with its `Proj`s, and no Pi (B::SoN's `Coerce` form goes when the pass lands). |
 | **Pi pass**, after the graph is built | CREATES a Pi for each value an `If`'s condition tests, on the `Proj` it holds on, and points the uses that `Proj` dominates at it. A floating node used both under the guard and outside it keeps the wider type, which is safe. |
 | **T1** | STRENGTHENS `piStamp` monotonically, never widening. It does not create the structure. |
 | **Scheduler** | DELETES every Pi once nodes are pinned; position then says what the Pi said. |
