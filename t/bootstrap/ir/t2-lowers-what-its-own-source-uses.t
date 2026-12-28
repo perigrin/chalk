@@ -357,6 +357,41 @@ P
     'a store between two list assigns' => <<'P',
 sub two { return ( 3, 4 ) } sub f ($c) { my ( $p, $q ) = ( $c, 2 ); my $r = \$p; $p = 6; my ( $x, $d ) = two(); my $y = $p // "u"; return "$y$q$x$d$$r" } print f(1), "\n";
 P
+    'a regex and a sort block, in a program that calls a method by a name it computes' => <<'P',
+package K { sub new { return bless {}, shift } sub up { $_[1]++; return } sub two { my ( $s, $x ) = @_; return $x . 'b' } }
+sub f ( $o, $m ) { my $x = 3; my $r = $o->$m($x); return $x . ( $r // 'u' ) }
+my $k = K->new; my @l = sort { $b cmp $a } f( $k, 'up' ), f( $k, 'two' ); print "@l", ( $l[0] =~ /\A(?:4|3)u|b+\z/ ? 'y' : 'n' ), "\n";
+P
+    'a map block whose later items are calls' => <<'P',
+package K { sub new { return bless {}, shift } sub a { return ( 7, 8 ) } sub b { my @m = ( 5, 6, 4 ); return @m } } my @k = ( K->new, K->new ); my %h = map { ( x => $_->b ) } @k; my @r = map { ( [ $_->b ], scalar( $_->b ), $_->a ) } @k; print join( ",", map { $_, $h{$_} } sort keys %h ), "|", scalar(@r), $r[1], $r[-1], "\n"; sub g { return ( 1, 2 ) } my @z = map { ( g(), g(), K->a ) } 1, 2; print "@z\n";
+P
+    'a walk of a choice of a map of two calls' => <<'P',
+use v5.42; use feature 'class'; no warnings;
+class C { field @s; field %m; method add ($n) { push @s, $n; $m{$n} = $n; return } method subs { return @s } method meths { return map { $m{$_} } sort keys %m } }
+class M { field @c; method add ($c) { push @c, $c; return } method classes { return @c } }
+sub all ( $mop, $r ) { my @n = ($r); for my $s ( $mop ? map { ( $_->subs, $_->meths ) } $mop->classes : () ) { push @n, "<$s>" if $s } return @n }
+my $m = M->new; my $a = C->new; my $b = C->new; $a->add('x'); $a->add('y'); $m->add($a); $m->add($b);
+my @r = all( $m, 1 ); print "@r\n"; my @q = all( undef, 2 ); print "@q\n";
+P
+    'a choice of a call on an element, walked and listed' => <<'P',
+package K { sub new { return bless {}, shift } sub a { return ( 7, 8 ) } sub b { my @m = ( 5, 6, 4 ); return @m } } my $k = K->new; my @k = ( $k, $k ); my $c = @ARGV ? 0 : 1; for my $s ( $c ? $k[0]->b : () ) { print $s } for my $s ( $c ? $k[1]->a : $k[0]->b ) { print $s } my @r = ( 1, $c ? $k[0]->b : (), 2 ); my $n = $c ? $k[0]->b : 0; my $j = join ",", $c ? $k[0]->b : (); my $l = [ $c ? $k[0]->b : () ]; print "|@r|$n|$j|@$l\n";
+P
+    'a hash field first read in a loop test, then written' => <<'P',
+use v5.42; use feature "class"; no warnings;
+class S { field $n = 4; field %d; method go ($k) { while ( $k && !defined $d{$k} ) { $k = 0 } $d{5} = 1; return 1 } method show { return join ",", %d } } my $s = S->new; $s->go(3); print $s->show, "\n";
+P
+    'a depth table in a hash field, filled from the end' => <<'P',
+use v5.42; use feature "class"; no warnings;
+class S { field $n :param; field %i; field %d; ADJUST { $self->go(3) } method go ($k) { my @up; while ( $k && !defined $d{$k} ) { push @up, $k; $k = $k - 1 } my $x = $k ? $d{$k} : -1; $d{$_} = ++$x for reverse @up; return $x } method show { return join ",", ( map { "$_=$d{$_}" } sort keys %d ) } } print S->new( n => 4 )->show, "\n";
+P
+    'an array field first read in a loop test' => <<'P',
+use v5.42; use feature "class"; no warnings;
+class S { field @l; field $n = 3; method go ($k) { while ( $k && !defined $l[$k] ) { $k = 0 } push @l, 4; my $r = $k || $n; $n = 9; my $q = ( $k // $n ) + 1; return "$r $q $n @l" } } my $s = S->new; print $s->go(3), "|", $s->go(0), "\n";
+P
+    'a hash field first read in an or, then written' => <<'P',
+use v5.42; use feature "class"; no warnings;
+class S { field %d; field $n; method go ($k) { my $r = ( $k || $d{x} ) . "z"; $d{x} = 5; my $t = ( $k && $n ); $n = 6; return "$r $d{x} $n" } } my $s = S->new; print $s->go(3), "|", $s->go(0), "\n";
+P
 );
 for my $name ( sort keys %case ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');

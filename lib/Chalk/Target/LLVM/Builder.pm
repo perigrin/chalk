@@ -124,7 +124,7 @@ sub build ($b, $ret) {
                 Chalk::IR::Graph::program_nodes( $g->returns->[0] )
             and !grep { $_->operation eq 'PackageMark' } Chalk::IR::Graph::program_nodes( $g->returns->[0] );
         my $sub = Chalk::MOP::Sub->new( name => "main::$kind", class => undef, graph => $g, params => ['@_'], uses_args => 1 );
-        my $fn = $b->func( $sub, lc($kind) . '_' . ++$b->{nphase}, nameless => 1 );   # (no call by name reaches it)
+        my $fn = $b->func( $sub, lc($kind) . '_' . ++$b->{nphase} );
         out("a $kind block read as taking arguments") if $fn->{nargs} || $fn->{list} || $fn->{closure};
         if ( $kind eq 'BEGIN' ) { $b->emit_call(op => 'Call', type => '%Slot', inputs => [], attr => { fn => $fn->{name} }) }
         else {

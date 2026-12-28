@@ -1368,37 +1368,55 @@ sub topic_quiet ($b, $L, $kind) {
             push @mine, $x;
             push @q, $x->operation eq 'Phi' ? grep( { blessed($_) } $x->inputs->@* ) : grep( { blessed($_) } $x->memory_operand );
         }
-        my %callee_seen;
         my $all = $b->{topic_nodes} //= [ _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ];
-        my $stirs;
-        $stirs = sub ($x) {
-            my $op = $x->operation;
-            my $in0 = $x->inputs->[0];
-            return 1 if $op eq 'EntryWrite' && blessed($in0) && ( $in0->symbol // '' ) eq '_' && $in0->is_package_scalar;
-            return 1 if $op =~ /\A(?:RegexSubst|Transliterate|Chomp)\z/ && blessed($in0) && ( $in0->can('symbol') ? $in0->symbol // '' : '' ) eq '_';
-            my $el = $op =~ /\A(?:Assign|Delete|ElemRestore)\z/ && blessed($in0) && $in0->operation =~ /\A(?:Subscript|Slice)\z/ ? $in0 : undef;
-            return 1 if $el ? ( $el->kind // 'array' ) eq $kind : $op =~ /\A(?:Delete|ElemRestore)\z/;
-            return 1 if $op eq 'Call' && $x->mutates_array && $kind eq 'array';
-            if ( $op eq 'Call' && ( $x->dispatch_kind // '' ) ne 'builtin' ) {
-                my @t;
-                if ( ( $x->dispatch_kind // '' ) eq 'indirect' ) {   # (a closure's: the subs _code_held knows it may be)
-                    my $held = blessed( $x->inputs->[0] ) ? _code_held( $x->inputs->[0], $all ) : undef;
-                    return 1 unless $held && @$held;
-                    for my $a (@$held) { my $s = $a->sub; return 1 unless blessed($s) && $s->can('graph') && $s->graph; push @t, $s }
-                }
-                else { @t = $b->call_targets($x) or return 1 }
-                for my $t (@t) {
-                    next if $callee_seen{ refaddr($t) }++;
-                    return 1 if grep { $stirs->($_) } $t->graph->component;
-                }
-            }
-            return 0;
-        };
-        my $quiet = $mphi && !( $b->{has_lvalue} //= ( grep { $_->operation eq 'Lvalue' } @$all ) ? 1 : 0 )
-            && !grep { $stirs->($_) } @mine;
-        undef $stirs;
+        my $quiet = $mphi && !( $b->{has_lvalue} //= ( grep { $_->operation eq 'Lvalue' } @$all ) ? 1 : 0 );
+        my ( %callee_seen, @called );
+        if ($quiet) {
+            my $c = $b->_calls_if_quiet( $kind, @mine );
+            if ($c) { @called = @$c } else { $quiet = 0 }
+        }
+        # (each sub's own nodes looked at once, for every loop that may run it)
+        while ( $quiet && defined( my $t = shift @called ) ) {
+            next if $callee_seen{ refaddr($t) }++;
+            my $c = $b->{quiet_sub}{$kind}{ refaddr($t) } //= $b->_calls_if_quiet( $kind, $t->graph->component ) // 0;
+            if ($c) { push @called, @$c } else { $quiet = 0 }
+        }
         $quiet ? 1 : 0;
     };
+}
+
+# _calls_if_quiet($kind, @nodes) -> [ the subs these nodes may call ], or undef
+# where one of them writes $_ or an element of $kind, or calls what T2 cannot
+# tell (topic_quiet).
+sub _calls_if_quiet ($b, $kind, @nodes) {
+    my @t;
+    for my $x (@nodes) {
+        my $op = $x->operation;
+        my $in0 = $x->inputs->[0];
+        return undef if $op eq 'EntryWrite' && blessed($in0) && ( $in0->symbol // '' ) eq '_' && $in0->is_package_scalar;
+        return undef if $op =~ /\A(?:RegexSubst|Transliterate|Chomp)\z/ && blessed($in0) && ( $in0->can('symbol') ? $in0->symbol // '' : '' ) eq '_';
+        my $el = $op =~ /\A(?:Assign|Delete|ElemRestore)\z/ && blessed($in0) && $in0->operation =~ /\A(?:Subscript|Slice)\z/ ? $in0 : undef;
+        return undef if $el ? ( $el->kind // 'array' ) eq $kind : $op =~ /\A(?:Delete|ElemRestore)\z/;
+        next if $op ne 'Call';
+        return undef if $x->mutates_array && $kind eq 'array';
+        my $how = $x->dispatch_kind // '';
+        next if $how eq 'builtin';
+        if ( $how eq 'indirect' ) {   # (a closure's: the subs _code_held knows it may be)
+            my $held = blessed($in0) ? _code_held( $in0, $b->{topic_nodes} ) : undef;
+            return undef unless $held && @$held;
+            for my $code (@$held) {
+                my $s = $code->sub;
+                return undef unless blessed($s) && $s->can('graph') && $s->graph;
+                push @t, $s;
+            }
+        }
+        else {
+            my @to = $b->call_targets($x);
+            return undef unless @to;
+            push @t, @to;
+        }
+    }
+    return \@t;
 }
 
 # topic_written -> the program stores into $_ by its name (topic_alias).

@@ -199,7 +199,6 @@ sub _use_counts ($c, $seen_phi) {
         @pos = grep { $_ != 0 } @pos if $op eq 'If';
         next unless @pos;
         my $at0 = grep { $_ == 0 } @pos;   # (a bare grep in an || chain takes the rest as its list)
-        my $at1 = grep { $_ == 1 } @pos;
         # (a hash literal's items are a list too: `(a => f(), b => 1)` calls f
         # for a list, as many items as it returns -- fifth final audit, Q16.
         # Only where nothing else reads the call: `%h = f()` counted too, in
@@ -215,7 +214,7 @@ sub _use_counts ($c, $seen_phi) {
             || $op eq 'Call' && ( $u->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ && !( $at0 && $u->has_receiver )   # not the invocant, nor the code
             || $op eq 'Call' && $u->takes_a_list && !$at0   # (push's list, join's: not its array, its separator)
             || $op eq 'Call' && $u->reorders_list   # (sort's list, reverse's: every operand)
-            || $op eq 'ListAppend' && $at1
+            || $op eq 'ListAppend' && grep( { $_ > 0 } @pos )   # (any of a map block's items, not its list so far)
             || $op eq 'Slice' && defined $u->index_count   # (a list slice's list and indices, `(f())[0]`)
             || $op eq 'Return' && $u->inputs->@* == 2 && $at0
             || $op eq 'Assign' && $u->can('targets') && defined $u->targets) { $list++ }   # `my ($x, $y) = f()`
@@ -223,9 +222,10 @@ sub _use_counts ($c, $seen_phi) {
         elsif ($op eq 'Phi' && $u->memory) { }   # (the call as a memory version: no value)
         # (the value of an eval in list context: its last statement is in list context -- trd1138)
         elsif ($op eq 'Phi' && ( _eval_want_of($u) // '' ) eq 'list') { $list++ }
-        elsif ($op eq 'Phi' && !$u->memory && blessed( $u->region ) && $u->region->operation eq 'Region'
+        elsif (( $op eq 'Phi' && !$u->memory && blessed( $u->region ) && $u->region->operation eq 'Region' || $op eq 'TernaryExpr' && !$at0 )
                && $u->stamp_is(qw(List Array))) {   # static type
-            # a merge of lists: its own use decides (`my @c = $p ? two() : ()`)
+            # a merge of lists, or a choice not yet made one (Choices): its own
+            # use decides (`my @c = $p ? two() : ()`)
             # (a merge of scalars is one value: T2 takes the call's scalar)
             next if $seen_phi->{ refaddr($u) }++;
             my ($l, $s) = _use_counts($u, $seen_phi);

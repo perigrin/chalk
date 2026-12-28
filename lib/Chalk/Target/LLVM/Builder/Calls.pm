@@ -1405,8 +1405,9 @@ sub func ($b, $sub, $name, %o) {
     $list ||= !$is_method && !$declared && grep {
         my $k = $_;
         $k->is_sub_call && grep { blessed($_) && ( _names_a_place($_) || _of_no_args( _element_ref_read($_) ) ) } $k->inputs->@*
-        # (a method named at run time may be any sub that has a name: no sort block)
-    } $b->calls_to($sub), $o{nameless} ? () : $b->calls_to(undef);
+        # (a method named at run time may be any sub that has a name: no sort
+        # block, nor one T2 makes -- a regex, a BEGIN block -- of no class)
+    } $b->calls_to($sub), $o{nameless} || !$sub->class ? () : $b->calls_to(undef);
     # A SUB A CALL PASSES A LIST (`f(@$r)`, `&f`): its count is the list's, known
     # at run time only -- @_ as that one array too.
     $list ||= !$is_method && !$declared && grep {
