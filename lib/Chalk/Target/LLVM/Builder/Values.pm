@@ -510,6 +510,7 @@ sub _value ($b, $v) {
         return $b->emit(op => 'StrCase', type => '%Str', inputs => [ $b->as($b->value($a[0]), '%Str'), $m ]);
     }
     if ($op eq 'Length') {
+        out('length under `use bytes`') if $v->bytes;
         # perl's length counts characters; T2's strings are bytes, a string
         # constant's one a character (each below 0x100, the Printer's
         # byte_length; a wider one refused) -- and a qx's undecoded bytes are
