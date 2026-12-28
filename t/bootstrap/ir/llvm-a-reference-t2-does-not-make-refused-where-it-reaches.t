@@ -51,6 +51,9 @@ my $s = "a"; my $r = \$s; $$r .= "b"; print "$s\n";},
     # a reference to a class's field, read by ref only, in a method never called
     q{use v5.38; use experimental 'class'; class P { field $x = 3; method fr { my $q = \$x; return ref($q) } }
 my $s = 4; my $r = \$s; print $$r + 1, "\n";},
+    # what `local` puts back: the name bound to its scalar again, no value (T2's own $NODES)
+    q{use v5.42; our $N; sub l ($k) { return ( $N->{$k} //= [ $k, 1 ] )->@* } sub run ($r) { local $N = {}; my @a = l("a"); push @a, l("a"); return "@a $$r" } my $x = 5; print run(\$x), defined $N ? "set" : "undef", "\n";},
+    q{use v5.42; our $N = 3; sub run ($r) { local $N = [ $r ]; $N->[1] = 2; return $$r + ${ $N->[0] } } my $x = 5; print run(\$x), " $N\n";},
 ) {
     my $pl = write_pl($src);
     my $got = eval { through_llvm($pl) };

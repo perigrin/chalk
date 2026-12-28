@@ -33,6 +33,7 @@ sub lower_program ($class, $ret, %opt) {
         $b->_branch_choices($ret);
         # (nothing changes the program's nodes after: listed once)
         local $Chalk::Target::LLVM::Builder::NODES = {};
+        local $Chalk::IR::Node::PostfixDeref::RESHAPED = {};
         # A LIST ASSIGN TO AN ARRAY OR HASH (which takes the rest of the list)
         # is list_assign's: on wire v2 an Assign is a record or on both chains
         # (the loader's L5), and one on both is placed, its reads at its
@@ -77,6 +78,8 @@ sub lower_program ($class, $ret, %opt) {
             my @unmade = grep { $_->operation eq 'Ref' && !( $_->stamp_is(qw(ArrayRef HashRef))
                           || defined $_->lvalue || $_->is_alias_ref || $_->is_element_ref || $_->is_hash_element_ref || $_->anon
                           || blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'Constant' && ( $_->inputs->[0]->const_type // '' ) eq 'code'
+                          # (one a name is only bound by, `local`'s restore: never a value)
+                          || !grep( { blessed($_) && !( $_->operation eq 'EntryWrite' && $_->binds ) } $_->consumers->@* )
                           || Chalk::Target::LLVM::Builder::_scalar_ref_of( $_->inputs->[0] ) ) } @all;
             # (the walk is asked only where both are there)
             Chalk::Target::LLVM::Builder::out('a scalar deref where a reference T2 does not make may reach it')

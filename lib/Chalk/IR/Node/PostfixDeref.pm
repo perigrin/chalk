@@ -97,7 +97,14 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
         return $n->symbol if $n->operation eq 'ArrayLiteral' && defined $n->symbol && $n->stamp_is('Array') && !$n->stored_whole_into;   # static type
         return undef;
     }
+    # Asked once of each array where $RESHAPED is set (lower_program, whose
+    # program no longer changes); it holds the array, being found by its address.
+    our $RESHAPED;
     sub _may_reshape($arr) {
+        return _reshapes($arr) unless $RESHAPED;
+        return ( $RESHAPED->{ refaddr($arr) } //= [ _reshapes($arr), $arr ] )->[0];
+    }
+    sub _reshapes($arr) {
         use Chalk::IR::Graph ();
         my @all = Chalk::IR::Graph::program_nodes($arr);
         my $sym = _my_symbol($arr);

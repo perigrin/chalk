@@ -664,9 +664,13 @@ sub call_targets ($b, $c) {
     }
     return () unless $k eq 'method' && $b->{mop};
     my $m = ( $c->name // '' ) =~ s/\A.*:://r;
-    my @all = map { ( $_->subs, $_->methods ) } $b->{mop}->classes;
-    return () if grep { ( $_->name // '' ) =~ /(?:\A|::)AUTOLOAD\z/ } @all;
-    my @t = grep { ( ( $_->name // '' ) =~ s/\A.*:://r ) eq $m } @all;
+    my $named = $b->{subs_named} //= do {
+        my %by;
+        push $by{ ( $_->name // '' ) =~ s/\A.*:://r }->@*, $_ for map { ( $_->subs, $_->methods ) } $b->{mop}->classes;
+        \%by;
+    };
+    return () if $named->{AUTOLOAD};
+    my @t = ( $named->{$m} // [] )->@*;
     return () if !@t || grep { !( $_->can('graph') && $_->graph ) } @t;
     return @t;
 }
@@ -1500,6 +1504,7 @@ sub func ($b, $sub, $name, %o) {
     $list = 1 if $is_method && ( defined $margs{slurpy} || $margs{optional} );
     my $nargs = $is_method ? 1 + $margs{np} : $list ? 1 : scalar @reads;
     my $fn = $b->{funcs}{ refaddr($sub) } = { name => "\@f$id", wrapper => "\@w$id", nargs => $nargs,
+        sub => $sub,   # (held: found by its address, which a freed one's successor may have)
         # (or hands it on: a call of `want: caller` reads it to pass it -- trl102)
         reads_want => ( ( grep { $_->operation eq 'Wantarray' || $_->operation eq 'Call' && ( ( $_->can('want') ? $_->want : undef ) // '' ) eq 'caller' } $g->component ) ? 1 : 0 ),
         signature => $sig, list => $list, listret => $listret, list_copy => ( $ctxlist ? 1 : 0 ), closure => $closure, blocks => [] , minargs => ( $optional ? ( $decl->{mandatory} // 0 ) - $decl->{optional} : $slurpy && $sig ? scalar @positional : undef ),
