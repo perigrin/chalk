@@ -323,7 +323,6 @@ method int_ ( $v ) {
     return $state{const}{"i$v"} //= $self->node( 'Constant', f => { const_type => 'integer', value => "$v" }, stamp => 'Int' );
 }
 method str_ ( $v ) {
-    die "Chalk::Regex::Graph: a constant past ASCII" if $v =~ /[^\x00-\x7f]/;   # (T2's strings are bytes)
     return $state{const}{"s$v"} //= $self->node( 'Constant', f => { const_type => 'string', value => $v }, stamp => 'Str' );
 }
 method undef_ () { return $state{const}{u} //= $self->node( 'Constant', f => { const_type => 'undef', value => '' }, stamp => 'Undef' ) }

@@ -345,10 +345,10 @@ sub substr_write ($b, $s) {
     my $pad = $a[0];
     out('a four-argument substr of what is not a `my` scalar kept here')
         unless $pad->operation eq 'LexicalAccess' && ( $pad->sigil // '' ) eq '$' && $pad->is_location;
-    my $old = $b->as( $b->value($pad), '%Str' );
+    my $old = $b->ustr($pad);
     my $off = $b->as( $b->value( $a[1] ), 'i64' );
     my $len = $b->as( $b->value( $a[2] ), 'i64' );
-    my $rep = $b->as( $b->value( $a[3] ), '%Str' );
+    my $rep = $b->ustr( $a[3] );
     # (OUTSIDE THE STRING a substr that is written dies: stopped)
     my $yes = $b->emit(op => 'Const', type => 'i1', attr => { value => 1 });
     my $part = $b->emit(op => 'Substr', type => '%Slot', inputs => [ $old, $off, $len, $yes, $yes ]);
@@ -448,7 +448,7 @@ sub regex_capture ($b, $c) {
         if !$b->{fn}{memo}{ 'rx' . refaddr($m) } && ( ( $m->flags // '' ) =~ /g/ || ( $m->can('code_bodies') && $m->code_bodies && $m->code_bodies->@* ) );
     my $arr = $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->regex_result($m) ]);
     my ( $s, $e ) = map { $b->as( $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => 2 * $n + $_ }) ]), 'i64' ) } 0, 1;
-    my $str = $b->as( $b->value( $m->inputs->[0] ), '%Str' );
+    my $str = $b->ustr( $m->inputs->[0] );
     my $len = $b->emit(op => 'Arith', type => 'i64', inputs => [ $e, $s ], attr => { op => 'sub' });
     my $yes = $b->emit(op => 'Const', type => 'i1', attr => { value => 1 });
     my $sub = $b->emit(op => 'Substr', type => '%Slot', inputs => [ $str, $s, $len, $yes, $yes ]);

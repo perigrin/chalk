@@ -51,6 +51,13 @@ sub builtin_emitter ($v) {
 }
 
 
+# ustr($n) -> $n's value as a string that may be tagged utf8: for an op of the
+# runtime that reads the tag (it is handed on to no other).
+sub ustr ($b, $n) {
+    my $v = $b->value($n);
+    return $v->type eq '%Slot' ? $b->emit(op => 'SlotUstr', type => '%Str', inputs => [$v]) : $b->as($v, '%Str');
+}
+
 # of_strings($op, $type, $node) -> $op of $node's two strings: of bytes, or
 # (the op's S form) of what may be tagged utf8, where either is a %Slot's.
 sub of_strings ($b, $op, $type, $v) {
@@ -731,7 +738,7 @@ sub _value ($b, $v) {
         $l = $l->inputs->[0] while $ty eq '%Array*' && blessed($l) && $l->operation eq 'Coerce' && blessed( $l->inputs->[0] ) && _is_list( $l->inputs->[0] );
         return $b->emit(op => 'ARepeat', type => '%Array*', inputs => [ $b->array_of($l), $k ]) if $ty eq '%Array*';
         out('a Repeat of a list in scalar context') if _is_list($l);
-        return $b->as( $b->emit(op => 'Repeat', type => '%Str', inputs => [ $b->as( $b->value($l), '%Str' ), $k ]), $ty );
+        return $b->as( $b->emit(op => 'Repeat', type => '%Str', inputs => [ $b->ustr($l), $k ]), $ty );
     }
     return $b->bitwise($v) if $op =~ /\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
     # chomp's (or chop's) string of a value, and how many it took off. chomp
@@ -839,7 +846,7 @@ sub substr_value ($b, $v, $ty) {
     my @a = grep { blessed($_) } $v->inputs->@*;
     return $b->{fn}{memo}{ refaddr($v) } // out('a four-argument substr read before it is made') if $v->builtin_kind eq 'piece' && @a == 4;
     out('a ' . $v->name . ' of more than three arguments') if @a > 3;
-    my $str = $b->as( $b->value( $a[0] ), '%Str' );
+    my $str = $b->ustr( $a[0] );
     if ($v->builtin_kind eq 'piece') {
         out('a substr of fewer than two arguments') if @a < 2;
         my $off = $b->as( $b->value( $a[1] ), 'i64' );
@@ -854,7 +861,7 @@ sub substr_value ($b, $v, $ty) {
     }
     out('an index of fewer than two arguments') if @a < 2;
     my $pos = @a > 2 ? $b->as( $b->value( $a[2] ), 'i64' ) : $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
-    return $b->emit(op => 'Index', type => 'i64', inputs => [ $str, $b->as( $b->value( $a[1] ), '%Str' ), $pos ]);
+    return $b->emit(op => 'Index', type => 'i64', inputs => [ $str, $b->ustr( $a[1] ), $pos ]);
 }
 
 # special_scalar($EntryDef) -> perl's special scalar of the run, read (a
@@ -986,11 +993,9 @@ sub builtin_value ($b, $v, $ty) {
     out("a $name of a list") if _is_list( $a[0] );
     # lock: perl's without threads is a no-op, its value its argument.
     return $b->as( $b->value( $a[0] ), $ty ) if $v->does_nothing_unthreaded;
-    # chr, ord: of a byte -- perl's are of a character, the same: every T2
-    # string's characters are at most 0xFF, one byte each (a constant past it
-    # refused, chr past it a stop).
+    # (chr past 0xFF is a stop)
     return $b->as( $b->emit(op => 'Chr', type => '%Str', inputs => [ $b->as( $b->value( $a[0] ), '%Slot' ) ]), $ty ) if $kind eq 'character';
-    return $b->as( $b->emit(op => 'Ord', type => 'i64', inputs => [ $b->as( $b->value( $a[0] ), '%Str' ) ]), $ty );
+    return $b->as( $b->emit(op => 'Ord', type => 'i64', inputs => [ $b->ustr( $a[0] ) ]), $ty );
 }
 
 # BITWISE OPS (pp_bit_and & co.). bitwise($op) -> its %Slot. Perl does & | ^

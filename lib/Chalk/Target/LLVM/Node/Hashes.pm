@@ -7,6 +7,7 @@ no warnings 'experimental::class';
 
 class Chalk::Target::LLVM::Node::HNew :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call %Slot @t2_hnew()' } }
 class Chalk::Target::LLVM::Node::HSet :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_hset') } }
+class Chalk::Target::LLVM::Node::SlotKey :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_slot_key') } }
 class Chalk::Target::LLVM::Node::HGet :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_hget') } }
 # A `local` of an element (t2_hlocal, t2_hlocal_end).
 class Chalk::Target::LLVM::Node::HLocal :isa(Chalk::Target::LLVM::Node) {

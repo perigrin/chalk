@@ -204,7 +204,7 @@ entry0:
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_Hash_1, i64 0, i64 0), i64 24)
   %v3 = call %Slot @t2_hget(%Slot %a0, %Str %v2)
-  %v4 = call %Str @t2_slot_str(%Slot %a1)
+  %v4 = call %Str @t2_slot_key(%Slot %a1)
   %v5 = call %Slot @t2_hdelete(%Slot %v3, %Str %v4)
   ret %Slot %v5
 }
@@ -229,7 +229,7 @@ entry0:
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_Hash_1, i64 0, i64 0), i64 24)
   %v3 = call %Slot @t2_hget(%Slot %a0, %Str %v2)
-  %v4 = call %Str @t2_slot_str(%Slot %a1)
+  %v4 = call %Str @t2_slot_key(%Slot %a1)
   %v5 = call i1 @t2_hexists(%Slot %v3, %Str %v4)
   %v6 = call %Slot @t2_box_bool(i1 %v5)
   ret %Slot %v6
@@ -255,7 +255,7 @@ entry0:
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_Hash_1, i64 0, i64 0), i64 24)
   %v3 = call %Slot @t2_hget(%Slot %a0, %Str %v2)
-  %v4 = call %Str @t2_slot_str(%Slot %a1)
+  %v4 = call %Str @t2_slot_key(%Slot %a1)
   %v5 = call %Slot @t2_hget(%Slot %v3, %Str %v4)
   ret %Slot %v5
 }
@@ -328,7 +328,7 @@ define internal %Slot @fi_Chalk_Impl_Hash_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
-  %v2 = call %Str @t2_slot_str(%Slot %a1)
+  %v2 = call %Str @t2_slot_key(%Slot %a1)
   %v3 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_Hash_1, i64 0, i64 0), i64 24)
   %v4 = call %Slot @t2_hget(%Slot %a0, %Str %v3)
   call void @t2_hset(%Slot %v4, %Str %v2, %Slot %a2)
@@ -590,7 +590,7 @@ entry0:
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_Impl_INC_9, i64 0, i64 0), i64 27)
   %v3 = call %Slot @t2_hget(%Slot %a0, %Str %v2)
-  %v4 = call %Str @t2_slot_str(%Slot %a1)
+  %v4 = call %Str @t2_slot_key(%Slot %a1)
   %v5 = call i1 @t2_hexists(%Slot %v3, %Str %v4)
   br i1 %v5, label %then1, label %else2
 then1:
@@ -967,7 +967,7 @@ entry0:
   %v1 = load i1, i1* @t2_void
   %v2 = add i1 0, 1
   %v3 = call %Slot @t2_box_bool(i1 %v2)
-  %v4 = call %Str @t2_slot_str(%Slot %a1)
+  %v4 = call %Str @t2_slot_key(%Slot %a1)
   %v5 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_Impl_INC_9, i64 0, i64 0), i64 27)
   %v6 = call %Slot @t2_hget(%Slot %a0, %Str %v5)
   call void @t2_hset(%Slot %v6, %Str %v4, %Slot %v3)
@@ -1970,7 +1970,7 @@ entry0:
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_Impl_SIG_6, i64 0, i64 0), i64 26)
   %v3 = call %Slot @t2_hget(%Slot %a0, %Str %v2)
-  %v4 = call %Str @t2_slot_str(%Slot %a1)
+  %v4 = call %Str @t2_slot_key(%Slot %a1)
   %v5 = call %Slot @t2_hdelete(%Slot %v3, %Str %v4)
   ret %Slot %v5
 }
@@ -1995,7 +1995,7 @@ entry0:
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_Impl_SIG_6, i64 0, i64 0), i64 26)
   %v3 = call %Slot @t2_hget(%Slot %a0, %Str %v2)
-  %v4 = call %Str @t2_slot_str(%Slot %a1)
+  %v4 = call %Str @t2_slot_key(%Slot %a1)
   %v5 = call i1 @t2_hexists(%Slot %v3, %Str %v4)
   br i1 %v5, label %then1, label %else2
 then1:
@@ -2079,7 +2079,7 @@ entry0:
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_Impl_SIG_6, i64 0, i64 0), i64 26)
   %v3 = call %Slot @t2_hget(%Slot %a0, %Str %v2)
-  %v4 = call %Str @t2_slot_str(%Slot %a1)
+  %v4 = call %Str @t2_slot_key(%Slot %a1)
   %v5 = call %Slot @t2_hget(%Slot %v3, %Str %v4)
   ret %Slot %v5
 }
@@ -2156,7 +2156,7 @@ define internal %Slot @fi_Chalk_Impl_SIG_STORE(%Slot %a0, %Slot %a1, %Slot %a2) 
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
-  %v2 = call %Str @t2_slot_str(%Slot %a1)
+  %v2 = call %Str @t2_slot_key(%Slot %a1)
   %v3 = call %Str @t2_str(i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_Impl_SIG_6, i64 0, i64 0), i64 26)
   %v4 = call %Slot @t2_hget(%Slot %a0, %Str %v3)
   call void @t2_hset(%Slot %v4, %Str %v2, %Slot %a2)
@@ -3427,9 +3427,9 @@ loop3:
   br i1 %v20, label %body4, label %exit5
 body4:
   %v21 = call %Slot @t2_aget(%Array* %v15, i64 %v18)
-  %v22 = call %Str @t2_slot_str(%Slot %v21)
+  %v22 = call %Str @t2_slot_key(%Slot %v21)
   %v23 = call %Slot @t2_hget(%Slot %a1, %Str %v22)
-  %v24 = call %Str @t2_slot_str(%Slot %v21)
+  %v24 = call %Str @t2_slot_key(%Slot %v21)
   call void @t2_hset(%Slot %v1, %Str %v24, %Slot %v23)
   %v26 = add i64 0, 1
   %v27 = add i64 %v18, %v26
@@ -3448,7 +3448,7 @@ body7:
   %v34 = add i64 0, 1
   %v35 = call %Slot @t2_box_i64(i64 %v34)
   %v36 = call %Slot @t2_aget(%Array* %v30, i64 %v31)
-  %v37 = call %Str @t2_slot_str(%Slot %v36)
+  %v37 = call %Str @t2_slot_key(%Slot %v36)
   call void @t2_hset(%Slot %v0, %Str %v37, %Slot %v35)
   %v39 = add i64 %v31, %v34
   br label %loop6
@@ -3489,7 +3489,7 @@ entry0:
 then1:
   %v5 = call %Str @t2_str(i8* getelementptr ([36 x i8], [36 x i8]* @si_Chalk_MOP_Class_13, i64 0, i64 0), i64 35)
   %v6 = call %Slot @t2_hget(%Slot %a0, %Str %v5)
-  %v7 = call %Str @t2_slot_str(%Slot %a1)
+  %v7 = call %Str @t2_slot_key(%Slot %a1)
   %v8 = call %Slot @t2_hget(%Slot %v6, %Str %v7)
   %v9 = call i1 @t2_truth_slot(%Slot %v8)
   %v10 = add i1 0, 0
@@ -3508,7 +3508,7 @@ then4:
 else5:
   %v16 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_12, i64 0, i64 0), i64 27)
   %v17 = call %Slot @t2_hget(%Slot %a0, %Str %v16)
-  %v18 = call %Str @t2_slot_str(%Slot %a1)
+  %v18 = call %Str @t2_slot_key(%Slot %a1)
   %v19 = call i1 @t2_hexists(%Slot %v17, %Str %v18)
   br i1 %v19, label %then6, label %else7
 then6:

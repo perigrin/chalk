@@ -11,6 +11,7 @@ class Chalk::Target::LLVM::Node::StrCmp :isa(Chalk::Target::LLVM::Node) { method
 class Chalk::Target::LLVM::Node::ConcatS :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_concat_s') } }
 class Chalk::Target::LLVM::Node::StrCmpS :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i64 @t2_strcmp_s') } }
 class Chalk::Target::LLVM::Node::JoinS :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_join_s') } }
+class Chalk::Target::LLVM::Node::SlotUstr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_slot_ustr') } }
 class Chalk::Target::LLVM::Node::Stringify :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_stringify') } }
 class Chalk::Target::LLVM::Node::StrCase :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_strcase') } }
 class Chalk::Target::LLVM::Node::QuoteMeta :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_quotemeta') } }

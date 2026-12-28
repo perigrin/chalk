@@ -311,7 +311,7 @@ sub walk ($b, $ctl) {
             my @was = $op eq 'Delete' ? $b->saved_by_local( $s->inputs->@[ 0, 1 ] ) : ();   # (`delete local`: one a restore puts back)
             if (@was) {
                 out('a delete local of a slice') if $s->kind ne 'hash';
-                $b->local_elem( \@was, $b->hash_of( $s->inputs->[0] ), $b->as( $b->value( $s->inputs->[1] ), '%Str' ), 0 );
+                $b->local_elem( \@was, $b->hash_of( $s->inputs->[0] ), $b->hash_key( $s->inputs->[1] ), 0 );
             }
             $b->value($s);
             $ctl = $s;

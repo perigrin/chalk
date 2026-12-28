@@ -48,7 +48,7 @@ sub hash_value ($b, $v, $op, $aliases = 0) {
         for (my $i = 0; $i < @in; $i += 2) {
             out('a list in a {...}') if grep { _is_list($_) } ( $in[$i], $in[ $i + 1 ] ); # static type
             $b->emit(op => 'HSet', type => 'void',
-                inputs => [ $h, $b->as($b->value($in[$i]), '%Str'), $b->as($b->value($in[ $i + 1 ]), '%Slot') ]);
+                inputs => [ $h, $b->hash_key($in[$i]), $b->as($b->value($in[ $i + 1 ]), '%Slot') ]);
         }
         return $h;
     }
@@ -89,7 +89,7 @@ sub hash_value ($b, $v, $op, $aliases = 0) {
             if $op eq 'Subscript' && $in[0] isa Chalk::IR::Node && $in[0]->operation eq 'EntryDef' && $in[0]->values_are_only_truths
             && !$b->read_as_a_truth($v);
         my $h = $b->hash_of($in[0]);
-        my $k = $b->as($b->value($in[1]), '%Str');
+        my $k = $b->hash_key($in[1]);
         return $b->emit(op => 'HGet', type => '%Slot', inputs => [ $h, $k ]) if $op eq 'Subscript';
         return $b->emit(op => 'HExists', type => 'i1', inputs => [ $h, $k ]) if $op eq 'Exists';
         return $b->emit(op => 'HDelete', type => '%Slot', inputs => [ $h, $k ]);
@@ -615,7 +615,7 @@ sub array_value ($b, $v, $op) {
             my ($c, $k) = $v->hash_element_subscript->inputs->@[0, 1];
             out('a reference to an element through an element not made a hash first')
                 if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) };
-            my $key = $b->as($b->value($k), '%Str');
+            my $key = $b->hash_key($k);
             my $h = $b->hash_of($c);
             # (taking it may make the key: a read of the hash still to be made,
             # of the version before, is made first)
@@ -1131,6 +1131,12 @@ sub sub_copies ($b, $l) {
                       && do { my @t = $b->call_targets($_); @t && !grep { $_->can('lvalue') && $_->lvalue } @t } ) } $l->inputs->@*;
 }
 
+# hash_key($n) -> $n's value as a hash's key (t2_slot_key).
+sub hash_key ($b, $n) {
+    my $v = $b->value($n);
+    return $v->type eq '%Slot' ? $b->emit(op => 'SlotKey', type => '%Str', inputs => [$v]) : $b->as($v, '%Str');
+}
+
 # called_list($call) -> the list a call hands back a reference to. (Of a
 # returned list's last item, called for a scalar where this sub is: none.)
 sub called_list ($b, $c) {
@@ -1437,7 +1443,7 @@ sub element_place ($b, $c, $i, $kind, @site) {
     if ($kind eq 'hash') {
         my $local = grep { $_->can('local') && $_->local } @site;
         my @was = $local ? $b->saved_by_local( $c, $i ) : ();   # (first: making the place may settle reads)
-        my $key = $b->as($b->value($i), '%Str');
+        my $key = $b->hash_key($i);
         my $ref = $b->hash_of($c);
         return sub ($val) {
             $b->local_elem( \@was, $ref, $key, 1 ) if $local;

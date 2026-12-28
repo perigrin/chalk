@@ -98,6 +98,8 @@ sub _list_rule ($n) {
     # (A CHOICE ONE ARM OF WHICH IS A LIST, `my @i = $c ? @$a : $a`: B::SoN
     # stamps it by both arms, Unknown -- in scalar context the arm is a Count)
     return 1 if $n->operation eq 'TernaryExpr' && grep { blessed($_) && _is_list($_) } $n->inputs->@[ 1, 2 ];
+    # (`$x // f()`: $x is one value, f's list the other arm)
+    return 1 if $n->operation eq 'DefinedOr' && blessed( $n->inputs->[1] ) && _is_list( $n->inputs->[1] );
     # (or built as a branch: `my @i = $c->op ? $r->m->@* : $s`)
     return 1 if $n->operation eq 'Phi' && !$n->memory && blessed( $n->region ) && $n->region->operation eq 'Region'
         && grep { blessed($_) && !( $_->operation eq 'Call' && $_->is_sub_call ) && _is_list($_) } $n->inputs->@*;
@@ -242,8 +244,10 @@ sub _use_counts ($c, $seen_phi) {
         elsif ($op eq 'Phi' && $u->memory) { }   # (the call as a memory version: no value)
         # (the value of an eval in list context: its last statement is in list context -- trd1138)
         elsif ($op eq 'Phi' && ( _eval_want_of($u) // '' ) eq 'list') { $list++ }
-        elsif (( $op eq 'Phi' && !$u->memory && blessed( $u->region ) && $u->region->operation eq 'Region' || $op eq 'TernaryExpr' && !$at0 )
-               && $u->stamp_is(qw(List Array))) {   # static type
+        elsif (( $op eq 'Phi' && !$u->memory && blessed( $u->region ) && $u->region->operation eq 'Region' || $u->_is_choice && !$at0 )
+               && ( $u->stamp_is(qw(List Array))   # static type
+                   # (a `//` is not typed by a list arm: perl called for a list)
+                   || $op eq 'DefinedOr' && ( ( $c->can('want') ? $c->want : undef ) // '' ) eq 'list' ) ) {
             # a merge of lists, or a choice not yet made one (Choices): its own
             # use decides (`my @c = $p ? two() : ()`)
             # (a merge of scalars is one value: T2 takes the call's scalar)
@@ -339,7 +343,7 @@ sub _type_rule ($b, $v) {
     # A STRING MADE OF WHAT A %Slot HOLDS may be of characters past 0xFF (tagged
     # utf8), as a %Slot's may be; of any other, bytes.
     return '%Slot' if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'joined'
-        || ( $op eq 'Concat' || $op eq 'Coerce' && $v->stamp_is('Str') )   # static type
+        || ( $op eq 'Concat' || $op eq 'Repeat' && !$v->stamp_is('List') || $op eq 'Coerce' && $v->stamp_is('Str') )   # static type
             && grep { $b->type_of($_) eq '%Slot' && !_glob_name($_) } $v->inputs->@[ 0 .. ( $op eq 'Concat' ? 1 : 0 ) ];
     if ( my $t = builtin_type($v) ) { return $t }
     if ($op eq 'Call' && $v->lists_a_hash) {
@@ -429,6 +433,8 @@ sub _type_rule ($b, $v) {
     my $st = $v->stamp_name; # static type
     return '%Slot' if $st =~ /\AMaybe\[/;
     return '%Slot' if $st =~ /\A(?:Glob|Array|Hash|Code|Scalar)Ref\z/;   # a reference (a handle: of tag 11)
+    # (A STRING READ BACK from where one is kept may be tagged utf8: a %Slot)
+    return '%Slot' if $st eq 'Str' && $op =~ /\A(?:LexicalAccess|Assign|DefinedOr)\z/;
     return $SCALAR{$st} // out("a value stamped $st ($op)");
 }
 

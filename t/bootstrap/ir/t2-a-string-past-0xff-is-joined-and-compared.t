@@ -21,6 +21,11 @@ for my $src (
     'my ( $s, $e ) = ( f("\x{2014}"), f("\xe9") ); print $s eq "\x{2014}" ? 1 : 0, $e eq "\xe9" ? 1 : 0, $s eq $e ? 1 : 0, $s gt $e ? 1 : 0, "z" lt $s ? 1 : 0, $e cmp $s, "\n";',
     # (the same characters, one string tagged and one not)
     'my $s = f("\xe9\x{2014}"); my $u = f("\xc3\xa9"); utf8::decode($u); my $e = f("\xe9"); print $u eq $e ? 1 : 0, $u cmp $e, $e lt "$u$s" ? 1 : 0, "\n";',
+    # (one read back from where a string known to be one is kept)
+    'my %h = ( f("\x{2014}") => 1 ); while ( my ( $k, $v ) = each %h ) { my $c = $k; print enc("$k!"), enc("$c?"), "\n" }',
+    'my $s = "\x{2014}"; my $t = "$s."; $t = "$t," if f(1); my $u = ( my $w = "$t;" ); print enc($s), enc($t), enc($u), enc($w), "\n";',
+    'my $n = f(undef); my $t = $n // "\x{2014}"; my $u = f(0) || "$t!"; my $w = f(1) && "$u?"; my $x = f(1) ? "$w<" : "b"; print enc($t), enc($u), enc($w), enc($x), "\n";',
+    'my $s = ""; for my $c ( "a", "\x{2014}", "\xe9" ) { $s = $s . $c; $s .= "," } print enc($s), "\n"; my @l = map { "$_-" } "\x{2014}", 1; print enc( $l[0] ), enc( $l[1] ), "\n";',
     # (bytes stay bytes; a number, an undef-free reference and an object still stringify)
     'my $e = f("\xe9"); my $j = $e . $e; print length($j), " ", f(3) . f(0.5), " ", f(1e20) . "", " ", ( f([]) . "" ) =~ /\AARRAY/ ? 1 : 0, "\n";',
 ) {

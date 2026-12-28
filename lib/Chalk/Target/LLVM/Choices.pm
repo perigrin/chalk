@@ -79,7 +79,13 @@ class Chalk::Target::LLVM::Choices {
     # variable, or what it returns is its caller's context's to say.
     method _stays ($c) {
         return $c->operation eq 'TernaryExpr' && ( $c->is_alias_guard || $c->is_pinned && blessed( $c->inputs->[1] ) && $c->inputs->[1]->operation eq 'Ref' )
-            || $self->_names_a_variable($c) || $self->_returned($c) && $in_context->($c);
+            || $self->_names_a_variable($c) || !_called_for_a_list($c) && $self->_returned($c) && $in_context->($c);
+    }
+
+    # _called_for_a_list($choice) -> true where an arm is a call perl made for
+    # a list (`my @l = $x // f(); return ( 1, @l )`): no caller's to say.
+    sub _called_for_a_list ($c) {
+        return scalar grep { blessed($_) && $_->operation eq 'Call' && ( $_->want // '' ) eq 'list' } $c->inputs->@*;
     }
 
     # _is_walked($choice) -> true for a list a loop walks item by item (`map
@@ -245,7 +251,7 @@ class Chalk::Target::LLVM::Choices {
 
     method _phi ( $c, $region, @in ) {
         my $phi = $factory->make( 'Phi', region => $region, values => [@in], predecessors => [ map { $self->_arm_of($_) } $region->inputs->@* ] );
-        $phi->set_stamp( $c->stamp // Chalk::MOP::Type->named('Scalar') );
+        $phi->set_stamp( $c->operation eq 'DefinedOr' && _is_list($c) ? Chalk::MOP::Type->named('List') : $c->stamp // Chalk::MOP::Type->named('Scalar') );
         $self->_store_input( $_->[0], $_->[1], $phi ) for $s->uses($c);
         my @in_c = grep { blessed($_) } $c->inputs->@*;
         $_->remove_consumer($c) for @in_c;

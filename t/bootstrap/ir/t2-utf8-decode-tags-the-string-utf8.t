@@ -61,7 +61,7 @@ is $r->{llvm}{out}, "t4\n", 'decoding a decoded string again: a null op' or diag
 $r = tap(q{my $s = "caf\xc3\xa9"; utf8::decode($s); print -e "/tmp/$s" ? "y\n" : "n\n";});
 ok( ( $r->{llvm}{err} // '' ) =~ /stopped \(chalk, T2\)/, 'a decoded string past ASCII as a file name: stopped, loudly' ) or diag explain $r;
 $r = tap(q{my $s = "\xe2\x82\xac"; utf8::decode($s); print length($s), "\n";});
-ok( $r->{verdict} eq 'REFUSED' || ( $r->{llvm}{err} // '' ) =~ /stopped \(chalk, T2\)/, 'a character past 0xFF: refused or stopped, loudly' ) or diag explain $r;
+is $r->{verdict}, 'SAME', 'a character past 0xFF counts as one' or diag $r->{why} // explain $r;
 $r = tap(q{my $s = "\xc3\xa9"; utf8::decode($s); print uc($s) eq "\xc9" ? "upper\n" : "same\n";});
 like $r->{llvm}{err}, qr{refused at run time: a case change of a string past ASCII}, 'a case change after a decode: stopped, loudly' or diag explain $r;
 
