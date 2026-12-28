@@ -60,11 +60,13 @@ sub checked ($t) {
         '  %r = call i32 %program(i32 %argc, i8** %argv)'              => '  call void @t2_run_ends()',
     );
     $t = join "\n", map { ( $_, $after{$_} // () ) } split /\n/, $t, -1;
+    # (each block malloc's own: nothing put on a list, nothing to take from one)
+    $t =~ s/^(define internal noalias i8\* \@t2_alloc.*?icmp ult i64 %c, )33\n/${1}0\n/ms;
     $t =~ s/^(  store i64 %w, i64\* %h\n)/$1  call void \@t2_count_block(i8 %kind, i8* %b, i64 1)\n/m;
     $t =~ s/^(?=  %g = call i8\* \@realloc\(i8\* %b, i64 %n\)\n)/  call void \@t2_count_block(i8 %kind, i8* %b, i64 -1)\n/m;
     $t =~ s/^(define internal void \@t2_run_ends\(\) \{\n.*?^done:\n)/$1  call void \@t2_heap_report()\n/ms;
     # (a freed block is counted gone, spoiled and kept; a count of one is looked at first)
-    $t =~ s/^(define internal void \@t2_free\(i8\* %p\) \{\n.*?)^  call void \@free\(i8\* %b\)\n/$1  call void \@t2_spoil(i8* %b)\n/ms;
+    $t =~ s/^(define internal void \@t2_free\(i8\* %p\) \{\n.*?)^  call void \@t2_spare_put\(i8\* %b\)\n/$1  call void \@t2_spoil(i8* %b)\n/ms;
     return $t;
 }
 
@@ -154,13 +156,66 @@ declare i8* @malloc(i64)
 ; 6 cell, 7 a closure\'s cells, 8 closure, 9 element alias, 10 a saved local
 ; entry, 11 metaobject, 12 file handle, 13 its buffer, 14 scratch.
 ; t2_msort\'s and t2_asort\'s buffers never leave them: plain malloc and free.
+; A FREED BLOCK IS HANDED TO THE NEXT ALLOCATION OF ITS SIZE: @t2_spare has a
+; list for each size to 512 bytes, 16 apart, the last freed in front, each with
+; the next in its first word. A new one is cut from a slab. Its size in 16 bytes
+; is in its header, in the mark\'s last byte (bits 40-47: the 0xA1 there says a
+; block is malloc\'s own; a checking program has no others).
+@t2_spare = internal global [33 x i8*] zeroinitializer
+@t2_slab = internal global i8* null
+@t2_slab_left = internal global i64 0
+; t2_cut(n) -> n bytes more of the slab, or of a new one.
+define internal i8* @t2_cut(i64 %n) {
+entry:
+  %left = load i64, i64* @t2_slab_left
+  %fits = icmp uge i64 %left, %n
+  br i1 %fits, label %cut, label %more
+more:
+  %s = call i8* @malloc(i64 65520)
+  store i8* %s, i8** @t2_slab
+  br label %cut
+cut:
+  %has = phi i64 [ %left, %entry ], [ 65520, %more ]
+  %b = load i8*, i8** @t2_slab
+  %on = getelementptr i8, i8* %b, i64 %n
+  store i8* %on, i8** @t2_slab
+  %rest = sub i64 %has, %n
+  store i64 %rest, i64* @t2_slab_left
+  ret i8* %b
+}
 define internal noalias i8* @t2_alloc(i8 %kind, i64 %size) {
+entry:
+  %up = add i64 %size, 23
+  %c = lshr i64 %up, 4
+  %small = icmp ult i64 %c, 33
+  br i1 %small, label %look, label %big
+look:
+  %at = getelementptr [33 x i8*], [33 x i8*]* @t2_spare, i64 0, i64 %c
+  %front = load i8*, i8** %at
+  %none = icmp eq i8* %front, null
+  br i1 %none, label %new, label %take
+take:
+  %np = bitcast i8* %front to i8**
+  %next = load i8*, i8** %np
+  store i8* %next, i8** %at
+  br label %made
+new:
+  %c16 = shl i64 %c, 4
+  %nb = call i8* @t2_cut(i64 %c16)
+  br label %made
+big:
   %n = add i64 %size, 8
-  %b = call i8* @malloc(i64 %n)
+  %bb = call i8* @malloc(i64 %n)
+  br label %made
+made:
+  %b = phi i8* [ %front, %take ], [ %nb, %new ], [ %bb, %big ]
+  %own = phi i64 [ %c, %take ], [ %c, %new ], [ 161, %big ]
   %h = bitcast i8* %b to i64*
   %k = zext i8 %kind to i64
   %k32 = shl i64 %k, 32
-  %w = or i64 %k32, 8372931678607245313
+  %o40 = shl i64 %own, 40
+  %ok32 = or i64 %k32, %o40
+  %w = or i64 %ok32, 8372754657235173377
   store i64 %w, i64* %h
   %p = getelementptr i8, i8* %b, i64 8
   ret i8* %p
@@ -289,14 +344,60 @@ make:
 grow:
   %n = add i64 %size, 8
   %b = getelementptr i8, i8* %p, i64 -8
+  %hb = getelementptr i8, i8* %p, i64 -3
+  %c = load i8, i8* %hb
+  %small = icmp ult i8 %c, 33
+  br i1 %small, label %cut, label %big
+cut:
+  %cw = zext i8 %c to i64
+  %c16 = shl i64 %cw, 4
+  %fits = icmp ule i64 %n, %c16
+  br i1 %fits, label %same, label %move
+same:
+  ret i8* %p
+move:
+  %q = call i8* @t2_alloc(i8 %kind, i64 %size)
+  %had = sub i64 %c16, 8
+  call i8* @memcpy(i8* %q, i8* %p, i64 %had)
+  %was = bitcast i8* %b to i64*
+  %w = load i64, i64* %was
+  %qb = getelementptr i8, i8* %q, i64 -8
+  %qh = bitcast i8* %qb to i64*
+  %qw = load i64, i64* %qh
+  %count = and i64 %w, 4294967295
+  %rest = and i64 %qw, -4294967296
+  %both = or i64 %rest, %count
+  store i64 %both, i64* %qh
+  call void @t2_free(i8* %p)
+  ret i8* %q
+big:
   %g = call i8* @realloc(i8* %b, i64 %n)
   %r = getelementptr i8, i8* %g, i64 8
   ret i8* %r
 }
-; t2_free(p): p\'s block, given back.
+; t2_spare_put(b): a freed block put in front of its size\'s list; malloc\'s own, given back.
+define internal void @t2_spare_put(i8* %b) {
+entry:
+  %hb = getelementptr i8, i8* %b, i64 5
+  %c8 = load i8, i8* %hb
+  %c = zext i8 %c8 to i64
+  %small = icmp ult i64 %c, 33
+  br i1 %small, label %keep, label %give
+keep:
+  %at = getelementptr [33 x i8*], [33 x i8*]* @t2_spare, i64 0, i64 %c
+  %front = load i8*, i8** %at
+  %np = bitcast i8* %b to i8**
+  store i8* %front, i8** %np
+  store i8* %b, i8** %at
+  ret void
+give:
+  call void @free(i8* %b)
+  ret void
+}
+; t2_free(p): p\'s block, for the next that wants one.
 define internal void @t2_free(i8* %p) {
   %b = getelementptr i8, i8* %p, i64 -8
-  call void @free(i8* %b)
+  call void @t2_spare_put(i8* %b)
   ret void
 }
 ; t2_spoil(b): what a checking program does with a freed block: its kind none,
@@ -723,7 +824,12 @@ entry:
   %next = load i8*, i8** @t2_ending
   %ni = ptrtoint i8* %next to i64
   %link = shl i64 %ni, 8
-  %w = or i64 %link, %kind
+  %sb = getelementptr i8, i8* %p, i64 -3
+  %s8 = load i8, i8* %sb
+  %s64 = zext i8 %s8 to i64
+  %s56 = shl i64 %s64, 56    ; its size\'s byte, above the 48 bits of an address
+  %lk = or i64 %link, %kind
+  %w = or i64 %lk, %s56
   store i64 %w, i64* %h
   store i8* %p, i8** @t2_ending
   %on = load i1, i1* @t2_ends_on
@@ -749,11 +855,15 @@ one:
   %qh = bitcast i8* %qb to i64*
   %qw = load i64, i64* %qh
   %qk = and i64 %qw, 255
-  %qn = lshr i64 %qw, 8
+  %qa = lshr i64 %qw, 8
+  %qn = and i64 %qa, 281474976710655
+  %qs = lshr i64 %qw, 56
+  %qs40 = shl i64 %qs, 40
   %qnp = inttoptr i64 %qn to i8*
   store i8* %qnp, i8** @t2_ending
   %qk32 = shl i64 %qk, 32
-  %whole = or i64 %qk32, 8372931678607245312
+  %qks = or i64 %qk32, %qs40
+  %whole = or i64 %qks, 8372754657235173376
   store i64 %whole, i64* %qh
   %df = load i1 (i8*, i64)*, i1 (i8*, i64)** @t2_destroy_fn
   %objects = icmp ne i1 (i8*, i64)* %df, null
