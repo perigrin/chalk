@@ -38,3 +38,12 @@ sub f ($c, $r) { my @in = $r->@*; @in = () if $c == 1; @in = grep { $_ } @in if 
 sub g ($r) { $r->[0]++; return $r->[0] } sub f { my @p = (1, 2); my @s = (5); my $r = \@p; my @q = (@p, g($r), @s, @p); $r->[0] = "z"; return [ \@p, \@q ] } print join("|", map { "@$_" } f()->@*), "\n";
 sub f ($c) { my @p = (1, 2); my @s = (5); my $r = \@p; my @q = (@p, ($c ? push(@s, 1) : 0), @s, ($c ? @p : ())); $r->[0] = "z"; push @s, 8; return [ \@p, \@q ] } print join("|", map { "@$_" } f(1)->@*, f(0)->@*), "\n";
 sub f ($n) { my @o = grep { defined } $n->[0]->@*, ($n->[1] ? $n->[1] : ()), ($n->[2] // [])->@*; return @o } print join(",", f([ [ 1, 2 ], 3 ]), f([ [], 0, [ 4 ] ])), "\n";
+my $o = [1]; my @l = (@$o, push(@$o, 9)); print "@l\n";
+our $x = 1; sub c { $x = 3; 2 } my @l = (@{[ $x ]}, c()); print "@l\n";
+my $o = [1]; my @l = (@$o, push(@$o, 9) + 1); print "@l\n";
+my $o = [1, 2]; my @l = (@$o, shift(@$o)); print "@l|@$o\n";
+my $o = [1]; my $p = [5]; my @l = (@$o, push(@$o, 9), @$p); push @$p, 6; print "@l\n";
+my $o = [1]; my %h = (a => scalar(@$o), b => push(@$o, 9)); my @m = (@$o, push(@$o, 3), @$o); print "$h{a}$h{b} @m\n";
+my $o = [1, 2]; my @l = (@$o, do { $o->[0] = 7; 3 }); print "@l\n";
+my $o = [1]; for my $i (1, 2) { my @l = (@$o, push(@$o, $i)); print "@l\n" }
+my $o = [1]; my $r = [@$o, push(@$o, 9)]; print "@$r\n";
