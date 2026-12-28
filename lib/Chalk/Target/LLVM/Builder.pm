@@ -27,6 +27,7 @@ use Chalk::MOP::Sub;
 use Chalk::IR::Loader ();
 use Chalk::IR::Graph;   # program_nodes, own_nodes, component: whose nodes are whose
 use Chalk::Target::LLVM::Choices;
+use Chalk::IR::Analysis::Ownership ();   # which calls end nothing their caller holds
 use Chalk::IR::Analysis::Types ();   # integer_intervals, int_is_iv: T1's integer intervals
 
 

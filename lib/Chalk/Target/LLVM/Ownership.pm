@@ -14,7 +14,10 @@ use Chalk::Target::LLVM::Node ();
 # many. WHAT IS READ OUT OF MEMORY takes a count as it is read: what is stored
 # there next may be the end of it.
 class Chalk::Target::LLVM::Ownership {
+    field $borrows :param = 0;    # true where no op but a call can run the program's code, or show when a value goes
     field $blocks :param;    # a function's: { label, nodes, term }, the first its entry
+    field $numbers = {};    # refaddr of a merge of numbers only
+    field %borrowed;        # refaddr of what is read and used with no count of its own
     field %unknown;          # op -> how many times one not named here was given a value with a count, or gave one
 
     # A NEW VALUE, or one whose count it hands over.
@@ -61,6 +64,26 @@ class Chalk::Target::LLVM::Ownership {
         Phi CellEnd ScopeEnd
     );
 
+
+    # NEVER A COUNT: numbers.
+    my %NUMBER = map { ( $_ => 1 ) } qw(SlotArith SlotDiv SlotMod SlotNegInteger SlotLength Shift Pow Numify HexOct ReferentAddress);
+    # THESE END NOTHING: they store nothing over what was there, give nothing
+    # up and run no code of the program's (one whose class overloads an
+    # operator, ties or has a signal handler aside: $borrows is false there).
+    # What is read before one is there after it.
+    my %QUIET = map { ( $_ => 1 ) } qw(
+        Const ConstStr ConstBox ConstUV Undef Convert Arith Cmp Defined Truth Select IntOf Numify AbsOf Pow Shift
+        SlotNumCmp SlotArith SlotMod SlotDiv SlotNeg SlotNegInteger SlotIV SlotLength StrLen IsAscii HexOct
+        BitOp BitNumeric BitSigned BitNumified BitOpMade IntegerDivide Div Mod
+        StrCmp StrCmpS Concat ConcatS SlotUstr Stringify SlotKey StrCase QuoteMeta Substr Index Ord Chr StrRev Repeat
+        Load GLoad GAddr GHash GArray EnvGet SDeref SRef SCell ARef ADeref ADerefWhole HDerefWhole
+        AGet ALen AExists HGet HExists HCount RefType KindOfRef ClassOf ReferentType ReferentAddress IsaOp
+        NewArray NewArgs HNew NewCell HeapCell Fresh APush APushAlias AAppend AAppendAlias
+        MResolve CodeOfFn FramePush FramePop SetWant GetWant GetVoid IsDying
+    );
+
+    # _quiet($node) -> true where it ends no value held in memory.
+    sub _quiet ($n) { return $QUIET{ $n->op } || $n->attr->{quiet} }
 
     method unknown () { return \%unknown }
 
@@ -142,6 +165,18 @@ class Chalk::Target::LLVM::Ownership {
         }
 
         # WHERE EACH IS LIVE as a block begins: up from each use to where it is made.
+        # A MERGE OF NUMBERS ONLY is one.
+        my %number = map { ( refaddr($_) => 1 ) } grep { !$owned{ refaddr($_) } } @phis;
+        for ( my $more = 1; $more; ) {
+            $more = 0;
+            for my $p ( grep { $number{ refaddr($_) } } @phis ) {
+                next unless grep { !_a_number( $_, \%number, \%owned ) } $p->inputs->@*;
+                delete $number{ refaddr($p) };
+                $more = 1;
+            }
+        }
+        $numbers = \%number;
+
         my %live;    # refaddr of a block -> { refaddr of a node => node }
         my $live_from = sub ( $n, $blk ) {
             my @up = ($blk);
@@ -175,6 +210,22 @@ class Chalk::Target::LLVM::Ownership {
         return;
     }
 
+    # _a_number($node, $merges, $owned) -> true where its value never has a count:
+    # a number, a truth, or a merge ($merges) of such.
+    sub _a_number ( $n, $merges, $owned ) {
+        return 1 if $n->op =~ /\A(?:Const|ConstStr|ConstBox|ConstUV|Undef)\z/ || $NUMBER{ $n->op };
+        return !$owned->{ refaddr($n) } && !_makes($n) if $n->op eq 'Convert';
+        return $merges->{ refaddr($n) } // 0;
+    }
+
+    # _borrowed($nodes, $i, $end) -> true where the value $nodes->[$i] read from
+    # memory is there until node $end is done, its count not needed.
+    method _borrowed ( $nodes, $i, $end ) {
+        return 0 unless $borrows && $ALIASES{ $nodes->[$i]->op };
+        for my $j ( $i + 1 .. $end ) { return 0 unless _quiet( $nodes->[$j] ) }
+        return 1;
+    }
+
     # _leaves($blk, $live, $merged) -> { refaddr => 1 } of what is still wanted
     # as $blk ends: by a block after it, or by a merge there.
     sub _leaves ( $blk, $live, $merged ) {
@@ -197,6 +248,19 @@ class Chalk::Target::LLVM::Ownership {
             next if $nodes[$i]->op eq 'Phi';
             $last{ refaddr($_) } = $i for $nodes[$i]->inputs->@*;
         }
+        # WHAT IS BORROWED, and until where: what it was read from is given up
+        # after that, as it may be all that holds it.
+        my @until;    # the index of a node -> that of the last use of what is borrowed as it ends
+        for my $i ( 0 .. $#nodes ) {
+            my $n = $nodes[$i];
+            my $k = refaddr($n);
+            my $end = $last{$k} // next;
+            next if !$owned->{$k} || $out->{$k} || $ret && $ret == $n || !$self->_borrowed( \@nodes, $i, $end );
+            delete $owned->{$k};
+            $borrowed{$k} = 1;
+            for my $j ( $i .. $end - 1 ) { $until[$j] = $end if ( $until[$j] // 0 ) < $end }
+        }
+        my %after;    # the index of a node -> the counts given up after it
         my ( @made, @unused );
         for my $i ( 0 .. $#nodes ) {
             my $n = $nodes[$i];
@@ -225,10 +289,13 @@ class Chalk::Target::LLVM::Ownership {
                 push @drop, _count( 'Drop', $v ) if $ends && !$hand;
             }
             push @made, $n;
-            push @made, _count( 'Dup', $n ) if _counted($n) && $self->_reads($n);
-            push @made, @drop;
-            push @made, _count( 'Drop', $n )
+            push @made, _count( 'Dup', $n ) if _counted($n) && !$borrowed{ refaddr($n) } && $self->_reads($n);
+            push @drop, _count( 'Drop', $n )
                 if $owned->{ refaddr($n) } && !defined $last{ refaddr($n) } && !$out->{ refaddr($n) } && !( $ret && $ret == $n );
+            my $at = $i;
+            $at = $until[$at] while defined $until[$at];
+            push $after{$at}->@*, @drop;
+            push @made, $after{$i}->@* if $after{$i};
         }
         push @made, map { _count( 'Drop', $_ ) } @unused;
         # (a sub's value is its caller's to give up)
@@ -243,7 +310,7 @@ class Chalk::Target::LLVM::Ownership {
     method _wanted ( $n, $j, $owned ) {
         my $v = $n->inputs->[$j];
         return 0 if $v->op =~ /\A(?:Const|ConstStr|ConstBox|ConstUV|Undef|Alloca|GAddr|ROCell)\z/;
-        return 0 if $v->op eq 'Convert' && !$owned->{ refaddr($v) };    # (a number)
+        return 0 if _a_number( $v, $numbers, $owned );
         return $self->_takes( $n, $j );
     }
 
@@ -267,7 +334,7 @@ class Chalk::Target::LLVM::Ownership {
             for my $v ( +( $merged->{ refaddr($blk) }{ refaddr($to) } // [] )->@* ) { push @want, $v unless $want{ refaddr($v) }++ }
             my @do;
             for my $v (@want) {
-                next if $v->op =~ /\A(?:Const|ConstStr|ConstBox|ConstUV|Undef)\z/;
+                next if _a_number( $v, $numbers, $owned );
                 my $k = refaddr($v);
                 push @do, map { _count( 'Dup', $v ) } 1 .. $want{$k} - ( $owned->{$k} && !$l->{$k} ? 1 : 0 );
             }

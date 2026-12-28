@@ -13,8 +13,9 @@ use Chalk::IR::ReferenceFlow;   # may a reference's value reach a deref: T1's qu
 # _own($builder): the counts, in each function it built.
 sub _own ($bld) {
     my @fns = ( $bld->{fn}, values +( $bld->{funcs} // {} )->%* );
+    my $borrows = $bld->may_borrow;
     for my $fn (@fns) {
-        Chalk::Target::LLVM::Ownership->new( blocks => $fn->{blocks} )->place if $fn->{blocks} && $fn->{blocks}->@*;
+        Chalk::Target::LLVM::Ownership->new( blocks => $fn->{blocks}, borrows => $borrows )->place if $fn->{blocks} && $fn->{blocks}->@*;
     }
     return;
 }

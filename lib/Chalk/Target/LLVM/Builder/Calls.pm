@@ -9,6 +9,26 @@ package Chalk::Target::LLVM::Builder;
 our $FRAMES;   # the program reads caller: every call of a sub says where it is
 our $SCALAR_COPY = 0;   # (in the copy of a sub its scalar-context calls run, a call it hands on is one of want=scalar)
 
+# ownership() -> T1's analysis of who owns what (Chalk::IR::Analysis::Ownership), of this program.
+sub ownership ($b) {
+    return $b->{ownership} //= do {
+        my %graphs;
+        for my $c ( $b->{mop} ? $b->{mop}->classes : () ) {
+            $graphs{ $c->name . '::' . $_->name } = $_->graph for $c->subs, $c->methods;
+        }
+        Chalk::IR::Analysis::Ownership->run(\%graphs);
+    };
+}
+
+# may_borrow() -> true where no op but a call runs the program's code (a tie's
+# class, an overloaded operator's, a signal handler), and none of it can see
+# when a value goes (a DESTROY).
+sub may_borrow ($b) {
+    return 0 if $b->destroys || $b->special_containers->{'%SIG'};
+    return 0 if grep { $_->operation eq 'Call' && $_->is_tie_builtin } _all_nodes( $b->{mop}, $b->{root_ret} );
+    return !grep { my %o = $_->overloads; %o } $b->{mop} ? $b->{mop}->classes : ();
+}
+
 sub emit_call ($b, %a) {
     # THE CALL'S SITE, for caller in the callee: pushed before, popped after
     # (before a dying call unwinds, so the stack stays the calls still open).
@@ -19,7 +39,7 @@ sub emit_call ($b, %a) {
             $b->const_str( $site->site_package // 'main' ), $b->const_str( $site->file // '' ),
             $b->emit(op => 'Const', type => 'i64', attr => { value => $site->line }) ]);
     }
-    my $r = $b->emit(%a);
+    my $r = $b->emit( %a, attr => { ( $a{attr} // {} )->%*, quiet => $site && $b->ownership->quiet($site) } );
     $b->emit(op => 'FramePop', type => 'void') if $FRAMES && $site;
     $b->after_call;
     return $r;
