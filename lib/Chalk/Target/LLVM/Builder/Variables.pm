@@ -529,7 +529,9 @@ sub list_assign ($b, $s) {
         # before this store (Control's walk): it keeps that value -- `($x,$y)
         # = ($y,$x)` with \$x taken gave `2 2` for `2 1` (audit 2026-11-22,
         # risk 4). A read after names this Assign.)
-        $b->{fn}{memo}{ refaddr($t) } = $v unless blessed( $t->mem_in ) && $b->{fn}{memo}{ refaddr($t) };
+        # ONE AN EARLIER LIST ASSIGN GAVE ITS VALUE is that value for good, as in
+        # `my ($u, $v) = @l; my $k = $u; ($u, $v) = @m`: $k is the first $u.
+        $b->{fn}{memo}{ refaddr($t) } //= $v;
         my $kept = $t->is_location ? $t : $b->_read_in_memory($t);
         $b->emit(op => 'Store', type => 'void', inputs => [ $v, $b->location($kept) ]) if $kept;
     }
