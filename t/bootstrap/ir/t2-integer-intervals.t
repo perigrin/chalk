@@ -39,7 +39,7 @@ sub ll ($src) {
     my $u = $units->[0];
     return ( $u->{path} // '' ) eq 't2' ? $u->{ll} : "REFUSED: " . ( $u->{path_why} // '' );
 }
-sub main_of ($ll) { my ($m) = $ll =~ /^(define i32 \@main.*?^\})/ms; $m // '' }
+sub main_of ($ll) { my ($m) = $ll =~ /^(define internal i32 \@program.*?^\})/ms; $m // '' }
 
 sub tap ($src) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.t');

@@ -24,11 +24,11 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 #
 # The Print is appended AFTER the graph's last existing effect, so any
 # control ordering under test (if/else merges, loop exits) is preserved.
-# main_body($ll) -> the text of @main alone. T2 prints its runtime ahead of
-# @main, and that runtime does every kind of arithmetic, so an assertion about
-# what THIS program's arithmetic emits must look at @main or it can never fail.
+# main_body($ll) -> the text of @program alone. T2 prints its runtime ahead of
+# @program, and that runtime does every kind of arithmetic, so an assertion about
+# what THIS program's arithmetic emits must look at @program or it can never fail.
 sub main_body ($ll) {
-    my ($main) = $ll =~ /^(define i32 \@main\(.*?^\})/ms;
+    my ($main) = $ll =~ /^(define internal i32 \@program\(.*?^\})/ms;
     return $main // '';
 }
 
@@ -73,15 +73,15 @@ ok(Chalk::Target::LLVM->can('lower'),
     my $add = $f->make('Add', inputs => [$c1, $c2]);
     $add->set_stamp( Chalk::MOP::Type->named('Int') );
 
-    # printed: @main drops a top-level Return's value, so `return 1 + 2`
+    # printed: @program drops a top-level Return's value, so `return 1 + 2`
     # lowered no add at all -- the add i64 this found was the runtime's.
     my $ret = print_and_return($f, $add);
 
     my $ll = Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1);
 
     ok(defined $ll, 'lower() returns defined text');
-    like($ll, qr/define.*\@main/, 'generated .ll contains a main function');
-    like(main_body($ll), qr/= add i64 %v\d+, %v\d+/, '@main adds the two i64s');
+    like($ll, qr/define.*\@program/, 'generated .ll contains the program');
+    like(main_body($ll), qr/= add i64 %v\d+, %v\d+/, '@program adds the two i64s');
 }
 
 # L3: the generated .ll contains NO perl C-API calls.

@@ -45,7 +45,8 @@ sub print_module ($bld) {
         }
         push @L, 'define internal void @t2_symtab_init() {', @add, '  ret void', '}';
     }
-    push @L, 'define i32 @main(i32 %argc, i8** %argv) {', _blocks($bld->{fn}{blocks}), '}', '';
+    push @L, 'define internal i32 @program(i32 %argc, i8** %argv) {', _blocks($bld->{fn}{blocks}), '}', '';
+    push @L, 'define i32 @main(i32 %argc, i8** %argv) {', '  %r = call i32 @t2_run(i32 %argc, i8** %argv, i32 (i32, i8**)* @program)', '  ret i32 %r', '}', '';
     # AN END BLOCK'S atexit(3) ENTRY: void(), its function called.
     if ( my @x = +($bld->{atexit} // [])->@* ) {
         push @L, "define internal void \@x_$_() {", "  %r = call %Slot $x[$_ - 1]()", '  ret void', '}', '' for 1 .. @x;

@@ -60,10 +60,10 @@ sub make_const ($f, $repr, $val) {
     return $c;
 }
 
-# Lower `print $op($lhs, $rhs)` in $f and return (@main's ir, error). The value
-# is PRINTED: a top-level Return's value is dropped (@main returns 0), so a
+# Lower `print $op($lhs, $rhs)` in $f and return (@program's ir, error). The value
+# is PRINTED: a top-level Return's value is dropped (@program returns 0), so a
 # graph that only returned it never lowered the And at all, and every pattern
-# below matched the runtime printed ahead of @main instead. @main alone, so a
+# below matched the runtime printed ahead of @program instead. @program alone, so a
 # pattern the program's own lowering does not emit fails.
 sub lower_binop ($f, $op, $lhs, $rhs, $node_repr) {
     my $node = $f->make($op, inputs => [$lhs, $rhs]);
@@ -79,7 +79,7 @@ sub lower_binop ($f, $op, $lhs, $rhs, $node_repr) {
     $ret->set_control_in($print);
     my $ll  = eval { Chalk::Target::LLVM->lower(rooted($ret), program_mode => 1) };
     my $err = $@;
-    my ($main) = ($ll // '') =~ /^(define i32 \@main\(.*?^\})/ms;
+    my ($main) = ($ll // '') =~ /^(define internal i32 \@program\(.*?^\})/ms;
     return ($main // '', $err);
 }
 

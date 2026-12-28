@@ -25,9 +25,30 @@ sub compare ( $class, $path, %opt ) {
     my $inc  = join ' ', map {"-I$_"} @{ $opt{inc} // [] };
     my %perl = _run("$PERL $inc $path");
 
+    my ( $ll, $why ) = _lowered( $path, $inc );
+    return _refused( \%perl, $why ) unless defined $ll;
+    my %llvm = _run("$LLI $ll");
+
+    my @diff = grep { $perl{$_} ne $llvm{$_} } qw(out err exit);
+    return {
+        verdict => @diff ? 'DIFFERS' : 'SAME',
+        ( @diff ? ( why => "differs in: @diff" ) : () ),
+        perl => \%perl,
+        llvm => \%llvm,
+    };
+}
+
+# ll_of($path) -> the file T2's .ll of the program is in, or it dies with why not.
+sub ll_of ( $class, $path ) {
+    my ( $ll, $why ) = _lowered( $path, '' );
+    return $ll // die "$path: $why\n";
+}
+
+# _lowered($path, $inc) -> the .ll file, or (undef, why there is none)
+sub _lowered ( $path, $inc ) {
     my ( undef, $err ) = Chalk::Test::Temp->file;
     my $json = qx($PERL $inc -I$SON -MO=-q,SoN,sereal $path 2>$err);
-    return _refused( \%perl, 'B::SoN produced no wire: ' . _first_line( _slurp($err) ) )
+    return ( undef, 'B::SoN produced no wire: ' . _first_line( _slurp($err) ) )
         unless $json =~ /\S/;
 
     my $select = sub ( $graphs, $mop ) {
@@ -38,25 +59,17 @@ sub compare ( $class, $path, %opt ) {
     my ( $units, undef, undef, $load_err ) =
         eval { Chalk::CodeGen::Pipeline->new->run_detail( $json, $select, program_mode => 1 ) };
     $load_err //= $@ || undef;
-    return _refused( \%perl, "load: $load_err" ) if $load_err;
+    return ( undef, "load: $load_err" ) if $load_err;
     my $u = ( $units // [] )->[0]
-        // return _refused( \%perl, 'no entry graph: ' . _first_line( _slurp($err) ) );
-    return _refused( \%perl, ( $u->{path_why} // $u->{err} // 'declined' ) =~ s/\A(?!T2: )/T2: /r )
+        // return ( undef, 'no entry graph: ' . _first_line( _slurp($err) ) );
+    return ( undef, ( $u->{path_why} // $u->{err} // 'declined' ) =~ s/\A(?!T2: )/T2: /r )
         unless ( $u->{path} // '' ) eq 't2' && $u->{ok};
 
     my ( $lfh, $ll ) = Chalk::Test::Temp->file('.ll');
     binmode $lfh, ':utf8';
     print $lfh $u->{ll};
     close $lfh;
-    my %llvm = _run("$LLI $ll");
-
-    my @diff = grep { $perl{$_} ne $llvm{$_} } qw(out err exit);
-    return {
-        verdict => @diff ? 'DIFFERS' : 'SAME',
-        ( @diff ? ( why => "differs in: @diff" ) : () ),
-        perl => \%perl,
-        llvm => \%llvm,
-    };
+    return $ll;
 }
 
 sub _refused ( $perl, $why ) {

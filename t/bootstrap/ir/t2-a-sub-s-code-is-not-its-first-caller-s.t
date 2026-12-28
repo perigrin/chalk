@@ -54,9 +54,9 @@ P
     my $alone = llvm($json);
     $poison = 1;
     my $amid = llvm($json);
-    like $alone, qr/define i32 \@main/, "$name: lowered";
+    like $alone, qr/define internal i32 \@program/, "$name: lowered";
     ok $alone eq $amid, "$name: the same code from a caller in the middle of something"
-        or diag $amid =~ /define i32 \@main/ ? 'other code' : $amid;
+        or diag $amid =~ /define internal i32 \@program/ ? 'other code' : $amid;
 }
 
 done_testing;

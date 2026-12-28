@@ -2927,6 +2927,95 @@ define internal void @t2_stop(i8* %m, i64 %n) {
   call void @exit(i32 255)
   unreachable
 }
+; A PROGRAM RUNS ON A STACK OF ITS OWN, 1 GB above 1 MB no one may touch: a
+; perl sub calls as deep as memory goes, and the shell\'s 8 MB is far less.
+; Only the pages a program reaches are ever real. t2_run maps it, and runs the
+; program there on a thread, which ends the process itself; where the system
+; gives none, the program runs on the stack it was started on.
+; shortcut: the numbers are 64-bit Linux\'s, change them when T2 has a second system
+declare i8* @mmap(i8*, i64, i32, i32, i32, i64)
+declare i32 @mprotect(i8*, i64, i32)
+declare i32 @pthread_attr_init(i8*)
+declare i32 @pthread_attr_setstack(i8*, i8*, i64)
+declare i32 @pthread_create(i64*, i8*, i8* (i8*)*, i8*)
+declare i32 @pthread_join(i64, i8**)
+declare i32 @sigaltstack(i8*, i8*)
+declare i32 @sigaction(i32, i8*, i8*)
+declare void @_exit(i32)
+@t2_the_program = internal global i32 (i32, i8**)* null
+@t2_guard = internal global i64 0
+@t2_altstack = internal global [65536 x i8] zeroinitializer, align 16
+@msg_deep = private unnamed_addr constant [71 x i8] c"chalk: refused at run time: subs called too deep for the stack (1 GB)\0A\00"
+define internal i32 @t2_run(i32 %argc, i8** %argv, i32 (i32, i8**)* %program) {
+entry:
+  %attr.a = alloca [64 x i8], align 16
+  %attr = getelementptr [64 x i8], [64 x i8]* %attr.a, i64 0, i64 0
+  %t = alloca i64
+  store i32 %argc, i32* @t2_argc
+  store i8** %argv, i8*** @t2_argvp
+  store i32 (i32, i8**)* %program, i32 (i32, i8**)** @t2_the_program
+  %map = call i8* @mmap(i8* null, i64 1074790400, i32 3, i32 147490, i32 -1, i64 0)
+  %at = ptrtoint i8* %map to i64
+  %none = icmp eq i64 %at, -1
+  br i1 %none, label %here, label %mapped
+mapped:
+  %g = call i32 @mprotect(i8* %map, i64 1048576, i32 0)
+  store i64 %at, i64* @t2_guard
+  %low = getelementptr i8, i8* %map, i64 1048576
+  %i = call i32 @pthread_attr_init(i8* %attr)
+  %s = call i32 @pthread_attr_setstack(i8* %attr, i8* %low, i64 1073741824)
+  %c = call i32 @pthread_create(i64* %t, i8* %attr, i8* (i8*)* @t2_thread, i8* null)
+  %made = icmp eq i32 %c, 0
+  br i1 %made, label %wait, label %here
+wait:
+  %id = load i64, i64* %t
+  %j = call i32 @pthread_join(i64 %id, i8** null)
+  ret i32 0
+here:
+  %r = call i32 %program(i32 %argc, i8** %argv)
+  ret i32 %r
+}
+; t2_thread -> the program, its end the process\'s, with SIGSEGV handled on a
+; small stack apart (stack_t: where, flags, size; sigaction: the handler, the
+; mask, SA_SIGINFO | SA_ONSTACK).
+define internal i8* @t2_thread(i8* %none) {
+  %ss = alloca { i8*, i32, i64 }
+  store { i8*, i32, i64 } { i8* getelementptr ([65536 x i8], [65536 x i8]* @t2_altstack, i64 0, i64 0), i32 0, i64 65536 }, { i8*, i32, i64 }* %ss
+  %ssp = bitcast { i8*, i32, i64 }* %ss to i8*
+  %a = call i32 @sigaltstack(i8* %ssp, i8* null)
+  %sa = alloca { i8*, [16 x i64], i32, i8* }
+  store { i8*, [16 x i64], i32, i8* } { i8* bitcast (void (i32, i8*, i8*)* @t2_on_segv to i8*), [16 x i64] zeroinitializer, i32 134217732, i8* null }, { i8*, [16 x i64], i32, i8* }* %sa
+  %sap = bitcast { i8*, [16 x i64], i32, i8* }* %sa to i8*
+  %h = call i32 @sigaction(i32 11, i8* %sap, i8* null)
+  %argc = load i32, i32* @t2_argc
+  %argv = load i8**, i8*** @t2_argvp
+  %program = load i32 (i32, i8**)*, i32 (i32, i8**)** @t2_the_program
+  %r = call i32 %program(i32 %argc, i8** %argv)
+  call void @exit(i32 %r)
+  unreachable
+}
+; t2_on_segv: an address in the untouchable MB is a call too deep, a named stop
+; (no END block runs: there is no stack to run it on); any other is let happen
+; again, unhandled.
+define internal void @t2_on_segv(i32 %sig, i8* %info, i8* %ctx) {
+  %ap = getelementptr i8, i8* %info, i64 16
+  %app = bitcast i8* %ap to i64*
+  %addr = load i64, i64* %app
+  %g = load i64, i64* @t2_guard
+  %off = sub i64 %addr, %g
+  %deep = icmp ult i64 %off, 1048576
+  br i1 %deep, label %stop, label %other
+stop:
+  %w = call i64 @write(i32 2, i8* getelementptr ([71 x i8], [71 x i8]* @msg_deep, i64 0, i64 0), i64 70)
+  call void @_exit(i32 255)
+  unreachable
+other:
+  %sa = alloca { i8*, [16 x i64], i32, i8* }
+  store { i8*, [16 x i64], i32, i8* } zeroinitializer, { i8*, [16 x i64], i32, i8* }* %sa
+  %sap = bitcast { i8*, [16 x i64], i32, i8* }* %sa to i8*
+  %h = call i32 @sigaction(i32 11, i8* %sap, i8* null)
+  ret void
+}
 define internal void @t2_stop_unless(i1 %ok, %Str %m) {
 entry:
   br i1 %ok, label %yes, label %no
