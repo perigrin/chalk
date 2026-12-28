@@ -1116,6 +1116,8 @@ sub set_want ($b, $c) {
     if ($b->{fn}{tail} && ( ( $b->{fn}{tail}{call} // 0 ) == refaddr($c) || $b->{fn}{tail}{calls}{ refaddr($c) } )) {   # handed on from this sub's caller
         return $b->emit(op => 'SetWant', type => 'void', inputs => [ $b->{fn}{tail}{want}, ( $b->{fn}{tail}{void} // () ) ]);
     }
+    # (a returned list's last item: its context is this sub's)
+    return $b->emit(op => 'SetWant', type => 'void', inputs => $b->{fn}{fn_ctx}) if _of_both_faces($c) && $b->{fn}{fn_ctx};
     my $fn = blessed( $c->target ) ? $b->{funcs}{ refaddr( $c->target ) } : undef;
     out('a call not in list context of a sub\'s list-context copy') if $fn && $fn->{list_copy} && !_list_use($c);
     my $stated = ( $c->can('want') ? $c->want : undef ) // '';

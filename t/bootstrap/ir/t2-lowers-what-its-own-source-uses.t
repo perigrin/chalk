@@ -503,6 +503,21 @@ P
     'a list match and a substitution of a foreach variable reset its pos' => <<'P',
 for my $line ( split /;/, "aXbX;cX" ) { $line =~ /X/g; my @r = $line =~ /(\w)/g; print "@r ", pos($line) // "u"; $line =~ /X/g; $line =~ s/X/yy/; print " ", pos($line) // "u", " $line\n" }
 P
+    'a returned list ending in a call of a sub that returns a list, in both contexts' => <<'P',
+sub g ($x) { return ( $x, $x + 1 ) } sub f ($c) { my @n; push @n, 9 if $c; return ( @n, 5, g($c) ) } my @l = f(1); my $s = f(2); print "@l $s\n"; my @m = f(0); my $z = f(0); print "@m ", $z // "u", "\n";
+P
+    'the same, the call giving a choice of an empty list and a longer one' => <<'P',
+sub g ($x) { return $x > 1 ? () : ( $x, $x + 1 ) } sub f ($c) { return () unless $c; return ( 5, g($c) ) } my @l = f(1); my $s = f(2); print "@l ", $s // "u", "\n"; my @m = f(0); my $z = f(0); print "@m ", $z // "u", "\n";
+P
+    'the same, the sub called reading wantarray' => <<'P',
+sub g ($x) { return wantarray ? ( $x, $x ) : $x + 7 } sub f ($c) { return () unless $c; return ( 5, g($c) ) } my @l = f(1); my $s = f(2); print "@l $s\n"; my @m = f(0); my $z = f(0); print "@m ", $z // "u", "\n";
+P
+    'the same, the sub called returning nothing or one value' => <<'P',
+sub g ($x) { return () unless $x; return $x + 7 } sub f ($c) { return () unless $c; return ( 5, g($c) ) } my @l = f(1); my $s = f(2); print "@l $s\n"; my @m = f(0); my $z = f(0); print "@m ", $z // "u", "\n";
+P
+    'the same, a code value called' => <<'P',
+sub g ($x) { return $x + 7 } sub f ($c) { my $h = "g"; return () unless $c; return ( 5, main->can($h)->($c) ) } my @l = f(1); my $s = f(2); print "@l $s\n"; my @m = f(0); my $z = f(0); print "@m ", $z // "u", "\n";
+P
 );
 for my $name ( sort keys %case ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');

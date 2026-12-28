@@ -172,9 +172,29 @@ sub _list_use ($c) {
     # `my $l = $n->name; ... push @f, $l` folded to the call -- is a scalar
     # wherever its value goes: perl called it once, for one value)
     return 0 if ( $c->can('want') ? $c->want // '' : '' ) eq 'scalar';
+    return 1 if _of_both_faces($c);
     my ($list, $scalar) = _use_counts($c, {});
     out('a call used both as a list and as a scalar') if $list && $scalar;
     return $list ? 1 : 0;
+}
+
+# _of_both_faces($call) -> true for a call that ends a returned list, `return
+# ( @n, f() )`: its list there and its scalar the list's own, by the context
+# this sub is called in, which it is handed (set_want). B::SoN states none.
+sub _of_both_faces ($c) {
+    return 0 if defined( $c->can('want') ? $c->want : undef );
+    my @u = grep { my $u = $_; blessed($u) && $u->operation !~ /\A(?:Loop|Region|Proj|Exc|If)\z/ && !( $u->operation eq 'Phi' && $u->memory )
+        && grep { blessed($_) && refaddr($_) == refaddr($c) } $u->inputs->@* } ( $c->consumers // [] )->@*;
+    my @scalar = grep { $_->operation eq 'Coerce' && ( $_->to_repr // '' ) eq 'Scalar' && _is_returned($_) } @u;
+    my @list   = grep { $_->operation eq 'ArrayLiteral' && !defined $_->symbol && _is_returned($_) } @u;
+    return @scalar && @list && @scalar + @list == @u ? 1 : 0;
+}
+
+# _is_returned($value) -> true where all that reads it is a Return, itself or
+# through a merge of ways.
+sub _is_returned ($v) {
+    my @u = grep { blessed($_) } ( $v->consumers // [] )->@*;
+    return @u && !grep { !( $_->operation eq 'Return' || $_->operation eq 'Phi' && !$_->memory && _is_returned($_) ) } @u;
 }
 
 # _use_counts($n, $seen) -> (list uses, scalar uses) of $n's value; a merge
@@ -316,6 +336,11 @@ sub _type_rule ($b, $v) {
     return '%Slot' if $op eq 'Delete' && $hk eq 'hash';
     return $v->stamp_is('Scalar') ? '%Slot' : '%Array*'   # static type
         if $op eq 'Call' && $v->reads_call_stack;
+    # A STRING MADE OF WHAT A %Slot HOLDS may be of characters past 0xFF (tagged
+    # utf8), as a %Slot's may be; of any other, bytes.
+    return '%Slot' if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'joined'
+        || ( $op eq 'Concat' || $op eq 'Coerce' && $v->stamp_is('Str') )   # static type
+            && grep { $b->type_of($_) eq '%Slot' && !_glob_name($_) } $v->inputs->@[ 0 .. ( $op eq 'Concat' ? 1 : 0 ) ];
     if ( my $t = builtin_type($v) ) { return $t }
     if ($op eq 'Call' && $v->lists_a_hash) {
         return $v->lists_a_hash eq 'keys' && ( $v->can('want') ? $v->want // '' : '' ) eq 'scalar' ? 'i64' : '%Array*';

@@ -409,6 +409,90 @@ fin:
   %r = call %Str @t2_str(i8* %buf, i64 %o)
   ret %Str %r
 }
+; t2_upgrade(s): its characters as a utf8-tagged string (a coercion: a byte
+; string that meets a character string, in `.`, join or a comparison).
+define internal %Str @t2_upgrade(%Str %s) {
+  %o = call %Str @t2_utf8_octets(%Str %s)
+  %p = extractvalue %Str %o, 0
+  %n = extractvalue %Str %o, 1
+  %r = call %Str @t2_str_utf8(i8* %p, i64 %n)
+  ret %Str %r
+}
+; t2_slot_ustr(v) -> v as a string, of bytes or tagged utf8: for an op that
+; takes both, each result of its own that may be tagged a %Slot.
+define internal %Str @t2_slot_ustr(%Slot %s) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %boxed, label %plain
+boxed:
+  %v = extractvalue %Slot %s, 1
+  %pp = inttoptr i64 %v to %Str*
+  %raw = load %Str, %Str* %pp
+  ret %Str %raw
+plain:
+  %ps = call %Str @t2_slot_str(%Slot %s)
+  ret %Str %ps
+}
+; t2_stringify(v) -> v as a string, still of its kind.
+define internal %Slot @t2_stringify(%Slot %s) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %same, label %plain
+same:
+  ret %Slot %s
+plain:
+  %ps = call %Str @t2_slot_str(%Slot %s)
+  %b = call %Slot @t2_box_str(%Str %ps)
+  ret %Slot %b
+}
+; t2_meet(s, other) -> s, upgraded where only the other is tagged utf8.
+define internal %Str @t2_meet(%Str %s, %Str %other) {
+entry:
+  %a = extractvalue %Str %s, 2
+  %b = extractvalue %Str %other, 2
+  %same = icmp eq i8 %a, %b
+  %has = icmp eq i8 %a, 1
+  %keep = or i1 %same, %has
+  br i1 %keep, label %as, label %up
+as:
+  ret %Str %s
+up:
+  %u = call %Str @t2_upgrade(%Str %s)
+  ret %Str %u
+}
+define internal %Str @t2_concat_u(%Str %x, %Str %y) {
+entry:
+  %xm = call %Str @t2_meet(%Str %x, %Str %y)
+  %ym = call %Str @t2_meet(%Str %y, %Str %x)
+  %r = call %Str @t2_concat(%Str %xm, %Str %ym)
+  %tag = extractvalue %Str %xm, 2
+  %isu = icmp eq i8 %tag, 1
+  br i1 %isu, label %chars, label %bytes
+bytes:
+  ret %Str %r
+chars:
+  %p = extractvalue %Str %r, 0
+  %n = extractvalue %Str %r, 1
+  %u = call %Str @t2_str_utf8(i8* %p, i64 %n)
+  ret %Str %u
+}
+define internal %Slot @t2_concat_s(%Slot %x, %Slot %y) {
+  %xs = call %Str @t2_slot_ustr(%Slot %x)
+  %ys = call %Str @t2_slot_ustr(%Slot %y)
+  %r = call %Str @t2_concat_u(%Str %xs, %Str %ys)
+  %b = call %Slot @t2_box_str(%Str %r)
+  ret %Slot %b
+}
+define internal i64 @t2_strcmp_s(%Slot %x, %Slot %y) {
+  %xs = call %Str @t2_slot_ustr(%Slot %x)
+  %ys = call %Str @t2_slot_ustr(%Slot %y)
+  %xm = call %Str @t2_meet(%Str %xs, %Str %ys)
+  %ym = call %Str @t2_meet(%Str %ys, %Str %xs)
+  %r = call i64 @t2_strcmp(%Str %xm, %Str %ym)
+  ret i64 %r
+}
 ; t2_const_utf8(p, n) -> a string constant with a character past 0xFF, its n
 ; bytes of UTF-8 (T2 encoded them) tagged utf8.
 define internal %Slot @t2_const_utf8(i8* %p, i64 %n) {
@@ -2545,6 +2629,30 @@ rot:
 done:
   ret %Array* %out
 }
+define internal %Slot @t2_join_s(%Slot %seps, %Array* %a) {
+entry:
+  %sep = call %Str @t2_slot_ustr(%Slot %seps)
+  %n = call i64 @t2_alen(%Array* %a)
+  %e = call %Str @t2_str(i8* null, i64 0)
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %i1, %body ]
+  %acc = phi %Str [ %e, %entry ], [ %acc2, %body ]
+  %more = icmp slt i64 %i, %n
+  br i1 %more, label %body, label %done
+body:
+  %first = icmp eq i64 %i, 0
+  %pre = call %Str @t2_concat_u(%Str %acc, %Str %sep)
+  %acc1 = select i1 %first, %Str %acc, %Str %pre
+  %v = call %Slot @t2_aget(%Array* %a, i64 %i)
+  %vs = call %Str @t2_slot_ustr(%Slot %v)
+  %acc2 = call %Str @t2_concat_u(%Str %acc1, %Str %vs)
+  %i1 = add i64 %i, 1
+  br label %loop
+done:
+  %b = call %Slot @t2_box_str(%Str %acc)
+  ret %Slot %b
+}
 define internal %Str @t2_join(%Str %sep, %Array* %a) {
 entry:
   %n = call i64 @t2_alen(%Array* %a)
@@ -4144,7 +4252,8 @@ done:
   %out = call %Str @t2_str(i8* %buf, i64 %o)
   ret %Str %out
 }
-; t2_strcmp(x, y) -> perl\'s cmp: -1, 0 or 1, bytewise, a prefix first.
+; t2_strcmp(x, y) -> perl\'s cmp: -1, 0 or 1, bytewise, a prefix first. (Of
+; two utf8-tagged strings too: UTF-8\'s byte order is its characters\'.)
 define internal i64 @t2_strcmp(%Str %x, %Str %y) {
 entry:
   %xp = extractvalue %Str %x, 0

@@ -51,6 +51,14 @@ sub builtin_emitter ($v) {
 }
 
 
+# of_strings($op, $type, $node) -> $op of $node's two strings: of bytes, or
+# (the op's S form) of what may be tagged utf8, where either is a %Slot's.
+sub of_strings ($b, $op, $type, $v) {
+    my @in = map { $b->value($_) } $v->inputs->@[0, 1];
+    return $b->emit(op => $op, type => $type, inputs => [ map { $b->as($_, '%Str') } @in ]) unless grep { $_->type eq '%Slot' } @in;
+    return $b->emit(op => $op . 'S', type => $type eq '%Str' ? '%Slot' : $type, inputs => [ map { $b->as($_, '%Slot') } @in ]);
+}
+
 # _uv_constant($Constant) -> where it is an integer past IV_MAX and within
 # UV_MAX (a UV perl folded), its digits; else undef.
 sub _uv_constant ($v) {
@@ -558,6 +566,8 @@ sub _value ($b, $v) {
         # (A HASH READ WHOLE, as one value: how many keys)
         return $b->as( $b->emit(op => 'HCount', type => 'i64', inputs => [ $b->hash_of( $v->inputs->[0] ) ]), $ty )
             if $ty ne '%Array*' && ( _whole( $v->inputs->[0] ) // '' ) eq '%';
+        return $b->emit(op => 'Stringify', type => '%Slot', inputs => [ $b->as($b->value($v->inputs->[0]), '%Slot') ])
+            if $ty eq '%Slot' && $v->stamp_is('Str'); # static type
         return $b->as($b->value($v->inputs->[0]), $ty);
     }
     if ($op eq 'Divide') {
@@ -656,13 +666,13 @@ sub _value ($b, $v) {
     # PERL'S STRING COMPARISONS: bytewise, a shorter prefix first (cmp's
     # -1, 0 or 1; the others it against 0).
     if ($op eq 'StrCmp' || $SCMP{$op}) {
-        my $c3 = $b->emit(op => 'StrCmp', type => 'i64', inputs => [ map { $b->as($b->value($_), '%Str') } $v->inputs->@[0, 1] ]);
+        my $c3 = $b->of_strings( 'StrCmp', 'i64', $v );
         return $b->as($c3, $ty) if $op eq 'StrCmp';
         my $z = $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
         return $b->as($b->emit(op => 'Cmp', type => 'i1', inputs => [ $c3, $z ], attr => { op => $SCMP{$op} }), $ty);
     }
     if ($op eq 'Concat') {
-        return $b->emit(op => 'Concat', type => '%Str', inputs => [ map { $b->as($b->value($_), '%Str') } $v->inputs->@[0, 1] ]);
+        return $b->as( $b->of_strings( 'Concat', '%Str', $v ), $ty );
     }
     # $ENV{KEY}: %ENV's metaobject's FETCH (Chalk::Impl::ENV).
     if ($op eq 'EnvRead') {

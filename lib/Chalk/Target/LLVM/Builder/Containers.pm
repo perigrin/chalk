@@ -951,7 +951,7 @@ sub array_value ($b, $v, $op) {
                 }
                 $t;
             };
-            return $b->emit(op => 'Join', type => '%Str', inputs => [ $b->as($b->value($sep), '%Str'), $arr ]);
+            return $b->emit(op => 'JoinS', type => '%Slot', inputs => [ $b->as($b->value($sep), '%Slot'), $arr ]);
         }
     }
     if ($op eq 'EntryDef' && ( $v->symbol // '' ) eq '"') {
@@ -1131,6 +1131,15 @@ sub sub_copies ($b, $l) {
                       && do { my @t = $b->call_targets($_); @t && !grep { $_->can('lvalue') && $_->lvalue } @t } ) } $l->inputs->@*;
 }
 
+# called_list($call) -> the list a call hands back a reference to. (Of a
+# returned list's last item, called for a scalar where this sub is: none.)
+sub called_list ($b, $c) {
+    my $r = $b->value($c);
+    $r = $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->{fn}{fn_ctx}[0], $b->as( $r, '%Slot' ),
+        $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->emit(op => 'NewArray', type => '%Array*') ]) ]) if _of_both_faces($c) && $b->{fn}{fn_ctx};
+    return $b->emit(op => 'ADeref', type => '%Array*', inputs => [$r]);
+}
+
 # array_of($n) -> the %Array* a T1 node names (an ArrayLiteral, a deref of one).
 sub array_of ($b, $n) {
     $b->not_died_here($n);
@@ -1166,7 +1175,7 @@ sub array_of ($b, $n) {
     }
     # A CALL OF A SUB A GLOB IS GIVEN AT RUN TIME: its wrapper hands back a
     # list's reference in list context, as a method's does (glob_call).
-    return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->value($n) ]) if $b->is_glob_call($n);
+    return $b->called_list($n) if $b->is_glob_call($n);
     # A CALL IN LIST CONTEXT: a sub returning a list gives a reference to it; a
     # sub returning one value is a list of it. A method's sub is not known here.
     if (blessed($n) && $n->operation eq 'Call' && ( $n->dispatch_kind // '' ) eq 'direct' && ( ( $n->name // '' ) !~ /__(?:ANON|EVAL)__/ || $b->plain_anon($n) )) {
@@ -1177,14 +1186,14 @@ sub array_of ($b, $n) {
         # (IN SCALAR CONTEXT -- `r()->@*`, `@{ r() }`, `r()->[1]`: what it
         # returns is a reference, the array its value refers to; a list of
         # that one value printed "ARRAY(0x...)" for "1 2")
-        return $b->emit(op => 'ADeref', type => '%Array*', inputs => [$r]) if $fn->{listret} || !_list_use($n);
+        return $b->called_list($n) if $fn->{listret} || !_list_use($n);
         my $a = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'APush', type => 'void', inputs => [ $a, $r ]);
         return $a;
     }
     # A CALL OF A CODE VALUE IN LIST CONTEXT: its wrapper hands back a list's
     # reference, as a method's does.
-    return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->value($n) ])
+    return $b->called_list($n)
         if blessed($n) && $n->operation eq 'Call' && ( ( $n->dispatch_kind // '' ) eq 'indirect' || ( $n->name // '' ) =~ /__(?:ANON|EVAL)__/ && !$b->plain_anon($n) );   # (a closure called directly too)
     # A METHOD IN LIST CONTEXT: its wrapper hands back a reference to a list
     # always (the sub's list, or one of its value) -- but a class's `new`,
@@ -1195,7 +1204,7 @@ sub array_of ($b, $n) {
             $b->emit(op => 'APush', type => 'void', inputs => [ $a, $b->value($n) ]);
             return $a;
         }
-        return $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->value($n) ]);
+        return $b->called_list($n);
     }
     # A CHOICE IN LIST CONTEXT (`$c ? @$x : ()`, `$c ? @a : 7`): the list of
     # the arm taken, merged at the join.
