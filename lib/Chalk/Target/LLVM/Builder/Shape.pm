@@ -81,7 +81,7 @@ sub _list_rule ($n) {
     # A CALL IN LIST CONTEXT: its result is a list (of one value, maybe). Its
     # use decides, not its stamp (a call stamped List is a scalar's in `my $n =`).
     return _list_use($n) if $n->operation eq 'Call' && $n->is_sub_call;
-    return 0 if _unpacks_one_number($n);
+    return 0 if _unpacks_one_value($n) || _splices_for_one($n);
     # (AN ELEMENT IS ONE VALUE, whatever its stamp: `$_[0]` may be stamped Array)
     return 0 if $n->operation eq 'Subscript';
     return 1 if $n->stamp_is(qw(List Array Hash)); # static type
@@ -104,12 +104,17 @@ sub _list_rule ($n) {
     return 0;
 }
 
-# _unpacks_one_number($n) -> an unpack of a constant `d<`, `f<` or `q`: one value,
-# in a list or not (a string too short, where they differ, a stop).
-sub _unpacks_one_number ($n) {
+# _unpacks_one_value($n) -> an unpack of a constant `d<`, `f<`, `q` or `H16`: one value,
+# in a list or not (a string too short, where they differ, a stop; H gives what digits there are).
+sub _unpacks_one_value ($n) {
     return 0 unless $n->operation eq 'Call' && $n->can('builtin_kind') && ( $n->builtin_kind // '' ) eq 'unpacked';
     my ($t) = grep { blessed($_) } $n->inputs->@*;
-    return blessed($t) && $t->operation eq 'Constant' && ( $t->value // '' ) =~ /\A(?:[df]<|q)\z/ ? 1 : 0;
+    return blessed($t) && $t->operation eq 'Constant' && ( $t->value // '' ) =~ /\A(?:[df]<|q|H(?:\d+|\*)?)\z/ ? 1 : 0;
+}
+
+# _splices_for_one($n) -> a splice in scalar context: the last element removed.
+sub _splices_for_one ($n) {
+    return $n->operation eq 'Call' && $n->is_builtin && ( $n->builtin_kind // '' ) eq 'spliced' && ( $n->want // '' ) eq 'scalar' ? 1 : 0;
 }
 
 # _refs_each_item($Ref) -> `\(c ? ($x, $y) : ())`: perl's reference of a list
@@ -270,6 +275,7 @@ sub _type_rule ($b, $v) {
     return '%Slot' if $op eq 'EnvRead' || $op eq 'DefinedOr' || $op eq 'RegexCapture' || $op eq 'Wantarray';   # may be undef (a capture: its group took no part)
     return '%Slot' if $v->stamp_is('Regex');   # a qr value: an object of class Regexp
     return '%Array*' if $op =~ /\A(?:RegexMatch|Match)\z/ && _is_list($v);   # a match in list context: its list
+    return '%Slot' if _splices_for_one($v);
     if ($op eq 'Call' && $v->splits_a_string) {
         # IN SCALAR CONTEXT split gives its count of fields (not T2's yet)
         out('a split in scalar context') if grep { blessed($_) && $_->operation eq 'Assign' && !( $_->can('targets') && defined $_->targets )
@@ -351,7 +357,7 @@ sub _type_rule ($b, $v) {
         return Chalk::IR::Analysis::int_is_iv($v) ? 'i64' : '%Slot' if $t eq 'i64' || $v->stamp_is('Int');   # static type
     }
     # A UV CONSTANT (past IV_MAX, a UV perl folded) is a %Slot's UV.
-    return '%Slot' if $op eq 'Constant' && defined _uv_constant($v);
+    return '%Slot' if $op eq 'Constant' && ( defined _uv_constant($v) || _is_wide_constant($v) );
     # % OF WHAT IS NOT AN i64 (a UV, an NV, a string) is pp_modulo's, at run time.
     return '%Slot' if $op eq 'Modulo' && grep { $b->type_of($_) ne 'i64' } $b->num_operands($v);
     # / OF AN INTEGER THAT MAY BE PAST 2**53 (an i64, what a %Slot holds) may be
@@ -509,8 +515,11 @@ sub phi_type ($b, $phi) {
         }
         # A MERGE OF SCALARS B::SoN STAMPED A LIST: each way one value -- a
         # call perl made in scalar context (a list-giving sub's count), a
-        # negation (`$place->($n) && !$g->(...)`, WireReads.pm)
-        return '%Slot' unless grep { !blessed($_) || _is_list($_) && !( $_->operation eq 'Call' && _scalar_call($_) ) } $phi->inputs->@*;
+        # negation (`$place->($n) && !$g->(...)`, WireReads.pm), and where it
+        # is only tested a list assign: its count (`$c && ( my ($x) = f() )`)
+        my $tested = !grep { blessed($_) && $_->operation ne 'If' } ( $phi->consumers // [] )->@*;
+        return '%Slot' unless grep { !blessed($_) || _is_list($_) && !( $_->operation eq 'Call' && _scalar_call($_) )
+            && !( $tested && $_->operation eq 'Assign' && defined $_->targets ) } $phi->inputs->@*;
         # A LIST OR A SCALAR BY ITS ARM, that only what takes a list at once
         # does (`my @i = $f->($n) ? $n->inputs->@* : ($n)`): a run of their
         # items, as in a list written out.

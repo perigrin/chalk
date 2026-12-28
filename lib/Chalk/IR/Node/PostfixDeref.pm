@@ -75,6 +75,8 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
                                    && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($arr) } $arr->consumers->@*;
             return $s;
         }
+        # (A LIST A grep OR A map BUILT, `for my $u (grep {...} @a)`: the loop's own, none reshapes it)
+        return $s if $arr->operation eq 'Phi' && !$arr->memory && grep { blessed($_) && $_->operation eq 'ListAppend' } $arr->inputs->@*;
         return undef unless $arr->is_my_array || $arr->is_array_deref || $arr->is_argv
             || $arr->is_package_aggregate && ( $arr->sigil // '' ) eq '@'
             || $arr->operation eq 'ArrayLiteral' && $arr->stamp_is('Array');   # static type

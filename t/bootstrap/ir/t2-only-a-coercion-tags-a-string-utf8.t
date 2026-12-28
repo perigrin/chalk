@@ -6,8 +6,9 @@ use Test::Chalk;
 
 my sub slurp ($f) { open my $fh, '<:raw', $f or die "$f: $!"; local $/; return scalar readline $fh }
 
-# The coercions: each makes a string's characters of its bytes, checked.
-my %COERCION = map { ( $_ => 1 ) } qw(t2_str_utf8 t2_utf8_decode);
+# The coercions: each makes a string's characters of its bytes, checked (or, a
+# constant's, encoded by T2 itself).
+my %COERCION = map { ( $_ => 1 ) } qw(t2_str_utf8 t2_utf8_decode t2_const_utf8);
 my $SETS = qr/\@t2_str_utf8\(|insertvalue %Str [^\n]*, i8 1, 2\b/;
 
 my $rt = slurp('lib/Chalk/Target/LLVM/Runtime.pm');

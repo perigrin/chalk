@@ -106,13 +106,15 @@ method _matcher ( $pattern, $flags, $flavor = 'scalar', %o ) {
 # translit($from, $to, $flags) -> the wire of tr/FROM/TO/'s graph: a sub of
 # the subject giving [the new string, how many characters it matched]; each
 # character looked up in FROM (the first place it is), TO's in its place (TO's
-# last past its end; FROM's own with TO empty). /c /d /s die GAP.
+# last past its end; FROM's own with TO empty; under /d nothing, either way).
+# /c /s die GAP.
 method _translit ( $from, $to, $flags ) {
-    die "GAP: tr///$1 is not lowered\n" if ( $flags // '' ) =~ /([cds])/;
+    die "GAP: tr///$1 is not lowered\n" if ( $flags // '' ) =~ /([cs])/;
     my @f = _tr_chars($from);
     my @t = _tr_chars($to);
-    @t = @f unless @t;
-    push @t, ( $t[-1] ) x ( @f - @t ) if @t < @f;
+    my $delete = ( $flags // '' ) =~ /d/;
+    @t = @f unless @t || $delete;
+    push @t, ( $delete ? '' : $t[-1] ) x ( @f - @t ) if @t < @f;
     my %seen;
     my @map = grep { !$seen{ $_->[0] }++ } map { [ $f[$_], $t[$_] ] } 0 .. $#f;
     %state = ( n => [], const => {}, var => {}, stamp => {} );
@@ -798,15 +800,15 @@ method in_set ( $s, $c ) {
         $lo == $hi ? $self->op2( 'StrEq', $c, $self->str_( chr $lo ) )
           : $self->and_( $self->op2( 'StrGe', $c, $self->str_( chr $lo ) ), $self->op2( 'StrLe', $c, $self->str_( chr( $hi > 127 ? 127 : $hi ) ) ) )
     } grep { $_->[0] <= 127 } $s->{ranges}->@*;
-    die "GAP: a character class past ASCII is not lowered as a graph\n" if grep { $_->[0] > 127 || ( $_->[1] > 127 && $_->[1] != 0x10FFFF ) } $s->{ranges}->@*;
-    # (A \d \w \s's PART IN 0x80..0xFF -- a byte past ASCII, under /u -- by its ord)
-    if ( my @hi = ( $s->{hi} // [] )->@* ) {
+    # (A RANGE'S PART PAST ASCII, and A \d \w \s's IN 0x80..0xFF UNDER /u, by its ord)
+    my @far = grep { $_->[1] > 127 && !( $_->[0] <= 128 && $_->[1] == 0x10FFFF ) } $s->{ranges}->@*;
+    if ( my @hi = ( ( $s->{hi} // [] )->@*, map { [ $_->[0] < 128 ? 128 : $_->[0], $_->[1] ] } @far ) ) {
         my $o = $self->node( 'Call', in => [$c], f => { dispatch_kind => 'builtin', name => 'ord', param_names => [] }, stamp => 'Int' );
         push @in, map { $self->and_( $self->op2( 'NumGe', $o, $self->int_( $_->[0] ) ), $self->op2( 'NumLe', $o, $self->int_( $_->[1] ) ) ) } @hi;
     }
     my $x = @in ? $self->or_(@in) : $self->op2( 'NumLt', $self->int_(1), $self->int_(0) );
     # (a range reaching 0x10FFFF -- `.` under /s -- takes every character past ASCII too)
-    $x = $self->or_( $x, $self->op2( 'StrGt', $c, $self->str_("\x7f") ) ) if grep { $_->[1] == 0x10FFFF } $s->{ranges}->@*;
+    $x = $self->or_( $x, $self->op2( 'StrGt', $c, $self->str_("\x7f") ) ) if grep { $_->[0] <= 128 && $_->[1] == 0x10FFFF } $s->{ranges}->@*;
     return $s->{neg} ? $self->and_( $self->op2( 'StrNe', $c, $self->str_('') ), $self->not_($x) ) : $x;
 }
 

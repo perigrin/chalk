@@ -41,6 +41,7 @@ for my $c (
     [ q{my $t = "Hello World"; (my $u = $t) =~ tr/a-z/A-Z/; print "$u $t\n";} ],
     [ q{my $s = "banana"; my $n = ($s =~ tr/a//); print "$n $s\n";} ],
     [ q{my $s = "abcdef"; $s =~ tr/a-f/xy/; print "$s\n";} ],
+    [ q{my $s = "abcabc"; my $n = ($s =~ tr/ab/x/d); print "$n $s\n";} ],
     [ q{my $s = $ENV{NOPE} // "a.c"; my $t = $s; my $n = ($t =~ tr/./Z/); my $u = $s; $u =~ s/./Z/; print "$t $n $u\n";} ],
 ) {
     my ($src) = @$c;
@@ -49,8 +50,8 @@ for my $c (
     is($got, $want, "perl's answer for $src") or diag $@;
 }
 
-# Not built: the flags that change the mapping -- refused by name.
-for my $src (q{my $s = "aabb"; $s =~ tr/a-z//s; print "$s\n";}, q{my $s = "abc"; $s =~ tr/a//d; print "$s\n";},
+# Not built: /s and /c -- refused by name.
+for my $src (q{my $s = "aabb"; $s =~ tr/a-z//s; print "$s\n";},
              q{my $s = "abc"; $s =~ tr/a//c; print "$s\n";}) {
     eval { through_llvm($src) };
     like($@, qr/GAP: /, "refused: $src");

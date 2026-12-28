@@ -357,6 +357,9 @@ class Chalk::IR::Node::Call :isa(Chalk::IR::Value) {
     # decodes_utf8 -> a call of utf8::decode (a sub of perl's own, no builtin op).
     method decodes_utf8() { return Chalk::Grammar::Perl::BuiltinTable::fact( $name, 'decodes_utf8' ) ? 1 : 0 }
 
+    # encodes_utf8 -> a call of utf8::encode (as decodes_utf8).
+    method encodes_utf8() { return Chalk::Grammar::Perl::BuiltinTable::fact( $name, 'encodes_utf8' ) ? 1 : 0 }
+
     # makes_a_string -> a builtin that returns a string makes one.
     method makes_a_string() { return $self->returns_string }
 }

@@ -36,11 +36,14 @@ sub t2 ($src) {
     }
 }
 
-# A CHARACTER PAST 0xFF has no one byte: refused by name, not mis-sized.
+# A CHARACTER PAST 0xFF has no one byte: its string is tagged utf8, and a print
+# that takes bytes stops at it by name -- not mis-sized.
 {
     my ($ll, $why) = t2(qq{use utf8; no warnings; my \$s = "\\x{263a}\\n"; print \$s;\n});
-    ok(!defined $ll, 'a character past 0xFF: not lowered');
-    like($why // '', qr/a string constant with a character past 0xFF/, '... refused by name');
+    ok(defined $ll, 'a character past 0xFF: lowered') or diag $why;
+    my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
+    binmode $lf, ':utf8'; print $lf $ll // ''; close $lf;
+    like(scalar qx(timeout 20 $LLI $llp 2>&1), qr/\Aa character past 0xFF where T2 takes bytes: stopped/, '... printed as bytes: stopped by name');
 }
 
 done_testing;

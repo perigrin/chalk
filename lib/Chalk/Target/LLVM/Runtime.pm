@@ -209,6 +209,47 @@ body:
 done:
   ret i64 %acc
 }
+declare i64 @llvm.bswap.i64(i64)
+@t2_hexdigits = private unnamed_addr constant [16 x i8] c"0123456789abcdef"
+; t2_unpack_hex(s, w) -> unpack \'H<w>\' of s: its first w hex digits, a
+; byte\'s high one first; w past its digits, or -1 (H*), them all.
+define internal %Str @t2_unpack_hex(%Str %s0, i64 %w) {
+entry:
+  %s = call %Str @t2_downgrade(%Str %s0)
+  %p = extractvalue %Str %s, 0
+  %bytes = extractvalue %Str %s, 1
+  %all = mul i64 %bytes, 2
+  %past = icmp ugt i64 %w, %all
+  %n = select i1 %past, i64 %all, i64 %w
+  %n1 = add i64 %n, 1
+  %buf = call i8* @malloc(i64 %n1)
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %in, %body ]
+  %more = icmp ult i64 %i, %n
+  br i1 %more, label %body, label %done
+body:
+  %at = lshr i64 %i, 1
+  %bp = getelementptr i8, i8* %p, i64 %at
+  %b = load i8, i8* %bp
+  %odd = and i64 %i, 1
+  %isodd = icmp eq i64 %odd, 1
+  %hi = lshr i8 %b, 4
+  %lo = and i8 %b, 15
+  %nib = select i1 %isodd, i8 %lo, i8 %hi
+  %nz = zext i8 %nib to i64
+  %dp = getelementptr [16 x i8], [16 x i8]* @t2_hexdigits, i64 0, i64 %nz
+  %d = load i8, i8* %dp
+  %op = getelementptr i8, i8* %buf, i64 %i
+  store i8 %d, i8* %op
+  %in = add i64 %i, 1
+  br label %loop
+done:
+  %e = getelementptr i8, i8* %buf, i64 %n
+  store i8 0, i8* %e
+  %r = call %Str @t2_str(i8* %buf, i64 %n)
+  ret %Str %r
+}
 ; t2_unpack_float(s, w) -> unpack \'d<\' (w 8) or \'f<\' (w 4) of s.
 define internal double @t2_unpack_float(%Str %s, i64 %w) {
   %acc = call i64 @t2_unpack_int(%Str %s, i64 %w)
@@ -315,6 +356,88 @@ stop:
   unreachable
 fine:
   ret void
+}
+; t2_utf8_octets(s) -> s\'s characters\' UTF-8, a string of bytes: the bytes a
+; utf8-tagged one holds, each byte past ASCII of another made two.
+define internal %Str @t2_utf8_octets(%Str %s) {
+entry:
+  %p = extractvalue %Str %s, 0
+  %n = extractvalue %Str %s, 1
+  %tag = extractvalue %Str %s, 2
+  %isu = icmp eq i8 %tag, 1
+  br i1 %isu, label %same, label %conv
+same:
+  %as = call %Str @t2_str(i8* %p, i64 %n)
+  ret %Str %as
+conv:
+  %n2 = mul i64 %n, 2
+  %n3 = add i64 %n2, 1
+  %buf = call i8* @malloc(i64 %n3)
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %conv ], [ %in, %cont ]
+  %o = phi i64 [ 0, %conv ], [ %on, %cont ]
+  %done = icmp uge i64 %i, %n
+  br i1 %done, label %fin, label %body
+body:
+  %bp = getelementptr i8, i8* %p, i64 %i
+  %b = load i8, i8* %bp
+  %in = add i64 %i, 1
+  %op = getelementptr i8, i8* %buf, i64 %o
+  %o1 = add i64 %o, 1
+  %high = icmp uge i8 %b, 128
+  br i1 %high, label %two, label %one
+one:
+  store i8 %b, i8* %op
+  br label %cont
+two:
+  %top = lshr i8 %b, 6
+  %lead = or i8 %top, 192
+  store i8 %lead, i8* %op
+  %low = and i8 %b, 63
+  %trail = or i8 %low, 128
+  %op1 = getelementptr i8, i8* %buf, i64 %o1
+  store i8 %trail, i8* %op1
+  %o2 = add i64 %o, 2
+  br label %cont
+cont:
+  %on = phi i64 [ %o1, %one ], [ %o2, %two ]
+  br label %loop
+fin:
+  %ep = getelementptr i8, i8* %buf, i64 %o
+  store i8 0, i8* %ep
+  %r = call %Str @t2_str(i8* %buf, i64 %o)
+  ret %Str %r
+}
+; t2_const_utf8(p, n) -> a string constant with a character past 0xFF, its n
+; bytes of UTF-8 (T2 encoded them) tagged utf8.
+define internal %Slot @t2_const_utf8(i8* %p, i64 %n) {
+  %u = call %Str @t2_str_utf8(i8* %p, i64 %n)
+  %s = call %Slot @t2_box_str(%Str %u)
+  store i1 1, i1* @t2_utf8_seen
+  ret %Slot %s
+}
+; t2_utf8_encode(@_, at): utf8::encode of @_\'s one alias, in place.
+define internal %Slot @t2_utf8_encode(%Array* %a, i8* %m, i64 %mn) {
+entry:
+  %s = call %Slot @t2_aget(%Array* %a, i64 0)
+  %t = extractvalue %Slot %s, 0
+  %isstr = icmp eq i8 %t, 3
+  br i1 %isstr, label %boxed, label %plain
+boxed:
+  %v = extractvalue %Slot %s, 1
+  %pp = inttoptr i64 %v to %Str*
+  %raw = load %Str, %Str* %pp
+  br label %enc
+plain:
+  %ps = call %Str @t2_slot_str(%Slot %s)
+  br label %enc
+enc:
+  %str = phi %Str [ %raw, %boxed ], [ %ps, %plain ]
+  %u = call %Str @t2_utf8_octets(%Str %str)
+  %ub = call %Slot @t2_box_str(%Str %u)
+  call void @t2_aset(%Array* %a, i64 0, %Slot %ub, i8* %m, i64 %mn)
+  ret %Slot { i8 0, i64 0 }
 }
 ; t2_utf8_decode(@_, at) -> perl\'s true or false: utf8::decode of @_\'s one
 ; alias, in place. Its bytes, well-formed UTF-8 past ASCII, are tagged utf8
@@ -8867,6 +8990,18 @@ define internal %Str @t2_pack_q(%Slot %v) {
   %buf = call i8* @malloc(i64 9)
   %q = bitcast i8* %buf to i64*
   store i64 %n, i64* %q, align 1
+  %e = getelementptr i8, i8* %buf, i64 8
+  store i8 0, i8* %e
+  %r = call %Str @t2_str(i8* %buf, i64 8)
+  ret %Str %r
+}
+; pack\'s d> of d: its 8 bytes, most significant first.
+define internal %Str @t2_pack_double(double %d) {
+  %n = bitcast double %d to i64
+  %be = call i64 @llvm.bswap.i64(i64 %n)
+  %buf = call i8* @malloc(i64 9)
+  %q = bitcast i8* %buf to i64*
+  store i64 %be, i64* %q, align 1
   %e = getelementptr i8, i8* %buf, i64 8
   store i8 0, i8* %e
   %r = call %Str @t2_str(i8* %buf, i64 8)

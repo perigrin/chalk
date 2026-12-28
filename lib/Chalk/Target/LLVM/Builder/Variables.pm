@@ -36,6 +36,7 @@ sub _ctl_reach ($ctl) {
 # made at; make_due($point): those, made.
 sub schedule ($b) {
     my $s = Chalk::Target::LLVM::Schedule->new( nodes => $b->{fn}{own_nodes} );
+    $b->{fn}{schedule} = $s;
     $b->{fn}{due} = $s->made_early;
     out("a read with no place it may be made: $_->[1] (${\ $_->[0]->operation})") for $s->unplaced;
     return;
@@ -501,12 +502,12 @@ sub list_assign ($b, $s) {
             # does not say this is: a reference kept past the pass would see
             # the next pass's -- "3 6 6" for "3 2 6")
             out('a list assignment to an array or hash a reference is taken of, in a loop')
-                if $b->{fn}{fresh_pass} && !$made_here->($t) && ( $t->can('shared') && $t->shared || grep { blessed($_) && $_->operation eq 'Ref' } ( $t->consumers // [] )->@* );
+                if $b->{fn}{fresh_pass} && !$made_here->($t) && !$b->fresh_var($t) && ( $t->can('shared') && $t->shared || grep { blessed($_) && $_->operation eq 'Ref' } ( $t->consumers // [] )->@* );
             my $rest = $b->emit(op => 'ArgsFrom', type => '%Array*', inputs => [ $list, $b->emit(op => 'Const', type => 'i64', attr => { value => $i }) ]);
             # AN ODD LIST INTO A HASH: the last key's value undef, as perl's --
             # which warns of it where warnings may be on, and chalk raises none:
             # stopped there at run time, not answered without the warning.
-            if ( $h && Chalk::Impl::warnings_may_be_on( _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret}) ) ) {
+            if ( $h && $b->warnings_may_be_on ) {
                 my $odd = $b->emit(op => 'Arith', type => 'i64', attr => { op => 'and' },
                     inputs => [ $b->emit(op => 'ALen', type => 'i64', inputs => [$rest]), $b->emit(op => 'Const', type => 'i64', attr => { value => 1 }) ]);
                 $b->emit(op => 'StopUnless', type => 'void', inputs => [
@@ -547,10 +548,10 @@ sub list_assign ($b, $s) {
         # (B::SoN reads it AT this Assign's version: its mem_in)
         next unless grep { blessed($_) && refaddr($_) == refaddr($s) } $r->inputs->@*, $r->mem_in;
         if ( exists $val{ $r->symbol } ) { $b->{fn}{memo}{ refaddr($r) } = $val{ $r->symbol }; next }
-        # (ONE KEPT IN MEMORY that no list assign gave a value: this one left
-        # it as it was, so it is read from its place, as any read of it is --
-        # a foreach variable read in a try's catch, stevan/curly brainfuck.pl)
-        next if !exists $b->{fn}{lvals}{ $r->symbol } && $r->is_location && !$r->place;
+        # (ONE KEPT IN MEMORY: this one left it as it was, so it is read from
+        # its place, as any read of it is -- the last list assign walked may be
+        # in an arm not taken, or a store by reference have changed it since)
+        next if $r->is_location && !$r->place;
         my $last = $b->{fn}{lvals}{ $r->symbol } // out('a read after a list assignment of no target (' . $r->symbol . ')');
         # (an argument is read where it is: as `my (...) = @_` reads keep it)
         if ( $b->{fn}{args_vals}{ refaddr($last) } ) { $b->{fn}{args}{ refaddr($r) } = $last } else { $b->{fn}{memo}{ refaddr($r) } = $last }

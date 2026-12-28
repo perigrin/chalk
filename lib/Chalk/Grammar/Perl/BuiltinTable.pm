@@ -264,6 +264,10 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # perl's own, called by its name).
         decodes_utf8 => { 'utf8::decode' => 1 },
 
+        # ITS ARGUMENT'S CHARACTERS MADE THEIR UTF-8 OCTETS, in place
+        # (perlfunc's utf8::encode: a sub of perl's own too); it gives nothing.
+        encodes_utf8 => { 'utf8::encode' => 1 },
+
         # WITHOUT THREADS IT DOES NOTHING (perlfunc's lock: "a no-op on
         # systems without threads"); its value is its operand.
         unthreaded_noop => { lock => 1 },

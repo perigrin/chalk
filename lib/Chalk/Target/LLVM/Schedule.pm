@@ -25,7 +25,7 @@ class Chalk::Target::LLVM::Schedule {
     field %late;
     field %problem;    # refaddr -> [node, why]
     field %unplaced;   # refaddr -> why made_at found no point for it
-    field %checks;     # what a pinned `@$r` dereferences -> it, or 0 where more than one does (_checked)
+    field %checks;     # what a pinned `@$r` dereferences -> it, or 0 where more than one does (checked)
     field %points;
     field %guarded;    # refaddr -> { refaddr of a point => 1 }: wanted there by a choice's arm only
     field %made_at;
@@ -71,16 +71,16 @@ class Chalk::Target::LLVM::Schedule {
         return scalar grep { blessed($_) && $_->is_pinned && refaddr($_) != refaddr($a) && $self->_rests_under( $a, $_ ) } $t->consumers->@*;
     }
 
-    # _checked($n) -> the pinned dereference B::SoN writes beside a copy of what
+    # checked($n) -> the pinned dereference B::SoN writes beside a copy of what
     # it dereferences (`my @a = @$r`: one dies where perl does, the other is the
     # value), else undef.
-    method _checked ($n) {
+    method checked ($n) {
         return $n->operation eq 'PostfixDeref' && $n->copy && !$n->is_pinned && $checks{ $self->_deref_key($n) } || undef;
     }
 
     # _reads_at($n) -> the memory version $n reads. A copy beside its pinned
     # dereference reads just after it: that one stores nothing, and has died if either would.
-    method _reads_at ($n) { return $self->_checked($n) // $n->memory_operand }
+    method _reads_at ($n) { return $self->checked($n) // $n->memory_operand }
 
     # uses($n) -> [user, input index] of each use of $n's value.
     method uses ($n) { return ( $uses{ refaddr($n) } // [] )->@* }
@@ -361,7 +361,7 @@ class Chalk::Target::LLVM::Schedule {
     # _may_die($n) -> a read through a reference, which may be none.
     method _may_die ($n) {
         return 0 unless $n->operation =~ /\A(?:Subscript|Exists|PostfixDeref|Slice)\z/;
-        return 0 if $self->_checked($n);
+        return 0 if $self->checked($n);
 
         my $c = $n->inputs->[0];
         return 0 if blessed($c) && $c->stamp_is(qw(Array Hash List));   # static type: no reference to follow

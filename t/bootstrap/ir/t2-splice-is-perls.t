@@ -47,5 +47,5 @@ SAME	my @a = (1 .. 3); my $r = \$a[0]; my $v = 5; splice @a, 1, 1, $v; $v = 6; $
 SAME	my @a = ([1], [2], [3]); my @r = splice @a, 1, 1, [4, 5]; print "$r[0][0] $a[1][1] $a[2][0]\n";
 STOPPED	my @a = (1 .. 3); my $ok = eval { splice @a, -5, 1; 1 }; print $ok ? "y" : "n", "|@a\n";
 SAME	sub f { my @t = splice @_, 0, 2; return "@t|@_" } print f(1 .. 4), "\n";
-REFUSED	my @a = (1 .. 6); my $l = splice @a, 1, 2; print "$l @a\n";
+SAME	my @a = (1 .. 6); my $l = splice @a, 1, 2; print "$l @a\n";
 EITHER	sub f { my @a = (1 .. 6); return splice @a, 1, 2 } my @r = f(); my $l = f(); print "@r $l\n";

@@ -22,7 +22,19 @@ class Chalk::Target::LLVM::Node::Index :isa(Chalk::Target::LLVM::Node) { method 
 class Chalk::Target::LLVM::Node::Chr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_chr') } }
 class Chalk::Target::LLVM::Node::PackC :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_pack_c') } }
 class Chalk::Target::LLVM::Node::PackQ :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_pack_q') } }
+class Chalk::Target::LLVM::Node::PackDouble :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_pack_double') } }
 class Chalk::Target::LLVM::Node::Ord :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i64 @t2_ord') } }
+# A string constant with a character past 0xFF: its UTF-8, tagged so.
+class Chalk::Target::LLVM::Node::ConstUtf8 :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { $self->name . ' = call %Slot @t2_const_utf8(' . $self->_cstr( $self->attr->{value}, $self->attr->{id} ) . ')' }
+}
+# utf8::encode of @_'s one alias, in place (msg: as Utf8Decode's).
+class Chalk::Target::LLVM::Node::Utf8Encode :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my %a = $self->attr->%*;
+        return $self->name . ' = call %Slot @t2_utf8_encode(' . $self->_args($self->inputs->@*) . ', ' . $self->_cstr($a{msg}, $a{id}) . ')';
+    }
+}
 # utf8::decode of @_'s one alias, in place: perl's true or false (msg: where, for a read-only one's die).
 class Chalk::Target::LLVM::Node::Utf8Decode :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
@@ -51,6 +63,9 @@ class Chalk::Target::LLVM::Node::UnpackFloat :isa(Chalk::Target::LLVM::Node) {
 }
 class Chalk::Target::LLVM::Node::UnpackInt :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = call i64 @t2_unpack_int(%Str ' . $self->inputs->[0]->name . ', i64 8)' }
+}
+class Chalk::Target::LLVM::Node::UnpackHex :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { $self->name . ' = call %Str @t2_unpack_hex(%Str ' . $self->inputs->[0]->name . ', i64 ' . $self->attr->{n} . ')' }
 }
 class Chalk::Target::LLVM::Node::UnpackC :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = call %Array* @t2_unpack_c(%Str ' . $self->inputs->[0]->name . ', i64 ' . $self->attr->{n} . ')' }

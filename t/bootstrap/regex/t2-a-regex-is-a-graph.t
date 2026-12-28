@@ -75,8 +75,10 @@ is $r->{llvm}{out}, '', '... having printed no answer';
 $r = tap(qq{my \$s = \$ENV{S} // "ab";\n\$s =~ /(a)/;\n\$s =~ /(b)/;\nprint defined \$1 ? "\$1" : "u", "\\n";\n});
 is $r->{verdict}, 'SAME', 'a capture after a match that may have failed, where it held: as perl'
     or diag $r->{why} // explain $r;
-# $& AND ITS KIN: B::SoN reads them as package variables, not of a match.
-for my $v ( '$&', '$`', q{$'}, '$+' ) {
+# $& is group 0 of its match. ITS KIN B::SoN reads as package variables, not of a match.
+$r = tap(qq{my \$s = \$ENV{S} // "ab";\nprint "[\$&]\\n" if \$s =~ /(a)/;\n});
+is $r->{verdict}, 'SAME', '$&: as perl' or diag $r->{why} // explain $r;
+for my $v ( '$`', q{$'}, '$+' ) {
     $r = tap(qq{my \$s = \$ENV{S} // "ab";\nprint "[$v]\\n" if \$s =~ /(a)/;\n});
     is $r->{verdict}, 'REFUSED', "$v: refused";
     like $r->{why}, qr/the match variable/, '... by name';

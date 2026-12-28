@@ -800,8 +800,17 @@ sub close_eval ($b, $r, $end) {
     my @ways = $r->inputs->@*;
     my @pred_of = map { my $in = $_; my ($i) = grep { blessed($in) && refaddr( $preds[$_]{end} ) == refaddr($in) } 0 .. $#preds; $i } @ways;
     # (a way in neither the body's live end nor the catch's: a return in the
-    # body, or the body's end where it died)
-    out('an eval whose body returns') if grep { !defined $pred_of[$_] && !( !$body && defined $end && blessed( $ways[$_] ) && refaddr( $ways[$_] ) == refaddr($end) ) } 0 .. $#ways;
+    # body, or the body's end where it died; the catch's end is no way where
+    # nothing T2 made of the body can die: what B::SoN says may, stops loudly)
+    my $uncaught = sub ($w) {
+        return 0 if $catch;
+        while ( blessed($w) ) {
+            return 1 if $w->operation eq 'Region' && $w->catch && ( $w->eval_id // '' ) eq ( $r->eval_id // '' );
+            $w = $w->can('control_in') ? $w->control_in : undef;
+        }
+        return 0;
+    };
+    out('an eval whose body returns') if grep { !defined $pred_of[$_] && !$uncaught->( $ways[$_] ) && !( !$body && defined $end && blessed( $ways[$_] ) && refaddr( $ways[$_] ) == refaddr($end) ) } 0 .. $#ways;
     my @phis = _phis_of($r);
     # NO WAY TO ITS END: what follows never runs -- a block of its own.
     unless (@preds) {
@@ -1276,7 +1285,7 @@ sub topic_alias ($b) {
         my $aliased = grep { $_->operation eq 'LocalAlias' && ( $_->name // '' ) eq '_' } @all;
         my $writes = ( grep { $_->operation eq 'EntryWrite' && blessed( $_->inputs->[0] ) && ( $_->inputs->[0]->symbol // '' ) eq '_' && $_->inputs->[0]->is_package_scalar } @all
                      or grep { $_->operation =~ /\A(?:RegexSubst|Transliterate|Chomp)\z/ && blessed( $_->inputs->[0] ) && ( $_->inputs->[0]->can('symbol') ? $_->inputs->[0]->symbol // '' : '' ) eq '_' } @all
-                     or grep { $_->operation eq 'Call' && $_->decodes_utf8 && grep { $b->is_topic($_) } $_->inputs->@* } @all );
+                     or grep { $_->operation eq 'Call' && ( $_->decodes_utf8 || $_->encodes_utf8 ) && grep { $b->is_topic($_) } $_->inputs->@* } @all );
         # (WHETHER OR NOT THIS GRAPH READS IT: a callee's store to $_ is to the
         # element -- `for (@l) { f() } sub f { $_ = 9 }` left @l as it was,
         # audit 2026-11-22)
@@ -1360,7 +1369,7 @@ sub topic_quiet ($b, $L, $kind) {
             push @q, $x->operation eq 'Phi' ? grep( { blessed($_) } $x->inputs->@* ) : grep( { blessed($_) } $x->memory_operand );
         }
         my %callee_seen;
-        my $all = [ _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ];
+        my $all = $b->{topic_nodes} //= [ _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ];
         my $stirs;
         $stirs = sub ($x) {
             my $op = $x->operation;
@@ -1385,7 +1394,7 @@ sub topic_quiet ($b, $L, $kind) {
             }
             return 0;
         };
-        my $quiet = $mphi && !( grep { $_->operation eq 'Lvalue' } @$all )
+        my $quiet = $mphi && !( $b->{has_lvalue} //= ( grep { $_->operation eq 'Lvalue' } @$all ) ? 1 : 0 )
             && !grep { $stirs->($_) } @mine;
         undef $stirs;
         $quiet ? 1 : 0;

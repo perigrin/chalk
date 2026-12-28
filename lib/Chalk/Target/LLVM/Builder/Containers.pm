@@ -578,7 +578,7 @@ sub array_value ($b, $v, $op) {
         # package scalars or elements), or `values` of a hash (perl aliases
         # each value -- design B, audit 3 N3): an array of aliases, each item
         # the variable or element itself, read and stored through.
-        return $b->args_array(@in) if _holds_aliases($v);
+        return $b->walked_items(@in) if _holds_aliases($v);
         my $a = $b->emit(op => 'NewArray', type => '%Array*');
         for my $e (@in) {
             # A LIST IN IT is flattened: its elements appended (`(keys %h)`, `(@a, 4)`).
@@ -880,10 +880,11 @@ sub array_value ($b, $v, $op) {
         # string's bytes, each a number. Another template, or scalar context
         # (its first value alone), is not T2's; nor a string past ASCII (perl's
         # C is of characters, T2's strings are bytes).
-        # unpack OF ONE LITTLE-ENDIAN FLOAT (`d<`, `f<`) OR INTEGER (`q`): its one value, in a
-        # scalar or a list alike (a string too short, where the two differ, a
-        # stop -- t2_unpack_float).
-        if ( $kind eq 'unpacked' && Chalk::Target::LLVM::Builder::_unpacks_one_number($v) && ( grep { blessed($_) } @in ) == 2 && $in[0]->value =~ /\A([dfq])/ ) {
+        # unpack OF ONE LITTLE-ENDIAN FLOAT (`d<`, `f<`) OR INTEGER (`q`), OR OF HEX DIGITS
+        # (`H16`, `H*`): its one value, in a scalar or a list alike (a string too
+        # short for a number, where the two differ, a stop -- t2_unpack_float).
+        if ( $kind eq 'unpacked' && Chalk::Target::LLVM::Builder::_unpacks_one_value($v) && ( grep { blessed($_) } @in ) == 2 && $in[0]->value =~ /\A([dfqH])(.*)/ ) {
+            return $b->emit(op => 'UnpackHex', type => '%Str', inputs => [ $b->as( $b->value( $in[1] ), '%Str' ) ], attr => { n => $2 eq '*' ? -1 : length $2 ? $2 : 1 }) if $1 eq 'H';
             return $b->emit(op => 'UnpackInt', type => 'i64', inputs => [ $b->as( $b->value( $in[1] ), '%Str' ) ]) if $1 eq 'q';
             return $b->emit(op => 'UnpackFloat', type => 'double', inputs => [ $b->as( $b->value( $in[1] ), '%Str' ) ], attr => { w => $1 eq 'd' ? 8 : 4 });
         }
@@ -912,10 +913,10 @@ sub array_value ($b, $v, $op) {
             return $b->emit(op => 'Glob', type => '%Array*', inputs => [ $b->as($b->value($a[0]), '%Str') ]);
         }
         # splice ARRAY, OFFSET, LENGTH, LIST: the elements removed, a list. In
-        # scalar context it is the last of them: not T2's (the wire names no
-        # context, so its use decides).
+        # scalar context it is the last of them, undef where there is none.
         if ($kind eq 'spliced') {
-            $b->list_only($v, 'a splice');
+            my $one = Chalk::Target::LLVM::Builder::_splices_for_one($v);
+            $b->list_only($v, 'a splice') unless $one;
             my ($arr, $off, $len, @new) = @in;
             out('a list as the offset or length of a splice') if grep { blessed($_) && _is_list($_) } $off, $len;
             my $a = $b->array_of($arr);
@@ -928,8 +929,9 @@ sub array_value ($b, $v, $op) {
                 if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $l, $b->array_of($e) ]) }
                 else { $b->emit(op => 'APush', type => 'void', inputs => [ $l, $b->as($b->value($e), '%Slot') ]) }
             }
-            return $b->emit(op => 'ASplice', type => '%Array*', inputs => [ $a, $o, $n, $l ],
+            my $cut = $b->emit(op => 'ASplice', type => '%Array*', inputs => [ $a, $o, $n, $l ],
                 attr => { to_end => !blessed($len), msg => $msg, id => $b->{strs}{$msg} });
+            return $one ? $b->emit(op => 'AGet', type => '%Slot', inputs => [ $cut, $b->emit(op => 'Const', type => 'i64', attr => { value => -1 }) ]) : $cut;
         }
         if ( ( $v->builtin_family // '' ) eq 'array' ) {
             return $b->emit(op => $kind eq 'takes_first' ? 'AShift' : 'APop', type => '%Slot', inputs => [ $b->array_of($in[0]) ]);
@@ -1066,10 +1068,10 @@ sub array_var ($b, $pad) {
 }
 
 # _holds_aliases($list) -> true for a list written out that is made an array
-# of aliases: one of its items is a place, or a hash's `values`.
+# of aliases: one of its items is a place, a captured variable's cell, or a hash's `values`.
 sub _holds_aliases ($l) {
     return blessed($l) && $l->operation eq 'ArrayLiteral' && !$l->stamp_is('ArrayRef') && scalar grep {   # static type
-        blessed($_) && ( $_->can('place') && $_->place || $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) eq 'values' )
+        blessed($_) && ( $_->can('place') && $_->place || $_->operation =~ /\A(?:MakeCell|CellParam)\z/ || $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) eq 'values' )
     } $l->inputs->@*;
 }
 
@@ -1257,19 +1259,20 @@ sub whole_hash ($b, $d, $r) {
         my $at = $b->deref_at($d);
         my $h = $b->emit(op => 'HDerefWhole', type => '%Slot', inputs => [ $r ],
             attr => { strict => ( $d->strict ? 1 : 0 ), msg => $at->{msg}, id => $at->{id} });
-        $b->after_call;
+        $b->after_call unless $b->{fn}{schedule} && $b->{fn}{schedule}->checked($d);
         $h;
     };
 }
 
 # whole_deref($PostfixDeref, $value) -> the array $value refers to, read whole
 # where B::SoN says perl may die (t2_aderef_whole): its die names the deref's
-# site, and an eval around it catches it.
+# site, and an eval around it catches it. (A COPY's pinned dereference has died
+# before it if either would -- Schedule's checked: no way out here.)
 sub whole_deref ($b, $d, $r) {
     my $at = $b->deref_at($d);
     my $a = $b->emit(op => 'ADerefWhole', type => '%Array*', inputs => [ $b->as($r, '%Slot') ],
         attr => { strict => ( $d->strict ? 1 : 0 ), msg => $at->{msg}, id => $at->{id} });
-    $b->after_call;
+    $b->after_call unless $b->{fn}{schedule} && $b->{fn}{schedule}->checked($d);
     return $a;
 }
 
@@ -1391,6 +1394,23 @@ sub _stored_through_aliases ($arr) {
     return $arr->operation eq 'TernaryExpr' && _is_list($arr) ? 1 : 0;
 }
 
+# _never_read_only($item) -> true for an item (or list) of a list written out
+# whose scalars a store cannot die on: what maps gave, scalars a call made, a
+# variable's own, the elements of an array other than @_ (as a store into the array itself is taken).
+sub _never_read_only ($n) {
+    return 0 unless blessed($n);
+    return 1 if _map_list($n) || Chalk::IR::Node::AliasList::_makes_its_scalars($n) || $n->operation =~ /\A(?:LexicalAccess|MakeCell|CellParam|CellRead)\z/;
+    return 1 if $n->is_array_deref || $n->is_my_array || $n->is_package_aggregate || $n->operation eq 'Parameter' && ( $n->sigil // '' ) eq '@';
+    # (a hash's values are its own; a sort's or a reverse's, its operands')
+    return ( $n->lists_a_hash // '' ) eq 'values' || $n->reorders_list && !grep( { !_never_read_only($_) } $n->inputs->@* ) ? 1 : 0 if $n->operation eq 'Call';
+    # (a slice's container is its last input; a list written out is its items')
+    my $of = $n->inputs->[-1];
+    return blessed($of) && $of->operation ne 'ArgsSource' && ( $of->operation ne 'ArrayLiteral' || _never_read_only($of) ) ? 1 : 0
+        if $n->operation eq 'Slice' && !defined $n->index_count;
+    return 1 if $n->operation eq 'ArrayLiteral' && defined $n->symbol;
+    return $n->operation =~ /\A(?:ArrayLiteral|AliasList)\z/ && $n->inputs->@* && !grep( { !_never_read_only($_) } $n->inputs->@* ) ? 1 : 0;
+}
+
 # element_place($container, $index, $kind, @site) -> a sub that stores the
 # %Slot it is given into that element. The index (or key) and the container
 # are made HERE, the store when the sub is called: a list assign makes every
@@ -1439,9 +1459,9 @@ sub element_place ($b, $c, $i, $kind, @site) {
     # A STORE INTO @_ (or a list's aliases) is the caller's: a literal there is read-only, and
     # perl dies -- its message, caught, names where (no site from B::SoN for
     # this store: refused where an eval may catch it).
-    # (a list of what maps gave: copies, none read-only -- _map_list)
+    # (none of a list whose every item is never read-only: _never_read_only)
     my $into_args = blessed($arr) && $arr->operation eq 'ArgsSource'
-        || $anon && !$copies && !( blessed($arr) && $arr->operation eq 'ArrayLiteral' && $arr->inputs->@* && !grep { !_map_list($_) } $arr->inputs->@* );
+        || ( $anon || blessed($arr) && $arr->operation eq 'AliasList' ) && !$copies && !_never_read_only($arr);
     out('a store into @_ of no site, in a program with an eval') if $into_args && !$at && $b->{has_eval};
     return sub ($val) {
         $b->emit(op => 'ASet', type => 'void',

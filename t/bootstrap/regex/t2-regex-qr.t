@@ -47,9 +47,9 @@ my $r = tap(qq{sub t { my (\$x, \$re) = \@_; return \$x =~ \$re ? 1 : 0 }\nmy \$
 is $r->{llvm}{exit}, 255, 'a string as a pattern at run time: stopped' or diag explain $r;
 like $r->{llvm}{err}, qr/built at run time/, '... saying why';
 
-# KNOWN HERE TO BE A STRING (B::SoN stamps it Str): refused before it runs.
+# (and so is one known here to be a string: B::SoN stamps it Str)
 $r = tap(qq{my \$p = \$ENV{P} // "b";\nmy \$s = \$ENV{S} // "ab";\nprint \$s =~ /\$p/ ? 1 : 0, "\\n";\n});
-is $r->{verdict}, 'REFUSED', 'a string pattern from input: refused' or diag explain $r;
-like $r->{why}, qr/built at run time/, '... saying why';
+is $r->{llvm}{exit}, 255, 'a string pattern from input: stopped' or diag explain $r;
+like $r->{llvm}{err}, qr/built at run time/, '... saying why';
 
 done_testing;

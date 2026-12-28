@@ -58,6 +58,11 @@ sub _uv_constant ($v) {
     return uv_digits( $v->value // return undef );
 }
 
+# _is_wide_constant($Constant) -> true where it is a string with a character past 0xFF.
+sub _is_wide_constant ($v) {
+    return $v->operation eq 'Constant' && ( $v->const_type // '' ) eq 'string' && ( $v->value // '' ) =~ /[^\x00-\xff]/ ? 1 : 0;
+}
+
 # uv_digits($decimal) -> where an integer constant's decimal string is past
 # IV_MAX and within UV_MAX (a UV), its digits (LLVM's i64 has no sign: it
 # takes them as they are); else undef. Asked of its digits (an i64 holds it where an IV does:
@@ -253,11 +258,14 @@ sub _value ($b, $v) {
     # of a call, its one use (`__SUB__->(...)`).
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin' && $v->is_current_sub) {
         my $fn = ( $b->{fn}{in_func} ? $b->{fn} : undef );
-        out('__SUB__ outside a closure') unless $fn && $fn->{closure} && $b->{fn}{env} && !$fn->{self_arg};
+        out('__SUB__ outside a sub, or in a method') if !$fn || $fn->{self_arg} || $b->{fn}{self};
         out('__SUB__ used other than as the code of a call')
             if grep { blessed($_) && !( $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'indirect' && refaddr( $_->inputs->[0] // 0 ) == refaddr($v)
                                          && !grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@[ 1 .. $_->inputs->$#* ] ) }
                 ( $v->consumers // [] )->@*;
+        # (a named sub, or one called directly, has no cells: its one code value, as code_ref's)
+        $fn->{coderef} = 1 unless $b->{fn}{env};
+        return $b->emit(op => 'CodeNamed', type => '%Slot', attr => { fn => $fn->{name} }) unless $b->{fn}{env};
         return $b->emit(op => 'CodeNew', type => '%Slot', inputs => [ $b->{fn}{env} ], attr => { fn => $fn->{name} });
     }
     if ($op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'indirect') {
@@ -519,6 +527,14 @@ sub _value ($b, $v) {
         # is a UV: printed as an i64 it wrapped (-6 for 18446744073709551610).
         if ( defined( my $u = _uv_constant($v) ) ) {
             return $b->as( $b->emit(op => 'ConstUV', type => '%Slot', attr => { value => $u }), $ty );
+        }
+        # A STRING WITH A CHARACTER PAST 0xFF is a character string: its UTF-8,
+        # tagged so. (An op that takes bytes only stops at it, by name.)
+        if ( _is_wide_constant($v) ) {
+            my $bytes = $c;
+            utf8::encode($bytes);
+            $b->{strs}{$bytes} //= scalar keys $b->{strs}->%*;
+            return $b->emit(op => 'ConstUtf8', type => '%Slot', attr => { value => $bytes, id => $b->{strs}{$bytes} });
         }
         return $b->emit(op => 'Undef', type => '%Slot') if $ty eq '%Slot';
         # (one past what a UV holds, or below IV_MIN, typed an integer: no i64 holds it)
@@ -823,7 +839,7 @@ sub substr_value ($b, $v, $ty) {
         # OUTSIDE THE STRING it is undef -- and perl warns of it where its
         # warnings may be on, which chalk raises none of: stopped there.
         my $stop = $b->emit(op => 'Const', type => 'i1',
-            attr => { value => Chalk::Impl::warnings_may_be_on( _all_nodes($b->{mop}, $b->{root_ret} // $b->{fn}{ret}) ) ? 1 : 0 });
+            attr => { value => $b->warnings_may_be_on ? 1 : 0 });
         return $b->emit(op => 'Substr', type => '%Slot', inputs => [ $str, $off, $len, $has, $stop ]);
     }
     out('an index of fewer than two arguments') if @a < 2;
@@ -938,11 +954,12 @@ sub builtin_value ($b, $v, $ty) {
         return $b->as( defined $p ? $b->as( $b->const_str($p), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot'), $ty );
     }
     if ($kind eq 'packed') {
-        # pack of C (a byte each), or of one Q: each value's byte, wrapped as pack wraps it.
+        # pack of C (a byte each), or of one Q or d>: each value's byte, wrapped as pack wraps it.
         my ($t, @vals) = @a;
         out('a pack of a template made at run time') unless blessed($t) && $t->operation eq 'Constant' && defined $t->value;
         out('a pack of a list') if grep { _is_list($_) } @vals;
         return $b->as( $b->emit(op => 'PackQ', type => '%Str', inputs => [ $b->as( $b->value( $vals[0] ), '%Slot' ) ]), $ty ) if $t->value eq 'Q' && @vals == 1;
+        return $b->as( $b->emit(op => 'PackDouble', type => '%Str', inputs => [ $b->as( $b->value( $vals[0] ), 'double' ) ]), $ty ) if $t->value eq 'd>' && @vals == 1;
         my $want = 0;
         for my $item ( $t->value =~ /\G\s*(C(?:\d+|\*)?)/gc ) {
             my ($k) = $item =~ /C(.*)/;
@@ -1211,6 +1228,11 @@ sub print_to_handle ($b, $p) {
     return 0 unless $p->can('has_filehandle') && $p->has_filehandle;
     my $fh = $p->inputs->[0];
     return blessed($fh) && $fh->operation eq 'LexicalAccess' ? 1 : 0;
+}
+
+# warnings_may_be_on -> true where perl's own may be on somewhere in the program (asked once).
+sub warnings_may_be_on ($b) {
+    return $b->{warnings_on} //= Chalk::Impl::warnings_may_be_on( _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) // 0;
 }
 
 # past_ascii -> a string constant of the program goes past ASCII, or it
