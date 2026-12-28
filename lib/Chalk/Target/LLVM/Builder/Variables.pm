@@ -310,16 +310,16 @@ sub local_elem ($b, $was, $h, $key, $fresh) {
 # read of the element B::SoN gives the restore, through the joins of a `local`
 # under a condition.
 sub elem_restore ($b, $s) {
-    my ( %seen, %held );
+    my ( %seen, %in, @held );
     my @todo = $s->inputs->[2];
     while ( my $n = shift @todo ) {
         next if !blessed($n) || $seen{ refaddr($n) }++;
         if ( $n->operation eq 'Phi' ) { push @todo, $n->inputs->@*; next }
         my $held = $b->{fn}{elem_locals}{ refaddr($n) } or next;
-        $held{ refaddr($held) } = $held;
+        push @held, $held unless $in{ refaddr($held) }++;
     }
-    out('a restore of an element not saved before its local') unless %held;
-    $b->emit(op => 'HLocalEnd', type => 'void', inputs => [$_]) for values %held;
+    out('a restore of an element not saved before its local') unless @held;
+    $b->emit(op => 'HLocalEnd', type => 'void', inputs => [$_]) for @held;
 }
 
 # saved_by_local($container, $index): this statement's reads of the element

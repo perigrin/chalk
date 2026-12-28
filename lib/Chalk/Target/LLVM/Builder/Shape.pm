@@ -444,7 +444,7 @@ sub _list_slice_scalar ($n) {
 # reach it) or a stamp T1 could not give (a recursive sub's result) -- boxed.
 sub phi_type ($b, $phi) {
     return '%Slot' if $b && $b->{fn}{ret_phi} && $b->{fn}{ret_phi}{ refaddr($phi) };   # (a merge returned: see func)
-    return '%Slot' if $b && ( $b->{fn}{unread_phi} // 0 ) == refaddr($phi);
+    return '%Slot' if $b && ( $b->{fn}{unread_phi} // {} )->{ refaddr($phi) };
     my $st = $phi->stamp_name; # static type
     # THE LIST A SUB RETURNS, merged from its returns (`return` in one arm, a
     # last value in the other): an array, each arm's value a list of it.
@@ -725,7 +725,7 @@ sub _at_first ( $n, $v ) { return blessed( $n->inputs->[0] ) && refaddr( $n->inp
 # at that way's end: an array's list (a `my` array's merge: copied into it).
 sub phi_input ($b, $p, $in, $ty) {
     if ( my $want = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
-    return $b->emit(op => 'Undef', type => '%Slot') if ( $b->{fn}{unread_phi} // 0 ) == refaddr($p);
+    return $b->emit(op => 'Undef', type => '%Slot') if ( $b->{fn}{unread_phi} // {} )->{ refaddr($p) };
     local $b->{fn}{carrying} = blessed($in) && ( $b->{fn}{carried} // {} )->{ refaddr($in) };   # (carried_capture)
     return $b->as($b->value($in), $ty) unless $ty eq '%Array*';
     # (AN EVAL'S VALUE IS OF COPIES, made as it is left: `(eval { $x }, c())`,

@@ -229,7 +229,7 @@ sub list_only ($b, $n, $what, %o) {
         # (a sub's one value, a slice: made in its caller's context -- ctx_way)
         next if $op eq 'Return' && $n->operation eq 'Slice' && $u->inputs->@* == 1;
         # (or a way into the merge a sub returns)
-        next if $op eq 'Phi' && ( $u->memory || ( $b->{fn}{ret_phi} // {} )->{ refaddr($u) } || refaddr($u) == ( $b->{fn}{unread_phi} // 0 ) );
+        next if $op eq 'Phi' && ( $u->memory || ( $b->{fn}{ret_phi} // {} )->{ refaddr($u) } || ( $b->{fn}{unread_phi} // {} )->{ refaddr($u) } );
         # (a way into a merge of arrays: the merge is an array, its own use decides)
         next if $op eq 'Phi' && ( ( eval { $b->type_of($u) } // '' ) eq '%Array*' );
         next if $op eq 'Assign' && $u->can('targets') && defined $u->targets;

@@ -146,7 +146,7 @@ sub hash_value ($b, $v, $op, $aliases = 0) {
     }
     # sort (by string or by number, either way) and reverse, of a list: a new
     # list, of its elements' aliases where $aliases (alias_list: what perl's hand on).
-    if ($op eq 'Call' && $v->reorders_list && _is_list($v)) {
+    if ($op eq 'Call' && $v->reorders_list && ( _is_list($v) || ( $b->{fn}{sort_listed} // 0 ) == refaddr($v) )) {   # (sort_listed: ctx_way's)
         # A SORT WITH ITS OWN COMPARATOR (a block, a named sub): a function of
         # no arguments, called for each pair with $a and $b -- the sort
         # package's -- set to it; its number orders the pair.
