@@ -274,17 +274,19 @@ class Chalk::IR::Loader::WireCheck {
     }
 
     method check() {
-        # W8. chalk frees nothing, so a DESTROY is never called: refused
+        # W8. A DESTROY runs where the wire says values go (ScopeDrop): refused
+        # in a wire that says it nowhere,
         # where the program may bless into the DESTROY's package (a class
         # it names there, or one made at run time).
         # ANY CLASS MAY REACH IT: by @ISA, or through an AUTOLOAD perl calls
         # for DESTROY -- the match on the bless's own class name missed both
         # (audit 2026-11-22, W8). So any bless, in a program with either.
-        for my $d ( grep { /::(?:DESTROY|AUTOLOAD)\z/ } sort keys $defined->%* ) {
+        my $says = grep { $_->[1]{op} eq 'ScopeDrop' } $self->_all_nodes;
+        for my $d ( grep { /::AUTOLOAD\z/ || !$says && /::DESTROY\z/ } sort keys $defined->%* ) {
             # (one that does nothing -- Config's `sub DESTROY { }` -- is not missed)
             next if $self->_inert($d);
             next unless grep { $self->_is_bless( $_->[1] ) } $self->_all_nodes;
-            $self->_gap("a DESTROY method ($d), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run");
+            $self->_gap("a DESTROY method ($d), or an AUTOLOAD perl calls for one: nothing on the wire says where an object goes, so it would never run");
         }
         for my $name ( sort keys $methods->%* ) {
             $self->_shared_aggregate_read_before_a_call($name);

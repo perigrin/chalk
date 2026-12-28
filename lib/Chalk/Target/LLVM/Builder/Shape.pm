@@ -219,6 +219,7 @@ sub _use_counts ($c, $seen_phi) {
         # (nor is an Exc's: its way out if it dies)
         @pos = () if $op =~ /\A(?:Loop|Region|Proj|Exc)\z/;
         @pos = grep { $_ != 0 } @pos if $op eq 'If';
+        @pos = () if $op eq 'ScopeDrop';   # (its scope's end: whichever it was called for)
         next unless @pos;
         my $at0 = grep { $_ == 0 } @pos;   # (a bare grep in an || chain takes the rest as its list)
         # (a hash literal's items are a list too: `(a => f(), b => 1)` calls f

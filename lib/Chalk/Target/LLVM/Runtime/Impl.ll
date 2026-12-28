@@ -1210,8 +1210,8 @@ entry0:
   %v40 = call i1 @t2_hexists(%Slot %v10, %Str %v39)
   br i1 %v40, label %then1, label %else2
 then1:
-  call void @t2_drop(%Slot %v4)
   call void @t2_drop(%Slot %v7)
+  call void @t2_drop(%Slot %v4)
   br label %join4
 else2:
   call void @t2_drop(%Slot %v10)
@@ -1265,8 +1265,8 @@ else6:
   %v83 = load i1, i1* @t2_dying
   br i1 %v83, label %unwind7, label %cont8
 unwind7:
-  call void @t2_drop(%Slot %v69)
   call void @t2_drop(%Slot %v81)
+  call void @t2_drop(%Slot %v69)
   %v86 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v86)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -1289,8 +1289,8 @@ join9:
   %v100 = load i1, i1* @t2_dying
   br i1 %v100, label %unwind10, label %cont11
 unwind10:
-  call void @t2_drop(%Slot %v69)
   call void @t2_drop(%Slot %v98)
+  call void @t2_drop(%Slot %v69)
   %v103 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v103)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -2225,8 +2225,8 @@ entry0:
   %v32 = load i1, i1* @t2_dying
   br i1 %v32, label %unwind1, label %cont2
 unwind1:
-  call void @t2_drop(%Slot %v9)
   call void @t2_drop(%Slot %v30)
+  call void @t2_drop(%Slot %v9)
   %v35 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v35)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4288,11 +4288,11 @@ else6:
   %v79 = load i1, i1* @t2_dying
   br i1 %v79, label %unwind7, label %cont8
 unwind7:
-  call void @t2_drop(%Slot %v4)
-  call void @t2_drop(%Slot %v7)
-  call void @t2_drop(%Slot %v10)
-  call void @t2_drop(%Slot %v67)
   call void @t2_drop(%Slot %v77)
+  call void @t2_drop(%Slot %v67)
+  call void @t2_drop(%Slot %v10)
+  call void @t2_drop(%Slot %v7)
+  call void @t2_drop(%Slot %v4)
   %v85 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v85)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4318,11 +4318,11 @@ else11:
   %v99 = load i1, i1* @t2_dying
   br i1 %v99, label %unwind12, label %cont13
 unwind12:
-  call void @t2_drop(%Slot %v4)
-  call void @t2_drop(%Slot %v7)
-  call void @t2_drop(%Slot %v10)
-  call void @t2_drop(%Slot %v67)
   call void @t2_drop(%Slot %v97)
+  call void @t2_drop(%Slot %v67)
+  call void @t2_drop(%Slot %v10)
+  call void @t2_drop(%Slot %v7)
+  call void @t2_drop(%Slot %v4)
   %v105 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v105)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4338,12 +4338,12 @@ join14:
   %v113 = call i1 @t2_hexists(%Slot %v10, %Str %v112)
   br i1 %v113, label %then15, label %else16
 then15:
-  call void @t2_drop(%Slot %v4)
   call void @t2_drop(%Slot %v7)
+  call void @t2_drop(%Slot %v4)
   br label %join18
 else16:
-  call void @t2_drop(%Slot %v10)
   call void @t2_drop(%Slot %v67)
+  call void @t2_drop(%Slot %v10)
   %v118 = call %Str @t2_str(i8* getelementptr ([76 x i8], [76 x i8]* @si_Chalk_MOP_Class_43, i64 0, i64 0), i64 75)
   %v119 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_43.box to i64))
   %v120 = call %Slot @t2_concat_s(%Slot %v119, %Slot %v7)
@@ -4392,8 +4392,8 @@ else20:
   %v155 = load i1, i1* @t2_dying
   br i1 %v155, label %unwind21, label %cont22
 unwind21:
-  call void @t2_drop(%Slot %v67)
   call void @t2_drop(%Slot %v153)
+  call void @t2_drop(%Slot %v67)
   %v158 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v158)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4468,8 +4468,8 @@ join23:
   %v225 = load i1, i1* @t2_dying
   br i1 %v225, label %unwind24, label %cont25
 unwind24:
-  call void @t2_drop(%Slot %v67)
   call void @t2_drop(%Slot %v223)
+  call void @t2_drop(%Slot %v67)
   %v228 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v228)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4496,8 +4496,8 @@ cont25:
   %v249 = load i1, i1* @t2_dying
   br i1 %v249, label %unwind26, label %cont27
 unwind26:
-  call void @t2_drop(%Slot %v67)
   call void @t2_drop(%Slot %v247)
+  call void @t2_drop(%Slot %v67)
   %v252 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v252)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4513,8 +4513,8 @@ cont27:
   %v262 = load i1, i1* @t2_dying
   br i1 %v262, label %unwind28, label %cont29
 unwind28:
-  call void @t2_drop(%Slot %v67)
   call void @t2_drop(%Slot %v260)
+  call void @t2_drop(%Slot %v67)
   %v265 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v265)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4530,8 +4530,8 @@ cont29:
   %v275 = load i1, i1* @t2_dying
   br i1 %v275, label %unwind30, label %cont31
 unwind30:
-  call void @t2_drop(%Slot %v67)
   call void @t2_drop(%Slot %v273)
+  call void @t2_drop(%Slot %v67)
   %v278 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v278)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4550,8 +4550,8 @@ cont31:
   %v291 = load i1, i1* @t2_dying
   br i1 %v291, label %unwind32, label %cont33
 unwind32:
-  call void @t2_drop(%Slot %v67)
   call void @t2_drop(%Slot %v289)
+  call void @t2_drop(%Slot %v67)
   %v294 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v294)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
@@ -4713,8 +4713,8 @@ entry0:
   %v11 = load i1, i1* @t2_dying
   br i1 %v11, label %unwind1, label %cont2
 unwind1:
-  call void @t2_drop(%Slot %v0)
   call void @t2_drop(%Slot %v1)
+  call void @t2_drop(%Slot %v0)
   %v14 = call %Slot @t2_slot(i8 0, i64 0)
   call void @t2_dup(%Slot %v14)
   ret %Slot %v14

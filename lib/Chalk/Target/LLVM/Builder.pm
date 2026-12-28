@@ -97,10 +97,13 @@ sub build ($b, $ret) {
         if grep { $_->operation eq 'EntryDef' && ( $_->special_scalar // '' ) eq 'start_time' } _all_nodes($b->{mop}, $ret);
     # (a tie calls its class's methods too)
     # (and `isa`, and a method named at run time, look through it)
-    $b->make_mop if $b->special_containers->%* || ( grep { $_->operation eq 'IsaOp' || $_->operation eq 'Call' && ( ( $_->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method)\z/ || ( $_->builtin_kind // '' ) =~ /\A(?:binds|sub_defined|overloaded_op)\z/ ) } _all_nodes($b->{mop}, $ret) )
+    my @destroys = $b->destroys;
+    $b->make_mop if @destroys || $b->special_containers->%* || ( grep { $_->operation eq 'IsaOp' || $_->operation eq 'Call' && ( ( $_->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method)\z/ || ( $_->builtin_kind // '' ) =~ /\A(?:binds|sub_defined|overloaded_op)\z/ ) } _all_nodes($b->{mop}, $ret) )
         || ( $b->{mop} && grep { my %o = $_->overloads; %o } $b->{mop}->classes );
     $b->special_startup;
     $b->glob_stashes;
+    # (a DESTROY that dies is a warning where warnings are on there)
+    $b->emit(op => 'DestroysOn', type => 'void', attr => { warns => !!$b->warnings_may_be_on }) if @destroys;
     # $_ ALIASED (topic_alias): outside any alias it is $main::_ itself.
     $b->emit(op => 'GStore', type => 'void', attr => { global => $b->global_named('my::0topic') },
         inputs => [ $b->emit(op => 'SRef', type => '%Slot', inputs => [ $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named('main::_') }) ]) ])
@@ -136,7 +139,7 @@ sub build ($b, $ret) {
     $b->{fn}{jumps} = {};
     $b->walk($start);
     out('an early exit to a merge never reached') if $b->{fn}{jumps}->%*;
-    $b->emit(op => 'RunEnds', type => 'void') if $b->{atexit} && !$b->{fn}{cur}{dead};   # (the main line's end)
+    $b->emit(op => 'RunEnds', type => 'void') if ( $b->{atexit} || @destroys ) && !$b->{fn}{cur}{dead};   # (the main line's end)
     $b->{fn}{cur}{term} = [ 'ret' ];
 }
 
@@ -322,14 +325,16 @@ sub _list_nodes ($mop, $ret) {
     # (A PHASE BLOCK'S too: its method calls, its derefs, are the program's.)
     push @n, Chalk::IR::Graph::program_nodes( $_->[1]->returns->[0] )
         for grep { blessed( $_->[1] ) } @Chalk::IR::Loader::PHASE_GRAPHS;
+    # (A SORT'S COMPARATOR too: a method only it calls.)
     # (AN ANON SUB'S BODY too, which no direct call may reach: called through a
     # code value its `print $_` went uncounted, and a foreach's alias of $_ was
     # lowered as a no-op -- `[][]` for perl's `[1][2]`, audit 16, class B.)
     my %seen;
     for ( my $i = 0; $i < @n; $i++ ) {
         my $x = $n[$i];
-        next unless $x->operation eq 'AnonSub';
-        my $g = blessed( $x->sub ) && $x->sub->can('graph') ? $x->sub->graph : $x->graph;
+        my $cmp = $x->operation eq 'Call' && $x->can('sort_cmp_sub') && $x->sort_cmp_sub;
+        next unless $x->operation eq 'AnonSub' || $cmp;
+        my $g = $cmp ? ( blessed($cmp) && $cmp->can('graph') ? $cmp->graph : undef ) : blessed( $x->sub ) && $x->sub->can('graph') ? $x->sub->graph : $x->graph;
         next unless blessed($g) && !$seen{ refaddr($g) }++;
         push @n, map { Chalk::IR::Graph::program_nodes($_) } $g->returns->@*;
     }

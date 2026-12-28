@@ -194,7 +194,7 @@ class Chalk::IR::Loader::WireReads {
             return 1 if $op eq 'Call' && ( fact( $f->{name}, 'effect_reads' ) // '' ) eq 'variable';
             return 1 if $op =~ /\A(?:AnonSub|RegexSubst|Transliterate|Chomp)\z/;
             return $i == 0
-                if $op =~ /\A(?:Subscript|Exists|Delete|Count|PostfixDeref|ElemRestore|Ref|LocalAlias|VarDecl|MakeCell|CellRead|EntryWrite|CellWrite|Lvalue|AliasList)\z/;
+                if $op =~ /\A(?:Subscript|Exists|Delete|Count|PostfixDeref|ElemRestore|ScopeDrop|Ref|LocalAlias|VarDecl|MakeCell|CellRead|EntryWrite|CellWrite|Lvalue|AliasList)\z/;
             return 0;
         };
         my %mutated;

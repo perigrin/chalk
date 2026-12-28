@@ -448,6 +448,267 @@ done:
 ; outermost call ends them all.
 @t2_ending = internal global i8* null
 @t2_ends_on = internal global i1 0
+; ---- DESTROY ----
+; Set by t2_destroys_on, in a program with a DESTROY that does something: what
+; asks an object for it, what notes one blessed, and what ends those left.
+@t2_destroy_fn = internal global i1 (i8*, i64)* null
+@t2_object_fn = internal global void (%Slot)* null
+@t2_destroy_all_fn = internal global void ()* null
+@t2_cleanup_warns = internal global i1 0
+@t2_objects = internal global %Slot zeroinitializer   ; an address => its reference\'s tag
+@t2_handed = internal global %Array* null
+@lit_destroy = private unnamed_addr constant [8 x i8] c"DESTROY\00"
+@lit_cleanup = private unnamed_addr constant [15 x i8] c"\09(in cleanup) \00"
+@msg_cleanup = private unnamed_addr constant [98 x i8] c"chalk: refused at run time: a DESTROY that dies of what is no line (perl warns of it with its at)\0A"
+define internal void @t2_destroys_on(i1 %warns) {
+  store i1 (i8*, i64)* @t2_destroy, i1 (i8*, i64)** @t2_destroy_fn
+  store void (%Slot)* @t2_object, void (%Slot)** @t2_object_fn
+  store void ()* @t2_destroy_all, void ()** @t2_destroy_all_fn
+  store i1 %warns, i1* @t2_cleanup_warns
+  ret void
+}
+define internal void @t2_object(%Slot %h) {
+  %tb = call %Slot @t2_ghash(%Slot* @t2_objects)
+  %k = call %Str @t2_addr_key(%Slot %h)
+  %t = extractvalue %Slot %h, 0
+  %t64 = zext i8 %t to i64
+  %v = call %Slot @t2_box_i64(i64 %t64)
+  call void @t2_hset(%Slot %tb, %Str %k, %Slot %v)
+  call void @t2_drop_str(%Str %k)
+  ret void
+}
+; t2_destroyer(o) -> the DESTROY of o\'s class (its entry), or null
+define internal i8* @t2_destroyer(%Slot %o) {
+  %c = call %Slot @t2_class_of(%Slot %o)
+  %cs = call %Str @t2_slot_ustr(%Slot %c)
+  %m = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_destroy, i64 0, i64 0), i64 7)
+  %f = call i8* @t2_mfind_u(%Str %cs, %Str %m, i1 0)
+  ret i8* %f
+}
+; t2_destroy(p, kind) -> true where the block at p, its count gone, is an object
+; whose DESTROY kept it: one more is counted, and it is destroyed again later.
+define internal i1 @t2_destroy(i8* %p, i64 %kind) {
+entry:
+  switch i64 %kind, label %no [ i64 3, label %look
+                                i64 6, label %look
+                                i64 8, label %look ]
+no:
+  ret i1 0
+look:
+  %a = ptrtoint i8* %p to i64
+  %as = call %Slot @t2_box_i64(i64 %a)
+  %k = call %Str @t2_slot_str(%Slot %as)
+  %tb = call %Slot @t2_ghash(%Slot* @t2_objects)
+  %v = call %Slot @t2_hget(%Slot %tb, %Str %k)
+  %vt = extractvalue %Slot %v, 0
+  %isno = icmp eq i8 %vt, 0
+  br i1 %isno, label %none, label %object
+none:
+  call void @t2_drop_str(%Str %k)
+  ret i1 0
+object:
+  %tag64 = extractvalue %Slot %v, 1
+  %tag = trunc i64 %tag64 to i8
+  %o = call %Slot @t2_slot(i8 %tag, i64 %a)
+  %f = call i8* @t2_destroyer(%Slot %o)
+  %nof = icmp eq i8* %f, null
+  br i1 %nof, label %gone, label %call
+call:
+  %b = getelementptr i8, i8* %p, i64 -8
+  %h = bitcast i8* %b to i64*
+  %w0 = load i64, i64* %h
+  %w01 = or i64 %w0, 1   ; (its caller\'s, for the call)
+  store i64 %w01, i64* %h
+  call void @t2_destroy_call(%Slot %o, i8* %f)
+  %w = load i64, i64* %h
+  %c = trunc i64 %w to i32
+  %one = icmp eq i32 %c, 1
+  br i1 %one, label %gone, label %kept
+kept:
+  %never = icmp slt i32 %c, 0
+  %w1 = sub i64 %w, 1
+  %w2 = select i1 %never, i64 %w, i64 %w1
+  store i64 %w2, i64* %h
+  call void @t2_drop_str(%Str %k)
+  ret i1 1
+gone:
+  %z = call %Slot @t2_hdelete(%Slot %tb, %Str %k)
+  call void @t2_drop(%Slot %z)
+  %agg = icmp eq i64 %kind, 3
+  br i1 %agg, label %done, label %side
+side:
+  %bt = call %Slot @t2_ghash(%Slot* @t2_blessings)
+  %y = call %Slot @t2_hdelete(%Slot %bt, %Str %k)
+  call void @t2_drop(%Slot %y)
+  br label %done
+done:
+  call void @t2_drop_str(%Str %k)
+  ret i1 0
+}
+; t2_destroy_call(o, f): o\'s DESTROY, f, run as perl runs one: in void context,
+; where it stands (also within a die, or as another\'s end is under way), its
+; own die a warning, and $@ as it was.
+define internal void @t2_destroy_call(%Slot %o, i8* %f) {
+entry:
+  %ending = load i8*, i8** @t2_ending
+  %on = load i1, i1* @t2_ends_on
+  %want = load i1, i1* @t2_want
+  %void = load i1, i1* @t2_void
+  %dying = load i1, i1* @t2_dying
+  %depth = load i64, i64* @t2_eval_depth
+  %err = load %Slot, %Slot* @t2_err
+  call void @t2_dup(%Slot %err)
+  store i8* null, i8** @t2_ending
+  store i1 0, i1* @t2_ends_on
+  store i1 0, i1* @t2_want
+  store i1 1, i1* @t2_void
+  store i1 0, i1* @t2_dying
+  %d1 = add i64 %depth, 1
+  store i64 %d1, i64* @t2_eval_depth
+  %args = call %Array* @t2_new_array()
+  call void @t2_apush(%Array* %args, %Slot %o)
+  %fn = bitcast i8* %f to %Slot (%Array*)*
+  %r = call %Slot %fn(%Array* %args)
+  %died = load i1, i1* @t2_dying
+  store i1 0, i1* @t2_dying
+  call void @t2_drop(%Slot %r)
+  call void @t2_drop_array(%Array* %args)
+  %warns = load i1, i1* @t2_cleanup_warns
+  %say = and i1 %died, %warns
+  br i1 %say, label %warn, label %back
+warn:
+  %es = load %Slot, %Slot* @t2_err
+  %m = call %Str @t2_slot_ustr(%Slot %es)
+  %mp = extractvalue %Str %m, 0
+  %mn = extractvalue %Str %m, 1
+  %empty = icmp eq i64 %mn, 0
+  br i1 %empty, label %noline, label %last
+last:
+  %li = sub i64 %mn, 1
+  %lp = getelementptr i8, i8* %mp, i64 %li
+  %lc = load i8, i8* %lp
+  %nl = icmp eq i8 %lc, 10
+  br i1 %nl, label %line, label %noline
+noline:
+  call void @t2_stop(i8* getelementptr ([98 x i8], [98 x i8]* @msg_cleanup, i64 0, i64 0), i64 98)
+  unreachable
+line:
+  %in = call %Str @t2_str(i8* getelementptr ([15 x i8], [15 x i8]* @lit_cleanup, i64 0, i64 0), i64 14)
+  call void @t2_eprint(%Str %in)
+  call void @t2_eprint(%Str %m)
+  br label %back
+back:
+  call void @t2_cell_give(%Slot* @t2_err, %Slot %err)
+  store i64 %depth, i64* @t2_eval_depth
+  store i1 %dying, i1* @t2_dying
+  store i1 %void, i1* @t2_void
+  store i1 %want, i1* @t2_want
+  store i1 %on, i1* @t2_ends_on
+  store i8* %ending, i8** @t2_ending
+  ret void
+}
+; t2_destroy_all(): the program ends: each object left destroyed once, the last
+; blessed first (perl gives no order), and those they make.
+define internal void @t2_destroy_all() {
+entry:
+  %tb = call %Slot @t2_ghash(%Slot* @t2_objects)
+  br label %round
+round:
+  %ks = call %Array* @t2_hkeys(%Slot %tb)
+  %n = call i64 @t2_alen(%Array* %ks)
+  %none = icmp eq i64 %n, 0
+  br i1 %none, label %done, label %loop
+loop:
+  %i = phi i64 [ %n, %round ], [ %j, %next ]
+  %j = sub i64 %i, 1
+  %more = icmp sgt i64 %i, 0
+  br i1 %more, label %one, label %over
+one:
+  %k = call %Slot @t2_aget(%Array* %ks, i64 %j)
+  %kstr = call %Str @t2_slot_str(%Slot %k)
+  %v = call %Slot @t2_hget(%Slot %tb, %Str %kstr)
+  %vt = extractvalue %Slot %v, 0
+  %gone = icmp eq i8 %vt, 0
+  br i1 %gone, label %next, label %left
+left:
+  %tag64 = extractvalue %Slot %v, 1
+  %tag = trunc i64 %tag64 to i8
+  %a = call i64 @t2_slot_i64(%Slot %k)
+  %o = call %Slot @t2_slot(i8 %tag, i64 %a)
+  %z = call %Slot @t2_hdelete(%Slot %tb, %Str %kstr)
+  call void @t2_drop(%Slot %z)
+  %f = call i8* @t2_destroyer(%Slot %o)
+  %nof = icmp eq i8* %f, null
+  br i1 %nof, label %next, label %call
+call:
+  call void @t2_destroy_call(%Slot %o, i8* %f)
+  br label %next
+next:
+  br label %loop
+over:
+  call void @t2_drop_array(%Array* %ks)
+  br label %round
+done:
+  call void @t2_drop_array(%Array* %ks)
+  ret void
+}
+; WHAT A SUB\'S LAST STATEMENT MADE goes as its caller\'s statement ends (perl\'s
+; temporaries): kept here till then. t2_handed_n() is how many were there as a
+; sub began, which its own statements leave alone.
+define internal i64 @t2_handed_n() {
+entry:
+  %a = load %Array*, %Array** @t2_handed
+  %no = icmp eq %Array* %a, null
+  br i1 %no, label %none, label %some
+none:
+  ret i64 0
+some:
+  %n = call i64 @t2_alen(%Array* %a)
+  ret i64 %n
+}
+define internal void @t2_hand_on(%Slot %v) {
+entry:
+  %a = load %Array*, %Array** @t2_handed
+  %no = icmp eq %Array* %a, null
+  br i1 %no, label %make, label %put
+make:
+  %m = call %Array* @t2_new_array()
+  store %Array* %m, %Array** @t2_handed
+  br label %put
+put:
+  %l = phi %Array* [ %a, %entry ], [ %m, %make ]
+  call void @t2_apush_own(%Array* %l, %Slot %v)
+  ret void
+}
+define internal void @t2_handed_end(i64 %from) {
+entry:
+  br label %loop
+loop:
+  %n = call i64 @t2_handed_n()
+  %more = icmp sgt i64 %n, %from
+  br i1 %more, label %one, label %done
+one:
+  %a = load %Array*, %Array** @t2_handed
+  %v = call %Slot @t2_apop(%Array* %a)
+  call void @t2_drop(%Slot %v)
+  br label %loop
+done:
+  ret void
+}
+; t2_pin_number(s): s\'s address is a number the program has now (t2_pin). In a
+; program with a DESTROY each value goes when perl\'s does, and perl gives its
+; address again too: nothing is kept.
+define internal void @t2_pin_number(%Slot %s) {
+entry:
+  %df = load i1 (i8*, i64)*, i1 (i8*, i64)** @t2_destroy_fn
+  %objects = icmp ne i1 (i8*, i64)* %df, null
+  br i1 %objects, label %done, label %pin
+pin:
+  call void @t2_pin(%Slot %s)
+  br label %done
+done:
+  ret void
+}
 define internal void @t2_end(i8* %p, i64 %kind) {
 entry:
   %b = getelementptr i8, i8* %p, i64 -8
@@ -459,7 +720,18 @@ entry:
   store i64 %w, i64* %h
   store i8* %p, i8** @t2_ending
   %on = load i1, i1* @t2_ends_on
-  br i1 %on, label %out, label %loop
+  br i1 %on, label %out, label %run
+run:
+  call void @t2_ends_run()
+  br label %out
+out:
+  ret void
+}
+; t2_ends_run(): what is pending ends, the last put there first; what each
+; gives up is pending in its turn.
+define internal void @t2_ends_run() {
+entry:
+  br label %loop
 loop:
   store i1 1, i1* @t2_ends_on
   %q = load i8*, i8** @t2_ending
@@ -476,13 +748,18 @@ one:
   %qk32 = shl i64 %qk, 32
   %whole = or i64 %qk32, 8372931678607245312
   store i64 %whole, i64* %qh
+  %df = load i1 (i8*, i64)*, i1 (i8*, i64)** @t2_destroy_fn
+  %objects = icmp ne i1 (i8*, i64)* %df, null
+  br i1 %objects, label %object, label %end
+object:
+  %kept = call i1 %df(i8* %q, i64 %qk)
+  br i1 %kept, label %loop, label %end
+end:
   call void @t2_end_one(i8* %q, i64 %qk)
   call void @t2_free(i8* %q)
   br label %loop
 done:
   store i1 0, i1* @t2_ends_on
-  br label %out
-out:
   ret void
 }
 ; t2_end_one(p, kind): a count given up of each thing p holds.
@@ -646,6 +923,8 @@ entry:
   %ep = getelementptr %Array, %Array* %a, i32 0, i32 2
   %els = load %Slot*, %Slot** %ep
   store i64 %n, i64* %lp
+  %on = load i1, i1* @t2_ends_on
+  store i1 1, i1* @t2_ends_on
   br label %loop
 loop:
   %i = phi i64 [ %n, %entry ], [ %i1, %body ]
@@ -658,6 +937,13 @@ body:
   %i1 = add i64 %i, 1
   br label %loop
 done:
+  ; (all are pending: the last goes first, as perl\'s)
+  store i1 %on, i1* @t2_ends_on
+  br i1 %on, label %out, label %run
+run:
+  call void @t2_ends_run()
+  br label %out
+out:
   ret void
 }
 ; A SCALAR WRITTEN. t2_cell_set(c, v): it takes a count of v, and gives up what
@@ -1539,13 +1825,21 @@ entry:
 loop:
   %i = phi i64 [ 0, %entry ], [ %i1, %body ]
   %more = icmp slt i64 %i, %n
-  br i1 %more, label %body, label %done
+  br i1 %more, label %body, label %ended
 body:
   %p = getelementptr [64 x void ()*], [64 x void ()*]* @t2_ends, i64 0, i64 %i
   %f = load void ()*, void ()** %p
   call void %f()
   %i1 = add i64 %i, 1
   br label %loop
+ended:
+  %all = load void ()*, void ()** @t2_destroy_all_fn
+  store void ()* null, void ()** @t2_destroy_all_fn
+  %objects = icmp ne void ()* %all, null
+  br i1 %objects, label %destroy, label %done
+destroy:
+  call void %all()
+  br label %done
 done:
   ret void
 }
@@ -1739,7 +2033,7 @@ ovn:
   ret %Slot %ovv
 addr:
   ; A REFERENCE AS A NUMBER is its address (perl\'s refaddr): == compares them.
-  call void @t2_pin(%Slot %s)
+  call void @t2_pin_number(%Slot %s)
   %ra = extractvalue %Slot %s, 1
   %rs = call %Slot @t2_box_i64(i64 %ra)
   ret %Slot %rs
@@ -2682,7 +2976,7 @@ ovn:
   call void @t2_drop(%Slot %ovr)
   ret double %ovv
 addr:
-  call void @t2_pin(%Slot %s)
+  call void @t2_pin_number(%Slot %s)
   %da = sitofp i64 %v to double
   ret double %da
 }
@@ -3040,7 +3334,7 @@ entry:
   %c = call %Slot @t2_class_of(%Slot %s)
   br label %h
 h:
-  call void @t2_pin(%Slot %s)
+  call void @t2_pin_number(%Slot %s)
   %ct = extractvalue %Slot %c, 0
   %blessed = icmp eq i8 %ct, 3
   br i1 %blessed, label %obj, label %fmt
@@ -4058,14 +4352,14 @@ other:
   %side = or i1 %issc, %iscd
   br i1 %side, label %table, label %bad
 table:
-  call void @t2_pin(%Slot %h)
+  call void @t2_pin_number(%Slot %h)
   %tb = call %Slot @t2_ghash(%Slot* @t2_blessings)
   %k = call %Str @t2_addr_key(%Slot %h)
   %tcs = call %Slot @t2_box_str(%Str %c)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %tcs)
   call void @t2_drop(%Slot %tcs)
   call void @t2_drop_str(%Str %k)
-  ret %Slot %h
+  br label %note
 bad:
   call void @t2_stop(i8* getelementptr ([78 x i8], [78 x i8]* @msg_blessnot, i64 0, i64 0), i64 77)
   unreachable
@@ -4075,6 +4369,15 @@ set:
   %a = inttoptr i64 %v to %Array*
   %cp = getelementptr %Array, %Array* %a, i32 0, i32 4
   call void @t2_cell_give(%Slot* %cp, %Slot %cs)
+  br label %note
+note:
+  %of = load void (%Slot)*, void (%Slot)** @t2_object_fn
+  %objects = icmp ne void (%Slot)* %of, null
+  br i1 %objects, label %object, label %out
+object:
+  call void %of(%Slot %h)
+  br label %out
+out:
   ret %Slot %h
 }
 ; t2_class_of(s) -> the class a hash or array reference was blessed into
@@ -4639,7 +4942,7 @@ entry:
 undef:
   ret %Slot zeroinitializer
 ref:
-  call void @t2_pin(%Slot %s)
+  call void @t2_pin_number(%Slot %s)
   %a = extractvalue %Slot %s, 1
   %r = call %Slot @t2_box_i64(i64 %a)
   ret %Slot %r

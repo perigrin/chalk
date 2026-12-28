@@ -31,6 +31,8 @@ sub lower_program ($class, $ret, %opt) {
     # nodes do not show its caller's try)
     $b->{has_eval} = scalar grep { $_->can('eval_id') && defined $_->eval_id || $_->operation eq 'TryCatch' }
         Chalk::Target::LLVM::Builder::_all_nodes($opt{mop}, $ret);
+    # (a DESTROY's die comes back to what gave the object up)
+    $b->{has_eval} ||= 1 if $b->destroys;
 
     # caller ANYWHERE: each call of a sub pushes its site, for caller to read.
     local $Chalk::Target::LLVM::Builder::FRAMES = scalar grep {

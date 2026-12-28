@@ -44,6 +44,7 @@ my @cases = (
     [ Delete             => q{my %h = (a => 1, b => 2); delete $h{a}; print join(",", sort keys %h), "\n";} ],
     [ ElemRestore        => q{our %h = (a => 1); sub f { local $h{a} = 2; print $h{a} } f(); print $h{a}, "\n";} ],
     [ EntryWrite         => q{our $g = 1; $g = 2; print "$g\n";} ],
+    [ ScopeDrop          => q{package G { sub new ($c) { return bless {}, $c } sub DESTROY ($s) { print "gone\n" } } { my $g = G->new; print "in\n" } print "out\n";} ],
     [ LocalAlias         => q{sub p { print $_ } p() for (1, 2); print "\n";} ],
     [ PackageMark        => q{package Foo; print "a\n"; package main; print "ok\n";} ],
     [ Increment          => q{my $s = "az"; $s++; print "$s\n";} ],

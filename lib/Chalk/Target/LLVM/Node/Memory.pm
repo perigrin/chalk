@@ -26,6 +26,18 @@ class Chalk::Target::LLVM::Node::Drop :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::CellEnd :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { 'call void @t2_cell_give(%Slot* ' . $self->inputs->[0]->name . ', %Slot zeroinitializer)' }
 }
+# A SCOPE'S HOLD ON A VALUE ENDS (T1's ScopeDrop): nothing is done here, but the
+# value is read, so it lives till here, and goes here if this is its last use.
+class Chalk::Target::LLVM::Node::ScopeEnd :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { '; the end of ' . $self->inputs->[0]->name }
+}
+# What a sub's last statement made goes as its caller's statement ends.
+class Chalk::Target::LLVM::Node::HandOn :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_hand_on') } }
+class Chalk::Target::LLVM::Node::HandedMark :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->name . ' = call i64 @t2_handed_n()' } }
+class Chalk::Target::LLVM::Node::HandedEnd :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_handed_end') } }
+class Chalk::Target::LLVM::Node::DestroysOn :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () { 'call void @t2_destroys_on(i1 ' . ( $self->attr->{warns} ? 1 : 0 ) . ')' }
+}
 # A LITERAL'S READ-ONLY CELL (t2_ro_pool's): one per site, a store through it dies.
 class Chalk::Target::LLVM::Node::ROCell :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->name . ' = getelementptr [256 x %HScalar], [256 x %HScalar]* @t2_ro_pool, i64 0, i64 ' . $self->attr->{index} . ', i32 1, i32 0' }

@@ -301,7 +301,7 @@ sub call ($b, $c) {
     # known here, one place for it: one value, or a stop -- scalar_arg.)
     my @lists = grep { _is_list($_) && !$b->_one_value_call($_) && !( $_->operation eq 'Call' && $b->_constructs($_) ) } @args;
     out('a call of a sub with a signature of another arity (perl dies)')
-        if $fn->{signature} && @args != $fn->{nargs} && !@lists;
+        if $fn->{signature} && @args != $fn->{nargs} && !@lists && !( $fn->{arity} && $fn->{arity}[1] < 0 && @args > $fn->{nargs} );
     if ( grep { $_->operation ne 'Call' || $b->_returns_a_list($_) || $fn->{signature} && @args != $fn->{nargs} } @lists ) {
         my %list = map { ( refaddr($_) => 1 ) } @lists;
         my $l = $b->emit(op => 'NewArray', type => '%Array*');
@@ -434,6 +434,7 @@ sub make_mop ($b) {
     # name, on any class that may resolve it (audit 8 R25).
     my %ov = map { ( $_->name => { $_->overloads } ) } grep { my %o = $_->overloads; %o } @classes;
     $called{$_} = 1 for map { values %$_ } values %ov;
+    $called{DESTROY} = 1 if $b->destroys;
     out('a method named at run time in a program with an AUTOLOAD') if $dynamic && grep { $_->name eq 'AUTOLOAD' } map { ( $_->subs, $_->methods ) } $mop->classes;
     # A TIE'S METHODS are the runtime's to call, by these names.
     $called{$_} = 1 for grep { my $t = $_; grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'binds' } _all_nodes($mop, $b->{fn}{ret}) } qw(TIESCALAR TIEARRAY TIEHASH FETCH STORE FETCHSIZE PUSH POP SHIFT UNSHIFT EXISTS DELETE CLEAR EXTEND STORESIZE FIRSTKEY NEXTKEY);
@@ -511,6 +512,14 @@ sub make_mop ($b) {
 
 sub _is_feature_class ($cls) {
     return scalar( $cls->fields ) || scalar( $cls->methods ) || ( $cls->can('is_class') && $cls->is_class );
+}
+
+# destroys() -> the program's DESTROYs that do something: its objects are told when they go.
+sub destroys ($b) {
+    return +( $b->{destroys} //= [
+        grep { $_->name eq 'DESTROY' && $_->graph
+               && grep { $_->operation !~ /\A(?:Start|MemStart|Return|Constant|ArgsSource|Parameter|Region)\z/ } $_->graph->component }
+        map { ( $_->subs, $_->methods ) } $b->{mop} ? $b->{mop}->classes : () ] )->@*;
 }
 
 # new_by_wire($cls, $arr, $site) -> a new object of $cls: its constructor from
@@ -1563,7 +1572,8 @@ sub func ($b, $sub, $name, %o) {
     # A SIGNATURE'S ARITY, checked by its wrapper (a method call's entry):
     # perl's die naming the sub where another count is passed.
     if (!$is_method && !$closure && $sig) {
-        $fn->{arity} = $list ? [ $fn->{minargs} // scalar @positional, $fn->{maxargs} // -1 ] : [ $nargs, $nargs ];
+        # (a slurpy array the body never reads is no parameter here: any more are taken)
+        $fn->{arity} = $list ? [ $fn->{minargs} // scalar @positional, $fn->{maxargs} // -1 ] : [ $nargs, ( $decl->{slurpy} // '' ) eq '@' ? -1 : $nargs ];
         $fn->{pname} = $name;
         $b->{strs}{$name} //= scalar keys $b->{strs}->%*;
     }

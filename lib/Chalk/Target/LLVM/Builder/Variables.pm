@@ -580,6 +580,28 @@ sub _read_in_memory ($b, $target) {
     return $read;
 }
 
+# scope_drop($ScopeDrop): the end of a scope's hold on its operand -- read here,
+# so that it is given up after, where this is the last of it (Ownership). A
+# variable on the stack is undef again. With no operand, a statement's end:
+# what the subs it called handed on goes (none of what was there before this one).
+sub scope_drop ($b, $s) {
+    my ($v) = grep { blessed($_) } $s->inputs->@*;
+    if ( !$v ) {
+        my $from = $b->{fn}{handed_from} //= $b->emit_entry(op => 'HandedMark', type => 'i64');
+        $b->emit(op => 'HandedEnd', type => 'void', inputs => [$from]);
+        return;
+    }
+    if ( $v->operation eq 'LexicalAccess' && $v->is_location && ( $v->sigil // '$' ) eq '$' ) {
+        my $at = $b->location($v);
+        $b->emit(op => $at->op eq 'Alloca' ? 'CellEnd' : 'ScopeEnd', type => 'void', inputs => [$at]);
+        return;
+    }
+    my $n = $v->is_my_hash ? $b->hash_of($v) : $b->value($v);
+    if ( $s->handed_on ) { $b->emit(op => 'HandOn', type => 'void', inputs => [ $b->as( $n, '%Slot' ) ]) }
+    else { $b->emit(op => 'ScopeEnd', type => 'void', inputs => [$n]) }
+    return;
+}
+
 # bind_list($Assign): a list assign that is a record (binds_a_list) bound, once
 # on any way: the list's elements copied out as they stand here. Done where the
 # last statement it reads has run (walk),

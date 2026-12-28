@@ -38,8 +38,8 @@
 
 - **What can be seen going.** A program can see it if one of its classes has a `DESTROY` that does something, or if it opens a file handle in a variable. Then every `my` and temporary whose type may hold a reference gets a `ScopeDrop`. One whose type is a number, a string or a boolean gets none.
 - **File handles that stay home.** If no class has such a `DESTROY`, and each handle's variable is only read, printed to or closed in its own sub, then only those variables get a `ScopeDrop`. Chalk's own source is such a program.
-- **A way out by `die` has no `ScopeDrop`.** What a frame owns is given up at the call's way out, as stages 2 and 3 do.
-- **An op that gives up a value may run a `DESTROY`.** So in such a program a store, `delete`, `shift` and `ScopeDrop` write what the program's `DESTROY`s write.
+- **A way out by `die` has its own `ScopeDrop`s** (changed while building: perl's order there is the inner scope's variables, the temporaries, then the `eval`'s own variables, and only T1 knows it).
+- **An op that gives up a value may run a `DESTROY`.** A value read before such an op is read before it in T2 too: tests `r ...` hold it for every kind of op.
 
 ## Review Focus
 

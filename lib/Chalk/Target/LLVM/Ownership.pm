@@ -56,7 +56,7 @@ class Chalk::Target::LLVM::Ownership {
         AliasVal ASliceAlias ASliceAliasViv HSliceAlias HSliceAliasViv HPairsAlias ElvA ElvH ElvAViv ElvHViv LvAlias
         ArylenAlias HDerefR HDerefWhole HAssign HFromArray HDeleteList HCount HKeys HValues HPairs HSlice HKvSlice HElemRef
         HLocal HLocalEnd Each EnvSet EnvGet CodeNew SetErrSlot DieUnwindSlot DieValue DieHook QrMatch PosUpdate FramePush
-        Phi CellEnd
+        Phi CellEnd ScopeEnd
     );
 
 
@@ -269,7 +269,8 @@ class Chalk::Target::LLVM::Ownership {
                 my $k = refaddr($v);
                 push @do, map { _count( 'Dup', $v ) } 1 .. $want{$k} - ( $owned->{$k} && !$l->{$k} ? 1 : 0 );
             }
-            push @do, map { _count( 'Drop', $_ ) } grep { !$l->{ refaddr($_) } && !$want{ refaddr($_) } } @leaves;
+            # (the last made first, as perl leaves a scope)
+            push @do, map { _count( 'Drop', $_ ) } reverse grep { !$l->{ refaddr($_) } && !$want{ refaddr($_) } } @leaves;
             next unless @do;
             if ( @to == 1 ) { push $blk->{nodes}->@*, @do; next }
             if ( $in->{ refaddr($to) }->@* == 1 ) {
