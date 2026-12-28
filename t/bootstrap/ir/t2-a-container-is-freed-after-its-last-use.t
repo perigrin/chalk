@@ -58,6 +58,10 @@ my @PROGRAMS = (
     [ 'a blessed hash'      => 'package Q; sub new ($c, %a) { return bless { %a, l => [] }, $c } sub v ($s) { return $s->{v} } package main; my $t = 0; for my $i (1 .. $n) { my $o = Q->new( v => "x$i" ); push $o->{l}->@*, $i; $t += length $o->v } say $t;' ],
     [ 'a class named at run time' => 'my $t = ""; for my $i (1 .. $n) { my $o = bless {}, "K$i"; my $p = bless [], ref $o; $t = ref($p) . ref($o) } say $t; my $q = bless [], "L$n"; say ref $q;' ],
     [ 'a class given again'  => 'my $o = {}; my @r; for my $i (1 .. $n) { shift @r if @r > 2; push @r, ref $o; bless $o, "K$i" } say "@r ", ref $o;' ],
+    [ 'each'                => 'my $t = 0; for my $i (1 .. $n) { my %h = map { ( "k$_" => "v$i" ) } 1 .. 3; while ( my ( $k, $v ) = each %h ) { $t += length "$k$v" } } say $t;' ],
+    [ 'utf8::encode, utf8::decode' => 'my $t = 0; for my $i (1 .. $n) { my $s = "x$i"; utf8::encode($s); utf8::decode($s); $t += length $s } say $t;' ],
+    [ 'warn'                => 'for my $i (1 .. $n) { warn "w$i\n" } say 1;' ],
+    [ 'mkdir and chdir'     => 'my $t = 0; for my $i (1 .. $n) { my $d = "/" x ( 1 + $i % 2 ); $t++ if mkdir $d; $t++ if chdir "." . $d } say $t;' ],
     # references to variables and elements
     [ 'a scalar reference'  => 'my $t = 0; for my $i (1 .. $n) { my $s = "x$i"; my $r = \$s; $$r .= "y"; $t += length $s } say $t;' ],
     [ 'array and hash references' => 'my $t = 0; for my $i (1 .. $n) { my @a = ( "x$i" ); my %h = ( a => 1 ); my ( $r, $q ) = ( \@a, \%h ); push @$r, "z"; $q->{b} = "w$i"; $t += @a + keys %h } say $t;' ],
@@ -93,6 +97,7 @@ for my $case ( ( map { [ @$_, 1 ] } @PROGRAMS ), @KEPT ) {
     my ( $out, $many ) = ran( "$LLI $ll", 120 );
     is( $out, $perl, "$name: as perl" );
     next unless $freed;
+    ok( scalar( keys %$many ), '...and what is left was counted' );
     my ( undef, $few ) = ran( "$LLI $ll", 20 );
     is( join( ' ', map { my $d = $many->{$_} - ( $few->{$_} // 0 ); $d ? "$_ $d" : () } sort keys %$many ), '', '...and 100 more passes leave no more blocks' );
 }

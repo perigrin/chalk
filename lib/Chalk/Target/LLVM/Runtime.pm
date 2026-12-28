@@ -486,6 +486,8 @@ out:
   ret void
 }
 ; t2_end_one(p, kind): a count given up of each thing p holds.
+; (set where the program has an `each`)
+@t2_iter_ends = internal global void (i8*)* null
 define internal void @t2_end_one(i8* %p, i64 %kind) {
 entry:
   switch i64 %kind, label %done [ i64 2, label %box
@@ -503,6 +505,13 @@ box:
   ret void
 array:
   %a = bitcast i8* %p to %Array*
+  %itf = load void (i8*)*, void (i8*)** @t2_iter_ends
+  %iters = icmp ne void (i8*)* %itf, null
+  br i1 %iters, label %iter, label %give_up
+iter:
+  call void %itf(i8* %p)
+  br label %give_up
+give_up:
   %av = load %Array, %Array* %a
   %els = extractvalue %Array %av, 2
   call void @t2_acut(%Array* %a, i64 0)
@@ -1730,6 +1739,7 @@ ovn:
   ret %Slot %ovv
 addr:
   ; A REFERENCE AS A NUMBER is its address (perl\'s refaddr): == compares them.
+  call void @t2_pin(%Slot %s)
   %ra = extractvalue %Slot %s, 1
   %rs = call %Slot @t2_box_i64(i64 %ra)
   ret %Slot %rs
@@ -2672,6 +2682,7 @@ ovn:
   call void @t2_drop(%Slot %ovr)
   ret double %ovv
 addr:
+  call void @t2_pin(%Slot %s)
   %da = sitofp i64 %v to double
   ret double %da
 }
@@ -5302,6 +5313,14 @@ print:
   call void @t2_eprint(%Str %m)
   br label %done
 done:
+  %m0p = extractvalue %Str %m0, 0
+  %mp = extractvalue %Str %m, 0
+  %given = icmp eq i8* %m0p, %mp
+  br i1 %given, label %out, label %made
+made:
+  call void @t2_drop_str(%Str %m)
+  br label %out
+out:
   %one = call %Slot @t2_slot(i8 1, i64 1)
   ret %Slot %one
 }
@@ -8455,10 +8474,31 @@ fine:
 ; t2_slot_ncmp(x, y) -> perl\'s <=> (do_ncmp): -1, 0, 1, or 2 where an NV is
 ; NaN. Two integers (as perl reads them: t2_arith_num) exactly -- an IV and
 ; a UV, past 2**53 too, where a double cannot tell them apart -- else their NVs.
+; t2_ncmp_num(s) -> s as a number to compare: a reference\'s address is read
+; here and gone, so s need not be kept for good (t2_pin).
+define internal %Slot @t2_ncmp_num(%Slot %s) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  switch i8 %t, label %num [ i8 5, label %ref
+                             i8 6, label %ref
+                             i8 8, label %ref
+                             i8 9, label %ref ]
+ref:
+  %ov = call i8 @t2_ov_state(%Slot %s)
+  %plain = icmp eq i8 %ov, 0
+  br i1 %plain, label %addr, label %num
+addr:
+  %a = extractvalue %Slot %s, 1
+  %as = call %Slot @t2_box_i64(i64 %a)
+  ret %Slot %as
+num:
+  %n = call %Slot @t2_arith_num(%Slot %s)
+  ret %Slot %n
+}
 define internal i64 @t2_slot_ncmp(%Slot %x0, %Slot %y0) {
 entry:
-  %y = call %Slot @t2_arith_num(%Slot %y0)
-  %x = call %Slot @t2_arith_num(%Slot %x0)
+  %y = call %Slot @t2_ncmp_num(%Slot %y0)
+  %x = call %Slot @t2_ncmp_num(%Slot %x0)
   %tx = extractvalue %Slot %x, 0
   %ty = extractvalue %Slot %y, 0
   %nx = icmp eq i8 %tx, 2
@@ -11950,10 +11990,21 @@ define internal %Str @t2_chomp(%Str %s, i1 %chop) {
 }
 ; ---- each: a hash\'s iterator, by its address ----
 @t2_iters = internal global %Slot zeroinitializer
+; t2_iter_end(p): the hash at p is freed: a later one there starts at its first pair.
+define internal void @t2_iter_end(i8* %p) {
+  %tb = load %Slot, %Slot* @t2_iters
+  %a = ptrtoint i8* %p to i64
+  %s = call %Slot @t2_slot(i8 5, i64 %a)
+  %k = call %Str @t2_addr_key(%Slot %s)
+  %z = call %Slot @t2_hdelete(%Slot %tb, %Str %k)
+  call void @t2_drop(%Slot %z)
+  call void @t2_drop_str(%Str %k)
+  ret void
+}
 define internal %Array* @t2_each(%Slot %h) {
 entry:
   %tb = call %Slot @t2_ghash(%Slot* @t2_iters)
-  call void @t2_pin(%Slot %h)
+  store void (i8*)* @t2_iter_end, void (i8*)** @t2_iter_ends
   %k = call %Str @t2_addr_key(%Slot %h)
   %ps = call %Slot @t2_hget(%Slot %tb, %Str %k)
   %pos = call i64 @t2_slot_i64(%Slot %ps)
@@ -11962,8 +12013,9 @@ entry:
   %end = icmp sge i64 %pos, %n
   br i1 %end, label %done, label %next
 done:
-  %z = call %Slot @t2_box_i64(i64 0)
-  call void @t2_hset(%Slot %tb, %Str %k, %Slot %z)
+  %z = call %Slot @t2_hdelete(%Slot %tb, %Str %k)
+  call void @t2_drop(%Slot %z)
+  call void @t2_drop_str(%Str %k)
   ret %Array* %r
 next:
   %ks = call %Array* @t2_hkeys(%Slot %h)
@@ -11977,6 +12029,7 @@ next:
   call void @t2_drop_array(%Array* %vs)
   %ns = call %Slot @t2_box_i64(i64 %p1)
   call void @t2_hset(%Slot %tb, %Str %k, %Slot %ns)
+  call void @t2_drop_str(%Str %k)
   ret %Array* %r
 }
 ' }

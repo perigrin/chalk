@@ -126,7 +126,8 @@ sub _functions ($bld) {
             next;
         }
         # ITS WRAPPER, a method's entry: @_ as an %Array, each argument its
-        # element (undef past the end). A signature's arity perl checks.
+        # element (undef past the end), held while the sub runs: the sub may
+        # empty what its caller holds it in. A signature's arity perl checks.
         push @L, "define internal %Slot $fn->{name}_w(%Array* %args) {", '  %w = load i1, i1* @t2_want', @arity;
         if ($fn->{signature} && !@arity) {
             push @L, '  %n = call i64 @t2_alen(%Array* %args)', "  %ok = icmp eq i64 %n, $fn->{nargs}",
@@ -134,8 +135,9 @@ sub _functions ($bld) {
                 '  call void @t2_stop(i8* getelementptr ([68 x i8], [68 x i8]* @msg_arity, i64 0, i64 0), i64 67)',
                 '  unreachable', 'call:';
         }
-        push @L, "  %a$_ = call %Slot \@t2_aget(%Array* %args, i64 $_)" for 0 .. $fn->{nargs} - 1;
+        push @L, "  %a$_ = call %Slot \@t2_aget(%Array* %args, i64 $_)", "  call void \@t2_dup(%Slot %a$_)" for 0 .. $fn->{nargs} - 1;
         push @L, "  %r = call %Slot $fn->{name}(" . join(', ', map { "%Slot %a$_" } 0 .. $fn->{nargs} - 1) . ')',
+            ( map { "  call void \@t2_drop(%Slot %a$_)" } 0 .. $fn->{nargs} - 1 ),
             @norm, '}', '';
     }
     return @L;

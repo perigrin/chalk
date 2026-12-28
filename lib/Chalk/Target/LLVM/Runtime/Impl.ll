@@ -50,8 +50,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_ENV_FETCH(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -273,7 +277,9 @@ entry0:
 define internal %Slot @fi_Chalk_Impl_Hash_CLEAR_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_Hash_CLEAR(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   ret %Slot %r
 }
 
@@ -299,8 +305,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_Hash_DELETE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -328,8 +338,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_Hash_EXISTS(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -357,8 +371,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_Hash_FETCH(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -391,7 +409,9 @@ entry0:
 define internal %Slot @fi_Chalk_Impl_Hash_FIRSTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_Hash_FIRSTKEY(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -419,8 +439,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_Hash_NEXTKEY(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -458,9 +482,15 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %r = call %Slot @fi_Chalk_Impl_Hash_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
   ret %Slot %r
 }
 
@@ -523,10 +553,18 @@ entry0:
 define internal %Slot @fi_Chalk_Impl_Hash___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %a3 = call %Slot @t2_aget(%Array* %args, i64 3)
+  call void @t2_dup(%Slot %a3)
   %r = call %Slot @fi_Chalk_Impl_Hash___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
+  call void @t2_drop(%Slot %a3)
   ret %Slot %r
 }
 
@@ -734,7 +772,9 @@ cont2:
 define internal %Slot @fi_Chalk_Impl_INC_CLEAR_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_INC_CLEAR(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -771,8 +811,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_INC_DELETE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -866,8 +910,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_INC_EXISTS(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -921,8 +969,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_INC_FETCH(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -948,7 +1000,9 @@ cont2:
 define internal %Slot @fi_Chalk_Impl_INC_FIRSTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_INC_FIRSTKEY(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -979,8 +1033,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_INC_NEXTKEY(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1017,9 +1075,15 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %r = call %Slot @fi_Chalk_Impl_INC_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1038,7 +1102,9 @@ entry0:
 define internal %Slot @fi_Chalk_Impl_INC___DEFAULT_1_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_INC___DEFAULT_1(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1091,7 +1157,9 @@ exit3:
 define internal %Slot @fi_Chalk_Impl_INC___DEFAULT_2_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_INC___DEFAULT_2(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   ret %Slot %r
 }
 
@@ -1288,8 +1356,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_INC_enter(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1473,7 +1545,9 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1512,7 +1586,9 @@ cont2:
 define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1560,8 +1636,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_STORE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -1757,7 +1837,9 @@ cont2:
 define internal %Slot @fi_Chalk_Impl_OS_ERROR_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_OS_ERROR_FETCH(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -1808,8 +1890,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_OS_ERROR_STORE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -2033,7 +2119,9 @@ join5:
 define internal %Slot @fi_Chalk_Impl_PROCESS_ID_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_PROCESS_ID_FETCH(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   ret %Slot %r
 }
 
@@ -2070,8 +2158,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_PROCESS_ID_STORE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -2087,7 +2179,9 @@ entry0:
 define internal %Slot @fi_Chalk_Impl_PROCESS_ID___DEFAULT_1_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_PROCESS_ID___DEFAULT_1(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2159,10 +2253,18 @@ cont2:
 define internal %Slot @fi_Chalk_Impl_PROCESS_ID___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %a3 = call %Slot @t2_aget(%Array* %args, i64 3)
+  call void @t2_dup(%Slot %a3)
   %r = call %Slot @fi_Chalk_Impl_PROCESS_ID___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
+  call void @t2_drop(%Slot %a3)
   ret %Slot %r
 }
 
@@ -2336,7 +2438,9 @@ cont2:
 define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_REAL_USER_ID_FETCH(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2390,8 +2494,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_REAL_USER_ID_STORE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -2611,7 +2719,9 @@ cont2:
 define internal %Slot @fi_Chalk_Impl_SIG_CLEAR_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_SIG_CLEAR(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2638,8 +2748,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_SIG_DELETE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2745,8 +2859,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_SIG_EXISTS(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -2773,8 +2891,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_SIG_FETCH(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2800,7 +2922,9 @@ cont2:
 define internal %Slot @fi_Chalk_Impl_SIG_FIRSTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_SIG_FIRSTKEY(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2831,8 +2955,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_SIG_NEXTKEY(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -2870,9 +2998,15 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %r = call %Slot @fi_Chalk_Impl_SIG_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
   ret %Slot %r
 }
 
@@ -2928,10 +3062,18 @@ entry0:
 define internal %Slot @fi_Chalk_Impl_SIG___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %a3 = call %Slot @t2_aget(%Array* %args, i64 3)
+  call void @t2_dup(%Slot %a3)
   %r = call %Slot @fi_Chalk_Impl_SIG___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
+  call void @t2_drop(%Slot %a3)
   ret %Slot %r
 }
 
@@ -3100,7 +3242,9 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3134,7 +3278,9 @@ entry0:
 define internal %Slot @fi_Chalk_Impl_Scalar_FETCH_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_Impl_Scalar_FETCH(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3167,8 +3313,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_Impl_Scalar_STORE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -3222,10 +3372,18 @@ entry0:
 define internal %Slot @fi_Chalk_Impl_Scalar___INITFIELDS_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %a3 = call %Slot @t2_aget(%Array* %args, i64 3)
+  call void @t2_dup(%Slot %a3)
   %r = call %Slot @fi_Chalk_Impl_Scalar___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
+  call void @t2_drop(%Slot %a3)
   ret %Slot %r
 }
 
@@ -3484,7 +3642,9 @@ cont2:
 define internal %Slot @fi_Chalk_MOP_Class_CLEAR_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class_CLEAR(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3525,8 +3685,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_MOP_Class_DELETE(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3622,8 +3786,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_MOP_Class_EXISTS(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -3729,8 +3897,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_MOP_Class_FETCH(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -3765,7 +3937,9 @@ cont2:
 define internal %Slot @fi_Chalk_MOP_Class_FIRSTKEY_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class_FIRSTKEY(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3806,8 +3980,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_MOP_Class_NEXTKEY(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3848,9 +4026,15 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %r = call %Slot @fi_Chalk_MOP_Class_STORE(%Slot %a0, %Slot %a1, %Slot %a2)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3867,7 +4051,9 @@ entry0:
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_1_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_1(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3884,7 +4070,9 @@ entry0:
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_13_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_13(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3901,7 +4089,9 @@ entry0:
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_16_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_16(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3918,7 +4108,9 @@ entry0:
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_17_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_17(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3935,7 +4127,9 @@ entry0:
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_18_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_18(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3952,7 +4146,9 @@ entry0:
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_2_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_2(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3968,7 +4164,9 @@ entry0:
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_20_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_20(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -3985,7 +4183,9 @@ entry0:
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_4_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_4(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -4449,8 +4649,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_MOP_Class__assert_unsealed(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   ret %Slot %r
 }
 
@@ -4485,7 +4689,9 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %r = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
@@ -4594,9 +4800,15 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %a2 = call %Slot @t2_aget(%Array* %args, i64 2)
+  call void @t2_dup(%Slot %a2)
   %r = call %Slot @fi_Chalk_MOP_Class_declare_symbols(%Slot %a0, %Slot %a1, %Slot %a2)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
+  call void @t2_drop(%Slot %a2)
   ret %Slot %r
 }
 
@@ -4667,8 +4879,12 @@ bad:
   ret %Slot zeroinitializer
 call:
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
   %a1 = call %Slot @t2_aget(%Array* %args, i64 1)
+  call void @t2_dup(%Slot %a1)
   %r = call %Slot @fi_Chalk_MOP_Class_has_symbol(%Slot %a0, %Slot %a1)
+  call void @t2_drop(%Slot %a0)
+  call void @t2_drop(%Slot %a1)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
