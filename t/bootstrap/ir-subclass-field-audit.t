@@ -46,7 +46,7 @@ my %ABSTRACT_BASE = map { $_ => 1 } qw(
 # store on both chains and a version, a read at a version, and the Return
 # naming the memory. A wire chalk writes is held to the invariant unless it
 # touches no memory -- third final audit, risk 10.)
-my %STORES = map { ( $_ => 1 ) } qw(EntryWrite CellWrite Delete ElemRestore MakeCell NewObject FieldInit);
+my %STORES = map { ( $_ => 1 ) } qw(EntryWrite CellWrite Delete ElemRestore ScopeDrop MakeCell NewObject FieldInit);
 sub _base_graph ($f, $value_node) {
     my $start = $f->make_cfg('Start');
     my $op    = $value_node->operation;
@@ -345,6 +345,9 @@ for my $op (qw(Chomp ChompValue Delete ElemRestore Exists)) {
         return ($node, { kind => 'hash' });
     };
 }
+$SPEC{ScopeDrop} = sub ($f) {
+    return ($f->make('ScopeDrop', handed_on => 1, inputs => [_const($f, '7')]), { handed_on => 1 });
+};
 $SPEC{ReadOnly} = sub ($f) {
     return ($f->make('ReadOnly', if_false => 1, inputs => [_const($f, '7')]), { if_false => 1 });
 };

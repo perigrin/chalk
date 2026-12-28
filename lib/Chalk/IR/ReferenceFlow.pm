@@ -241,6 +241,8 @@ class Chalk::IR::ReferenceFlow {
                 }
                 # CONTROL: a branch on it, a join -- no value.
                 next if $op =~ /\A(?:If|Region|Loop|Start)\z/;
+                # THE END OF A HOLD ON IT keeps none.
+                next if $op eq 'ScopeDrop';
                 next if $op eq 'Phi' && $c->memory;
                 if ( $op =~ /\A(?:Unwind|CellWrite|MakeCell|LocalAlias|ElemRestore|ListAssign|VarDecl)\z/ ) {
                     return 'a ' . $op . _site($c);

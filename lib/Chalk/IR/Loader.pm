@@ -163,6 +163,7 @@ sub _extract_fields ($node, $id_remap) {
     # under the same keys so a graph round-trips whole.
     if ($op eq 'Length')        { return { ( $node->bytes ? ( bytes => 1 ) : () ) } }
     if ($op eq 'Count')         { return { ( $node->presence_test ? ( presence_test => 1 ) : () ) } }
+    if ($op eq 'ScopeDrop')     { return { ( $node->handed_on ? ( handed_on => 1 ) : () ) } }
     if ($op eq 'ReadOnly') {
         return { if_false => $node->if_false ? 1 : 0 };
     }
@@ -438,7 +439,7 @@ sub _serialize_graph ($graph) {
 # and none is of a kind that stores whenever it runs, reads a variable that
 # lives in memory, or runs a sub (a sub Call, a non-record Assign). Only
 # such a graph, of chalk's own writing, is not held to the invariant.
-my %MEMORY_KIND = map { ( $_ => 1 ) } qw(MemStart EntryWrite CellWrite CellRead Delete ElemRestore MakeCell Unwind NewObject FieldInit);
+my %MEMORY_KIND = map { ( $_ => 1 ) } qw(MemStart EntryWrite CellWrite CellRead Delete ElemRestore ScopeDrop MakeCell Unwind NewObject FieldInit);
 sub _memory_free ($g) {
     for my $n ( ( $g->{nodes} // [] )->@* ) {
         my $f = $n->{fields} // {};
@@ -790,6 +791,9 @@ sub _deserialize_graph ($method_data) {
         }
         elsif ($op =~ /\A(?:Exists|Delete|ElemRestore|Chomp|ChompValue)\z/) {
             $args{kind} = $fields->{kind} if defined $fields->{kind};
+        }
+        elsif ($op eq 'ScopeDrop') {
+            $args{handed_on} = 1 if $fields->{handed_on};
         }
         elsif ($op eq 'Length') {
             $args{bytes} = 1 if $fields->{bytes};

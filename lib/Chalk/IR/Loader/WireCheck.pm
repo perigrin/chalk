@@ -38,7 +38,7 @@ class Chalk::IR::Loader::WireCheck {
 
     # A store that is a node of its own (each takes memory as an input), a
     # print and a die: never off the chain.
-    my %EFFECT_OP = map { $_ => 1 } qw(EntryWrite CellWrite Delete ElemRestore LocalAlias Print Unwind);
+    my %EFFECT_OP = map { $_ => 1 } qw(EntryWrite CellWrite Delete ElemRestore ScopeDrop LocalAlias Print Unwind);
     # A change in place of its first operand.
     my %IN_PLACE = map { $_ => 1 } qw(Assign CompoundAssign RegexSubst Transliterate Chomp);
 

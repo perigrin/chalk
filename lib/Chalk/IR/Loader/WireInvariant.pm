@@ -65,7 +65,7 @@ use experimental 'class';
 # check() returns nothing, or dies "GAP: wire invariant Ln: GRAPH: ...\n".
 class Chalk::IR::Loader::WireInvariant {
     my %SUB_CALL = map { $_ => 1 } qw(direct method dynamic_method indirect);
-    my %STORE    = map { $_ => 1 } qw(EntryWrite CellWrite Delete ElemRestore MakeCell);
+    my %STORE    = map { $_ => 1 } qw(EntryWrite CellWrite Delete ElemRestore ScopeDrop MakeCell);
 
     # _rethrow_edges(\@nodes, \%by, $gap): L7's part outside an eval (design B1).
     method _rethrow_edges( $nodes, $by, $gap ) {

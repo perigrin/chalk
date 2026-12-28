@@ -101,6 +101,7 @@ use Chalk::IR::Node::CellParam;
 use Chalk::IR::Node::Exists;
 use Chalk::IR::Node::Delete;
 use Chalk::IR::Node::ElemRestore;
+use Chalk::IR::Node::ScopeDrop;
 use Chalk::IR::Node::EntryWrite;
 use Chalk::IR::Node::LocalAlias;
 use Chalk::IR::Node::Lvalue;
@@ -133,7 +134,7 @@ my %DATA_CLASSES = map { $_ => "Chalk::IR::Node::$_" } qw(
     TernaryExpr StructRef StructFieldAccess
     ExpressionList ListAppend
     MakeCell CellRead CellWrite CellParam
-    Exists Delete ElemRestore EntryWrite LocalAlias Lvalue PackageMark Leave Increment
+    Exists Delete ElemRestore ScopeDrop EntryWrite LocalAlias Lvalue PackageMark Leave Increment
     Transliterate TransliterateCount Wantarray Chomp ChompValue RegexSubstCount
     Start MemStart Return Unwind
     Coerce Copy ReadOnly AliasList
@@ -196,7 +197,7 @@ class Chalk::IR::NodeFactory {
     our %STATEMENT_EFFECT_OPS = map { $_ => 1 } qw(
         Assign CompoundAssign RegexSubst TryCatch Call
         RegexMatch Match NotMatch BacktickExpr Print
-        EntryWrite Delete ElemRestore LocalAlias Transliterate
+        EntryWrite Delete ElemRestore ScopeDrop LocalAlias Transliterate
         CellWrite
     );
     # CellWrite: a store to a captured variable is a statement of its arm --

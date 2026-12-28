@@ -20,7 +20,7 @@ subtest 'STATEMENT_EFFECT_OPS table is the shared contract' => sub {
     my %expected = map { $_ => 1 } qw(
         Assign CompoundAssign RegexSubst TryCatch Call
         RegexMatch Match NotMatch BacktickExpr Print
-        EntryWrite Delete ElemRestore LocalAlias Transliterate
+        EntryWrite Delete ElemRestore ScopeDrop LocalAlias Transliterate
         CellWrite
     );
     is_deeply(
