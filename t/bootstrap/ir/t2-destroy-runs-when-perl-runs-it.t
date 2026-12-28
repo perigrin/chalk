@@ -181,6 +181,11 @@ my @PROGRAMS = (
     [ 'r delete returned' => q{package S { our $n = 0; sub new ($c) { return bless {}, $c } sub n ($s) { return 7 } sub DESTROY ($s) { $n++ } } my %t = (a => S->new); sub d { return delete $t{a} } print ref(d()), "$S::n "; print "$S::n "; } ],
     [ 'r shift in a condition' => q{package S { our $n = 0; sub new ($c) { return bless {}, $c } sub n ($s) { return 7 } sub DESTROY ($s) { $n++ } } my @a = (S->new, 0, 1); while (shift @a) { print "w$S::n " } print "$S::n "; if (S->new) { print "i$S::n " } print "$S::n ";} ],
     [ 'r shift, and' => q{package S { our $n = 0; sub new ($c) { return bless {}, $c } sub n ($s) { return 7 } sub DESTROY ($s) { $n++ } } my @a = (S->new, 0); my $r = shift(@a) && $S::n; print "$r $S::n ";} ],
+    [ 'addr refaddr'  => '{ my $x = G->new(1); my $a = refaddr($x); print $a > 0 ? "y " : "n " } print "b ";' ],
+    [ 'addr add'      => '{ my $x = G->new(1); my $a = $x + 0; print $a > 0 ? "y " : "n " } print "b ";' ],
+    [ 'addr key'      => 'my %s; for my $i (1 .. 3) { my $x = G->new($i); $s{ refaddr($x) } = $i; print "k " } print "b ";' ],
+    [ 'addr compared' => 'sub same ($p, $q) { return $p == $q } { my $x = G->new(1); print same($x, $x) ? "eq " : "ne " } print "b ";' ],
+    [ 'addr temp'     => 'print refaddr(G->new(1)) > 0 ? "y " : "n "; print "b ";' ],
 );
 
 # (what goes after the last statement: perl gives no order)

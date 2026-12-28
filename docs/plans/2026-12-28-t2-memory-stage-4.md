@@ -81,9 +81,17 @@
 - [ ] Failing test: a file written in a block and read after it; a handle given away; one closed by hand; 2,000 handles opened one after another.
 - [ ] The last count of a handle flushes and closes it.
 
+Ruling: a handle's variable gets no `ScopeDrop` of its own. T2 writes each `print` to the file at once, so a program
+sees no difference between a handle closed at its scope's end and one closed when its variable is next filled or its
+sub returns. It costs a file kept open a little longer, never more than one for each variable.
+
 ### Task 5: an address read as a number
 
 - [ ] `t2_pin` keeps a value to its scope's end, not for good, where a `ScopeDrop` names it. Where none does, as now.
+
+Ruling: nothing to change. In a program with a `DESTROY`, `ScopeDrop` keeps each value to perl's own time, so no
+address is pinned there (`t2_pin_number`). In every other program T2 may free a value sooner than perl, and its
+address could come back while the program still compares it: there it stays pinned.
 
 ### Task 6: the suites, the numbers, push
 
