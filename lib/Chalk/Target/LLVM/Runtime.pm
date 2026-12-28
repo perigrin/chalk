@@ -142,6 +142,7 @@ sub prelude { return '%Str = type { i8*, i64, i8 }
 %Array = type { i64, i64, %Slot*, %Meta*, %Slot, i64* }
 %Elv = type { i8, %Slot, %Slot }
 %HLocal = type { %Slot, %Str, %Slot }
+%Fh = type { i8*, i64, i64, %Slot*, i64 }
 declare i32 @snprintf(i8*, i64, i8*, ...)
 declare i8* @malloc(i64)
 ; EVERY BLOCK A VALUE CAN POINT AT is t2_alloc\'s: its contents, and in the 8
@@ -381,7 +382,8 @@ entry:
                               i8 6, label %array
                               i8 8, label %code
                               i8 9, label %cell
-                              i8 10, label %alias ]
+                              i8 10, label %alias
+                              i8 11, label %handle ]
 array:
   br label %look
 code:
@@ -390,8 +392,10 @@ cell:
   br label %look
 alias:
   br label %look
+handle:
+  br label %look
 look:
-  %kind = phi i64 [ 2, %entry ], [ 3, %array ], [ 8, %code ], [ 6, %cell ], [ 9, %alias ]
+  %kind = phi i64 [ 2, %entry ], [ 3, %array ], [ 8, %code ], [ 6, %cell ], [ 9, %alias ], [ 12, %handle ]
   %v = extractvalue %Slot %s, 1
   %p = inttoptr i64 %v to i8*
   call void @t2_dup_block(i8* %p, i64 %kind)
@@ -407,7 +411,8 @@ entry:
                               i8 6, label %array
                               i8 8, label %code
                               i8 9, label %cell
-                              i8 10, label %alias ]
+                              i8 10, label %alias
+                              i8 11, label %handle ]
 array:
   br label %look
 code:
@@ -416,8 +421,10 @@ cell:
   br label %look
 alias:
   br label %look
+handle:
+  br label %look
 look:
-  %kind = phi i64 [ 2, %entry ], [ 3, %array ], [ 8, %code ], [ 6, %cell ], [ 9, %alias ]
+  %kind = phi i64 [ 2, %entry ], [ 3, %array ], [ 8, %code ], [ 6, %cell ], [ 9, %alias ], [ 12, %handle ]
   %v = extractvalue %Slot %s, 1
   %p = inttoptr i64 %v to i8*
   call void @t2_drop_ptr(i8* %p, i64 %kind)
@@ -774,7 +781,8 @@ entry:
                                   i64 8, label %code
                                   i64 9, label %alias
                                   i64 10, label %saved
-                                  i64 11, label %meta ]
+                                  i64 11, label %meta
+                                  i64 12, label %handle ]
 box:
   %bp = bitcast i8* %p to %Str*
   %bs = load %Str, %Str* %bp
@@ -880,6 +888,10 @@ meta:
   %mdp = getelementptr %Meta, %Meta* %m, i32 0, i32 1
   %md = load %Slot, %Slot* %mdp
   call void @t2_drop(%Slot %md)
+  ret void
+handle:
+  %fh = bitcast i8* %p to %Fh*
+  call void @t2_fh_end(%Fh* %fh)
   ret void
 done:
   ret void
@@ -11601,7 +11613,6 @@ entry:
 ; shortcut: a print to a file is written at once, where perl buffers it to
 ; the close (or about 8K) -- a read of the file before the close sees more
 ; than perl does; buffer in the handle when a program needs that.
-%Fh = type { i8*, i64, i64, %Slot*, i64 }
 declare i8* @memchr(i8*, i32, i64)
 declare i32 @open(i8*, i32, ...)
 declare i32 @close(i32)
@@ -11713,11 +11724,30 @@ define internal %Slot @t2_fh_fropen(%Str %s) {
   store i64 %fd64, i64* %f4
   ret %Slot %h
 }
+; t2_fh_end(f): the last that held f went: its file is closed, and what it
+; read and had not given goes (a string it reads is a constant), and its hold
+; on the scalar it writes.
+define internal void @t2_fh_end(%Fh* %f) {
+entry:
+  %v = load %Fh, %Fh* %f
+  %fd = extractvalue %Fh %v, 4
+  %file = icmp sge i64 %fd, 0
+  br i1 %file, label %shut, label %rest
+shut:
+  %fd32 = trunc i64 %fd to i32
+  call i32 @close(i32 %fd32)
+  %d = extractvalue %Fh %v, 0
+  call void @t2_drop_ptr(i8* %d, i64 13)
+  br label %rest
+rest:
+  %t = extractvalue %Fh %v, 3
+  %t8 = bitcast %Slot* %t to i8*
+  call void @t2_drop_ptr(i8* %t8, i64 6)
+  ret void
+}
 ; t2_fh_fill(f): more of f\'s file read into its buffer, after what is left
 ; unread (moved to the front): false at the end of the file, or where f has
 ; no descriptor (a handle on a string, or closed).
-; shortcut: the buffer read before is not freed (free\'s declare here is
-; opaque-pointer typed); free it when the runtime frees its strings.
 define internal i1 @t2_fh_fill(%Fh* %f) {
 entry:
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
@@ -11736,9 +11766,12 @@ go:
   %nb = call i8* @t2_alloc(i8 13, i64 %cap)
   %src = getelementptr i8, i8* %d, i64 %pos
   %some = icmp sgt i64 %rest, 0
-  br i1 %some, label %keep, label %rd
+  br i1 %some, label %keep, label %old
 keep:
   call i8* @memcpy(i8* %nb, i8* %src, i64 %rest)
+  br label %old
+old:
+  call void @t2_drop_ptr(i8* %d, i64 13)
   br label %rd
 rd:
   %at = getelementptr i8, i8* %nb, i64 %rest
@@ -12080,6 +12113,10 @@ cfile:
   store i64 0, i64* %f1x
   %f2x = getelementptr %Fh, %Fh* %f, i32 0, i32 2
   store i64 0, i64* %f2x
+  %f0x = getelementptr %Fh, %Fh* %f, i32 0, i32 0
+  %dx = load i8*, i8** %f0x
+  store i8* null, i8** %f0x
+  call void @t2_drop_ptr(i8* %dx, i64 13)
   %cok = icmp eq i32 %cr, 0
   ret i1 %cok
 mem:
@@ -12096,6 +12133,8 @@ shut:
   store i64 0, i64* %f1
   %f3 = getelementptr %Fh, %Fh* %f, i32 0, i32 3
   store %Slot* null, %Slot** %f3
+  %tc8 = bitcast %Slot* %tc to i8*
+  call void @t2_drop_ptr(i8* %tc8, i64 6)
   ret i1 1
 no:
   ret i1 0
@@ -12120,7 +12159,9 @@ fh:
 define internal %Slot @t2_select(%Slot %h, i1 %used) {
 entry:
   %old = load %Slot, %Slot* @t2_selected
+  call void @t2_dup(%Slot %h)
   store %Slot %h, %Slot* @t2_selected
+  call void @t2_drop(%Slot %old)
   %t = extractvalue %Slot %old, 0
   %std = icmp eq i8 %t, 0
   %unused = xor i1 %used, 1

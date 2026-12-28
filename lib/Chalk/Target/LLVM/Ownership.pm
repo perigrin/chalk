@@ -27,19 +27,20 @@ class Chalk::Target::LLVM::Ownership {
         Caller Each FhReadlines Glob HKeys HKvSlice HPairs HPairsAlias HSlice HSliceAlias HSliceAliasViv HValues LSlice
         UnpackC AElemRefs ADerefR AShift APop HNew HDerefR HDelete Fresh ROImmIfFalse ElvA ElvH ElvAViv ElvHViv LvAlias
         ArylenAlias CodeNew CodeOfFn EnvNew HeapCell NewCell DieValue QrMatch SelectName TieScalar TieArray TieHash
+        FhROpen FhWOpen FhFOpen FhFROpen FhSelect
     );
     # ONE OF ITS OPERANDS, a piece of one, or what memory holds: it takes a count as it is made.
     my %ALIASES = map { ( $_ => 1 ) } qw(
         Select RTrim Chomp ARef ADeref ADerefWhole HDerefWhole AGet HGet OneOf Load GLoad MopLoad GHash GArray SRef SCell
         ElemCell BindAddr SDeref SDerefAlias AElemRef HElemRef AliasOf AliasVal ROImm Bless ClassOf CodeNamed CmpEnv
-        MopIsaArr Argv CallerPkg BitSigned DieHook DynName FhPath TiedA TiedH RefType
+        MopIsaArr Argv CallerPkg BitSigned DieHook DynName FhPath FhData TiedA TiedH RefType
     );
     # BORROWED for as long as the function runs: its caller's, its own on the stack, or never freed.
     my %BORROWED = map { ( $_ => 1 ) } qw(Arg EnvGet Alloca GAddr ROCell Const ConstStr ConstBox ConstUV Undef);
     # A NUMBER, or something else that never has a count.
     my %PLAIN = map { ( $_ => 1 ) } qw(
         SlotArith SlotDiv SlotMod SlotNegInteger SlotLength Shift Pow Numify HexOct ReferentAddress Warn Mkdir
-        HLocal LvRef FhData FhOpened FhSelect FhROpen FhWOpen FhFOpen FhFROpen
+        HLocal LvRef FhOpened
     );
     # THESE ONLY READ their operands: what they keep, the runtime counts.
     my %READS = map { ( $_ => 1 ) } qw(
@@ -56,6 +57,7 @@ class Chalk::Target::LLVM::Ownership {
         AliasVal ASliceAlias ASliceAliasViv HSliceAlias HSliceAliasViv HPairsAlias ElvA ElvH ElvAViv ElvHViv LvAlias
         ArylenAlias HDerefR HDerefWhole HAssign HFromArray HDeleteList HCount HKeys HValues HPairs HSlice HKvSlice HElemRef
         HLocal HLocalEnd Each EnvSet EnvGet CodeNew SetErrSlot DieUnwindSlot DieValue DieHook QrMatch PosUpdate FramePush
+        FhPath FhOpened FhFOpen FhFROpen FhWOpen FhCheck FhEof FhClose FhReadline FhReadlines FhSelect SelectName
         Phi CellEnd ScopeEnd
     );
 
