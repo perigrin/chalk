@@ -41,4 +41,15 @@ same( 'my %h; $h{$_} = $_ for 1 .. 40; print join( ",", map { $h{$_} } 1 .. 40 )
 same( 'my @a = sort { $b <=> $a } map { $_ * 7 % 101 } 1 .. 100; print "@a\n";', 'a long list is sorted' );
 same( 'my $o = qx(echo a; seq 1 3000); print length($o), "\n";',            'a command\'s output outgrows its buffer' );
 
+# CONSTANTS AND STATIC CELLS: a value can point at them too.
+{
+    my $src = 'our $x = "a\0b"; sub kind ($r) { return ref $r } print length($x), "", "z", kind( \"lit" ), "\n"; $x .= "c"; print length($x), "\n";';
+    my $ll  = do { local ( @ARGV, $/ ) = Chalk::CodeGen::Harness::TapDiff->ll_of( file_of($src) ); <> };
+    unlike $ll, qr/^\@[\w.]+ = \w+(?: unnamed_addr)? constant \[\d+ x i8\]/m, 'no byte constant is bare';
+    unlike $ll, qr/^\@[\w.]+ = \w+ constant %Str/m,                           'no box is bare';
+    unlike $ll, qr/^\@[\w.]+ = \w+ global (?:%Scalar|%Meta|\[256 x %Scalar\])/m, 'no static cell or metaobject is bare';
+    same( $src, 'a package scalar and a literal, through references' );
+}
+
+
 done_testing;

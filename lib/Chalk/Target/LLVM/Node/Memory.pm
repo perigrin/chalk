@@ -13,7 +13,7 @@ class Chalk::Target::LLVM::Node::Alloca :isa(Chalk::Target::LLVM::Node) {
 }
 # A LITERAL'S READ-ONLY CELL (t2_ro_pool's): one per site, a store through it dies.
 class Chalk::Target::LLVM::Node::ROCell :isa(Chalk::Target::LLVM::Node) {
-    method to_ll () { $self->name . ' = getelementptr [256 x %Scalar], [256 x %Scalar]* @t2_ro_pool, i64 0, i64 ' . $self->attr->{index} . ', i32 0' }
+    method to_ll () { $self->name . ' = getelementptr [256 x %HScalar], [256 x %HScalar]* @t2_ro_pool, i64 0, i64 ' . $self->attr->{index} . ', i32 1, i32 0' }
 }
 # A `my` made anew each pass: a new cell where the pass reaches it.
 class Chalk::Target::LLVM::Node::NewCell :isa(Chalk::Target::LLVM::Node) {

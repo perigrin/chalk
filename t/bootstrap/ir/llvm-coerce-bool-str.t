@@ -261,7 +261,7 @@ sub run_ll {
         my $ll  = Chalk::Target::LLVM->lower(rooted($r), program_mode => 1);
 
         # T2 builds one face, "1", and takes 0 or 1 bytes of it by the i1.
-        like($ll, qr/\@(?:bool_str_\d+|lit_one) = private unnamed_addr constant \[2 x i8\] c"1\\00"/,
+        like($ll, qr/\@lit_one\.h = private unnamed_addr constant \{ i64, \[2 x i8\] \} \{ i64 \d+, \[2 x i8\] c"1\\00" \}/,
             "CBS9: $label .ll materializes the true face \"1\" as [2 x i8]");
         like($ll, qr/\@bool_str_\d+ = private unnamed_addr constant \[1 x i8\] c"\\00"|\@lit_one, i64 0, i64 0\n  %n = zext i1 %b to i64/,
             "CBS9: $label .ll materializes the false face \"\" as [1 x i8] (NUL only)");

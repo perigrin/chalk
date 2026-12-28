@@ -53,7 +53,7 @@ sub print_module ($bld) {
     }
     push @L, _functions($bld);
     state $runtime = Chalk::Target::LLVM::Runtime->new;
-    my $program = join("\n", @L);
+    my $program = join("\n", map { /\A\@/ ? Chalk::Target::LLVM::Runtime::headed($_) : $_ } @L);
     return join("\n", '; chalk T2: a graph typed in LLVM types, printed', $runtime->reached($program), $program);
 }
 

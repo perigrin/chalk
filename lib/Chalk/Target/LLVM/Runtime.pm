@@ -32,11 +32,35 @@ ADJUST {
         }
         my ($name) = $head =~ /\A(?:define|declare)\b[^\@]*\@([-\w.\$]+)/;
         ($name) = $head =~ /\A\@([-\w.\$]+)\s*=/ unless defined $name;
-        my $body = join "\n", @pending;
-        push @entities, [ $name, $body, { map { $_ => 1 } $body =~ /\@([-\w.\$]+)/g } ];
-        @pending = ();
+        # (a constant's header is an entity of its own, which its alias names)
+        for my $line ( headed( pop @pending ) ) {
+            push @pending, $line;
+            my $body = join "\n", @pending;
+            my ($own) = $line =~ /\A\@([-\w.\$]+)\.h = /;
+            push @entities, [ defined $own ? "$own.h" : $name, $body, { map { $_ => 1 } $body =~ /\@([-\w.\$]+)/g } ];
+            @pending = ();
+        }
     }
     push @entities, [ undef, join( "\n", @pending ), {} ] if @pending;
+}
+
+# header($kind) -> the header of a block that is never freed (t2_alloc's
+# layout, the count's top bit set), a decimal i64.
+sub header ($kind) { return ( 0x7432A1 << 40 ) | ( $kind << 32 ) | 0x80000000 }
+
+# headed($line) -> the lines of a constant or a static cell with its header:
+# @x.h holds both, and @x is an alias of what @x was. Any other line itself.
+sub headed ($line) {
+    if ( $line =~ /\A(\@t2_ro_pool = internal global (\[256 x )(%HScalar)\]) zeroinitializer\z/ ) {
+        return "$1 [ " . join( ', ', ( "$3 { i64 " . header(6) . ', %Scalar zeroinitializer }' ) x 256 ) . ' ]';
+    }
+    my ( $name, $what, $type, $init ) =
+        $line =~ /\A\@([-\w.\$]+) = (?:private|internal) ((?:unnamed_addr )?constant|global) (\[\d+ x i8\]|%Str|%Scalar|%Meta) (c"[^"]*"|\{.*\}|zeroinitializer)\z/
+        or return $line;
+    return $line if $what eq 'global' && $type =~ /\A(?:\[|%Str)/;    # a buffer of the runtime's own
+    my $kind = { '%Str' => 2, '%Scalar' => 6, '%Meta' => 11 }->{$type} // 1;
+    return "\@$name.h = private $what { i64, $type } { i64 " . header($kind) . ", $type $init }",
+        "\@$name = internal alias $type, $type* getelementptr ({ i64, $type }, { i64, $type }* \@$name.h, i32 0, i32 1)";
 }
 
 # THE METACLASSES' PART (Chalk::Impl::*, a stash's Chalk::MOP::Class): built
@@ -90,6 +114,7 @@ sub prelude { return '%Str = type { i8*, i64, i8 }
 ; defined before any constant sizes it
 %Meta = type { i8**, %Slot }
 %Scalar = type { %Slot, %Meta* }
+%HScalar = type { i64, %Scalar }   ; one with its header
 declare i32 @snprintf(i8*, i64, i8*, ...)
 declare i8* @malloc(i64)
 ; EVERY BLOCK A VALUE CAN POINT AT is t2_alloc\'s: its contents, and in the 8
@@ -4168,11 +4193,11 @@ one:
 ; points at {its function, its cells}.
 ; A LITERAL\'S CELL, READ-ONLY (`\0`, `\"x"`: perl\'s reference is to the
 ; constant itself, one per site): one of a pool, a store through which dies.
-@t2_ro_pool = internal global [256 x %Scalar] zeroinitializer
+@t2_ro_pool = internal global [256 x %HScalar] zeroinitializer
 define internal i1 @t2_is_ro(%Slot* %c) {
   %p = ptrtoint %Slot* %c to i64
-  %lo = ptrtoint [256 x %Scalar]* @t2_ro_pool to i64
-  %hi = ptrtoint [256 x %Scalar]* getelementptr ([256 x %Scalar], [256 x %Scalar]* @t2_ro_pool, i64 1) to i64
+  %lo = ptrtoint [256 x %HScalar]* @t2_ro_pool to i64
+  %hi = ptrtoint [256 x %HScalar]* getelementptr ([256 x %HScalar], [256 x %HScalar]* @t2_ro_pool, i64 1) to i64
   %a = icmp uge i64 %p, %lo
   %b = icmp ult i64 %p, %hi
   %r = and i1 %a, %b
@@ -6246,7 +6271,7 @@ define internal %Slot @t2_ro_imm(%Slot %v) {
   %d = call i1 @t2_defined(%Slot %v)
   %i1 = select i1 %t, i64 254, i64 255
   %i = select i1 %d, i64 %i1, i64 253
-  %c = getelementptr [256 x %Scalar], [256 x %Scalar]* @t2_ro_pool, i64 0, i64 %i, i32 0
+  %c = getelementptr [256 x %HScalar], [256 x %HScalar]* @t2_ro_pool, i64 0, i64 %i, i32 1, i32 0
   store %Slot %v, %Slot* %c
   %s = call %Slot @t2_sref(%Slot* %c)
   ret %Slot %s

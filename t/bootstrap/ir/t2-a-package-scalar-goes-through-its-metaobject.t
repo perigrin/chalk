@@ -60,7 +60,7 @@ for my $case (
     # ITS CONTAINER CARRIES ITS METAOBJECT: a %Scalar, the slot and a %Meta*
     # beside it (null: plain), its old name the slot's
     like( $ll, qr/^%Scalar = type \{ %Slot, %Meta\* \}$/m, "$name: a scalar container is a slot and its metaobject" );
-    like( $ll, qr/^\@g_\Q$g\E\.s = internal global %Scalar zeroinitializer$/m, "$name: its global is a %Scalar" );
+    like( $ll, qr/^\@g_\Q$g\E\.s\.h = private global \{ i64, %Scalar \} /m, "$name: its global is a %Scalar" );
 }
 
 # A SPECIAL SCALAR'S METAOBJECT IS ITS IMPL OBJECT: read and written through
