@@ -56,6 +56,8 @@ my @PROGRAMS = (
     # objects
     [ 'an object'           => $P . 'my $t = 0; for my $i (1 .. $n) { my $o = P->new( n => "p$i" ); $o->add("q$i")->add("r"); $t += length( $o->n ) + $o->c } say $t;' ],
     [ 'a blessed hash'      => 'package Q; sub new ($c, %a) { return bless { %a, l => [] }, $c } sub v ($s) { return $s->{v} } package main; my $t = 0; for my $i (1 .. $n) { my $o = Q->new( v => "x$i" ); push $o->{l}->@*, $i; $t += length $o->v } say $t;' ],
+    [ 'a class named at run time' => 'my $t = ""; for my $i (1 .. $n) { my $o = bless {}, "K$i"; my $p = bless [], ref $o; $t = ref($p) . ref($o) } say $t; my $q = bless [], "L$n"; say ref $q;' ],
+    [ 'a class given again'  => 'my $o = {}; my @r; for my $i (1 .. $n) { shift @r if @r > 2; push @r, ref $o; bless $o, "K$i" } say "@r ", ref $o;' ],
     # references to variables and elements
     [ 'a scalar reference'  => 'my $t = 0; for my $i (1 .. $n) { my $s = "x$i"; my $r = \$s; $$r .= "y"; $t += length $s } say $t;' ],
     [ 'array and hash references' => 'my $t = 0; for my $i (1 .. $n) { my @a = ( "x$i" ); my %h = ( a => 1 ); my ( $r, $q ) = ( \@a, \%h ); push @$r, "z"; $q->{b} = "w$i"; $t += @a + keys %h } say $t;' ],

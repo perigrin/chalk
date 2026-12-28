@@ -32,13 +32,13 @@ class Chalk::Target::LLVM::Ownership {
     my %ALIASES = map { ( $_ => 1 ) } qw(
         Select RTrim Chomp ARef ADeref ADerefWhole HDerefWhole AGet HGet OneOf Load GLoad MopLoad GHash GArray SRef SCell
         ElemCell BindAddr SDeref SDerefAlias AElemRef HElemRef AliasOf AliasVal ROImm Bless ClassOf CodeNamed CmpEnv
-        MopIsaArr Argv CallerPkg BitSigned DieHook DynName FhPath TiedA TiedH
+        MopIsaArr Argv CallerPkg BitSigned DieHook DynName FhPath TiedA TiedH RefType
     );
     # BORROWED for as long as the function runs: its caller's, its own on the stack, or never freed.
     my %BORROWED = map { ( $_ => 1 ) } qw(Arg EnvGet Alloca GAddr ROCell Const ConstStr ConstBox ConstUV Undef);
     # A NUMBER, or something else that never has a count.
     my %PLAIN = map { ( $_ => 1 ) } qw(
-        SlotArith SlotDiv SlotMod SlotNegInteger SlotLength Shift Pow Numify HexOct ReferentAddress RefType Warn
+        SlotArith SlotDiv SlotMod SlotNegInteger SlotLength Shift Pow Numify HexOct ReferentAddress Warn
         HLocal LvRef FhData FhOpened FhSelect FhROpen FhWOpen FhFOpen FhFROpen
     );
     # THESE ONLY READ their operands: what they keep, the runtime counts.
