@@ -75,8 +75,8 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
                                    && blessed( $_->inputs->[0] ) && refaddr( $_->inputs->[0] ) == refaddr($arr) } $arr->consumers->@*;
             return $s;
         }
-        # (A LIST A grep OR A map BUILT, `for my $u (grep {...} @a)`: the loop's own, none reshapes it)
-        return $s if $arr->operation eq 'Phi' && !$arr->memory && grep { blessed($_) && $_->operation eq 'ListAppend' } $arr->inputs->@*;
+        # (A LIST A grep OR A map BUILT, `for my $u (grep {...} @a)`: the loop's own, unless a `my` names it: see below)
+        return _list_reshaped($arr) ? undef : $s if $arr->operation eq 'Phi' && !$arr->memory && grep { blessed($_) && $_->operation eq 'ListAppend' } $arr->inputs->@*;
         return undef unless $arr->is_my_array || $arr->is_array_deref || $arr->is_argv
             || $arr->is_package_aggregate && ( $arr->sigil // '' ) eq '@'
             || $arr->operation eq 'ArrayLiteral' && $arr->stamp_is('Array');   # static type
@@ -106,15 +106,29 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
         return _reshapes($arr) unless $RESHAPED;
         return ( $RESHAPED->{ refaddr($arr) } //= [ _reshapes($arr), $arr ] )->[0];
     }
+    # _reshapes_operand($node) -> true for an op that moves or drops its array's elements
+    sub _reshapes_operand($n) {
+        return $n->operation eq 'Call' && ( $n->dispatch_kind // '' ) eq 'builtin'
+                && ( ( $n->mutates_array && ( $n->name // '' ) ne 'push' ) || ( $n->name // '' ) eq 'set_arylen' )
+            || $n->operation eq 'Delete' && ( $n->can('kind') ? $n->kind // '' : '' ) eq 'array';
+    }
+    # _list_reshaped($list) -> true when `my @b = map {...} ...` is $list and
+    # something may move its elements: an op of its own, or what a reference
+    # to it, or a choice of it and another array, is handed to.
+    sub _list_reshaped($list) {
+        for my $c ( $list->consumers->@* ) {
+            my ($first) = $c->inputs->@*;
+            return 1 if $c->operation eq 'Ref';
+            return 1 if $c->operation eq 'Phi' && !$c->memory;
+            return 1 if _reshapes_operand($c) && blessed($first) && refaddr($first) == refaddr($list);
+        }
+        return 0;
+    }
     sub _reshapes($arr) {
         use Chalk::IR::Graph ();
         my @all = Chalk::IR::Graph::program_nodes($arr);
         my $sym = _my_symbol($arr);
-        my @hits = map { $_->inputs->[0] } grep {
-            $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'builtin'
-                && ( ( $_->mutates_array && ( $_->name // '' ) ne 'push' ) || ( $_->name // '' ) eq 'set_arylen' )
-            || $_->operation eq 'Delete' && ( $_->can('kind') ? $_->kind // '' : '' ) eq 'array'
-        } @all;
+        my @hits = map { $_->inputs->[0] } grep { _reshapes_operand($_) } @all;
         my $escapes = defined $sym && grep { $_->operation eq 'Ref' && grep { ( _my_symbol($_) // "\0" ) eq $sym } $_->inputs->@* } @all;
         if ( defined $sym && !$escapes ) {
             return scalar grep { ( _my_symbol($_) // "\0" ) eq $sym } @hits;
