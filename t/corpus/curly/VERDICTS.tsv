@@ -1,9 +1,9 @@
 # The audit probes' verdicts (tools/audit-probes.pl --update writes this file).
 # name	verdict	why
 ackermann	SAME	
-anagrams	REFUSED	GAP: T2: out of its slices (a sort in its caller's context)
+anagrams	SAME	
 bank	REFUSED	B::SoN: GAP: an SV perl hands on (rv2sv) is read when its consumer runs, after a later operand may store it -- not yet lowered
-bases	REFUSED	GAP: T2: out of its slices (a sprintf of a list)
+bases	REFUSED	GAP: T2: out of its slices (a sprintf %b)
 bignum	SAME	
 binomial	SAME	
 binsearch	SAME	
@@ -13,7 +13,7 @@ calendar	SAME
 closures-stack	SAME	
 collatz	SAME	
 dijkstra	SAME	
-dynprog	REFUSED	GAP: T2: out of its slices (a phi stamped List)
+dynprog	SAME	
 evaluator	REFUSED	B::SoN: main::simplify: GAP: an element operand is read by alias and a later operand calls code whose stores cannot be known here (a dynamic method or code ref, a strin
 even-odd	SAME	
 events	SAME	
