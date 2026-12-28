@@ -20,7 +20,7 @@ class Chalk::Target::LLVM::Ownership {
     # A NEW VALUE, or one whose count it hands over.
     my %MAKES = map { ( $_ => 1 ) } qw(
         Concat ConcatS Join JoinS SlotUstr Stringify SlotKey StrCase QuoteMeta Substr SubstrRep Chr ConstUtf8
-        PackC PackQ PackDouble StrRev Repeat Fmt FormField ChopChar UnpackHex Qx LocalTime FhReadline
+        PackC PackQ PackDouble StrRev Repeat Fmt FormField ChopChar UnpackHex Utf8Encode Utf8Decode Chdir Qx LocalTime FhReadline
         BitOp BitOpMade SlotNeg SlotStep DieMsg KindOfRef ReferentType OvBinop
         Call CallCode MCall
         NewArray NewArgs ARange ARangeSlots ARepeat ARev ASlice ASliceAlias ASliceAliasViv ASort ASortBy ASplice ArgsFrom
@@ -38,7 +38,7 @@ class Chalk::Target::LLVM::Ownership {
     my %BORROWED = map { ( $_ => 1 ) } qw(Arg EnvGet Alloca GAddr ROCell Const ConstStr ConstBox ConstUV Undef);
     # A NUMBER, or something else that never has a count.
     my %PLAIN = map { ( $_ => 1 ) } qw(
-        SlotArith SlotDiv SlotMod SlotNegInteger SlotLength Shift Pow Numify HexOct ReferentAddress Warn
+        SlotArith SlotDiv SlotMod SlotNegInteger SlotLength Shift Pow Numify HexOct ReferentAddress Warn Mkdir
         HLocal LvRef FhData FhOpened FhSelect FhROpen FhWOpen FhFOpen FhFROpen
     );
     # THESE ONLY READ their operands: what they keep, the runtime counts.
@@ -48,7 +48,7 @@ class Chalk::Target::LLVM::Ownership {
         UnpackFloat UnpackInt UnpackHex UnpackC SlotNumCmp SlotArith SlotStep SlotMod SlotDiv Numify IntOf Rand AbsOf Pow
         BitOp BitNumeric BitSigned BitNumified BitOpMade Shift SlotNeg SlotNegInteger SlotIV Defined Truth HexOct Select
         DieMsg OvBinop ClassOf IsaOp RefType KindOfRef ReferentType ReferentAddress HGet HExists HDelete HSet
-        Print FhPrint PrintSel StopUnless ArgsArity FtDir FtFile FtExec FtIs FtSize Call
+        Print FhPrint PrintSel Warn Utf8Encode Utf8Decode Chdir Mkdir StopUnless ArgsArity FtDir FtFile FtExec FtIs FtSize Call
         CallCode MCall MResolve Store GStore MopStore SStore AliasStore Fresh ROImm ROImmIfFalse SRef SCell ElemCell BindAddr
         Load MopLoad SDeref SDerefAlias APush AUnshift ASet AAppend AUnshiftL AAssign APushIf APushAlias APushAliasIf
         AAppendAlias AShift APop ASplice AExists ASlice LSlice ALen ASetLen AGet OneOf ARef ADeref ADerefR ADerefWhole
