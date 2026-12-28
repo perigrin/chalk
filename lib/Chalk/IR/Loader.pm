@@ -1062,6 +1062,9 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
         my ($sub) = $name =~ /::(\w+)\z/ or next;
         push $by_sub{$sub}->@*, $name;
     }
+    # A CALL OF A METHOD NAMED BY A VALUE (`$self->$how(...)`) may run any sub
+    # whose name a string in running code spells: loaded once there is one.
+    my ( $by_value, %spelled );
     while (defined( my $g = shift @work )) {
         my ( @sure, @maybe );
         my %by_id = map { ( $_->{id} // '' ) => $_ } _wire_nodes( $methods->{$g} );
@@ -1074,8 +1077,11 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
                 push @sure, $q;
                 next;
             }
+            $spelled{ $n->{fields}{value} } = 1
+                if ( $n->{op} // '' ) eq 'Constant' && ( $n->{fields}{const_type} // '' ) eq 'string' && $by_sub{ $n->{fields}{value} // '' };
             next unless ( $n->{op} // '' ) eq 'Call';
             my $f    = $n->{fields} // {};
+            $by_value = 1 if ( $f->{dispatch_kind} // '' ) eq 'dynamic_method';
             my $name = $f->{name} // next;
             # A METHOD CALL ON A NAMED CLASS dispatches through that class's
             # chain; the first sub of the name there is the one it runs.
@@ -1120,6 +1126,7 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
                     if ( $arg->{op} // '' ) eq 'Constant' && defined $arg->{fields}{value};
             }
         }
+        push @maybe, map { $by_sub{$_}->@* } keys %spelled if $by_value;
         push @sure, grep { /\A\Q$g\E::__(?:ANON|SORTCMP|SUBSTREPL)__:/ } keys %$methods;
         $REFUSED_CALLED{$_} = 1 for grep { $refused->{$_} } @sure, @maybe;
         for my $k (@sure, @maybe) {

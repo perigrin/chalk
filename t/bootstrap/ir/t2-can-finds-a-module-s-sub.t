@@ -46,4 +46,21 @@ is $r->{verdict}, 'SAME', 'a call of what can() handed back by a computed name, 
     like $why, qr/a sub can\(\) handed back was called, and its body is not loaded/, '... saying why';
 }
 
+# A METHOD NAMED BY A VALUE (`$self->$how(...)`) may be any a string in running
+# code names: T2's own Choices walks [ _at_its_branch => @c ], [ _split => @c ].
+{ open my $fh, '>', "$lib/V.pm" or die $!; print $fh q{use v5.42; use experimental 'class';
+class V {
+    method _p ($k) { return "p$k" }
+    method _q ($k) { return $self->_r("q$k") }
+    method _r ($k) { return "<$k>" }
+    method go () { my @o; for my $t ( [ _p => 1, 2 ], [ _q => 3 ] ) { my ( $how, @c ) = @$t; push @o, $self->$how($_) for @c } return "@o" }
+}
+} }
+{
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
+    print $fh qq{use v5.42; use lib '$lib'; use V;\n}, q{print V->new->go, "\n";}, "\n"; close $fh;
+    my ( $verdict, $why ) = Chalk::CodeGen::Harness::AuditProbe::run_probe($pl)->@*;
+    is $verdict, 'SAME', 'a method named by a value, its name a string in the module' or diag $why;
+}
+
 done_testing;

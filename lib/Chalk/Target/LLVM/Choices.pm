@@ -53,10 +53,19 @@ class Chalk::Target::LLVM::Choices {
     # it, or it is made of one, or stands at one.
     method _touched ( $c, $done ) {
         return 0 unless %$done;
-        return 1 if grep { $done->{ refaddr( $_->[0] ) } } $s->uses($c);
+        my ( %seen, @todo );
+        # (used by one through what floats, `$b = 1 if ( $x // '' ) eq 'm'`:
+        # its branch must come before that one's, which stands there already)
+        @todo = $c;
+        while ( my $x = shift @todo ) {
+            for my $u ( map { $_->[0] } $s->uses($x) ) {
+                return 1 if $done->{ refaddr($u) };
+                push @todo, $u unless $seen{ refaddr($u) }++ || $u->operation eq 'Phi' || $s->is_point($u);
+            }
+        }
         my $at = $c->is_pinned ? $c->control_in : $s->place($c);
         return 1 if $at && $done->{ refaddr($at) };
-        my ( %seen, @todo );
+        %seen = ();
         push @todo, grep { blessed($_) } $c->inputs->@*;
         while ( my $x = shift @todo ) {
             next if $seen{ refaddr($x) }++;

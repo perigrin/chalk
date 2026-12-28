@@ -392,6 +392,117 @@ P
 use v5.42; use feature "class"; no warnings;
 class S { field %d; field $n; method go ($k) { my $r = ( $k || $d{x} ) . "z"; $d{x} = 5; my $t = ( $k && $n ); $n = 6; return "$r $d{x} $n" } } my $s = S->new; print $s->go(3), "|", $s->go(0), "\n";
 P
+    'pos of a new item each pass, and after a store' => <<'P',
+for my $n ( 1, 2 ) { for my $line ( split /;/, "ab cd;ef" ) { print pos($line) // "u", " "; while ( $line =~ /([a-z])/g ) { print $1, pos($line), " " } $line =~ /\w/g; print pos($line), "|"; $line = "zz"; print pos($line) // "u", "\n" } }
+P
+    'pos set, read and moved, the item kept' => <<'P',
+my @p; for my $line ( split /;/, "ab c;de" ) { pos($line) = 1; $line =~ /\G(.)/g; print $1, pos($line) // "u", "\n"; pos($line) = 0; my $c = 0; while ( $line =~ /\G([a-z ])/gc ) { $c++ } print "$c ", pos($line), "\n"; push @p, $line; $line .= "x"; print pos($line) // "u", "\n" } print "@p\n";
+P
+    'a defined-or read in two branches of a loop, one of them a next' => <<'P',
+sub f (@w) { my $o = ""; my $b; while ( defined( my $g = shift @w ) ) { my @m; for my $n (@$g) { next if $n->{z}; $b = 1 if ( $n->{k} // "" ) eq "m"; push @m, $n->{n} // next } push @m, "b" if $b; $o .= "@m" } return $o } print f( [ { k => "m" }, { n => 5 } ], [ { n => 6, k => "m" } ] ), "\n";
+P
+    'a value picked by defined-or and used past a next, in a loop in a loop' => <<'P',
+use v5.42; our (%REFUSED_CALLED, %CALLED); sub _wire_nodes ($m) { return ( $m->{nodes} // [] )->@* }
+sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
+    %REFUSED_CALLED = ();
+    %CALLED = ();
+    # SURE: the program's own graphs, and what a sure graph calls by name, by a
+    # named class's method, or lifts. A method call on an unknown invocant only
+    # MAY reach a sub of its name: loaded, but never reason to refuse.
+    my %sure = map { $_ => 1 } grep { !defined $methods->{$_}{module} } keys $methods->%*;
+    my %seen = %sure;
+    my @work = keys %seen;
+    my %by_sub;
+    for my $name (keys %$methods) {
+        my ($sub) = $name =~ /::(\w+)\z/ or next;
+        push $by_sub{$sub}->@*, $name;
+    }
+    # A CALL OF A METHOD NAMED BY A VALUE (`$self->$how(...)`) may run any sub
+    # whose name a string in running code spells: loaded once there is one.
+    my ( $by_value, %spelled );
+    while (defined( my $g = shift @work )) {
+        my ( @sure, @maybe );
+        my %by_id = map { ( $_->{id} // '' ) => $_ } _wire_nodes( $methods->{$g} );
+        for my $n ( _wire_nodes( $methods->{$g} ) ) {
+            # A REFERENCE TO A NAMED SUB (`\&M::f`) may be called through: it
+            # runs as surely as a call by its name (a refused one refuses).
+            if ( ( $n->{op} // '' ) eq 'Constant' && ( $n->{fields}{const_type} // '' ) eq 'code' && defined( my $q = $n->{fields}{value} ) ) {
+                die "GAP: $q, which the program takes a reference to, is refused in its module: $refused->{$q}\n"
+                    if $sure{$g} && defined $refused->{$q};
+                push @sure, $q;
+                next;
+            }
+            $spelled{ $n->{fields}{value} } = 1
+                if ( $n->{op} // '' ) eq 'Constant' && ( $n->{fields}{const_type} // '' ) eq 'string' && $by_sub{ $n->{fields}{value} // '' };
+            next unless ( $n->{op} // '' ) eq 'Call';
+            my $f    = $n->{fields} // {};
+            $by_value = 1 if ( $f->{dispatch_kind} // '' ) eq 'dynamic_method';
+            my $name = $f->{name} // next;
+            # A METHOD CALL ON A NAMED CLASS dispatches through that class's
+            # chain; the first sub of the name there is the one it runs.
+            my $hit;
+            if ( ( $f->{dispatch_kind} // '' ) eq 'method' && defined( my $c = $f->{class_name} ) ) {
+                my %walked;
+                while ( defined $c && !$walked{$c}++ ) {
+                    my $k = "${c}::$name";
+                    if ( $methods->{$k} || $refused->{$k} ) { $hit = $k; last }
+                    $c = ( $classes->{$c} // {} )->{parent};
+                }
+            }
+            my $runs = $hit // ( ( $f->{dispatch_kind} // '' ) eq 'direct' ? $name : undef );
+            # A REFUSED MODULE SUB a sure graph runs (wire `refused`): the
+            # program cannot be compiled without it -- say why, in its words.
+            die "GAP: $runs, which the program calls, is refused in its module: $refused->{$runs}\n"
+                if $sure{$g} && defined $runs && defined $refused->{$runs};
+            # A METHOD CALL OF NO CLASS KNOWN HERE may run a refused sub of its
+            # name in one of the program's own packages (not a followed
+            # module's): perl would run it, so say why it cannot be compiled.
+            if ( $sure{$g} && !defined $runs && ( $f->{dispatch_kind} // '' ) eq 'method' ) {
+                my $short = $name =~ s/\A.*:://r;
+                my ($own) = $g =~ /\A(.*)::/;
+                for my $r ( sort grep { /::\Q$short\E\z/ } keys $refused->%* ) {
+                    my ($pkg) = $r =~ /\A(.*)::/;
+                    # (or the calling sub's own package: `$class->_free` in a
+                    # module's class method runs that module's _free)
+                    die "GAP: a method call that may run $r, which is refused in its module: $refused->{$r}\n"
+                        if $pkg eq ( $own // '' )
+                        || grep { /\A\Q$pkg\E::\w+\z/ && !defined $methods->{$_}{module} } keys $methods->%*;
+                }
+            }
+            $CALLED{ $runs // $name } = 1;
+            if ( defined $runs ) { push @sure, $runs }
+            else { push @maybe, $name, +($by_sub{ $name =~ s/\A.*:://r } // [])->@* }
+            # UNIVERSAL::can BY A NAME KNOWN HERE: the sub it names may be
+            # handed back and run, so it is loaded. (A name not known here
+            # reaches none: an unreached sub stays in its stash by name.)
+            if ( ( $f->{dispatch_kind} // '' ) eq 'method' && $name eq 'can' && !defined $hit ) {
+                my $arg = $by_id{ ( $n->{inputs} // [] )->[1] // '' } // {};
+                push @maybe, +($by_sub{ $arg->{fields}{value} } // [])->@*
+                    if ( $arg->{op} // '' ) eq 'Constant' && defined $arg->{fields}{value};
+            }
+        }
+        push @maybe, map { $by_sub{$_}->@* } keys %spelled if $by_value;
+        push @sure, grep { /\A\Q$g\E::__(?:ANON|SORTCMP|SUBSTREPL)__:/ } keys %$methods;
+        $REFUSED_CALLED{$_} = 1 for grep { $refused->{$_} } @sure, @maybe;
+        for my $k (@sure, @maybe) {
+            next unless $methods->{$k};
+            my $up = $sure{$g} && !$sure{$k} && grep { $_ eq $k } @sure;
+            $sure{$k} = 1 if $up;
+            next if $seen{$k} && !$up;
+            $seen{$k} = 1;
+            push @work, $k;
+        }
+    }
+    return keys %seen;
+}
+my %m = ( "main::p" => { nodes => [ { id => 1, op => "Call", fields => { name => "go", dispatch_kind => "method" } } ] }, "M::go" => { module => "M", nodes => [ { id => 1, op => "Constant", fields => { const_type => "string", value => "_p" } }, { id => 2, op => "Call", fields => { dispatch_kind => "dynamic_method" } } ] }, "M::_p" => { module => "M", nodes => [] }, "M::_q" => { module => "M", nodes => [] } ); print join( " ", sort( _reachable_methods( \%m ) ) ), "\n";
+P
+    'pos of a foreach variable over split, after a substitution' => <<'P',
+my @p; for my $line ( split /;/, "ab c;d" ) { my $n = $line =~ s/b// ? "n" : ""; pos($line) = 0; while ( pos($line) < length $line ) { if ( $line =~ /\G([a-z]+)/gc ) { push @p, $1, $n; next } $line =~ /\G\W/gc or die "x" } } print "@p\n";
+P
+    'a list match and a substitution of a foreach variable reset its pos' => <<'P',
+for my $line ( split /;/, "aXbX;cX" ) { $line =~ /X/g; my @r = $line =~ /(\w)/g; print "@r ", pos($line) // "u"; $line =~ /X/g; $line =~ s/X/yy/; print " ", pos($line) // "u", " $line\n" }
+P
 );
 for my $name ( sort keys %case ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');

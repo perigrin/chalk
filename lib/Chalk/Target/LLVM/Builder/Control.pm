@@ -1053,6 +1053,7 @@ sub loop ($b, $L) {
         my $p = $b->emit(op => 'Phi', type => $b->type_of($phis[$_]), inputs => [ $init[$_] ], attr => { from => [$pre_end] });
         $b->{fn}{memo}{ refaddr( $phis[$_] ) } = $p;
     } 0 .. $#phis;
+    $b->pos_of_items($L);
     # Reads at the loop's memory, each pass: made in the header, before the body
     # can store, and seen after the loop (the header runs as it exits).
     $b->make_due($L);

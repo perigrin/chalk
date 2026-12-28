@@ -219,7 +219,10 @@ sub assign ($b, $s) {
     return $b->list_assign($s) if $s->can('targets') && defined $s->targets;
     my ($target, $v) = $s->inputs->@[0, 1];
     out('a local') if $s->can('local') && $s->local && !( blessed($target) && $target->operation eq 'Subscript' && ( $target->kind // '' ) eq 'hash' );
-    return $b->element_store($target, $v, $s) if blessed($target) && $target->operation eq 'Subscript';
+    if ( blessed($target) && $target->operation eq 'Subscript' ) {
+        $b->element_store( $target, $v, $s );
+        return $b->pos_reset($target);
+    }
     # $$r = v: into the variable r refers to; perl's die where r is none.
     if (blessed($target) && $target->operation eq 'PostfixDeref' && ( $target->sigil // '' ) eq '$') {
         my $r = $b->as($b->value($target->inputs->[0]), '%Slot');
@@ -230,6 +233,7 @@ sub assign ($b, $s) {
         # way out, audit 8 R2 -- was this reference's check: the store, through
         # the same cell lookup, cannot die after it)
         $b->after_call unless exists $b->{fn}{at}{ refaddr($target) };
+        $b->pos_reset($target);
         return;
     }
     if (blessed($target) && $target->operation eq 'FieldAccess') {

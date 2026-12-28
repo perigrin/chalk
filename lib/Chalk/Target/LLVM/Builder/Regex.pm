@@ -80,34 +80,73 @@ sub code_bodies ($b, $m) {
     } @names;
 }
 
-# pos_cells($pad) -> the two cells of a variable's pos(): where its next m//g
+# pos_cells($subject) -> the two cells of a variable's pos(): where its next m//g
 # starts (undef: none) and where its last /g match was empty (perl's /g does
 # not match empty there again). Made at the function's entry, undef.
-sub pos_cells ($b, $pad) {
-    out('a pos() of what is not a `my` scalar kept here')
-        unless blessed($pad) && $pad->operation eq 'LexicalAccess' && ( $pad->sigil // '$' ) eq '$' && $pad->is_location;
-    my $key = 'pos#' . $pad->name . '#' . ( $pad->can('targ') ? $pad->targ // '' : '' );
+sub pos_cells ($b, $n) {
+    my ( $key, $name ) = _pos_key($n);
+    out('a pos() of what is not a `my` scalar kept here') unless defined $key;
     return ( $b->{fn}{locs}{$key} //= [ map {
-        my $p = Chalk::Target::LLVM::Node::_n(op => 'Alloca', type => '%Slot*', attr => { name => "pos(" . $pad->name . ")$_" });
+        my $p = Chalk::Target::LLVM::Node::_n(op => 'Alloca', type => '%Slot*', attr => { name => "pos($name)$_" });
         unshift $b->{fn}{blocks}[0]{nodes}->@*, $p;
         $p
     } 1, 2 ] )->@*;
+}
+
+# _pos_key($subject) -> (which scalar's pos() it is, a name for it): a `my`
+# scalar kept here, or the item a loop is at of a list of new scalars; () else.
+sub _pos_key ($n) {
+    $n = _as_read($n) if blessed($n);
+    return () unless blessed($n);
+    if ( $n->operation eq 'LexicalAccess' ) {
+        return () unless $n->is_location && ( $n->sigil // '$' ) eq '$';
+        return ( 'pos#' . $n->name . '#' . ( $n->targ // '' ), $n->name );
+    }
+    my ( $list, $i ) = _loop_item($n) or return ();
+    return ( 'pos#' . refaddr($list) . '#' . refaddr($i), 'item' );
+}
+
+# _loop_item($place) -> (list, index phi) of the item a loop is at, itself or
+# through a reference to it, where the list's scalars are new ones no other
+# holds (split's): their pos() is what this pass gives them. () else.
+sub _loop_item ($n) {
+    $n = $n->inputs->[0]->inputs->[0]
+        if $n->operation eq 'PostfixDeref' && ( $n->sigil // '' ) eq '$' && $n->inputs->[0]->operation eq 'Ref';
+    return () unless $n->operation eq 'Subscript';
+    my ( $list, $i ) = $n->inputs->@*;
+    return () unless $list->operation eq 'AliasList' && $list->is_of_new_scalars;
+    return () unless $i->operation eq 'Phi' && $i->region->operation eq 'Loop';
+    return ( $list, $i );
+}
+
+# _pos_subject($node) -> the scalar whose pos() a match or a pos() reads or moves; undef else.
+sub _pos_subject ($n) {
+    my $op = $n->operation;
+    return $n->inputs->[0] if $op =~ /\A(?:RegexMatch|Match)\z/
+        ? ( $n->flags // '' ) =~ /g/ || _reads_pos( $n->can('pattern') ? $n->pattern : undef ) : $op eq 'Call' && $n->gives_match_offset;
+    return undef;
+}
+
+# pos_of_items($Loop): a pass begins, its item a new scalar: no pos() yet.
+sub pos_of_items ($b, $loop) {
+    my %seen;
+    for my $n ( grep { blessed($_) } map { _pos_subject($_) } +( $b->{fn}{own_nodes} // [] )->@* ) {
+        my ( $list, $i ) = _loop_item( _as_read($n) ) or next;
+        next if refaddr( $i->region ) != refaddr($loop) || $seen{ refaddr($i) }++;
+        $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $b->pos_cells($n);
+    }
+    return;
 }
 
 # _reads_pos($pattern) -> it holds \G, a match where pos() is (in `\\G`, a
 # backslash and a G, the G is no part of an escape).
 sub _reads_pos ($pat) { return ( $pat // '' ) =~ /\A(?:[^\\]|\\[^G])*\\G/s ? 1 : 0 }
 
-# pos_reset($pad): a variable written has no pos() (perl's), if it keeps one.
-sub pos_reset ($b, $pad) {
-    return unless blessed($pad) && $pad->operation eq 'LexicalAccess';
-    my $name = $pad->name;
-    return unless grep {
-        my $x = $_->operation =~ /\A(?:RegexMatch|Match)\z/ && ( ( $_->flags // '' ) =~ /g/ || _reads_pos( $_->can('pattern') ? $_->pattern : undef ) ) ? $_->inputs->[0]
-              : $_->operation eq 'Call' && $_->gives_match_offset ? $_->inputs->[0] : undef;
-        blessed($x) && $x->operation eq 'LexicalAccess' && ( $x->name // '' ) eq $name
-    } +($b->{fn}{own_nodes} // [])->@*;
-    $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $b->pos_cells($pad);
+# pos_reset($target): a variable written has no pos() (perl's), if it keeps one.
+sub pos_reset ($b, $to) {
+    my ( $key, $name ) = _pos_key($to) or return;
+    return unless grep { ( ( _pos_key( _pos_subject($_) ) )[0] // '' ) eq $key } +($b->{fn}{own_nodes} // [])->@*;
+    $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $b->pos_cells($to);
 }
 
 # regex_list($match) -> an array ref of what the match gives in list context.
@@ -127,11 +166,11 @@ sub regex_list ($b, $m) {
         }
     }
     my @lit = map { $b->as( $b->value($_), '%Slot' ) } +($rlits // [])->@*;
-    # m//g OF A `my` SCALAR KEPT HERE starts where its pos() is, and leaves
+    # m//g OF A SCALAR THAT KEEPS A pos() starts where it is, and leaves
     # pos() undef (its last try fails). Of another, pos() is never set: a
     # scalar m//g of it is refused (pos_cells). Audit 6, U9: un64 un65.
     my $sn = $m->inputs->[0];
-    my $pos = $flags =~ /g/ && blessed($sn) && $sn->operation eq 'LexicalAccess' && ( $sn->sigil // '$' ) eq '$' && $sn->is_location;
+    my $pos = $flags =~ /g/ && scalar( () = _pos_key($sn) );
     out('an m//gc in list context (pos() kept at its last match)') if $pos && $flags =~ /c/;
     my @from = $pos ? map { $b->emit(op => 'Load', type => '%Slot', inputs => [$_]) } $b->pos_cells($sn) : ();
     my $fn = $b->regex_fn( $pat // '', $flags, $flags =~ /g/ ? 'all' : 'list', @lit ? ( rlits => scalar @lit ) : (), $pos ? ( from => 1 ) : () );
