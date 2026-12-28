@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 use Chalk::Test::Types;
 
 # _join_repr used to scan its own arms for one that is a supertype of all the
@@ -23,7 +23,7 @@ use Chalk::Test::Types;
 
 # joined(@names) -> the name of the join of the types so named.
 sub joined (@names) {
-    my $t = Chalk::IR::Analysis::_join_repr( map { Chalk::MOP::Type->named($_) } @names );
+    my $t = Chalk::IR::Analysis::Types::_join_repr( map { Chalk::MOP::Type->named($_) } @names );
     return $t && $t->name;
 }
 
@@ -115,7 +115,7 @@ subtest 'the fold agrees with the lattice on every pair of stamps' => sub {
 # agree-or-nothing semantics again, it comes back with a test that reaches it.
 subtest 'the repr rule table names no rule the dispatch cannot run' => sub {
     my $src = do {
-        open my $fh, '<', 'lib/Chalk/IR/Analysis.pm' or die "Analysis.pm: $!";
+        open my $fh, '<', 'lib/Chalk/IR/Analysis/Types.pm' or die "Analysis.pm: $!";
         local $/;
         <$fh>;
     };

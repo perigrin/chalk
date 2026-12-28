@@ -60,7 +60,7 @@ subtest 'no T1 source names a representation' => sub {
     # T1: the type axis and the passes that compute over it. The LLVM target
     # is T2 and is deliberately excluded -- naming `Slot` is its job.
     my @t1 = qw(
-        lib/Chalk/IR/Analysis.pm
+        lib/Chalk/IR/Analysis/Types.pm
         lib/Chalk/IR/Loader.pm
         lib/Chalk/Grammar/Perl/TypeLibrary.pm
         lib/Chalk/Bootstrap/Optimizer/DefinedOrFold.pm

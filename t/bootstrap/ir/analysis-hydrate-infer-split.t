@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
-use Chalk::IR::Analysis ();
+use Chalk::IR::Analysis::Types ();
 use Chalk::IR::Loader ();
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
@@ -51,7 +51,7 @@ sub decoded () {
 
 subtest 'hydrate builds the MOP and attaches it, without inferring' => sub {
     my ($graphs, $classes) = decoded();
-    Chalk::IR::Analysis->hydrate($graphs, $classes);
+    Chalk::IR::Analysis::Types->hydrate($graphs, $classes);
 
     my ($any) = values $graphs->%*;
     ok(defined $any->mop, 'every graph carries the MOP edge after hydrate');
@@ -61,11 +61,11 @@ subtest 'hydrate builds the MOP and attaches it, without inferring' => sub {
 
 subtest 'infer needs NO raw records -- only graphs and the MOP edge' => sub {
     my ($graphs, $classes) = decoded();
-    Chalk::IR::Analysis->hydrate($graphs, $classes);
+    Chalk::IR::Analysis::Types->hydrate($graphs, $classes);
 
     # THE POINT OF THE SPLIT: infer's signature has no $classes slot. If it
     # still needed the wire section this call could not be written.
-    my $out = Chalk::IR::Analysis->infer($graphs);
+    my $out = Chalk::IR::Analysis::Types->infer($graphs);
     ok(defined $out, 'infer returns the graph set');
 
     my $typed = 0;
@@ -80,11 +80,11 @@ subtest 'infer needs NO raw records -- only graphs and the MOP edge' => sub {
 
 subtest 'run is exactly hydrate-then-infer' => sub {
     my ($g1, $c1) = decoded();
-    Chalk::IR::Analysis->hydrate($g1, $c1);
-    Chalk::IR::Analysis->infer($g1);
+    Chalk::IR::Analysis::Types->hydrate($g1, $c1);
+    Chalk::IR::Analysis::Types->infer($g1);
 
     my ($g2, $c2) = decoded();
-    Chalk::IR::Analysis->run($g2, $c2);
+    Chalk::IR::Analysis::Types->run($g2, $c2);
 
     my $sig = sub ($set) {
         join '|', map { my $g = $set->{$_};

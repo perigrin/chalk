@@ -18,7 +18,7 @@ sub of ($src) {
     close $fh;
     my $wire = qx($^X -I$SON -MO=-q,SoN,sereal $pl 2>/dev/null);
     my $g    = Chalk::IR::Loader->load($wire)->{'main::f'};
-    Chalk::IR::Analysis::integer_intervals( $g->returns->@* );
+    Chalk::IR::Analysis::Types::integer_intervals( $g->returns->@* );
     my $b = bless { fn => { args => {}, memo => {} } }, 'Chalk::Target::LLVM::Builder';
     $b->_branch_graph($g);
     $b->settle_types( $g->component );

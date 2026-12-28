@@ -856,7 +856,7 @@ sub array_value ($b, $v, $op) {
             # A TIE OF A SCALAR Analysis rewrote (its read FETCH on the tie's
             # object, its tied() the object): the class's TIESCALAR, given the
             # class and the arguments -- its object the tie's value.
-            if ( $sig eq '$' && $kind eq 'binds' && $Chalk::IR::Analysis::TIED{ refaddr($v) } ) {
+            if ( $sig eq '$' && $kind eq 'binds' && $Chalk::IR::Analysis::Types::TIED{ refaddr($v) } ) {
                 my $r = $b->emit(op => 'NewArray', type => '%Array*');
                 for my $e (@rest) {
                     if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $r, $b->array_of($e) ]) }

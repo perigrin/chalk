@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 use Chalk::IR::Loader ();
 use Chalk::IR::NodeFactory ();
 
@@ -35,7 +35,7 @@ sub ternary_with ( $cond_repr, $then_repr, $else_repr ) {
     } ( $cond_repr, $then_repr, $else_repr );
 
     my $t = $f->make( 'TernaryExpr', inputs => \@in );
-    Chalk::IR::Analysis::_propagate_computed_reprs(
+    Chalk::IR::Analysis::Types::_propagate_computed_reprs(
         { g => _graph_of( $t, @in ) } );
     return $t->stamp_name;
 }

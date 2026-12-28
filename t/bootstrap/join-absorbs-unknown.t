@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 use Chalk::Test::Types;
 use Chalk::IR::Loader ();
 
@@ -30,7 +30,7 @@ use Chalk::IR::Loader ();
 # the other.
 
 # joined(@names) -> the name of the join of the types so named.
-sub joined (@names) { return Chalk::IR::Analysis::_join_repr( map { Chalk::MOP::Type->named($_) } @names )->name }
+sub joined (@names) { return Chalk::IR::Analysis::Types::_join_repr( map { Chalk::MOP::Type->named($_) } @names )->name }
 
 subtest 'the lattice fact that motivates absorb' => sub {
     is Chalk::Test::Types::below('Int', 'Unknown'), 1,

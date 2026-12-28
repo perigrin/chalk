@@ -1,11 +1,11 @@
 # ABOUTME: Whole-program analysis settles a sub's or a method's return type on its metaobject:
-# ABOUTME: it may only narrow what is there, never weaken it (Chalk::IR::Analysis::narrow_return_type).
+# ABOUTME: it may only narrow what is there, never weaken it (Chalk::IR::Analysis::Types::narrow_return_type).
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::MOP;
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 
 # (The rule was the metaobject's own setter's; the MOP depends on nothing
 # above it, and the type lattice is the compiler's, so it is analysis's now.)
@@ -28,7 +28,7 @@ use Chalk::IR::Analysis;
     my $cls = $mop->declare_class('Narrowable');
     my $method = $cls->declare_method('m', return_type => 'Scalar');
 
-    Chalk::IR::Analysis::narrow_return_type($method, 'Int');
+    Chalk::IR::Analysis::Types::narrow_return_type($method, 'Int');
     is($method->return_type, 'Int', 'a subtype narrows the declared type');
 }
 
@@ -37,7 +37,7 @@ use Chalk::IR::Analysis;
     my $cls = $mop->declare_class('Unset');
     my $method = $cls->declare_method('m');
 
-    Chalk::IR::Analysis::narrow_return_type($method, 'Int');
+    Chalk::IR::Analysis::Types::narrow_return_type($method, 'Int');
     is($method->return_type, 'Int', 'an undef return type takes the first answer');
 }
 
@@ -46,7 +46,7 @@ use Chalk::IR::Analysis;
     my $cls = $mop->declare_class('FromUnknown');
     my $method = $cls->declare_method('m', return_type => 'Unknown');
 
-    Chalk::IR::Analysis::narrow_return_type($method, 'Int');
+    Chalk::IR::Analysis::Types::narrow_return_type($method, 'Int');
     is($method->return_type, 'Int', 'Unknown is replaced by any determined type');
 }
 
@@ -56,7 +56,7 @@ use Chalk::IR::Analysis;
     my $cls = $mop->declare_class('NoWiden');
     my $method = $cls->declare_method('m', return_type => 'Int');
 
-    my $ok = eval { Chalk::IR::Analysis::narrow_return_type($method, 'Scalar'); 1 };
+    my $ok = eval { Chalk::IR::Analysis::Types::narrow_return_type($method, 'Scalar'); 1 };
     ok(!$ok, 'widening a determined type is refused');
     # Name the METHOD and BOTH types. A qr/narrow/ alone passed over a message
     # that interpolated the class object's address instead of its name.
@@ -71,7 +71,7 @@ use Chalk::IR::Analysis;
     my $cls = $mop->declare_class('Unrelated');
     my $method = $cls->declare_method('m', return_type => 'Code');
 
-    my $ok = eval { Chalk::IR::Analysis::narrow_return_type($method, 'Array'); 1 };
+    my $ok = eval { Chalk::IR::Analysis::Types::narrow_return_type($method, 'Array'); 1 };
     ok(!$ok, 'an unrelated type is refused, not silently taken');
 }
 
@@ -83,10 +83,10 @@ use Chalk::IR::Analysis;
     my $cls = $mop->declare_class('NarrowableSub');
     my $sub = $cls->declare_sub('s', return_type => 'Scalar');
 
-    Chalk::IR::Analysis::narrow_return_type($sub, 'Int');
+    Chalk::IR::Analysis::Types::narrow_return_type($sub, 'Int');
     is($sub->return_type, 'Int', 'a subtype narrows the declared type');
 
-    my $ok = eval { Chalk::IR::Analysis::narrow_return_type($sub, 'Scalar'); 1 };
+    my $ok = eval { Chalk::IR::Analysis::Types::narrow_return_type($sub, 'Scalar'); 1 };
     ok(!$ok, 'widening a determined type is refused');
     is($sub->return_type, 'Int', 'the determined type survives the refusal');
 }

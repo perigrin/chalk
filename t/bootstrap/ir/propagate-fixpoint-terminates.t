@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 use Chalk::IR::NodeFactory ();
 use Chalk::IR::Graph ();
 
@@ -37,7 +37,7 @@ use Chalk::IR::Graph ();
 
 subtest 'the latch and the write discipline stay in step' => sub {
     my $src = do {
-        open my $fh, '<', 'lib/Chalk/IR/Analysis.pm' or die "Analysis.pm: $!";
+        open my $fh, '<', 'lib/Chalk/IR/Analysis/Types.pm' or die "Analysis.pm: $!";
         local $/;
         <$fh>;
     };
@@ -94,7 +94,7 @@ subtest 'a Scalar-joined merge settles instead of re-joining forever' => sub {
         local $SIG{ALRM} = sub { die "propagate did not terminate\n" };
         alarm 10;
         $err = $@ unless eval {
-            Chalk::IR::Analysis::_propagate_computed_reprs( { g => $g } );
+            Chalk::IR::Analysis::Types::_propagate_computed_reprs( { g => $g } );
             $done = 1;
         };
         alarm 0;

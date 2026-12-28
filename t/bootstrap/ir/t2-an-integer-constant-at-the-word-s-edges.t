@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use Chalk::IR::Analysis ();
+use Chalk::IR::Analysis::Types ();
 use Chalk::Target::LLVM::Builder ();
 
 # A CONSTANT IS A DECIMAL STRING from the wire ([-+]?\d+, leading zeros
@@ -14,7 +14,7 @@ my $UV_MAX = '18446744073709551615';
 
 # decimal_is_iv($decimal): an i64 holds it (within [IV_MIN, IV_MAX]) -- T1's
 # fact, which T2 asks before it makes an i64 constant.
-my $holds = \&Chalk::IR::Analysis::decimal_is_iv;
+my $holds = \&Chalk::IR::Analysis::Types::decimal_is_iv;
 for my $c (
     [ $IV_MAX, 1 ], [ '9223372036854775808', 0 ], [ $IV_MIN, 1 ], [ '-9223372036854775809', 0 ],
     [ $UV_MAX, 0 ], [ '18446744073709551616', 0 ], [ '-18446744073709551616', 0 ],

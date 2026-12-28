@@ -4,7 +4,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 use Chalk::Test::Types;
 
 # `%_COERCIBLE_TO` states WHICH COERCIONS EXIST IN PERL. Int, Num, Str and
@@ -60,7 +60,7 @@ subtest 'perl gives every inhabitant of Scalar a truth value' => sub {
 };
 
 subtest 'T1 admits the coercion perl performs' => sub {
-    ok Chalk::IR::Analysis::_coercion_exists('Scalar', 'Boolean'),
+    ok Chalk::IR::Analysis::Types::_coercion_exists('Scalar', 'Boolean'),
         'Scalar -> Boolean exists at T1'
         or diag("  perl coerces every scalar to a boolean and never dies doing\n"
               . "  it; a table that says otherwise is describing a language\n"
@@ -68,7 +68,7 @@ subtest 'T1 admits the coercion perl performs' => sub {
 
     # The siblings that already worked, asserted here so a change that adds
     # Scalar by breaking them is visible.
-    ok Chalk::IR::Analysis::_coercion_exists($_, 'Boolean'),
+    ok Chalk::IR::Analysis::Types::_coercion_exists($_, 'Boolean'),
         "$_ -> Boolean still exists"
         for qw(Int Num Str Undef);
 };

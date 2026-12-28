@@ -6,7 +6,7 @@ use lib 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Loader;
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 
 # THE DISTINCTION. Nine sites in the loader ask "has this node already been
 # assigned a representation?" and skip their work when the answer is yes. They
@@ -27,7 +27,7 @@ use Chalk::IR::Analysis;
 # question once is what makes converting them mechanical.
 
 subtest '_is_narrowed separates committed from undecided' => sub {
-    my $narrowed = sub ($name) { Chalk::IR::Analysis::_is_narrowed( defined $name ? Chalk::MOP::Type->named($name) : undef ) };
+    my $narrowed = sub ($name) { Chalk::IR::Analysis::Types::_is_narrowed( defined $name ? Chalk::MOP::Type->named($name) : undef ) };
 
     ok !$narrowed->(undef), 'undef is not narrowed -- nothing was decided';
     ok !$narrowed->('Unknown'),
@@ -51,7 +51,7 @@ subtest 'the predicate is what the nine guards actually call' => sub {
     # could regrow one. Either file gaining a bare `defined ->stamp`
     # is the regression this sweeps for.
     for my $path (qw(
-        lib/Chalk/IR/Analysis.pm
+        lib/Chalk/IR/Analysis/Types.pm
         lib/Chalk/IR/Loader.pm
     )) {
         open my $fh, '<', $path or die "cannot read $path: $!";

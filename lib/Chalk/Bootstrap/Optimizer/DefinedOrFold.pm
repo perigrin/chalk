@@ -7,7 +7,7 @@ use experimental 'class';
 
 use Chalk::Bootstrap::Optimizer::Pass;
 use Chalk::IR::Graph;
-use Chalk::IR::Analysis ();   # _static_miss / _resolve_aggregate / _unwrap_ref
+use Chalk::IR::Analysis::Types ();   # _static_miss / _resolve_aggregate / _unwrap_ref
                               # / _has_element_store
 
 # `$a[9] // 42` over a three-element literal array is STATICALLY 42: the read
@@ -91,7 +91,7 @@ class Chalk::Bootstrap::Optimizer::DefinedOrFold
 
         # A provable MISS: the read yields undef, so `//` yields the RHS.
         return $rhs
-            if Chalk::IR::Analysis::_static_miss($container, $index);
+            if Chalk::IR::Analysis::Types::_static_miss($container, $index);
 
         # Otherwise the read may be a provable HIT -- resolvable to the very
         # element node, which makes the RHS dead.
@@ -112,13 +112,13 @@ class Chalk::Bootstrap::Optimizer::DefinedOrFold
         # written as: `my @a=(1,2); $a[0]=99;` leaves the initializer 1 in the
         # ArrayRef's inputs while the live element is 99. Folding the read to
         # the initializer is a wrong answer, not a stale one. The store is a
-        # consumer-edge fact (Chalk::IR::Analysis::_has_element_store), so the
+        # consumer-edge fact (Chalk::IR::Analysis::Types::_has_element_store), so the
         # refusal costs one traversal and needs no ordering assumption.
         return undef
-            if Chalk::IR::Analysis::_has_element_store($container);
+            if Chalk::IR::Analysis::Types::_has_element_store($container);
 
-        $container = Chalk::IR::Analysis::_resolve_aggregate(
-            Chalk::IR::Analysis::_unwrap_ref($container));
+        $container = Chalk::IR::Analysis::Types::_resolve_aggregate(
+            Chalk::IR::Analysis::Types::_unwrap_ref($container));
         return undef unless defined $container && blessed($container);
 
         my @in = $container->inputs->@*;

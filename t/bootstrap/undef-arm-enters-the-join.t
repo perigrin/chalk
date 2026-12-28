@@ -5,7 +5,7 @@ use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 use Chalk::IR::NodeFactory ();
 use Chalk::IR::Graph ();
 
@@ -42,7 +42,7 @@ sub dor_repr ( $left_repr, $right_repr ) {
 
     my $g = Chalk::IR::Graph->new;
     $g->merge($_) for $d, @in;
-    Chalk::IR::Analysis::_propagate_computed_reprs( { g => $g } );
+    Chalk::IR::Analysis::Types::_propagate_computed_reprs( { g => $g } );
     return $d->stamp_name;
 }
 

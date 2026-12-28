@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Loader;
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 use Chalk::Test::Types;
 
 # `sub fib { my $n = shift; $n < 2 ? $n : fib($n-1) + fib($n-2) }` refuses with
@@ -45,7 +45,7 @@ use Chalk::Test::Types;
 # only half of compiling `fib` -- emitting the recursion needs real define+call,
 # which the inliner cannot do and GAPs loudly about.
 
-my $join = sub (@names) { Chalk::IR::Analysis::_join_repr( map { defined ? Chalk::MOP::Type->named($_) : undef } @names )->name };
+my $join = sub (@names) { Chalk::IR::Analysis::Types::_join_repr( map { defined ? Chalk::MOP::Type->named($_) : undef } @names )->name };
 
 subtest 'the premise: None is the join identity and Unknown absorbs' => sub {
     # Measured rather than cited: the whole fix rests on these two behaviours

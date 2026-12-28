@@ -8,7 +8,6 @@ use File::Find;
 # STILL TO CONVERT, each with what is left in it. A module here that no longer
 # breaks the rule fails this test until it is taken off the list.
 my %KNOWN = (
-    'lib/Chalk/IR/Analysis.pm'                   => 'a package of subs',
     'lib/Chalk/IR/Graph/TypedInvariant.pm'       => 'a package of subs',
     'lib/Chalk/Impl.pm'                          => 'a package of subs',
     'lib/Chalk/Regex/Parse.pm'                   => 'a package of subs',

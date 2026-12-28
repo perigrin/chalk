@@ -1303,7 +1303,7 @@ sub func ($b, $sub, $name, %o) {
     # fixed order -- of two Returns, "the first" would be either.
     out("sub $name has more than one Return") if ( grep { blessed($_) && $_->operation eq 'Return' } $g->returns->@* ) > 1;
     # (T1's integer intervals over its body, where the analysis has not run)
-    Chalk::IR::Analysis::integer_intervals( $g->returns->@* );
+    Chalk::IR::Analysis::Types::integer_intervals( $g->returns->@* );
     # A LIST RETURN: B::SoN's Return(list, scalar) -- the list, and what the
     # sub gives in scalar context (its last, a count, undef). The caller's
     # context (@t2_want, set before the call) picks one.

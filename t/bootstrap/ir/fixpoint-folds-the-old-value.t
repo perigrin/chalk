@@ -35,7 +35,7 @@ subtest 'the main loop folds the old value into its join' => sub {
     # between incomparable elements; the change guard cannot stop that, and
     # today's termination was luck-of-reachable-moves rather than a proof.
     my $src = do {
-        open my $fh, '<', 'lib/Chalk/IR/Analysis.pm' or die "Analysis.pm: $!";
+        open my $fh, '<', 'lib/Chalk/IR/Analysis/Types.pm' or die "Analysis.pm: $!";
         local $/; <$fh>;
     };
     my ($body) = $src =~ /\nsub _propagate_computed_reprs \(\$graphs\) \{(.*?)\n\}\n/s

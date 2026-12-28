@@ -1,7 +1,7 @@
 # T1 — what building it actually requires
 
 **Date:** 2026-08-26
-**Status:** REQUIREMENTS. T1 does not exist. `Chalk::IR::Analysis` is a pass
+**Status:** REQUIREMENTS. T1 does not exist. `Chalk::IR::Analysis::Types` is a pass
 sequence (eleven passes, seventeen invocations over a hash of graphs handed to
 it by the loader); T1 is a transformation with a contract over ONE graph, and
 the gap between them is this document.

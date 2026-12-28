@@ -286,7 +286,7 @@ for my $src ('my $o = qx(echo @a);', 'my $o = qx(echo $h{k});') {
 # brace are one token here (perl also takes `@ {`; lib/ never writes it).
 # ============================================================================
 
-accepts('my ( $lo, $hi ) = @{ shift @in };', '@{ shift @in }, as IR/Analysis.pm has it');
+accepts('my ( $lo, $hi ) = @{ shift @in };', '@{ shift @in }, as IR/Analysis/Types.pm has it');
 accepts('my @a = @{$r};',                   '@{$r}');
 accepts('my @a = @{ $self->{items} };',     '@{ $self->{items} }');
 accepts('my @a = @{ $x->[0] // [] };',      '@{ EXPR // [] }');
@@ -324,7 +324,7 @@ for my $src ('my @v = @{$r}[0];', 'my %v = %{$h}{a};') {
 # LABEL. The label is the Loop's; a jump names it with a `label` Constant.
 # ============================================================================
 
-accepts('TIE: for my $t (@a) { next TIE unless $t; }', 'a labelled foreach and next LABEL, as IR/Analysis.pm has it');
+accepts('TIE: for my $t (@a) { next TIE unless $t; }', 'a labelled foreach and next LABEL, as IR/Analysis/Types.pm has it');
 accepts('OUTER: while ($x) { INNER: for my $y (@a) { next OUTER if $y; last INNER; } }',
                                             'nested labelled loops jumping out of the inner one');
 accepts('L: until ($d) { redo L if $x; }',  'a labelled until and redo LABEL');

@@ -3,7 +3,7 @@
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
-use Chalk::IR::Analysis ();
+use Chalk::IR::Analysis::Types ();
 
 # The loader is defensive over JSON of unknown provenance, so a malformed or
 # adversarial wire must fail in a way the caller can catch. _classes_in_parent_order
@@ -19,7 +19,7 @@ use Chalk::IR::Analysis ();
 # (`while (defined $c && !$walked{$c}++)`). This is that guard, applied to the
 # one walker that lacked it.
 
-my $order = \&Chalk::IR::Analysis::_classes_in_parent_order;
+my $order = \&Chalk::IR::Analysis::Types::_classes_in_parent_order;
 
 subtest 'an acyclic chain still orders parents first' => sub {
     my @got = $order->({

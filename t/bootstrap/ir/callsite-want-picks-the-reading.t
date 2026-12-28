@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Loader;
-use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Types;
 use Chalk::IR::Node::Return;
 
 # A list-returning sub carries BOTH readings, because it is compiled once and
@@ -76,7 +76,7 @@ subtest 'the reading a callsite takes follows its want' => sub {
             } $callee->returns->@*;
             ok($ret, $call->name . " ($want) has a Return") or next;
 
-            my $taken = Chalk::IR::Analysis::return_reading_for_want($ret, $want);
+            my $taken = Chalk::IR::Analysis::Types::return_reading_for_want($ret, $want);
 
             if ($want eq 'scalar' && defined $ret->scalar_value) {
                 is($taken, $ret->scalar_value,
@@ -119,7 +119,7 @@ subtest 'a single-reading callee answers every context' => sub {
     );
     ok(!defined $single->scalar_value, 'a one-input Return has NO scalar face');
     for my $want (qw(scalar list void)) {
-        is(Chalk::IR::Analysis::return_reading_for_want($single, $want),
+        is(Chalk::IR::Analysis::Types::return_reading_for_want($single, $want),
             $ret->value,
             "a single-reading Return in $want context falls back to its one value");
     }
@@ -136,9 +136,9 @@ subtest 'an absent want is not a scalar want' => sub {
     } $lit->returns->@*;
     ok($ret, 'lit has a Return') or return;
 
-    is(Chalk::IR::Analysis::return_reading_for_want($ret, undef), $ret->value,
+    is(Chalk::IR::Analysis::Types::return_reading_for_want($ret, undef), $ret->value,
         'an undef want takes the LIST reading, not the scalar face');
-    isnt(Chalk::IR::Analysis::return_reading_for_want($ret, undef),
+    isnt(Chalk::IR::Analysis::Types::return_reading_for_want($ret, undef),
          $ret->scalar_value,
         'and specifically not the scalar face');
 };

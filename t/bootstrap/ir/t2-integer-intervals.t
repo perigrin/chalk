@@ -1,4 +1,4 @@
-# ABOUTME: T1's integer intervals (Chalk::IR::Analysis::integer_intervals) prove where an Int
+# ABOUTME: T1's integer intervals (Chalk::IR::Analysis::Types::integer_intervals) prove where an Int
 # ABOUTME: + - * stays an IV: there T2 emits a plain i64 op, elsewhere perl's IV, UV or NV -- never a stop.
 use 5.42.0;
 use lib 'lib', 't/lib';
@@ -12,7 +12,7 @@ Chalk::CodeGen::Harness::LLI->lli;
 use Chalk::CodeGen::Harness::TapDiff ();
 use Chalk::CodeGen::Pipeline ();
 use Chalk::IR::Loader ();
-use Chalk::IR::Analysis ();
+use Chalk::IR::Analysis::Types ();
 use Chalk::IR::Graph ();
 
 sub wire ($src) {
@@ -28,7 +28,7 @@ sub nodes ($src) {
 }
 
 sub interval ($n) {
-    my ( $lo, $hi ) = Chalk::IR::Analysis::int_interval($n) or return 'none';
+    my ( $lo, $hi ) = Chalk::IR::Analysis::Types::int_interval($n) or return 'none';
     return ( $lo // '-inf' ) . '..' . ( $hi // '+inf' );
 }
 

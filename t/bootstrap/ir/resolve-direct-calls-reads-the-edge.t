@@ -6,7 +6,7 @@ use Test::Chalk;
 use Chalk::Test::Temp;
 
 use Chalk::IR::Loader ();
-use Chalk::IR::Analysis ();
+use Chalk::IR::Analysis::Types ();
 
 # A direct Call carries its callee METAOBJECT on `target`, and that metaobject
 # holds the callee GRAPH. The graph-name hash is the same object reached a
@@ -95,7 +95,7 @@ subtest 'with the edge present, the name hash is not what is read' => sub {
     # Clear the stamp the earlier full run already applied, so the assertion
     # below is about THIS pass's reading and not a leftover.
     $_->set_stamp(undef) for @c;
-    Chalk::IR::Analysis::_resolve_direct_calls( \%perturbed );
+    Chalk::IR::Analysis::Types::_resolve_direct_calls( \%perturbed );
 
     is( $_->stamp_name, 'Int',
         'the call result is stamped from the callee reached by EDGE' )
@@ -111,7 +111,7 @@ subtest 'the graph-name hash is not read AT ALL' => sub {
     # corpus. Deleting that early call moved nothing (205 before and after),
     # so the fallback had no remaining reader and is gone.
     my $src = do {
-        open my $fh, '<', 'lib/Chalk/IR/Analysis.pm' or die $!;
+        open my $fh, '<', 'lib/Chalk/IR/Analysis/Types.pm' or die $!;
         local $/; <$fh>;
     };
     unlike($src, qr/\|\|\s*\$graphs->\{ \$node->name/,
