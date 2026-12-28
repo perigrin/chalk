@@ -96,7 +96,10 @@ class Chalk::Target::LLVM::Ownership {
     # _next($blk) -> the blocks its end may go to.
     sub _next ($blk) {
         my $t = $blk->{term} // return ();
-        return $t->[0] eq 'br' ? ( $t->[1] ) : $t->[0] ne 'condbr' ? () : $t->[2] == $t->[3] ? ( $t->[2] ) : ( $t->[2], $t->[3] );
+        return $t->[1] if $t->[0] eq 'br';
+        return if $t->[0] ne 'condbr';
+        return $t->[2] if $t->[2] == $t->[3];
+        return ( $t->[2], $t->[3] );
     }
 
     sub _count ( $op, $n ) { return Chalk::Target::LLVM::Node::_n( op => $op, type => 'void', inputs => [$n] ) }
@@ -200,7 +203,8 @@ class Chalk::Target::LLVM::Ownership {
                 push @unused, $n if $owned->{ refaddr($n) } && !defined $last{ refaddr($n) } && !$out->{ refaddr($n) } && !( $ret && $ret == $n );
                 next;
             }
-            push @made, map { _count( 'Drop', $_ ) } splice @unused;    # (after the merges, which come first)
+            push @made, map { _count( 'Drop', $_ ) } @unused;    # (after the merges, which come first)
+            @unused = ();
             my ( %used, %kept, @use );
             for my $j ( 0 .. $n->inputs->$#* ) {
                 my $v = $n->inputs->[$j];

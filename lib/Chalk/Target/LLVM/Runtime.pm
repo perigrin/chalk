@@ -21,18 +21,7 @@ field $check :param = $ENV{CHALK_T2_CHECK_HEAP};   # every value made is checked
 field @entities;   # [ name or undef, text, { name => 1 } it names ]
 
 ADJUST {
-    if ($check) {
-        $text =~ s/^(define internal %Str \@t2_str(?:_utf8)?\(i8\* %p, i64 %n\) \{\n)/$1  call void \@t2_check(i8* %p, i64 1, i32 0)\n/mg;
-        $text =~ s/^(define internal %Slot \@t2_slot\(i8 %t, i64 %v\) \{\n)/$1  call void \@t2_check_slot(i8 %t, i64 %v)\n/m;
-        # (and each block is counted, for t2_heap_report)
-        $text =~ s/^(  store i64 %w, i64\* %h\n)/$1  call void \@t2_count_block(i8 %kind, i8* %b, i64 1)\n/m;
-        $text =~ s/^(  %g = call i8\* \@realloc\(i8\* %b, i64 %n\)\n)/  call void \@t2_count_block(i8 %kind, i8* %b, i64 -1)\n$1  call void \@t2_count_block(i8 %kind, i8* %g, i64 1)\n/m;
-        $text =~ s/^(define internal void \@t2_run_ends\(\) \{\n.*?^done:\n)/$1  call void \@t2_heap_report()\n/ms;
-        # (a freed block is counted gone, spoiled and kept; a count of one is looked at first)
-        $text =~ s/^(define internal void \@t2_free\(i8\* %p\) \{\n.*?)^  call void \@free\(i8\* %b\)\n/$1  call void \@t2_spoil(i8* %b)\n/ms;
-        $text =~ s/^(define internal (?:void \@t2_dup_block|i1 \@t2_drop_block)\(i8\* %p, i64 %kind\) \{\n)/$1  call void \@t2_check(i8* %p, i64 %kind, i32 0)\n/mg;
-        $text =~ s/^(  %r = call i32 %program\(i32 %argc, i8\*\* %argv\)\n)/$1  call void \@t2_run_ends()\n/mg;
-    }
+    $text = checked($text) if $check;
     my ( @pending, $head, $close );
     for my $line ( split /\n/, $text, -1 ) {
         push @pending, $line;
@@ -55,6 +44,28 @@ ADJUST {
         }
     }
     push @entities, [ undef, join( "\n", @pending ), {} ] if @pending;
+}
+
+# checked($t) -> the runtime's text with t2_check where a value is made, counted or
+# given up, its blocks counted for the report, and what is freed kept and spoiled.
+sub checked ($t) {
+    # (a line, and the one put after it)
+    my %after = (
+        'define internal %Str @t2_str(i8* %p, i64 %n) {'               => '  call void @t2_check(i8* %p, i64 1, i32 0)',
+        'define internal %Str @t2_str_utf8(i8* %p, i64 %n) {'          => '  call void @t2_check(i8* %p, i64 1, i32 0)',
+        'define internal %Slot @t2_slot(i8 %t, i64 %v) {'              => '  call void @t2_check_slot(i8 %t, i64 %v)',
+        'define internal void @t2_dup_block(i8* %p, i64 %kind) {'      => '  call void @t2_check(i8* %p, i64 %kind, i32 0)',
+        'define internal i1 @t2_drop_block(i8* %p, i64 %kind) {'       => '  call void @t2_check(i8* %p, i64 %kind, i32 0)',
+        '  %g = call i8* @realloc(i8* %b, i64 %n)'                     => '  call void @t2_count_block(i8 %kind, i8* %g, i64 1)',
+        '  %r = call i32 %program(i32 %argc, i8** %argv)'              => '  call void @t2_run_ends()',
+    );
+    $t = join "\n", map { ( $_, $after{$_} // () ) } split /\n/, $t, -1;
+    $t =~ s/^(  store i64 %w, i64\* %h\n)/$1  call void \@t2_count_block(i8 %kind, i8* %b, i64 1)\n/m;
+    $t =~ s/^(?=  %g = call i8\* \@realloc\(i8\* %b, i64 %n\)\n)/  call void \@t2_count_block(i8 %kind, i8* %b, i64 -1)\n/m;
+    $t =~ s/^(define internal void \@t2_run_ends\(\) \{\n.*?^done:\n)/$1  call void \@t2_heap_report()\n/ms;
+    # (a freed block is counted gone, spoiled and kept; a count of one is looked at first)
+    $t =~ s/^(define internal void \@t2_free\(i8\* %p\) \{\n.*?)^  call void \@free\(i8\* %b\)\n/$1  call void \@t2_spoil(i8* %b)\n/ms;
+    return $t;
 }
 
 # header($kind) -> the header of a block that is never freed (t2_alloc's
