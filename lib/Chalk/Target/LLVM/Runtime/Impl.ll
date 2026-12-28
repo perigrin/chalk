@@ -14,9 +14,9 @@
 @si_Chalk_Impl_ENV_8 = private unnamed_addr constant [35 x i8] c" at Chalk::Impl::ENV::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_ENV_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $key
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $key
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
@@ -69,15 +69,15 @@ define internal %Slot @fi_Chalk_Impl_ENV___INITFIELDS_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_ENV_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -367,9 +367,9 @@ call:
 
 define internal %Slot @fi_Chalk_Impl_Hash___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   %v3 = call %Array* @t2_new_array()
@@ -414,15 +414,15 @@ define internal %Slot @fi_Chalk_Impl_Hash___INITFIELDS_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_Hash_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -682,9 +682,9 @@ call:
 
 define internal %Slot @fi_Chalk_Impl_INC_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $key
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $key
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
@@ -877,9 +877,9 @@ define internal %Slot @fi_Chalk_Impl_INC___DEFAULT_2_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_INC___INITFIELDS(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   %v3 = add i64 0, 3
@@ -1017,15 +1017,15 @@ call:
 
 define internal %Slot @fi_Chalk_Impl_INC_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -1186,9 +1186,9 @@ define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH_w(%Array* %arg
 
 define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_STORE(%Slot %a0, %Slot %a1) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $value
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $value
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
@@ -1244,15 +1244,15 @@ define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR___INITFIELDS_w(%Arra
 
 define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -1372,9 +1372,9 @@ define internal %Slot @fi_Chalk_Impl_OS_ERROR_FETCH_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_OS_ERROR_STORE(%Slot %a0, %Slot %a1) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $value
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $value
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
@@ -1432,15 +1432,15 @@ define internal %Slot @fi_Chalk_Impl_OS_ERROR___INITFIELDS_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_OS_ERROR_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -1628,9 +1628,9 @@ define internal %Slot @fi_Chalk_Impl_PROCESS_ID___DEFAULT_1_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_PROCESS_ID___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   %v3 = call %Array* @t2_new_array()
@@ -1680,15 +1680,15 @@ define internal %Slot @fi_Chalk_Impl_PROCESS_ID___INITFIELDS_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_PROCESS_ID_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -1810,9 +1810,9 @@ define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_FETCH_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_STORE(%Slot %a0, %Slot %a1) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $value
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $value
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
@@ -1873,15 +1873,15 @@ define internal %Slot @fi_Chalk_Impl_REAL_USER_ID___INITFIELDS_w(%Array* %args) 
 
 define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -2244,9 +2244,9 @@ call:
 
 define internal %Slot @fi_Chalk_Impl_SIG___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   %v3 = call %Array* @t2_new_array()
@@ -2287,15 +2287,15 @@ define internal %Slot @fi_Chalk_Impl_SIG___INITFIELDS_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_SIG_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -2472,9 +2472,9 @@ call:
 
 define internal %Slot @fi_Chalk_Impl_Scalar___INITFIELDS(%Slot %a0, %Slot %a1, %Slot %a2, %Slot %a3) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   %v3 = call %Array* @t2_new_array()
@@ -2514,15 +2514,15 @@ define internal %Slot @fi_Chalk_Impl_Scalar___INITFIELDS_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_Impl_Scalar_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0
@@ -2761,9 +2761,9 @@ call:
 
 define internal %Slot @fi_Chalk_MOP_Class_EXISTS(%Slot %a0, %Slot %a1) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $key
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $key
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
@@ -2829,9 +2829,9 @@ call:
 
 define internal %Slot @fi_Chalk_MOP_Class_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $key
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $key
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   store %Slot %a1, %Slot* %v0
@@ -3142,9 +3142,9 @@ define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_4_w(%Array* %args) {
 
 define internal %Slot @fi_Chalk_MOP_Class___INITFIELDS(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
   %v1 = load i1, i1* @t2_want
   %v2 = load i1, i1* @t2_void
   %v3 = add i64 0, 3
@@ -3630,15 +3630,15 @@ call:
 
 define internal %Slot @fi_Chalk_MOP_Class_new(%Array* %a0) {
 entry0:
-  %v0.s = alloca %Scalar  ; my $line
-  store %Scalar zeroinitializer, %Scalar* %v0.s
-  %v0 = getelementptr %Scalar, %Scalar* %v0.s, i32 0, i32 0
-  %v1.s = alloca %Scalar  ; my $file
-  store %Scalar zeroinitializer, %Scalar* %v1.s
-  %v1 = getelementptr %Scalar, %Scalar* %v1.s, i32 0, i32 0
-  %v2.s = alloca %Scalar  ; my $self
-  store %Scalar zeroinitializer, %Scalar* %v2.s
-  %v2 = getelementptr %Scalar, %Scalar* %v2.s, i32 0, i32 0
+  %v0.s = alloca %HScalar  ; my $line
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v0.s
+  %v0 = getelementptr %HScalar, %HScalar* %v0.s, i32 0, i32 1, i32 0
+  %v1.s = alloca %HScalar  ; my $file
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v1.s
+  %v1 = getelementptr %HScalar, %HScalar* %v1.s, i32 0, i32 1, i32 0
+  %v2.s = alloca %HScalar  ; my $self
+  store %HScalar { i64 8372931706524532736, %Scalar zeroinitializer }, %HScalar* %v2.s
+  %v2 = getelementptr %HScalar, %HScalar* %v2.s, i32 0, i32 1, i32 0
   %v3 = load i1, i1* @t2_want
   %v4 = load i1, i1* @t2_void
   %v5 = add i64 0, 0

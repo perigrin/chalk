@@ -8,7 +8,10 @@ no warnings 'experimental::class';
 class Chalk::Target::LLVM::Node::Alloca :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my $nm = $self->name;
-        return "$nm.s = alloca %Scalar  ; my " . $self->attr->{name} . "\n  store %Scalar zeroinitializer, %Scalar* $nm.s\n  $nm = getelementptr %Scalar, %Scalar* $nm.s, i32 0, i32 0";
+        # (with a header, as a cell's: a reference to one is told from it by nothing)
+        return "$nm.s = alloca %HScalar  ; my " . $self->attr->{name}
+            . "\n  store %HScalar { i64 " . Chalk::Target::LLVM::Runtime::header(6) . ", %Scalar zeroinitializer }, %HScalar* $nm.s"
+            . "\n  $nm = getelementptr %HScalar, %HScalar* $nm.s, i32 0, i32 1, i32 0";
     }
 }
 # A LITERAL'S READ-ONLY CELL (t2_ro_pool's): one per site, a store through it dies.

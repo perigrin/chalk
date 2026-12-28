@@ -17,9 +17,14 @@ class Chalk::Target::LLVM::Runtime {
 # dropped one the program still names is lli's "use of undefined value",
 # loud, never a wrong answer.
 field $text :param = prelude() . "\n" . impl_text();
+field $check :param = $ENV{CHALK_T2_CHECK_HEAP};   # every value made is checked (t2_check)
 field @entities;   # [ name or undef, text, { name => 1 } it names ]
 
 ADJUST {
+    if ($check) {
+        $text =~ s/^(define internal %Str \@t2_str(?:_utf8)?\(i8\* %p, i64 %n\) \{\n)/$1  call void \@t2_check(i8* %p, i64 1, i32 0)\n/mg;
+        $text =~ s/^(define internal %Slot \@t2_slot\(i8 %t, i64 %v\) \{\n)/$1  call void \@t2_check_slot(i8 %t, i64 %v)\n/m;
+    }
     my ( @pending, $head, $close );
     for my $line ( split /\n/, $text, -1 ) {
         push @pending, $line;
@@ -136,6 +141,63 @@ define internal noalias i8* @t2_alloc(i8 %kind, i64 %size) {
   store i64 %w, i64* %h
   %p = getelementptr i8, i8* %b, i64 8
   ret i8* %p
+}
+; THE HEAP CHECK (CHALK_T2_CHECK_HEAP=1 at lowering; no other program has it):
+; each string and each value that points at a block is looked at as it is
+; made, and one whose block has no header, or another kind\'s, stops. (Tag
+; 7 is a function\'s address, no block.)
+@fmt_check = private unnamed_addr constant [66 x i8] c"T2: heap check: a value of tag %d points at no block of its kind\0A\00"
+define internal void @t2_check(i8* %p, i64 %kind, i32 %tag) {
+entry:
+  %none = icmp eq i8* %p, null
+  br i1 %none, label %fine, label %look
+look:
+  %hp = getelementptr i8, i8* %p, i64 -8
+  %h = bitcast i8* %hp to i64*
+  %w = load i64, i64* %h, align 1
+  %is = lshr i64 %w, 32
+  %want = or i64 %kind, 1949475072
+  %ok = icmp eq i64 %is, %want
+  br i1 %ok, label %fine, label %bad
+bad:
+  %b = alloca [128 x i8]
+  %bp = getelementptr [128 x i8], [128 x i8]* %b, i64 0, i64 0
+  %n = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bp, i64 128, i8* getelementptr ([66 x i8], [66 x i8]* @fmt_check, i64 0, i64 0), i32 %tag)
+  %nl = sext i32 %n to i64
+  call void @t2_stop(i8* %bp, i64 %nl)
+  unreachable
+fine:
+  ret void
+}
+define internal void @t2_check_slot(i8 %t, i64 %v) {
+entry:
+  switch i8 %t, label %fine [
+    i8 3, label %look
+    i8 5, label %array
+    i8 6, label %array
+    i8 8, label %code
+    i8 9, label %cell
+    i8 10, label %alias
+    i8 11, label %handle
+  ]
+array:
+  br label %look
+code:
+  br label %look
+cell:
+  br label %look
+alias:
+  br label %look
+handle:
+  br label %look
+look:
+  %kind = phi i64 [ 2, %entry ], [ 3, %array ], [ 8, %code ], [ 6, %cell ], [ 9, %alias ], [ 12, %handle ]
+  %p = inttoptr i64 %v to i8*
+  %t32 = zext i8 %t to i32
+  call void @t2_check(i8* %p, i64 %kind, i32 %t32)
+  br label %fine
+fine:
+  ret void
 }
 ; t2_realloc(kind, p, size) -> p\'s block at that size, its header kept; of null, a new one.
 define internal i8* @t2_realloc(i8 %kind, i8* %p, i64 %size) {
@@ -478,6 +540,18 @@ define internal %Str @t2_upgrade(%Str %s) {
   ret %Str %r
 }
 ; t2_like(s, p, n): a piece of s, or copies of it: a string of its kind.
+; t2_str_copy(p, n) -> n bytes at p as a string of its own: for the C library\'s
+; (getenv\'s, argv\'s) and those in the middle of another string, whose place is
+; no block\'s start.
+define internal %Str @t2_str_copy(i8* %p, i64 %n) {
+  %cap = add i64 %n, 1
+  %b = call i8* @t2_alloc(i8 1, i64 %cap)
+  call i8* @memcpy(i8* %b, i8* %p, i64 %n)
+  %e = getelementptr i8, i8* %b, i64 %n
+  store i8 0, i8* %e
+  %r = call %Str @t2_str(i8* %b, i64 %n)
+  ret %Str %r
+}
 define internal %Str @t2_like(%Str %s, i8* %p, i64 %n) {
 entry:
   %tag = extractvalue %Str %s, 2
@@ -1492,7 +1566,7 @@ none:
 some:
   %m = call i8* @strerror(i32 %e)
   %l = call i64 @strlen(i8* %m)
-  %s = call %Str @t2_str(i8* %m, i64 %l)
+  %s = call %Str @t2_str_copy(i8* %m, i64 %l)
   %sb = call %Slot @t2_box_str(%Str %s)
   ret %Slot %sb
 }
@@ -1613,7 +1687,7 @@ undef:
   ret %Slot %u
 set:
   %n = call i64 @strlen(i8* %v)
-  %s = call %Str @t2_str(i8* %v, i64 %n)
+  %s = call %Str @t2_str_copy(i8* %v, i64 %n)
   %b = call %Slot @t2_box_str(%Str %s)
   ret %Slot %b
 }
@@ -1966,7 +2040,7 @@ loop:
 bump:
   %c1 = add i8 %c, 1
   store i8 %c1, i8* %cp
-  %r = call %Str @t2_str(i8* %dst, i64 %n)
+  %r = call %Str @t2_str_copy(i8* %dst, i64 %n)
   ret %Str %r
 carry:
   %low = select i1 %isz, i8 97, i8 48
@@ -3536,7 +3610,7 @@ strdie:
   %p2 = call %Str @t2_concat(%Str %p1, %Str %more)
   %p1b = call %Str @t2_str(i8* getelementptr ([20 x i8], [20 x i8]* @lit_sc_str0, i64 0, i64 0), i64 0)
   %tail0 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @lit_sc_str1, i64 0, i64 0), i64 45)
-  %tail1 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @lit_sc_str1, i64 0, i64 1), i64 44)
+  %tail1 = call %Str @t2_str_copy(i8* getelementptr ([46 x i8], [46 x i8]* @lit_sc_str1, i64 0, i64 1), i64 44)
   %lp = select i1 %long, %Str %p2, %Str %p1
   %tl = select i1 %long, %Str %tail1, %Str %tail0
   %sm = call %Str @t2_concat(%Str %lp, %Str %tl)
@@ -3985,7 +4059,7 @@ body:
   %pp = getelementptr i8*, i8** %v, i64 %i
   %p = load i8*, i8** %pp
   %n = call i64 @strlen(i8* %p)
-  %s = call %Str @t2_str(i8* %p, i64 %n)
+  %s = call %Str @t2_str_copy(i8* %p, i64 %n)
   %sl = call %Slot @t2_box_str(%Str %s)
   call void @t2_apush(%Array* %a, %Slot %sl)
   %i2 = add i64 %i, 1
@@ -4079,7 +4153,7 @@ strdie:
   %more = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_sc_more, i64 0, i64 0), i64 4)
   %p2 = call %Str @t2_concat(%Str %p1, %Str %more)
   %tail0 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @lit_av_str1, i64 0, i64 0), i64 45)
-  %tail1 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @lit_av_str1, i64 0, i64 1), i64 44)
+  %tail1 = call %Str @t2_str_copy(i8* getelementptr ([46 x i8], [46 x i8]* @lit_av_str1, i64 0, i64 1), i64 44)
   %lp = select i1 %long, %Str %p2, %Str %p1
   %tl = select i1 %long, %Str %tail1, %Str %tail0
   %sm = call %Str @t2_concat(%Str %lp, %Str %tl)
@@ -4151,7 +4225,7 @@ strdie:
   %more = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_sc_more, i64 0, i64 0), i64 4)
   %p2 = call %Str @t2_concat(%Str %p1, %Str %more)
   %tail0 = call %Str @t2_str(i8* getelementptr ([44 x i8], [44 x i8]* @lit_hv_str1, i64 0, i64 0), i64 43)
-  %tail1 = call %Str @t2_str(i8* getelementptr ([44 x i8], [44 x i8]* @lit_hv_str1, i64 0, i64 1), i64 42)
+  %tail1 = call %Str @t2_str_copy(i8* getelementptr ([44 x i8], [44 x i8]* @lit_hv_str1, i64 0, i64 1), i64 42)
   %lp = select i1 %long, %Str %p2, %Str %p1
   %tl = select i1 %long, %Str %tail1, %Str %tail0
   %sm = call %Str @t2_concat(%Str %lp, %Str %tl)
@@ -5130,7 +5204,7 @@ qual:
   %from = add i64 %last, 2
   %np = getelementptr i8, i8* %p, i64 %from
   %nl = sub i64 %n, %from
-  %nm = call %Str @t2_str(i8* %np, i64 %nl)
+  %nm = call %Str @t2_str_copy(i8* %np, i64 %nl)
   %pkn = call %Str @t2_main_pkg(%Str %pkp)
   br label %find
 find:
@@ -5169,7 +5243,7 @@ m6:
 cut:
   %rp = getelementptr i8, i8* %p, i64 6
   %rn = sub i64 %n, 6
-  %rest = call %Str @t2_str(i8* %rp, i64 %rn)
+  %rest = call %Str @t2_str_copy(i8* %rp, i64 %rn)
   br label %loop
 c2:
   %two = icmp sgt i64 %n, 2
@@ -5185,7 +5259,7 @@ lead:
 cut2:
   %rp2 = getelementptr i8, i8* %p, i64 2
   %rn2 = sub i64 %n, 2
-  %rest2 = call %Str @t2_str(i8* %rp2, i64 %rn2)
+  %rest2 = call %Str @t2_str_copy(i8* %rp2, i64 %rn2)
   br label %loop
 ismain:
   %mn = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_main6, i64 0, i64 0), i64 4)
@@ -9173,7 +9247,7 @@ push:
   %ps = getelementptr i8*, i8** %pv, i64 %i
   %s = load i8*, i8** %ps
   %len = call i64 @strlen(i8* %s)
-  %str = call %Str @t2_str(i8* %s, i64 %len)
+  %str = call %Str @t2_str_copy(i8* %s, i64 %len)
   %v = call %Slot @t2_box_str(%Str %str)
   call void @t2_apush(%Array* %r, %Slot %v)
   %i1 = add i64 %i, 1
@@ -10803,7 +10877,7 @@ strdie:
   %more = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_sc_more, i64 0, i64 0), i64 4)
   %p2 = call %Str @t2_concat(%Str %p1, %Str %more)
   %tail0 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @lit_fh_str1, i64 0, i64 0), i64 45)
-  %tail1 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @lit_fh_str1, i64 0, i64 1), i64 44)
+  %tail1 = call %Str @t2_str_copy(i8* getelementptr ([46 x i8], [46 x i8]* @lit_fh_str1, i64 0, i64 1), i64 44)
   %lp = select i1 %long, %Str %p2, %Str %p1
   %tl = select i1 %long, %Str %tail1, %Str %tail0
   %sm = call %Str @t2_concat(%Str %lp, %Str %tl)
@@ -11079,7 +11153,7 @@ define internal %Str @t2_chop_char(%Str %s) {
   %k = call i64 @t2_chomp_n(%Str %s, i1 1)
   %m = sub i64 %n, %k
   %q = getelementptr i8, i8* %p, i64 %m
-  %r = call %Str @t2_str(i8* %q, i64 %k)
+  %r = call %Str @t2_str_copy(i8* %q, i64 %k)
   ret %Str %r
 }
 define internal %Str @t2_chomp(%Str %s, i1 %chop) {
