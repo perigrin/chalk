@@ -133,12 +133,43 @@ Constants carry a count that never changes, so dropping one does nothing.
 Dropping a long chain uses a worklist, not recursion, so it cannot overflow the
 stack.
 
+### Scope ends, in T1
+
+T1 must say where a scope ends. Today it does not: B::SoN builds one graph for
+`{ my $g = G->new; print "work" } print "after"` and for the same lines with no
+inner block, and perl runs `DESTROY` at different points in the two.
+
+B::SoN already has the mechanism, for `local` only: a stack of what each open
+scope must undo, unwound on every way out (the block's end, `return`, `next`,
+`last`, a `die` caught here, a `die` passing through). It becomes general
+**[proposal]**: a scope's entry is any action, and leaving runs the entries in
+reverse order, as perl's own save stack does.
+
+| Entry | What leaving the scope puts in the graph |
+|---|---|
+| `local` of a name | the store that puts the old value back (as now) |
+| `local` of an element | `ElemRestore` (as now) |
+| a `my` that is observable (rule 2) | a new node, `ScopeDrop`: the variable's value is given up here |
+| `defer`, `finally` | the block's own code (B::SoN refuses both today) |
+| `foreach`'s variable | its old binding (a separate mechanism today) |
+
+Each is an ordinary effect in the graph, so nothing downstream needs to know what
+a scope is. There is no general "scope end" marker: it would hold back every
+effect near it, and leave T2 to work out what the end means. `ScopeDrop` is the
+one addition to the wire.
+
+A `my` that is not observable gets no entry; T2 drops it at its last use.
+
 ### The pass
 
 A new pass, `Chalk::Target::LLVM::Ownership`, runs after `Schedule`, which
 already knows where each value is made and used. It adds `Dup` and `Drop` nodes;
-`Printer` prints them. **T1 and the wire do not change.** Ownership is about how
-T2 stores values, so it belongs to T2.
+`Printer` prints them. It turns each `ScopeDrop` into a drop at that point. Counts
+are about how T2 stores values and when it schedules them, so they belong to T2.
+
+Who owns and who borrows, and whether a sub keeps its argument, follow from the
+graph alone. They are an analysis on T1, in `Chalk::IR::Analysis`, so another
+target can use them.
 
 Which builtins keep an argument is a fact about perl. It goes in
 `BuiltinTable`'s effect columns, not in T2.
@@ -158,7 +189,9 @@ Each stage works on its own and is measured.
 3. **Arrays, hashes, objects, cells, closures.** Counts at every store and scope
    exit, no borrowing yet: correct first, slow. *Compiled T2 should now fit in
    memory without Boehm.*
-4. **perl's drop points.** `DESTROY`, file handles; the loader's refusal goes.
+4. **perl's drop points.** B::SoN's scope stack made general: first with `local`
+   alone and the same wires as before, then `ScopeDrop`. `DESTROY`, file handles;
+   the loader's refusal goes. `defer` and `finally` can follow at any time.
 5. **Borrowing (Lobster).** Remove counts a live owner makes needless.
 6. **Reuse (Perceus).** A block whose last count just went is handed to the next
    allocation of its size.
@@ -185,6 +218,10 @@ Peak memory of the three programs measured above is recorded at each stage.
 - **T2's own graph is cyclic** (a node lists its inputs and its consumers), so
   compiled T2 will leak each graph, as it does under perl. perl's peak shows
   that is affordable for one compilation, not for a server.
+- **Larger graphs.** Where a scope has an entry, every call that may die needs a
+  way out that runs it. Unknown types are observable, so at first many `my`
+  variables would get one. The size of Chalk's own wire is measured before and
+  after; better types shrink it.
 - **Cost.** Stage 3 may be slower than today. Stage 5 is meant to win it back.
   Lobster reports removing about 95% of counts; that is for Lobster programs.
 
