@@ -168,8 +168,10 @@ already knows where each value is made and used. It adds `Dup` and `Drop` nodes;
 are about how T2 stores values and when it schedules them, so they belong to T2.
 
 Who owns and who borrows, and whether a sub keeps its argument, follow from the
-graph alone. They are an analysis on T1, in `Chalk::IR::Analysis`, so another
-target can use them.
+graph alone. They are an analysis on T1, so another target can use them:
+`Chalk::IR::Analysis::Ownership`. `Chalk::IR::Analysis` is only the parent class
+that defines what an analysis is; the type inference it holds today moves to
+`Chalk::IR::Analysis::Types`. **[decided]**
 
 Which builtins keep an argument is a fact about perl. It goes in
 `BuiltinTable`'s effect columns, not in T2.

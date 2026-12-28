@@ -24,6 +24,11 @@ ADJUST {
     if ($check) {
         $text =~ s/^(define internal %Str \@t2_str(?:_utf8)?\(i8\* %p, i64 %n\) \{\n)/$1  call void \@t2_check(i8* %p, i64 1, i32 0)\n/mg;
         $text =~ s/^(define internal %Slot \@t2_slot\(i8 %t, i64 %v\) \{\n)/$1  call void \@t2_check_slot(i8 %t, i64 %v)\n/m;
+        # (and each block is counted, for t2_heap_report)
+        $text =~ s/^(  store i64 %w, i64\* %h\n)/$1  call void \@t2_count_block(i8 %kind, i8* %b, i64 1)\n/m;
+        $text =~ s/^(  %g = call i8\* \@realloc\(i8\* %b, i64 %n\)\n)/  call void \@t2_count_block(i8 %kind, i8* %b, i64 -1)\n$1  call void \@t2_count_block(i8 %kind, i8* %g, i64 1)\n/m;
+        $text =~ s/^(define internal void \@t2_run_ends\(\) \{\n.*?^done:\n)/$1  call void \@t2_heap_report()\n/ms;
+        $text =~ s/^(  %r = call i32 %program\(i32 %argc, i8\*\* %argv\)\n)/$1  call void \@t2_run_ends()\n/mg;
     }
     my ( @pending, $head, $close );
     for my $line ( split /\n/, $text, -1 ) {
@@ -197,6 +202,63 @@ look:
   call void @t2_check(i8* %p, i64 %kind, i32 %t32)
   br label %fine
 fine:
+  ret void
+}
+; THE HEAP REPORT, of a checking program run with CHALK_T2_HEAP_REPORT=1: at its
+; end, however it ends, `heap: KIND blocks N bytes M` on STDERR for each kind
+; it made. The bytes are the C library\'s own count, header and rounding in.
+@t2_blocks = internal global [16 x i64] zeroinitializer
+@t2_bytes = internal global [16 x i64] zeroinitializer
+@heap_ask = private unnamed_addr constant [21 x i8] c"CHALK_T2_HEAP_REPORT\00"
+@fmt_heap = private unnamed_addr constant [31 x i8] c"heap: %s blocks %ld bytes %ld\0A\00"
+@heap_kinds = private unnamed_addr constant [16 x [14 x i8]] [ [14 x i8] c"?\00\00\00\00\00\00\00\00\00\00\00\00\00", [14 x i8] c"string\00\00\00\00\00\00\00\00", [14 x i8] c"boxed string\00\00", [14 x i8] c"array\00\00\00\00\00\00\00\00\00", [14 x i8] c"elements\00\00\00\00\00\00", [14 x i8] c"index\00\00\00\00\00\00\00\00\00", [14 x i8] c"cell\00\00\00\00\00\00\00\00\00\00", [14 x i8] c"closure cells\00", [14 x i8] c"closure\00\00\00\00\00\00\00", [14 x i8] c"alias\00\00\00\00\00\00\00\00\00", [14 x i8] c"saved local\00\00\00", [14 x i8] c"metaobject\00\00\00\00", [14 x i8] c"handle\00\00\00\00\00\00\00\00", [14 x i8] c"handle buffer\00", [14 x i8] c"scratch\00\00\00\00\00\00\00", [14 x i8] c"?\00\00\00\00\00\00\00\00\00\00\00\00\00" ]
+declare i64 @malloc_usable_size(i8*)
+declare i32 @dprintf(i32, i8*, ...)
+@t2_reported = internal global i1 false
+define internal void @t2_count_block(i8 %kind, i8* %b, i64 %by) {
+  %k = zext i8 %kind to i64
+  %np = getelementptr [16 x i64], [16 x i64]* @t2_blocks, i64 0, i64 %k
+  %n = load i64, i64* %np
+  %n1 = add i64 %n, %by
+  store i64 %n1, i64* %np
+  %size = call i64 @malloc_usable_size(i8* %b)
+  %d = mul i64 %size, %by
+  %sp = getelementptr [16 x i64], [16 x i64]* @t2_bytes, i64 0, i64 %k
+  %s = load i64, i64* %sp
+  %s1 = add i64 %s, %d
+  store i64 %s1, i64* %sp
+  ret void
+}
+define internal void @t2_heap_report() {
+entry:
+  %was = load i1, i1* @t2_reported
+  store i1 true, i1* @t2_reported
+  br i1 %was, label %done, label %first
+first:
+  %v = call i8* @getenv(i8* getelementptr ([21 x i8], [21 x i8]* @heap_ask, i64 0, i64 0))
+  %none = icmp eq i8* %v, null
+  br i1 %none, label %done, label %set
+set:
+  %c = load i8, i8* %v
+  %on = icmp eq i8 %c, 49
+  br i1 %on, label %loop, label %done
+loop:
+  %k = phi i64 [ 1, %set ], [ %k1, %next ]
+  %np = getelementptr [16 x i64], [16 x i64]* @t2_blocks, i64 0, i64 %k
+  %n = load i64, i64* %np
+  %zero = icmp eq i64 %n, 0
+  br i1 %zero, label %next, label %say
+say:
+  %sp = getelementptr [16 x i64], [16 x i64]* @t2_bytes, i64 0, i64 %k
+  %s = load i64, i64* %sp
+  %name = getelementptr [16 x [14 x i8]], [16 x [14 x i8]]* @heap_kinds, i64 0, i64 %k, i64 0
+  %w = call i32 (i32, i8*, ...) @dprintf(i32 2, i8* getelementptr ([31 x i8], [31 x i8]* @fmt_heap, i64 0, i64 0), i8* %name, i64 %n, i64 %s)
+  br label %next
+next:
+  %k1 = add i64 %k, 1
+  %more = icmp slt i64 %k1, 15
+  br i1 %more, label %loop, label %done
+done:
   ret void
 }
 ; t2_realloc(kind, p, size) -> p\'s block at that size, its header kept; of null, a new one.
