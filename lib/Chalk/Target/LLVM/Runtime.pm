@@ -2338,11 +2338,12 @@ fmt:
 
 ; %Array: { len, cap, elements } -- a `my @a`, its elements %Slot.
 ; (field 4: the class a bless gave it, undef until -- an array\'s or a hash\'s)
-%Array = type { i64, i64, %Slot*, %Meta*, %Slot }
+; (field 5: a hash\'s index, null until it has more than eight pairs: t2_hindex)
+%Array = type { i64, i64, %Slot*, %Meta*, %Slot, i64* }
 declare i8* @realloc(i8*, i64)
 declare i8* @memmove(i8*, i8*, i64)
 define internal %Array* @t2_new_array() {
-  %m = call i8* @malloc(i64 48)
+  %m = call i8* @malloc(i64 56)
   %a = bitcast i8* %m to %Array*
   store %Array zeroinitializer, %Array* %a
   %mp = getelementptr %Array, %Array* %a, i32 0, i32 3
@@ -2549,6 +2550,7 @@ entry:
 cut:
   %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
   store i64 %nl, i64* %lp
+  call void @t2_hstale(%Array* %a)
   ret void
 grow:
   call void @t2_agrow(%Array* %a, i64 %nl)
@@ -2717,49 +2719,119 @@ done:
 }
 define internal %Slot @t2_join_s(%Slot %seps, %Array* %a) {
 entry:
+  %cap = alloca i64
+  store i64 0, i64* %cap
   %sep = call %Str @t2_slot_ustr(%Slot %seps)
   %n = call i64 @t2_alen(%Array* %a)
   %e = call %Str @t2_str(i8* null, i64 0)
   br label %loop
 loop:
-  %i = phi i64 [ 0, %entry ], [ %i1, %body ]
-  %acc = phi %Str [ %e, %entry ], [ %acc2, %body ]
+  %i = phi i64 [ 0, %entry ], [ %i1, %item ]
+  %acc = phi %Str [ %e, %entry ], [ %acc2, %item ]
   %more = icmp slt i64 %i, %n
   br i1 %more, label %body, label %done
 body:
   %first = icmp eq i64 %i, 0
-  %pre = call %Str @t2_concat_u(%Str %acc, %Str %sep)
-  %acc1 = select i1 %first, %Str %acc, %Str %pre
+  br i1 %first, label %item, label %between
+between:
+  %pre = call %Str @t2_append(%Str %acc, i64* %cap, %Str %sep)
+  br label %item
+item:
+  %acc1 = phi %Str [ %acc, %body ], [ %pre, %between ]
   %v = call %Slot @t2_aget(%Array* %a, i64 %i)
   %vs = call %Str @t2_slot_ustr(%Slot %v)
-  %acc2 = call %Str @t2_concat_u(%Str %acc1, %Str %vs)
+  %acc2 = call %Str @t2_append(%Str %acc1, i64* %cap, %Str %vs)
   %i1 = add i64 %i, 1
   br label %loop
 done:
-  %b = call %Slot @t2_box_str(%Str %acc)
+  %r = call %Str @t2_append_end(%Str %acc)
+  %b = call %Slot @t2_box_str(%Str %r)
   ret %Slot %b
 }
 define internal %Str @t2_join(%Str %sep, %Array* %a) {
 entry:
+  %cap = alloca i64
+  store i64 0, i64* %cap
   %n = call i64 @t2_alen(%Array* %a)
   %e = call %Str @t2_str(i8* null, i64 0)
   br label %loop
 loop:
-  %i = phi i64 [ 0, %entry ], [ %i1, %body ]
-  %acc = phi %Str [ %e, %entry ], [ %acc2, %body ]
+  %i = phi i64 [ 0, %entry ], [ %i1, %item ]
+  %acc = phi %Str [ %e, %entry ], [ %acc2, %item ]
   %more = icmp slt i64 %i, %n
   br i1 %more, label %body, label %done
 body:
   %first = icmp eq i64 %i, 0
-  %pre = call %Str @t2_concat(%Str %acc, %Str %sep)
-  %acc1 = select i1 %first, %Str %acc, %Str %pre
+  br i1 %first, label %item, label %between
+between:
+  %pre = call %Str @t2_append(%Str %acc, i64* %cap, %Str %sep)
+  br label %item
+item:
+  %acc1 = phi %Str [ %acc, %body ], [ %pre, %between ]
   %v = call %Slot @t2_aget(%Array* %a, i64 %i)
   %vs = call %Str @t2_slot_str(%Slot %v)
-  %acc2 = call %Str @t2_concat(%Str %acc1, %Str %vs)
+  %acc2 = call %Str @t2_append(%Str %acc1, i64* %cap, %Str %vs)
   %i1 = add i64 %i, 1
   br label %loop
 done:
+  %r = call %Str @t2_append_end(%Str %acc)
+  ret %Str %r
+}
+; t2_append(acc, cap, v): acc, a string being made in a buffer of its own (*cap
+; bytes of it; 0, none yet), with v after it: in that buffer, made twice what is
+; needed where it is full -- a new string for each piece took the square of a
+; join\'s length. Where v makes acc characters, a new one, once.
+define internal %Str @t2_append(%Str %acc, i64* %cap, %Str %v) {
+entry:
+  %vm = call %Str @t2_meet(%Str %v, %Str %acc)
+  %ta = extractvalue %Str %acc, 2
+  %tv = extractvalue %Str %vm, 2
+  %same = icmp eq i8 %ta, %tv
+  br i1 %same, label %here, label %anew
+anew:
+  %new = call %Str @t2_concat_u(%Str %acc, %Str %v)
+  %newn = extractvalue %Str %new, 1
+  %newcap = add i64 %newn, 1
+  store i64 %newcap, i64* %cap
+  ret %Str %new
+here:
+  %p = extractvalue %Str %acc, 0
+  %n = extractvalue %Str %acc, 1
+  %vp = extractvalue %Str %vm, 0
+  %vn = extractvalue %Str %vm, 1
+  %n2 = add i64 %n, %vn
+  %need = add i64 %n2, 1
+  %c = load i64, i64* %cap
+  %full = icmp sgt i64 %need, %c
+  br i1 %full, label %grow, label %put
+grow:
+  %c2 = mul i64 %need, 2
+  %g = call i8* @realloc(i8* %p, i64 %c2)
+  store i64 %c2, i64* %cap
+  br label %put
+put:
+  %buf = phi i8* [ %p, %here ], [ %g, %grow ]
+  %at = getelementptr i8, i8* %buf, i64 %n
+  call i8* @memcpy(i8* %at, i8* %vp, i64 %vn)
+  %end = getelementptr i8, i8* %buf, i64 %n2
+  store i8 0, i8* %end
+  %r = call %Str @t2_like(%Str %acc, i8* %buf, i64 %n2)
+  ret %Str %r
+}
+; t2_append_end(acc): the string made, its buffer cut to it.
+define internal %Str @t2_append_end(%Str %acc) {
+entry:
+  %p = extractvalue %Str %acc, 0
+  %none = icmp eq i8* %p, null
+  br i1 %none, label %asis, label %cut
+asis:
   ret %Str %acc
+cut:
+  %n = extractvalue %Str %acc, 1
+  %n1 = add i64 %n, 1
+  %q = call i8* @realloc(i8* %p, i64 %n1)
+  %r = call %Str @t2_like(%Str %acc, i8* %q, i64 %n)
+  ret %Str %r
 }
 define internal i1 @t2_truth_i64(i64 %v) {
   %b = icmp ne i64 %v, 0
@@ -2839,6 +2911,7 @@ yes:
 ; pairs, key (a boxed Str) then value, in insertion order (perl\'s own order
 ; is not promised; keys/each are not this slice\'s).
 declare i32 @memcmp(i8*, i8*, i64)
+declare i8* @memset(i8*, i32, i64)
 @msg_notahash = private unnamed_addr constant [75 x i8] c"chalk: refused at run time: a hash element read through no HASH reference\0A\00"
 @lit_hash = private unnamed_addr constant [5 x i8] c"HASH\00"
 @lit_array = private unnamed_addr constant [6 x i8] c"ARRAY\00"
@@ -2920,14 +2993,178 @@ bytes:
   %d = call %Str @t2_downgrade(%Str %s)
   ret %Str %d
 }
-; t2_hfind(a, k) -> the index of k\'s key slot, or -1.
+; t2_hhash(k) -> a hash of its bytes (FNV-1a).
+define internal i64 @t2_hhash(%Str %k) {
+entry:
+  %p = extractvalue %Str %k, 0
+  %n = extractvalue %Str %k, 1
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %entry ], [ %in, %body ]
+  %h = phi i64 [ -3750763034362895579, %entry ], [ %hn, %body ]
+  %more = icmp ult i64 %i, %n
+  br i1 %more, label %body, label %done
+body:
+  %bp = getelementptr i8, i8* %p, i64 %i
+  %b = load i8, i8* %bp
+  %bz = zext i8 %b to i64
+  %x = xor i64 %h, %bz
+  %hn = mul i64 %x, 1099511628211
+  %in = add i64 %i, 1
+  br label %loop
+done:
+  %hi = lshr i64 %h, 32
+  %r = xor i64 %h, %hi
+  ret i64 %r
+}
+; t2_hkey_at(a, i) -> the key in slot i.
+define internal %Str @t2_hkey_at(%Array* %a, i64 %i) {
+  %ks = call %Slot @t2_aget(%Array* %a, i64 %i)
+  %k = call %Str @t2_slot_ustr(%Slot %ks)
+  ret %Str %k
+}
+define internal i1 @t2_hsame(%Str %x, %Str %y) {
+entry:
+  %xl = extractvalue %Str %x, 1
+  %yl = extractvalue %Str %y, 1
+  %xt = extractvalue %Str %x, 2
+  %yt = extractvalue %Str %y, 2
+  %samen = icmp eq i64 %xl, %yl
+  %samet = icmp eq i8 %xt, %yt
+  %both = and i1 %samen, %samet
+  br i1 %both, label %cmp, label %no
+cmp:
+  %xp = extractvalue %Str %x, 0
+  %yp = extractvalue %Str %y, 0
+  %c = call i32 @memcmp(i8* %xp, i8* %yp, i64 %xl)
+  %eq = icmp eq i32 %c, 0
+  ret i1 %eq
+no:
+  ret i1 0
+}
+; t2_hindex(a, n) -> the index of a hash of n slots: { its size (a power of
+; two), how many slots it holds the keys of, then a key slot\'s number at the
+; place its key hashes to or the next free (0: free) }. Pairs added since are
+; put in here; one that lost or moved any (t2_hstale), or is half full, is
+; made again.
+; shortcut: a delete makes the whole index again at the next lookup; mark the place deleted if a big hash is ever emptied key by key
+define internal i64* @t2_hindex(%Array* %a, i64 %n) {
+entry:
+  %ip = getelementptr %Array, %Array* %a, i32 0, i32 5
+  %old = load i64*, i64** %ip
+  %none = icmp eq i64* %old, null
+  br i1 %none, label %make, label %look
+look:
+  %osize = load i64, i64* %old
+  %omp = getelementptr i64, i64* %old, i64 1
+  %om = load i64, i64* %omp
+  %stale = icmp sgt i64 %om, %n
+  %full = icmp sgt i64 %n, %osize
+  %again = or i1 %stale, %full
+  br i1 %again, label %make, label %fill
+make:
+  br label %size
+size:
+  %s = phi i64 [ 32, %make ], [ %s2, %size ]
+  %s2 = mul i64 %s, 2
+  %small = icmp slt i64 %s, %n
+  br i1 %small, label %size, label %alloc
+alloc:
+  %words = add i64 %s2, 2
+  %bytes = mul i64 %words, 8
+  %o8 = bitcast i64* %old to i8*
+  %m = call i8* @realloc(i8* %o8, i64 %bytes)
+  call i8* @memset(i8* %m, i32 0, i64 %bytes)
+  %new = bitcast i8* %m to i64*
+  store i64 %s2, i64* %new
+  %nmp = getelementptr i64, i64* %new, i64 1
+  store i64 1, i64* %nmp
+  store i64* %new, i64** %ip
+  br label %fill
+fill:
+  %x = phi i64* [ %old, %look ], [ %new, %alloc ]
+  %size1 = load i64, i64* %x
+  %mask = sub i64 %size1, 1
+  %mp = getelementptr i64, i64* %x, i64 1
+  %from = load i64, i64* %mp
+  br label %each
+each:
+  %i = phi i64 [ %from, %fill ], [ %i2, %put ]
+  %more = icmp slt i64 %i, %n
+  br i1 %more, label %one, label %done
+one:
+  %k = call %Str @t2_hkey_at(%Array* %a, i64 %i)
+  %h = call i64 @t2_hhash(%Str %k)
+  br label %probe
+probe:
+  %at0 = phi i64 [ %h, %one ], [ %at1, %taken ]
+  %at = and i64 %at0, %mask
+  %w = add i64 %at, 2
+  %wp = getelementptr i64, i64* %x, i64 %w
+  %there = load i64, i64* %wp
+  %free = icmp eq i64 %there, 0
+  br i1 %free, label %put, label %taken
+taken:
+  %at1 = add i64 %at, 1
+  br label %probe
+put:
+  store i64 %i, i64* %wp
+  %i2 = add i64 %i, 2
+  br label %each
+done:
+  store i64 %i, i64* %mp
+  ret i64* %x
+}
+; t2_hstale(a): a hash\'s pairs were lost or moved: its index is made again.
+define internal void @t2_hstale(%Array* %a) {
+entry:
+  %ip = getelementptr %Array, %Array* %a, i32 0, i32 5
+  %x = load i64*, i64** %ip
+  %none = icmp eq i64* %x, null
+  br i1 %none, label %done, label %mark
+mark:
+  %mp = getelementptr i64, i64* %x, i64 1
+  store i64 9223372036854775807, i64* %mp
+  br label %done
+done:
+  ret void
+}
+; t2_hfind(a, k) -> the index of k\'s key slot, or -1. (One of more than
+; eight pairs by its index; one whose storage is not its own by a walk.)
 define internal i64 @t2_hfind(%Array* %a, %Str %k) {
 entry:
   %n = call i64 @t2_alen(%Array* %a)
   %kp = extractvalue %Str %k, 0
   %kl = extractvalue %Str %k, 1
   %kt = extractvalue %Str %k, 2
-  br label %loop
+  %many = icmp sgt i64 %n, 16
+  %meta = call %Meta* @t2_meta(%Array* %a)
+  %plain = icmp eq %Meta* %meta, @t2_meta_default
+  %indexed = and i1 %many, %plain
+  br i1 %indexed, label %index, label %loop
+index:
+  %x = call i64* @t2_hindex(%Array* %a, i64 %n)
+  %size = load i64, i64* %x
+  %mask = sub i64 %size, 1
+  %h = call i64 @t2_hhash(%Str %k)
+  br label %probe
+probe:
+  %at0 = phi i64 [ %h, %index ], [ %at1, %other ]
+  %at = and i64 %at0, %mask
+  %w = add i64 %at, 2
+  %wp = getelementptr i64, i64* %x, i64 %w
+  %there = load i64, i64* %wp
+  %free = icmp eq i64 %there, 0
+  br i1 %free, label %none, label %test
+test:
+  %its = call %Str @t2_hkey_at(%Array* %a, i64 %there)
+  %same = call i1 @t2_hsame(%Str %its, %Str %k)
+  br i1 %same, label %hit, label %other
+other:
+  %at1 = add i64 %at, 1
+  br label %probe
+hit:
+  ret i64 %there
 loop:
   %i = phi i64 [ 1, %entry ], [ %i2, %next ]
   %more = icmp slt i64 %i, %n
@@ -3972,7 +4209,7 @@ entry:
 died:
   ; die "" is "Died at FILE line N."
   %dm = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_died, i64 0, i64 0), i64 4)
-  %dr = call %Str @t2_concat(%Str %dm, %Str %at)
+  %dr = call %Str @t2_concat_u(%Str %dm, %Str %at)
   ret %Str %dr
 last:
   %p = extractvalue %Str %m, 0
@@ -3982,7 +4219,7 @@ last:
   %nl = icmp eq i8 %lc, 10
   br i1 %nl, label %done, label %addat
 addat:
-  %r = call %Str @t2_concat(%Str %m, %Str %at)
+  %r = call %Str @t2_concat_u(%Str %m, %Str %at)
   ret %Str %r
 done:
   ret %Str %m
@@ -3993,7 +4230,10 @@ define internal void @t2_die(%Str %m0) {
   call void @t2_die_raw(%Str %m)
   unreachable
 }
-define internal void @t2_die_raw(%Str %m) {
+; (to STDERR, as bytes: a character past 0xFF is a stop -- perl writes its
+; UTF-8 and warns)
+define internal void @t2_die_raw(%Str %mu) {
+  %m = call %Str @t2_downgrade(%Str %mu)
   %p = extractvalue %Str %m, 0
   %n = extractvalue %Str %m, 1
   call i64 @write(i32 2, i8* %p, i64 %n)
@@ -4040,7 +4280,7 @@ entry:
 ref:
   ret %Slot %v
 str:
-  %s = call %Str @t2_slot_str(%Slot %v)
+  %s = call %Str @t2_slot_ustr(%Slot %v)
   %m = call %Str @t2_die_msg(%Str %s, %Str %at)
   %b = call %Slot @t2_box_str(%Str %m)
   ret %Slot %b
@@ -4059,12 +4299,12 @@ catch:
   store i1 1, i1* @t2_dying
   ret void
 exit:
-  %m = call %Str @t2_slot_str(%Slot %v)
+  %m = call %Str @t2_slot_ustr(%Slot %v)
   call void @t2_die_raw(%Str %m)
   unreachable
 }
 define internal void @t2_die_slot(%Slot %v) {
-  %m = call %Str @t2_slot_str(%Slot %v)
+  %m = call %Str @t2_slot_ustr(%Slot %v)
   call void @t2_die_raw(%Str %m)
   unreachable
 }
@@ -4211,7 +4451,7 @@ call:
 replaced:
   store i1 0, i1* @t2_dying
   %e = load %Slot, %Slot* @t2_err
-  %es = call %Str @t2_slot_str(%Slot %e)
+  %es = call %Str @t2_slot_ustr(%Slot %e)
   ret %Str %es
 plain:
   ret %Str %m
@@ -5796,7 +6036,7 @@ arr:
   %av = call %Slot @t2_aget(%Array* %a, i64 %i)
   ret %Slot %av
 hash:
-  %ks = call %Str @t2_slot_str(%Slot %xs)
+  %ks = call %Str @t2_slot_ustr(%Slot %xs)
   %hv = call %Slot @t2_hget(%Slot %cs, %Str %ks)
   ret %Slot %hv
 own:
@@ -5853,7 +6093,7 @@ arr:
   call void @t2_aset(%Array* %a, i64 %i, %Slot %v, i8* %at, i64 %atn)
   ret i1 1
 hash:
-  %ks = call %Str @t2_slot_str(%Slot %xs)
+  %ks = call %Str @t2_slot_ustr(%Slot %xs)
   call void @t2_hset(%Slot %cs, %Str %ks, %Slot %v)
   ret i1 1
 undef:
@@ -7365,43 +7605,120 @@ plain:
   ret %Array* %r
 }
 ; t2_asort(a, num, desc) -> a new list of a\'s elements in order (stable, as
-; perl\'s mergesort is).
+; perl\'s mergesort is): their places are merged, runs of 1, 2, 4, ... at a
+; time, from one buffer to the other; an alias is compared by what it stands for.
 define internal %Array* @t2_asort(%Array* %a, i1 %num, i1 %desc) {
 entry:
   %r = call %Array* @t2_to_order(%Array* %a)
   %n = call i64 @t2_alen(%Array* %r)
-  br label %outer
-outer:
-  %i = phi i64 [ 1, %entry ], [ %i2, %placed ]
-  %more = icmp slt i64 %i, %n
-  br i1 %more, label %take, label %done
-take:
-  %v = call %Slot @t2_aget(%Array* %r, i64 %i)
-  %vd = call %Slot @t2_aget_d(%Array* %r, i64 %i)
-  br label %inner
-inner:
-  %j = phi i64 [ %i, %take ], [ %jm, %shift ]
-  %atstart = icmp eq i64 %j, 0
-  br i1 %atstart, label %place, label %look
+  %many = icmp sgt i64 %n, 1
+  br i1 %many, label %start, label %same
+same:
+  ret %Array* %r
+start:
+  %b16 = mul i64 %n, 16
+  %b8 = mul i64 %n, 8
+  %vm = call i8* @malloc(i64 %b16)
+  %vals = bitcast i8* %vm to %Slot*
+  %wm = call i8* @malloc(i64 %b16)
+  %raws = bitcast i8* %wm to %Slot*
+  %xm = call i8* @malloc(i64 %b8)
+  %x0 = bitcast i8* %xm to i64*
+  %ym = call i8* @malloc(i64 %b8)
+  %y0 = bitcast i8* %ym to i64*
+  br label %fill
+fill:
+  %f = phi i64 [ 0, %start ], [ %f1, %fill ]
+  %v = call %Slot @t2_aget(%Array* %r, i64 %f)
+  %vp = getelementptr %Slot, %Slot* %vals, i64 %f
+  store %Slot %v, %Slot* %vp
+  %w = call %Slot @t2_aget_d(%Array* %r, i64 %f)
+  %wp = getelementptr %Slot, %Slot* %raws, i64 %f
+  store %Slot %w, %Slot* %wp
+  %xp = getelementptr i64, i64* %x0, i64 %f
+  store i64 %f, i64* %xp
+  %f1 = add i64 %f, 1
+  %fmore = icmp slt i64 %f1, %n
+  br i1 %fmore, label %fill, label %runs
+runs:
+  %len = phi i64 [ 1, %fill ], [ %len2, %passed ]
+  %x = phi i64* [ %x0, %fill ], [ %y, %passed ]
+  %y = phi i64* [ %y0, %fill ], [ %x, %passed ]
+  %short = icmp slt i64 %len, %n
+  br i1 %short, label %pair, label %put
+pair:
+  %lo = phi i64 [ 0, %runs ], [ %hi, %merged ]
+  %left = icmp slt i64 %lo, %n
+  br i1 %left, label %bounds, label %passed
+bounds:
+  %m0 = add i64 %lo, %len
+  %mb = icmp slt i64 %m0, %n
+  %mid = select i1 %mb, i64 %m0, i64 %n
+  %h0 = add i64 %mid, %len
+  %hb = icmp slt i64 %h0, %n
+  %hi = select i1 %hb, i64 %h0, i64 %n
+  br label %merge
+merge:
+  %i = phi i64 [ %lo, %bounds ], [ %i1, %took ]
+  %j = phi i64 [ %mid, %bounds ], [ %j1, %took ]
+  %k = phi i64 [ %lo, %bounds ], [ %k1, %took ]
+  %kmore = icmp slt i64 %k, %hi
+  br i1 %kmore, label %which, label %merged
+which:
+  %ip = getelementptr i64, i64* %x, i64 %i
+  %jp = getelementptr i64, i64* %x, i64 %j
+  %idone = icmp sge i64 %i, %mid
+  br i1 %idone, label %second, label %leftmore
+leftmore:
+  %jdone = icmp sge i64 %j, %hi
+  br i1 %jdone, label %first, label %look
 look:
-  %jm = sub i64 %j, 1
-  %p = call %Slot @t2_aget(%Array* %r, i64 %jm)
-  %c0 = call i64 @t2_cmp(%Slot %p, %Slot %v, i1 %num)
+  %ix = load i64, i64* %ip
+  %jx = load i64, i64* %jp
+  %pvp = getelementptr %Slot, %Slot* %vals, i64 %ix
+  %pv = load %Slot, %Slot* %pvp
+  %qvp = getelementptr %Slot, %Slot* %vals, i64 %jx
+  %qv = load %Slot, %Slot* %qvp
+  %c0 = call i64 @t2_cmp(%Slot %pv, %Slot %qv, i1 %num)
   %cn = sub i64 0, %c0
   %c = select i1 %desc, i64 %cn, i64 %c0
   %after = icmp sgt i64 %c, 0
-  br i1 %after, label %shift, label %place
-shift:
-  %pd = call %Slot @t2_aget_d(%Array* %r, i64 %jm)
-  call void @t2_aset_d(%Array* %r, i64 %j, %Slot %pd, i8* null, i64 0)
-  br label %inner
-place:
-  call void @t2_aset_d(%Array* %r, i64 %j, %Slot %vd, i8* null, i64 0)
-  br label %placed
-placed:
+  br i1 %after, label %second, label %first
+first:
   %i2 = add i64 %i, 1
-  br label %outer
+  br label %took
+second:
+  %j2 = add i64 %j, 1
+  br label %took
+took:
+  %i1 = phi i64 [ %i2, %first ], [ %i, %second ]
+  %j1 = phi i64 [ %j, %first ], [ %j2, %second ]
+  %tp = phi i64* [ %ip, %first ], [ %jp, %second ]
+  %t = load i64, i64* %tp
+  %kp = getelementptr i64, i64* %y, i64 %k
+  store i64 %t, i64* %kp
+  %k1 = add i64 %k, 1
+  br label %merge
+merged:
+  br label %pair
+passed:
+  %len2 = mul i64 %len, 2
+  br label %runs
+put:
+  %p = phi i64 [ 0, %runs ], [ %p1, %put ]
+  %op = getelementptr i64, i64* %x, i64 %p
+  %o = load i64, i64* %op
+  %sp = getelementptr %Slot, %Slot* %raws, i64 %o
+  %s = load %Slot, %Slot* %sp
+  call void @t2_aset_d(%Array* %r, i64 %p, %Slot %s, i8* null, i64 0)
+  %p1 = add i64 %p, 1
+  %pmore = icmp slt i64 %p1, %n
+  br i1 %pmore, label %put, label %done
 done:
+  call void @free(i8* %vm)
+  call void @free(i8* %wm)
+  call void @free(i8* %xm)
+  call void @free(i8* %ym)
   ret %Array* %r
 }
 ; t2_asort_by(a, f, ga, gb) -> a new list of a\'s elements in the order f
@@ -8497,6 +8814,7 @@ move:
 done:
   %n2 = sub i64 %n, 2
   store i64 %n2, i64* %lp
+  call void @t2_hstale(%Array* %a)
   ret %Slot %v
 }
 ; t2_hdelete_list(h, keys): `delete @h{LIST}` in void context -- each key,
@@ -9181,18 +9499,54 @@ put:
   ret void
 }
 ; ---- builtins of one value: chr, ord, time, reverse of a string, x, -e, sprintf ----
-@msg_chr = private unnamed_addr constant [56 x i8] c"chr of other than a byte (0..255): stopped (chalk, T2)\0A\00"
-; chr(n): the string of one byte n. Past a byte perl\'s is a character: stopped.
+@msg_chr = private unnamed_addr constant [55 x i8] c"chr of no character of Unicode\'s: stopped (chalk, T2)\0A\00"
+; chr(n): the string of one byte n; past a byte, of the character n, in UTF-8
+; (2, 3 or 4 bytes: the first says how many, each after it holds 6 bits). A
+; negative, a surrogate or one past 0x10FFFF is no character: stopped.
 define internal %Str @t2_chr(%Slot %v) {
 entry:
   %n = call i64 @t2_slot_i64(%Slot %v)
-  %lo = icmp slt i64 %n, 0
-  %hi = icmp sgt i64 %n, 255
-  %bad = or i1 %lo, %hi
-  br i1 %bad, label %stop, label %ok
+  %past = icmp ugt i64 %n, 255
+  br i1 %past, label %wide, label %ok
+wide:
+  %big = icmp ugt i64 %n, 1114111
+  %top = and i64 %n, -2048
+  %sur = icmp eq i64 %top, 55296
+  %bad = or i1 %big, %sur
+  br i1 %bad, label %stop, label %enc
 stop:
-  call void @t2_stop(i8* getelementptr ([56 x i8], [56 x i8]* @msg_chr, i64 0, i64 0), i64 55)
+  call void @t2_stop(i8* getelementptr ([55 x i8], [55 x i8]* @msg_chr, i64 0, i64 0), i64 54)
   unreachable
+enc:
+  %b = call i8* @malloc(i64 5)
+  %is3 = icmp ugt i64 %n, 2047
+  %is4 = icmp ugt i64 %n, 65535
+  %l3 = select i1 %is3, i64 3, i64 2
+  %len = select i1 %is4, i64 4, i64 %l3
+  %m3 = select i1 %is3, i64 224, i64 192
+  %mark = select i1 %is4, i64 240, i64 %m3
+  %endp = getelementptr i8, i8* %b, i64 %len
+  store i8 0, i8* %endp
+  br label %tail
+tail:
+  %i = phi i64 [ %len, %enc ], [ %at, %tail ]
+  %left = phi i64 [ %n, %enc ], [ %left2, %tail ]
+  %at = sub i64 %i, 1
+  %six = and i64 %left, 63
+  %cont = or i64 %six, 128
+  %cb = trunc i64 %cont to i8
+  %p = getelementptr i8, i8* %b, i64 %at
+  store i8 %cb, i8* %p
+  %left2 = lshr i64 %left, 6
+  %more = icmp sgt i64 %at, 1
+  br i1 %more, label %tail, label %head
+head:
+  %first = or i64 %left2, %mark
+  %fb = trunc i64 %first to i8
+  store i8 %fb, i8* %b
+  %u = call %Str @t2_str_utf8(i8* %b, i64 %len)
+  store i1 1, i1* @t2_utf8_seen
+  ret %Str %u
 ok:
   %buf = call i8* @malloc(i64 2)
   %c = trunc i64 %n to i8
@@ -9201,6 +9555,11 @@ ok:
   store i8 0, i8* %e
   %r = call %Str @t2_str(i8* %buf, i64 1)
   ret %Str %r
+}
+define internal %Slot @t2_chr_slot(%Slot %v) {
+  %s = call %Str @t2_chr(%Slot %v)
+  %r = call %Slot @t2_box_str(%Str %s)
+  ret %Slot %r
 }
 ; pack\'s C of v: its byte, wrapped to 0..255 as pack wraps it (-1 is 255).
 define internal %Str @t2_pack_c(%Slot %v) {
@@ -10455,7 +10814,7 @@ stop:
   unreachable
 }
 ; ---- formats (formline) ----
-declare i8* @memset(i8*, i32, i64)
+
 ; t2_form_field(v, w, right): a format\'s @<<< (or @>>>) field: v up to its
 ; first newline, cut to w, padded with spaces to w (on the left if right).
 define internal %Str @t2_form_field(%Slot %v, i64 %w, i1 %right) {

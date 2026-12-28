@@ -46,6 +46,20 @@ is $r->{verdict}, 'SAME', 'a call of what can() handed back by a computed name, 
     like $why, qr/a sub can\(\) handed back was called, and its body is not loaded/, '... saying why';
 }
 
+# A METHOD CALLED ON $self IN A PARENT CLASS runs the object's own class's,
+# which nothing else may call (Chalk::IR::Node's all_made_the_same).
+{ open my $fh, '>', "$lib/K.pm" or die $!; print $fh q{use v5.42; use experimental 'class';
+class K { method kind () { return "base" } method say_kind () { return "<" . $self->kind . ">" } }
+class K::Mid :isa(K) { }
+class K::Leaf :isa(K::Mid) { method kind () { return "leaf" } }
+} }
+{
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
+    print $fh qq{use lib '$lib'; use K;\n}, q{print $_->new->say_kind, "\n" for qw(K K::Mid K::Leaf);}, "\n"; close $fh;
+    my $r = Chalk::CodeGen::Harness::TapDiff->compare($pl);
+    is $r->{verdict}, 'SAME', "a parent's method calls the override below it" or diag $r->{why} // explain $r;
+}
+
 # A METHOD NAMED BY A VALUE (`$self->$how(...)`) may be any a string in running
 # code names: T2's own Choices walks [ _at_its_branch => @c ], [ _split => @c ].
 { open my $fh, '>', "$lib/V.pm" or die $!; print $fh q{use v5.42; use experimental 'class';

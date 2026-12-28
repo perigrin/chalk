@@ -25,7 +25,7 @@ class Chalk::Target::LLVM::Node::Substr :isa(Chalk::Target::LLVM::Node) { method
 class Chalk::Target::LLVM::Node::SubstrRep :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_substr_rep') } }
 class Chalk::Target::LLVM::Node::Index :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i64 @t2_index') } }
 
-class Chalk::Target::LLVM::Node::Chr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_chr') } }
+class Chalk::Target::LLVM::Node::Chr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_chr_slot') } }
 class Chalk::Target::LLVM::Node::PackC :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_pack_c') } }
 class Chalk::Target::LLVM::Node::PackQ :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_pack_q') } }
 class Chalk::Target::LLVM::Node::PackDouble :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_pack_double') } }

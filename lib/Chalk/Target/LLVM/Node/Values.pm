@@ -17,6 +17,9 @@ class Chalk::Target::LLVM::Node::Const :isa(Chalk::Target::LLVM::Node) {
 class Chalk::Target::LLVM::Node::ConstStr :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { my %a = $self->attr->%*; $self->name . ' = call %Str @t2_str(' . $self->_cstr($a{value}, $a{id}) . ')' }
 }
+class Chalk::Target::LLVM::Node::ConstBox :isa(Chalk::Target::LLVM::Node) {   # (a string constant's one box: _strings)
+    method to_ll () { $self->name . ' = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* ' . $Chalk::Target::LLVM::Printer::STR . $self->attr->{id} . '.box to i64))' }
+}
 class Chalk::Target::LLVM::Node::Arith :isa(Chalk::Target::LLVM::Node) {
     method to_ll () {
         my ($ty, $nm, @in) = ($self->type, $self->name, $self->inputs->@*);

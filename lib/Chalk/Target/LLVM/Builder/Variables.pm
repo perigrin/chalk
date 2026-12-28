@@ -530,7 +530,8 @@ sub list_assign ($b, $s) {
         # = ($y,$x)` with \$x taken gave `2 2` for `2 1` (audit 2026-11-22,
         # risk 4). A read after names this Assign.)
         $b->{fn}{memo}{ refaddr($t) } = $v unless blessed( $t->mem_in ) && $b->{fn}{memo}{ refaddr($t) };
-        $b->emit(op => 'Store', type => 'void', inputs => [ $v, $b->location($t) ]) if $t->is_location;
+        my $kept = $t->is_location ? $t : $b->_read_in_memory($t);
+        $b->emit(op => 'Store', type => 'void', inputs => [ $v, $b->location($kept) ]) if $kept;
     }
     # ITS VALUE, handed back by a sub (its last statement, or a merge's way):
     # the count of the list assigned, and its targets as they are now.
@@ -567,6 +568,14 @@ sub list_assign ($b, $s) {
 sub list_assigned ($b, $s) {
     $b->bind_list($s) if $s->binds_a_list;
     return $b->{fn}{list_assigned}{ refaddr($s) } // out('the value of a list assignment');
+}
+
+# _read_in_memory($target) -> a read of the target's variable at a version, or
+# undef: the variable is kept in memory, though this target, a write, names no
+# version (`my ($w, $s) = ...; ($w, $s) = ($2, $x); $s->m` hands m $s's place).
+sub _read_in_memory ($b, $target) {
+    my ($read) = grep { $_->operation eq 'LexicalAccess' && $_->is_location && $_->name eq $target->name } +( $b->{fn}{own_nodes} // [] )->@*;
+    return $read;
 }
 
 # bind_list($Assign): a list assign that is a record (binds_a_list) bound, once

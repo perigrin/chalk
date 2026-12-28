@@ -8,8 +8,9 @@ my sub slurp ($f) { open my $fh, '<:raw', $f or die "$f: $!"; local $/; return s
 
 # The coercions: each makes a string's characters of its bytes, checked (or, a
 # constant's, encoded by T2 itself; or a byte string's that meets a character
-# string, and what the two make; or a piece or copies of one tagged).
-my %COERCION = map { ( $_ => 1 ) } qw(t2_str_utf8 t2_utf8_decode t2_const_utf8 t2_upgrade t2_concat_u t2_like);
+# string, and what the two make; or a piece or copies of one tagged; or chr,
+# which encodes the character it is given, as the utf8 spec has it).
+my %COERCION = map { ( $_ => 1 ) } qw(t2_str_utf8 t2_utf8_decode t2_const_utf8 t2_upgrade t2_concat_u t2_like t2_chr);
 my $SETS = qr/\@t2_str_utf8\(|insertvalue %Str [^\n]*, i8 1, 2\b/;
 
 my $rt = slurp('lib/Chalk/Target/LLVM/Runtime.pm');

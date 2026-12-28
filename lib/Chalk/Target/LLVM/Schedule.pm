@@ -244,13 +244,24 @@ class Chalk::Target::LLVM::Schedule {
     }
 
     # _before_its_loop($n, $at) -> the point before the loop whose test $at is
-    # in, that $n rests on nothing in; else $at. A list a loop walks is made
-    # once, before it.
+    # in, where that loop walks $n and $n rests on nothing in it; else $at. A
+    # list a loop walks is made once, before it.
     method _before_its_loop ( $n, $at ) {
         for ( my $p = $at; $p && $p->operation ne 'Proj'; $p = $self->idom($p) ) {
-            return $self->_rests_under( $n, $p ) ? $at : $self->idom($p) if $p->operation eq 'Loop';
+            return !$self->_walks( $p, $n ) || $self->_rests_under( $n, $p ) ? $at : $self->idom($p) if $p->operation eq 'Loop';
         }
         return $at;
+    }
+
+    # _walks($loop, $n) -> true where $n is a foreach's, map's or grep's list:
+    # $loop's test is `Count($n) > its index`. (A list its test only asks for,
+    # `while ( (localtime)[0] < 5 )`, is made each pass.)
+    method _walks ( $loop, $n ) {
+        for my $t ( map { $self->uses( $_->[0] ) } grep { $_->[0]->operation eq 'Count' } $self->uses($n) ) {
+            my $i = $t->[0]->operation eq 'NumGt' && $t->[1] == 0 ? $t->[0]->inputs->[1] : undef;
+            return 1 if blessed($i) && $i->operation eq 'Phi' && refaddr( $i->region ) == refaddr($loop);
+        }
+        return 0;
     }
 
     # _is_a_pass_s($n, $loop) -> true where the array or hash $n is one of the
@@ -465,8 +476,7 @@ class Chalk::Target::LLVM::Schedule {
         my $err = @want && $n->is_package_scalar && $n->symbol eq '@';
         for my $p ( $self->points($n) ) {
             my $at = $once ? $once
-                : $n->operation eq 'AliasList' ? $self->_out_of_loops( $n, $p )
-                : $n->operation =~ /\A(?:Slice|Range|ArrayLiteral)\z/ ? $self->_before_its_loop( $n, $p ) : $p;
+                : $n->operation eq 'AliasList' ? $self->_out_of_loops( $n, $p ) : $self->_before_its_loop( $n, $p );
             my @from = map { $self->_seen_from( $_, $p ) } @want;
             my $current = sub ($at) { !grep { my $v = $self->version($at); $_ != ( $v ? refaddr($v) : 0 ) } @from };
             $at = $self->idom($at) while $at && !$current->($at);

@@ -1057,10 +1057,18 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
     my %sure = map { $_ => 1 } grep { !defined $methods->{$_}{module} } keys $methods->%*;
     my %seen = %sure;
     my @work = keys %seen;
-    my %by_sub;
+    my ( %by_sub, %lifted );   # %lifted: a graph's name => those of the bodies lifted from it
     for my $name (keys %$methods) {
+        my $from = $name;
+        push $lifted{$from}->@*, $name while $from =~ s/\A(.+)::__(?:ANON|SORTCMP|SUBSTREPL)__:.*\z/$1/s;
         my ($sub) = $name =~ /::(\w+)\z/ or next;
         push $by_sub{$sub}->@*, $name;
+    }
+    # %below: a class => the classes under it, by `parent`.
+    my %below;
+    for my $class ( sort keys %$classes ) {
+        my ( $c, %up ) = ($class);
+        while ( defined( $c = ( $classes->{$c} // {} )->{parent} ) && !$up{$c}++ ) { push $below{$c}->@*, $class }
     }
     # A CALL OF A METHOD NAMED BY A VALUE (`$self->$how(...)`) may run any sub
     # whose name a string in running code spells: loaded once there is one.
@@ -1094,6 +1102,10 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
                     $c = ( $classes->{$c} // {} )->{parent};
                 }
             }
+            # ON AN OBJECT (`$self->$name`), of that class or one under it: an
+            # override of one under it may run. (On a class written out, not.)
+            push @maybe, map { "${_}::$name" } ( $below{ $f->{class_name} } // [] )->@*
+                if defined $hit && ( ( $by_id{ ( $n->{inputs} // [] )->[0] // '' } // {} )->{op} // '' ) ne 'Constant';
             my $runs = $hit // ( ( $f->{dispatch_kind} // '' ) eq 'direct' ? $name : undef );
             # A REFUSED MODULE SUB a sure graph runs (wire `refused`): the
             # program cannot be compiled without it -- say why, in its words.
@@ -1127,7 +1139,7 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
             }
         }
         push @maybe, map { $by_sub{$_}->@* } keys %spelled if $by_value;
-        push @sure, grep { /\A\Q$g\E::__(?:ANON|SORTCMP|SUBSTREPL)__:/ } keys %$methods;
+        push @sure, ( $lifted{$g} // [] )->@*;
         $REFUSED_CALLED{$_} = 1 for grep { $refused->{$_} } @sure, @maybe;
         for my $k (@sure, @maybe) {
             next unless $methods->{$k};

@@ -26,6 +26,17 @@ ok !$r{'M::unused'}, 'one nothing calls is not';
 ok !$r{'M::import'}, 'Greet->import reaches Greet::import, not every import';
 ok $r{'M::speak'},   'a method call on an unknown invocant may reach any sub of its name';
 
+# A METHOD CALL ON AN OBJECT ITS CLASS IS KNOWN OF (`$self->kind` in Base) runs
+# the object's own class's: Base's, or one of any class below it that has its
+# own. `Base->kind`, the class written out, runs Base's.
+my $invocant = sub ($on) { ( { id => 1, $on->%* }, { op => 'Call', inputs => [1], fields => { name => 'kind', class_name => 'Base', dispatch_kind => 'method' } } ) };
+my %below = ( Base => { name => 'Base' }, Mid => { name => 'Mid', parent => 'Base' }, Leaf => { name => 'Leaf', parent => 'Mid' }, Other => { name => 'Other' } );
+my %kinds = map { ( "${_}::kind" => { nodes => [], module => $_ } ) } qw(Base Leaf Other);
+%r = map { $_ => 1 } Chalk::IR::Loader::_reachable_methods( { %kinds, 'main::__PROGRAM__' => { nodes => [ $invocant->( { op => 'Parameter' } ) ] } }, \%below );
+is join( ' ', sort grep { /kind/ } keys %r ), 'Base::kind Leaf::kind', 'a method call on an object reaches the overrides below its class';
+%r = map { $_ => 1 } Chalk::IR::Loader::_reachable_methods( { %kinds, 'main::__PROGRAM__' => { nodes => [ $invocant->( { op => 'Constant', fields => { const_type => 'string', value => 'Base' } } ) ] } }, \%below );
+is join( ' ', sort grep { /kind/ } keys %r ), 'Base::kind', '... and one on a class written out, only that class\'s';
+
 # A MODULE SUB B::SoN REFUSED (wire `refused`) is absent; reaching it refuses
 # the program in the module's own words, not as a call to an unknown sub.
 my %refused = ( 'M::g' => 'GAP: `goto` transfers control and is not compiled' );

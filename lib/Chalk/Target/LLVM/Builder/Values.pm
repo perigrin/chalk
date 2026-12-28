@@ -993,8 +993,8 @@ sub builtin_value ($b, $v, $ty) {
     out("a $name of a list") if _is_list( $a[0] );
     # lock: perl's without threads is a no-op, its value its argument.
     return $b->as( $b->value( $a[0] ), $ty ) if $v->does_nothing_unthreaded;
-    # (chr past 0xFF is a stop)
-    return $b->as( $b->emit(op => 'Chr', type => '%Str', inputs => [ $b->as( $b->value( $a[0] ), '%Slot' ) ]), $ty ) if $kind eq 'character';
+    # (chr past 0xFF is a character string)
+    return $b->as( $b->emit(op => 'Chr', type => '%Slot', inputs => [ $b->as( $b->value( $a[0] ), '%Slot' ) ]), $ty ) if $kind eq 'character';
     return $b->as( $b->emit(op => 'Ord', type => 'i64', inputs => [ $b->ustr( $a[0] ) ]), $ty );
 }
 
@@ -1377,6 +1377,13 @@ sub as ($b, $n, $ty) {
         if $n->type eq '%Array*' && ( $n->op =~ /\A(?:ASlice|HSlice|LSlice|ARange|UnpackC|Glob)\z/ || $n->op eq 'Phi' && $n->attr->{list_choice} );
     $n = $b->emit(op => 'ALen', type => 'i64', inputs => [$n]) if $n->type eq '%Array*';
     return $n if $n->type eq $ty;
+    # A STRING CONSTANT AS A SCALAR is one box the program holds (@s<id>.box):
+    # nothing writes into a box, and one made at each use was most of what a
+    # compiled T2 allocated.
+    if ( $n->op eq 'ConstStr' && $ty eq '%Slot' ) {
+        $b->{boxed}{ $n->attr->{value} } = 1;
+        return $b->emit(op => 'ConstBox', type => '%Slot', attr => $n->attr);
+    }
     out("a conversion " . $n->type . " -> $ty") unless exists $Chalk::Target::LLVM::Printer::CONVERT{ $n->type . '>' . $ty };
     return $b->emit(op => 'Convert', type => $ty, inputs => [$n], attr => { from => $n->type });
 }

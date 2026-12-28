@@ -24,6 +24,11 @@ for my $src (
     'my %h = ( f("\x{2014}") => 1, b => 2 ); my %g = %h; my $r = \$h{ f("\x{2014}") }; $$r = 7; print $h{"\x{2014}"}, $g{"\x{2014}"}, "\n"; my $d = f("\x{2014}"); delete @g{ $d, "b" }; print scalar( keys %g ), "\n";',
     'our %p = ( f("\x{2014}") => 1 ); sub g { return $p{"\x{2014}"} } { local $p{ f("\x{2014}") } = 5; print g() } print g(), "\n";',
     'my %h; push $h{ f("\x{2014}") }->@*, 1, 2; $h{ f("\x{2014}") }->[2] = 3; my ($k) = keys %h; print enc($k), "@{ $h{$k} }", "\n";',
+    # (an element handed to a call: read, stored, made there, referred to)
+    'sub g ($x) { print $x // "undef", "\n" } my %h = ( f("\x{2014}") => 5 ); g( $h{ f("\x{2014}") } ); g( $h{ f("\x{2015}") } ); print scalar( keys %h ), "\n";',
+    'sub w { $_[0] = 7; return } my %h = ( f("\x{2014}") => 5 ); my $r = \%h; w( $h{ f("\x{2014}") } ); w( $r->{ f("\x{2015}") } ); print $h{"\x{2014}"}, $h{"\x{2015}"}, scalar( keys %h ), "\n";',
+    'sub w { my $p = \$_[0]; $$p .= "!"; return } my %h = ( f("\x{2014}") => 5 ); w( $h{ f("\x{2014}") } ); print $h{"\x{2014}"}, "\n";',
+    'my %h = ( f("\x{2014}") => 5, b => 6 ); for my $v ( values %h ) { $v .= "!" } print $h{"\x{2014}"}, $h{b}, "\n";',
     'my %h = ( f("\x{2014}") => [ 1, 2 ] ); while ( my ( $k, $v ) = each %h ) { print enc("$k!"), scalar @$v, "\n" }',
 ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');

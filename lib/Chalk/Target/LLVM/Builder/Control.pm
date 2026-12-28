@@ -226,8 +226,9 @@ sub walk ($b, $ctl) {
         elsif ($op eq 'Unwind') {
             my @m = grep { blessed($_) } $s->inputs->@*;
             out('a die of a list') if grep { _is_list($_) } @m;
-            my $msg = @m ? $b->as($b->value( shift @m ), '%Str') : $b->const_str('Died');
-            $msg = $b->emit(op => 'Concat', type => '%Str', inputs => [ $msg, $b->as($b->value($_), '%Str') ]) for @m;
+            my $msg = @m ? $b->as( $b->value( shift @m ), '%Slot' ) : $b->as( $b->const_str('Died'), '%Slot' );
+            $msg = $b->emit(op => 'ConcatS', type => '%Slot', inputs => [ $msg, $b->as( $b->value($_), '%Slot' ) ]) for @m;
+            $msg = $b->emit(op => 'SlotUstr', type => '%Str', inputs => [$msg]);
             my $at = ' at ' . ( $s->can('file') ? $s->file // '-' : '-' ) . ' line ' . ( $s->can('line') ? $s->line // 0 : 0 ) . ".\n";
             my $full = $b->emit(op => 'DieMsg', type => '%Str', inputs => [ $msg, $b->const_str($at) ]);
             if (my $f = ( $b->{fn}{evals} // [] )->[-1]) {

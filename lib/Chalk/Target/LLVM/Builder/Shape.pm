@@ -342,9 +342,11 @@ sub _type_rule ($b, $v) {
         if $op eq 'Call' && $v->reads_call_stack;
     # A STRING MADE OF WHAT A %Slot HOLDS may be of characters past 0xFF (tagged
     # utf8), as a %Slot's may be; of any other, bytes.
+    return '%Slot' if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'character';   # (past 0xFF one may be tagged utf8)
+    return '%Slot' if $op =~ /\A(?:RegexSubst|Transliterate)\z/ && !$v->is_in_place;   # (so may its new string)
     return '%Slot' if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'joined'
         || ( $op eq 'Concat' || $op eq 'Repeat' && !$v->stamp_is('List') || $op eq 'Coerce' && $v->stamp_is('Str') )   # static type
-            && grep { $b->type_of($_) eq '%Slot' && !_glob_name($_) } $v->inputs->@[ 0 .. ( $op eq 'Concat' ? 1 : 0 ) ];
+            && grep { !_glob_name($_) && $b->type_of($_) eq '%Slot' } $v->inputs->@[ 0 .. ( $op eq 'Concat' ? 1 : 0 ) ];
     if ( my $t = builtin_type($v) ) { return $t }
     if ($op eq 'Call' && $v->lists_a_hash) {
         return $v->lists_a_hash eq 'keys' && ( $v->can('want') ? $v->want // '' : '' ) eq 'scalar' ? 'i64' : '%Array*';

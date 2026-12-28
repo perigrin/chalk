@@ -579,6 +579,9 @@ sub array_value ($b, $v, $op) {
         # each value -- design B, audit 3 N3): an array of aliases, each item
         # the variable or element itself, read and stored through.
         return $b->walked_items(@in) if _holds_aliases($v);
+        # (ONE A LOOP WALKS, `for (@a, @b)`: the aliases its items are read from,
+        # listed once, here -- perl's stack holds them -- not again each pass)
+        return $b->{fn}{memo}{ 'foreach-list:' . refaddr($v) } = $b->list_read_array($v) if _reads_aliases($v) && _only_walked($v);
         my $a = $b->emit(op => 'NewArray', type => '%Array*');
         for my $e (@in) {
             # A LIST IN IT is flattened: its elements appended (`(keys %h)`, `(@a, 4)`).
@@ -1081,17 +1084,7 @@ sub _holds_aliases ($l) {
 # item's own, as it then is (B::SoN's R5: `for ((@a, @$r)) { $a[0] = 6;
 # print $_ }`); else the array (array_of, through undef an undef element).
 sub list_read_array ($b, $c, $for_arg = undef) {
-    # (read, not stored through: no @_ is written. Not a list with a
-    # call's in it, which alias_list copies)
-    my @in;
-    my @q = blessed($c) ? $c->inputs->@* : ();
-    while (@q) {
-        my $x = shift @q;
-        next unless blessed($x);
-        if ( $x->operation eq 'TernaryExpr' ) { push @q, $x->inputs->@[ 1, 2 ] }
-        elsif ( $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) { push @q, $x->inputs->@* }
-        else { push @in, $x }
-    }
+    my @in = _items_in($c);
     # (A SLICE, a map's or grep's list: its elements are its aggregate's own,
     # aliased -- perl's map over `@h{...}` makes and aliases each -- so a sub
     # writing `$_[0]` of one writes the aggregate; read from a copy of the
@@ -1101,6 +1094,7 @@ sub list_read_array ($b, $c, $for_arg = undef) {
     # array read at no version, a list a builtin made -- `reverse @a` is
     # @a's own -- not copied (a sub's list is: its copies). audit 14: vvt16-18, kf058, kf164, kf312)
     my $strict = $for_arg && $b->may_write_args;
+    if ( my $made = !$strict && blessed($c) && $b->{fn}{memo}{ 'foreach-list:' . refaddr($c) } ) { return $made }
     if ($strict) {
         for my $x (@in) {
             out('an array B::SoN reads at no version, aliased where it may be written') if _folded($x);
@@ -1114,13 +1108,43 @@ sub list_read_array ($b, $c, $for_arg = undef) {
         }
     }
     return do { local $b->{fn}{walked} = 1; local $b->{fn}{alias_strict} = 0 unless $strict; local $b->{fn}{alias_writes} = 0 unless $strict; $b->alias_list($c) }
-        if blessed($c) && ( $c->operation eq 'Slice'
-            || $c->operation eq 'ArrayLiteral' && !defined $c->symbol && _is_list($c)
-            && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
-            # (`values %h` is the hash's own scalars, aliased: under a ?:, an arm of them)
-            && !grep { $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) ne 'values' } @in );
+        if blessed($c) && ( $c->operation eq 'Slice' || _reads_aliases($c) );
     local $b->{fn}{elem_read} = 1;
     return $b->array_of($c);
+}
+
+# _items_in($list) -> what a list written out holds, those of a list or a ?: in it too.
+sub _items_in ($c) {
+    my @in;
+    my @q = blessed($c) ? $c->inputs->@* : ();
+    while (@q) {
+        my $x = shift @q;
+        next unless blessed($x);
+        if ( $x->operation eq 'TernaryExpr' ) { push @q, $x->inputs->@[ 1, 2 ] }
+        elsif ( $x->operation eq 'ArrayLiteral' && !defined $x->symbol ) { push @q, $x->inputs->@* }
+        else { push @in, $x }
+    }
+    return @in;
+}
+
+# _reads_aliases($list) -> true for a list written out with an array or a ?: in
+# it, whose items are read through their aliases; not one with a call's list in
+# it, which alias_list copies.
+sub _reads_aliases ($c) {
+    return $c->operation eq 'ArrayLiteral' && !defined $c->symbol && _is_list($c)
+        && ( grep { blessed($_) && ( _is_list($_) || $_->operation eq 'TernaryExpr' ) } $c->inputs->@* )
+        # (`values %h` is the hash's own scalars, aliased: under a ?:, an arm of them)
+        && !grep { $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) ne 'values' } _items_in($c);
+}
+
+# _only_walked($list) -> true where each use of $list's value counts it or takes
+# an item of it.
+sub _only_walked ($n) {
+    for my $u ( grep { blessed($_) && !( $_->operation =~ /\A(?:Loop|Region|If|Proj)\z/ || $_->operation eq 'Phi' && $_->memory ) } ( $n->consumers // [] )->@* ) {
+        next unless grep { blessed($_) && refaddr($_) == refaddr($n) } $u->inputs->@*;
+        return 0 unless $u->operation =~ /\A(?:Count|Subscript|Exists)\z/;
+    }
+    return 1;
 }
 
 # sub_copies($list) -> true for a list written out of only what non-lvalue

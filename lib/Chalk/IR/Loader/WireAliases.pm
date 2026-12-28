@@ -60,10 +60,12 @@ class Chalk::IR::Loader::WireAliases {
             return undef;
         };
         # the subs a call reaches, by the wire's graphs (undef: one not known here)
+        my %methods_named;
+        for my $g ( sort keys $m->%* ) { push $methods_named{$1}->@*, $g if $g =~ /::(\w+)\z/ }
         my $callees = sub ( $g, $c ) {
             my ( $k, $name ) = ( _f($c)->{dispatch_kind} // '', _f($c)->{name} // '' );
             return [$name] if $k eq 'direct' && $m->{$name};
-            if ( $k eq 'method' ) { my @t = sort grep { /::\Q$name\E\z/ } keys $m->%*; return @t ? \@t : undef }
+            return $methods_named{$name} if $k eq 'method';
             return undef;
         };
         # (A `local` IS A SAVE AND A RESTORE, by shape: a store to X that a

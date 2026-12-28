@@ -2991,7 +2991,7 @@ kf002	SAME
 kf003	SAME	
 kf004	SAME	
 kf005	REFUSED	GAP: T2: out of its slices (an alias list of what a call hands on)
-kf006	REFUSED	GAP: T2: out of its slices (an alias list of what a call hands on)
+kf006	SAME	
 kf007	SAME	
 kf008	REFUSED	B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
 kf009	SAME	

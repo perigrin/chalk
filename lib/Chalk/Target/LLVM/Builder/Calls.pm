@@ -838,6 +838,15 @@ sub arg_alias ($b, $n) {
     # (a foreach alias read, B::SoN's ${ \ $a[i] }: the element)
     my $foreach = $op eq 'PostfixDeref' && $n->alias_element;
     $n = $n->alias_element if $foreach;
+    # AN ELEMENT OR A FIELD READ AT AN OLDER VERSION THAN THE CALL'S is the
+    # value it read, as a variable's above: `my $old = $r->[0]; $r->[0] = $x;
+    # $old->m` ran m on $x (T2 took consumers off the wrong node, compiled).
+    # (the call's own argument: an item of a list walked around it is its place)
+    my $at = $b->{fn}{arg_call};
+    return $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as($b->value($n), '%Slot') ])
+        if !$foreach && $n->operation =~ /\A(?:Subscript|FieldAccess)\z/ && !$n->place && blessed( $n->mem_in )
+        && blessed($at) && blessed( $at->mem_in ) && refaddr( $n->mem_in ) != refaddr( $at->mem_in )
+        && grep { blessed($_) && refaddr($_) == refaddr($n) } $at->inputs->@*;
     # A READ THROUGH AN ELEMENT REFERENCE T2 MAKES -- a foreach alias's,
     # `${ exists $a[i] ? \$a[i] : undef }`, or B::SoN's guard of it again
     # around the read -- is the element: its cell, the reference itself.
@@ -849,7 +858,7 @@ sub arg_alias ($b, $n) {
         out('an element of an array B::SoN reads at no version, aliased where it may be written')
             if $b->may_write_args && _folded($c);
         if (( $n->can('kind') ? $n->kind // 'array' : 'array' ) eq 'hash') {
-            my $key = $b->as($b->value($k), '%Str');
+            my $key = $b->hash_key($k);
             return $b->emit(op => ( $n->can('vivify') && $n->vivify ? 'ElvHViv' : 'ElvH' ), type => '%Slot', inputs => [ $b->hash_of($c), $key ]);
         }
         my $ix = $b->as($b->value($k), 'i64');

@@ -25,15 +25,10 @@ our $STR = '@s';
 
 # The printer names each node, then writes one line (or a runtime call) per
 # node. It chooses nothing: every type is already on the node.
-sub print_module ($bld) {   # not $b: sort below uses $a and $b
+sub print_module ($bld) {
     my $i = 0;
     $_->set_name('%v' . $i++) for map { $_->{nodes}->@* } $bld->{fn}{blocks}->@*;
-    my @L;   # the runtime goes at its head once the rest names what it reaches
-    my $strs = $bld->{strs};
-    for my $s (sort { $strs->{$a} <=> $strs->{$b} } keys %$strs) {
-        my $len = byte_length($s);
-        push @L, sprintf('%s%d = private unnamed_addr constant [%d x i8] c"%s\00"', $STR, $strs->{$s}, $len + 1, _c($s));
-    }
+    my @L = _strings($bld);   # the runtime goes at its head once the rest names what it reaches
     # each a %Scalar, its name an alias of the slot (the meta beside it)
     push @L, "$_.s = internal global %Scalar zeroinitializer", "$_ = internal alias %Slot, %Slot* getelementptr (%Scalar, %Scalar* $_.s, i32 0, i32 0)"
         for sort values +($bld->{globals} // {})->%*;
@@ -69,13 +64,22 @@ sub print_library ($bld) {
         if +( $bld->{globals} // {} )->%*;
     ( my $id = $bld->{library} ) =~ s/\W+/_/g;
     local $STR = "\@si_${id}_";
+    return join( "\n", "; chalk runtime: $bld->{library}", _strings($bld), _functions($bld) );
+}
+
+# _strings($builder) -> its string constants, and the box of each one it
+# uses as a scalar.
+sub _strings ($bld) {
+    my @L;
     my $strs = $bld->{strs};
-    my @L = ( "; chalk runtime: $bld->{library}" );
     for my $s (sort { $strs->{$a} <=> $strs->{$b} } keys %$strs) {
         my $len = byte_length($s);
-        push @L, sprintf('%s%d = private unnamed_addr constant [%d x i8] c"%s\00"', $STR, $strs->{$s}, $len + 1, _c($s));
+        my $at  = $STR . $strs->{$s};
+        push @L, sprintf('%s = private unnamed_addr constant [%d x i8] c"%s\00"', $at, $len + 1, _c($s));
+        push @L, sprintf('%s.box = private constant %%Str { i8* getelementptr ([%d x i8], [%d x i8]* %s, i64 0, i64 0), i64 %d, i8 0 }', $at, $len + 1, $len + 1, $at, $len)
+            if $bld->{boxed}{$s};
     }
-    return join( "\n", @L, _functions($bld) );
+    return @L;
 }
 
 # _functions($builder) -> the lines of each sub's function and its wrappers.

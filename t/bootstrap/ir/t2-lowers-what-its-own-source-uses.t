@@ -518,6 +518,11 @@ P
     'the same, a code value called' => <<'P',
 sub g ($x) { return $x + 7 } sub f ($c) { my $h = "g"; return () unless $c; return ( 5, main->can($h)->($c) ) } my @l = f(1); my $s = f(2); print "@l $s\n"; my @m = f(0); my $z = f(0); print "@m ", $z // "u", "\n";
 P
+    'a pattern holding a quoted variable, matched twice, its captures assigned to a list' => <<'P',
+sub v ($n) { return $ENV{NOPE} // $n } my $a = v('b'); my $s = "abcabd"; my ($x) = $s =~ /\Q$a\E(.)/; my ($y) = substr( $s, 3 ) =~ /\Q$a\E(.)/; print "$x$y\n"; if ( $s =~ /\A.\Q$a\E/ ) { print "m\n" } if ( "xb" =~ /\A.\Q$a\E/ ) { print "n\n" }
+sub g ($s, $a) { my ($x, $y) = $s =~ /\Q$a\E(.)(.)/; my ( $p, $q, $r ) = ( $s =~ /\Q$a\E(.)(.)/, 7 ); return "$x$y$p$q$r\n" }
+print g( "abcabd", "b" );
+P
 );
 for my $name ( sort keys %case ) {
     my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');

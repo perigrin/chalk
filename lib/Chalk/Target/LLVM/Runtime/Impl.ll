@@ -2,10 +2,15 @@
 @si_Chalk_Impl_ENV_1 = private unnamed_addr constant [24 x i8] c"Chalk::Impl::ENV::FETCH\00"
 @si_Chalk_Impl_ENV_2 = private unnamed_addr constant [17 x i8] c"Chalk::Impl::ENV\00"
 @si_Chalk_Impl_ENV_3 = private unnamed_addr constant [61 x i8] c"Unrecognized parameters for \22Chalk::Impl::ENV\22 constructor: \00"
+@si_Chalk_Impl_ENV_3.box = private constant %Str { i8* getelementptr ([61 x i8], [61 x i8]* @si_Chalk_Impl_ENV_3, i64 0, i64 0), i64 60, i8 0 }
 @si_Chalk_Impl_ENV_4 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_ENV_4.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_ENV_4, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_ENV_5 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_ENV_5.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_ENV_5, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_ENV_6 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_ENV_6.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_ENV_6, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_ENV_7 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_ENV_7.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_ENV_7, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_ENV_8 = private unnamed_addr constant [35 x i8] c" at Chalk::Impl::ENV::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_ENV_FETCH(%Slot %a0, %Slot %a1) {
 entry0:
@@ -114,24 +119,24 @@ then3:
   %v34 = call %Str @t2_str(i8* getelementptr ([61 x i8], [61 x i8]* @si_Chalk_Impl_ENV_3, i64 0, i64 0), i64 60)
   %v35 = call %Array* @t2_hkeys(%Slot %v9)
   %v36 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_ENV_4, i64 0, i64 0), i64 2)
-  %v37 = call %Slot @t2_box_str(%Str %v36)
+  %v37 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_ENV_4.box to i64))
   %v38 = call %Slot @t2_join_s(%Slot %v37, %Array* %v35)
-  %v39 = call %Slot @t2_box_str(%Str %v34)
+  %v39 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_ENV_3.box to i64))
   %v40 = call %Slot @t2_concat_s(%Slot %v39, %Slot %v38)
   %v41 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_ENV_5, i64 0, i64 0), i64 4)
-  %v42 = call %Slot @t2_box_str(%Str %v41)
+  %v42 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_ENV_5.box to i64))
   %v43 = call %Slot @t2_concat_s(%Slot %v40, %Slot %v42)
   %v44 = load %Slot, %Slot* %v1
   %v45 = call %Slot @t2_concat_s(%Slot %v43, %Slot %v44)
   %v46 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_ENV_6, i64 0, i64 0), i64 6)
-  %v47 = call %Slot @t2_box_str(%Str %v46)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_ENV_6.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v45, %Slot %v47)
   %v49 = load %Slot, %Slot* %v0
   %v50 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v49)
   %v51 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_ENV_7, i64 0, i64 0), i64 2)
-  %v52 = call %Slot @t2_box_str(%Str %v51)
+  %v52 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_ENV_7.box to i64))
   %v53 = call %Slot @t2_concat_s(%Slot %v50, %Slot %v52)
-  %v54 = call %Str @t2_slot_str(%Slot %v53)
+  %v54 = call %Str @t2_slot_ustr(%Slot %v53)
   %v55 = call %Str @t2_str(i8* getelementptr ([35 x i8], [35 x i8]* @si_Chalk_Impl_ENV_8, i64 0, i64 0), i64 34)
   %v56 = call %Str @t2_die_msg(%Str %v54, %Str %v55)
   call void @t2_die_unwind(%Str %v56)
@@ -164,10 +169,15 @@ define internal %Slot @fi_Chalk_Impl_ENV_new_w(%Array* %args) {
 @si_Chalk_Impl_Hash_7 = private unnamed_addr constant [25 x i8] c"Chalk::Impl::Hash::STORE\00"
 @si_Chalk_Impl_Hash_8 = private unnamed_addr constant [18 x i8] c"Chalk::Impl::Hash\00"
 @si_Chalk_Impl_Hash_9 = private unnamed_addr constant [62 x i8] c"Unrecognized parameters for \22Chalk::Impl::Hash\22 constructor: \00"
+@si_Chalk_Impl_Hash_9.box = private constant %Str { i8* getelementptr ([62 x i8], [62 x i8]* @si_Chalk_Impl_Hash_9, i64 0, i64 0), i64 61, i8 0 }
 @si_Chalk_Impl_Hash_10 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_Hash_10.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_Hash_10, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_Hash_11 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_Hash_11.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_Hash_11, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_Hash_12 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_Hash_12.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_Hash_12, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_Hash_13 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_Hash_13.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_Hash_13, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_Hash_14 = private unnamed_addr constant [36 x i8] c" at Chalk::Impl::Hash::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_Hash_CLEAR(%Slot %a0) {
 entry0:
@@ -454,24 +464,24 @@ then3:
   %v34 = call %Str @t2_str(i8* getelementptr ([62 x i8], [62 x i8]* @si_Chalk_Impl_Hash_9, i64 0, i64 0), i64 61)
   %v35 = call %Array* @t2_hkeys(%Slot %v9)
   %v36 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_Hash_10, i64 0, i64 0), i64 2)
-  %v37 = call %Slot @t2_box_str(%Str %v36)
+  %v37 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Hash_10.box to i64))
   %v38 = call %Slot @t2_join_s(%Slot %v37, %Array* %v35)
-  %v39 = call %Slot @t2_box_str(%Str %v34)
+  %v39 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Hash_9.box to i64))
   %v40 = call %Slot @t2_concat_s(%Slot %v39, %Slot %v38)
   %v41 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_Hash_11, i64 0, i64 0), i64 4)
-  %v42 = call %Slot @t2_box_str(%Str %v41)
+  %v42 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Hash_11.box to i64))
   %v43 = call %Slot @t2_concat_s(%Slot %v40, %Slot %v42)
   %v44 = load %Slot, %Slot* %v1
   %v45 = call %Slot @t2_concat_s(%Slot %v43, %Slot %v44)
   %v46 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_Hash_12, i64 0, i64 0), i64 6)
-  %v47 = call %Slot @t2_box_str(%Str %v46)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Hash_12.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v45, %Slot %v47)
   %v49 = load %Slot, %Slot* %v0
   %v50 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v49)
   %v51 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_Hash_13, i64 0, i64 0), i64 2)
-  %v52 = call %Slot @t2_box_str(%Str %v51)
+  %v52 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Hash_13.box to i64))
   %v53 = call %Slot @t2_concat_s(%Slot %v50, %Slot %v52)
-  %v54 = call %Str @t2_slot_str(%Slot %v53)
+  %v54 = call %Str @t2_slot_ustr(%Slot %v53)
   %v55 = call %Str @t2_str(i8* getelementptr ([36 x i8], [36 x i8]* @si_Chalk_Impl_Hash_14, i64 0, i64 0), i64 35)
   %v56 = call %Str @t2_die_msg(%Str %v54, %Str %v55)
   call void @t2_die_unwind(%Str %v56)
@@ -497,41 +507,57 @@ define internal %Slot @fi_Chalk_Impl_Hash_new_w(%Array* %args) {
 ; chalk runtime: Chalk::Impl::INC
 @si_Chalk_Impl_INC_1 = private unnamed_addr constant [25 x i8] c"Chalk::Impl::INC::refuse\00"
 @si_Chalk_Impl_INC_2 = private unnamed_addr constant [29 x i8] c"chalk: refused at run time: \00"
+@si_Chalk_Impl_INC_2.box = private constant %Str { i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_Impl_INC_2, i64 0, i64 0), i64 28, i8 0 }
 @si_Chalk_Impl_INC_3 = private unnamed_addr constant [2 x i8] c"\0A\00"
+@si_Chalk_Impl_INC_3.box = private constant %Str { i8* getelementptr ([2 x i8], [2 x i8]* @si_Chalk_Impl_INC_3, i64 0, i64 0), i64 1, i8 0 }
 @si_Chalk_Impl_INC_4 = private unnamed_addr constant [31 x i8] c"%INC emptied or assigned whole\00"
+@si_Chalk_Impl_INC_4.box = private constant %Str { i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_Impl_INC_4, i64 0, i64 0), i64 30, i8 0 }
 @si_Chalk_Impl_INC_5 = private unnamed_addr constant [25 x i8] c"Chalk::Impl::INC::DELETE\00"
 @si_Chalk_Impl_INC_6 = private unnamed_addr constant [24 x i8] c"a delete from %INC (of \00"
+@si_Chalk_Impl_INC_6.box = private constant %Str { i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_Impl_INC_6, i64 0, i64 0), i64 23, i8 0 }
 @si_Chalk_Impl_INC_7 = private unnamed_addr constant [17 x i8] c": a load undone)\00"
+@si_Chalk_Impl_INC_7.box = private constant %Str { i8* getelementptr ([17 x i8], [17 x i8]* @si_Chalk_Impl_INC_7, i64 0, i64 0), i64 16, i8 0 }
 @si_Chalk_Impl_INC_8 = private unnamed_addr constant [25 x i8] c"Chalk::Impl::INC::EXISTS\00"
 @si_Chalk_Impl_INC_9 = private unnamed_addr constant [28 x i8] c"Chalk::Impl::INC::%registry\00"
 @si_Chalk_Impl_INC_10 = private unnamed_addr constant [25 x i8] c"Chalk::Impl::INC::$whole\00"
 @si_Chalk_Impl_INC_11 = private unnamed_addr constant [9 x i8] c"whether \00"
+@si_Chalk_Impl_INC_11.box = private constant %Str { i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_Impl_INC_11, i64 0, i64 0), i64 8, i8 0 }
 @si_Chalk_Impl_INC_12 = private unnamed_addr constant [55 x i8] c" is in %INC (a module chalk did not see loaded may be)\00"
+@si_Chalk_Impl_INC_12.box = private constant %Str { i8* getelementptr ([55 x i8], [55 x i8]* @si_Chalk_Impl_INC_12, i64 0, i64 0), i64 54, i8 0 }
 @si_Chalk_Impl_INC_13 = private unnamed_addr constant [24 x i8] c"Chalk::Impl::INC::FETCH\00"
 @si_Chalk_Impl_INC_14 = private unnamed_addr constant [64 x i8] c"the keys of %INC (which modules perl loaded is not all chalk's)\00"
+@si_Chalk_Impl_INC_14.box = private constant %Str { i8* getelementptr ([64 x i8], [64 x i8]* @si_Chalk_Impl_INC_14, i64 0, i64 0), i64 63, i8 0 }
 @si_Chalk_Impl_INC_15 = private unnamed_addr constant [26 x i8] c"Chalk::Impl::INC::NEXTKEY\00"
 @si_Chalk_Impl_INC_16 = private unnamed_addr constant [24 x i8] c"Chalk::Impl::INC::STORE\00"
 @si_Chalk_Impl_INC_17 = private unnamed_addr constant [23 x i8] c"a store into %INC (of \00"
+@si_Chalk_Impl_INC_17.box = private constant %Str { i8* getelementptr ([23 x i8], [23 x i8]* @si_Chalk_Impl_INC_17, i64 0, i64 0), i64 22, i8 0 }
 @si_Chalk_Impl_INC_18 = private unnamed_addr constant [16 x i8] c": a load faked)\00"
+@si_Chalk_Impl_INC_18.box = private constant %Str { i8* getelementptr ([16 x i8], [16 x i8]* @si_Chalk_Impl_INC_18, i64 0, i64 0), i64 15, i8 0 }
 @si_Chalk_Impl_INC_19 = private unnamed_addr constant [24 x i8] c"Chalk::Impl::INC::enter\00"
 @si_Chalk_Impl_INC_20 = private unnamed_addr constant [17 x i8] c"Chalk::Impl::INC\00"
 @si_Chalk_Impl_INC_21 = private unnamed_addr constant [6 x i8] c"whole\00"
 @si_Chalk_Impl_INC_22 = private unnamed_addr constant [77 x i8] c"Required parameter 'whole' is missing for \22Chalk::Impl::INC\22 constructor at \00"
+@si_Chalk_Impl_INC_22.box = private constant %Str { i8* getelementptr ([77 x i8], [77 x i8]* @si_Chalk_Impl_INC_22, i64 0, i64 0), i64 76, i8 0 }
 @si_Chalk_Impl_INC_23 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_INC_23.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_INC_23, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_INC_24 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_INC_24.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INC_24, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_INC_25 = private unnamed_addr constant [44 x i8] c" at Chalk::Impl::INC::__INITFIELDS line 3.\0A\00"
 @si_Chalk_Impl_INC_26 = private unnamed_addr constant [7 x i8] c"loaded\00"
 @si_Chalk_Impl_INC_27 = private unnamed_addr constant [26 x i8] c"Chalk::Impl::INC::$loaded\00"
 @si_Chalk_Impl_INC_28 = private unnamed_addr constant [61 x i8] c"Unrecognized parameters for \22Chalk::Impl::INC\22 constructor: \00"
+@si_Chalk_Impl_INC_28.box = private constant %Str { i8* getelementptr ([61 x i8], [61 x i8]* @si_Chalk_Impl_INC_28, i64 0, i64 0), i64 60, i8 0 }
 @si_Chalk_Impl_INC_29 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_INC_29.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INC_29, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_INC_30 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_INC_30.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_INC_30, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_INC_31 = private unnamed_addr constant [35 x i8] c" at Chalk::Impl::INC::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_INC_CLEAR(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_Impl_INC_4, i64 0, i64 0), i64 30)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_4.box to i64))
   %v4 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
@@ -555,10 +581,10 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_Impl_INC_6, i64 0, i64 0), i64 23)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_6.box to i64))
   %v4 = call %Slot @t2_concat_s(%Slot %v3, %Slot %a1)
   %v5 = call %Str @t2_str(i8* getelementptr ([17 x i8], [17 x i8]* @si_Chalk_Impl_INC_7, i64 0, i64 0), i64 16)
-  %v6 = call %Slot @t2_box_str(%Str %v5)
+  %v6 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_7.box to i64))
   %v7 = call %Slot @t2_concat_s(%Slot %v4, %Slot %v6)
   %v8 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v7)
   %v9 = load i1, i1* @t2_dying
@@ -616,10 +642,10 @@ then3:
   br label %join7
 else4:
   %v21 = call %Str @t2_str(i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_Impl_INC_11, i64 0, i64 0), i64 8)
-  %v22 = call %Slot @t2_box_str(%Str %v21)
+  %v22 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_11.box to i64))
   %v23 = call %Slot @t2_concat_s(%Slot %v22, %Slot %a1)
   %v24 = call %Str @t2_str(i8* getelementptr ([55 x i8], [55 x i8]* @si_Chalk_Impl_INC_12, i64 0, i64 0), i64 54)
-  %v25 = call %Slot @t2_box_str(%Str %v24)
+  %v25 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_12.box to i64))
   %v26 = call %Slot @t2_concat_s(%Slot %v23, %Slot %v25)
   %v27 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v26)
   %v28 = load i1, i1* @t2_dying
@@ -707,7 +733,7 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([64 x i8], [64 x i8]* @si_Chalk_Impl_INC_14, i64 0, i64 0), i64 63)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_14.box to i64))
   %v4 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
@@ -731,7 +757,7 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([64 x i8], [64 x i8]* @si_Chalk_Impl_INC_14, i64 0, i64 0), i64 63)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_14.box to i64))
   %v4 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
@@ -761,10 +787,10 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([23 x i8], [23 x i8]* @si_Chalk_Impl_INC_17, i64 0, i64 0), i64 22)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_17.box to i64))
   %v4 = call %Slot @t2_concat_s(%Slot %v3, %Slot %a1)
   %v5 = call %Str @t2_str(i8* getelementptr ([16 x i8], [16 x i8]* @si_Chalk_Impl_INC_18, i64 0, i64 0), i64 15)
-  %v6 = call %Slot @t2_box_str(%Str %v5)
+  %v6 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_18.box to i64))
   %v7 = call %Slot @t2_concat_s(%Slot %v4, %Slot %v6)
   %v8 = call %Slot @fi_Chalk_Impl_INC_refuse(%Slot %v7)
   %v9 = load i1, i1* @t2_dying
@@ -812,31 +838,31 @@ define internal %Slot @fi_Chalk_Impl_INC___DEFAULT_2(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
-  %v2 = call %Array* @t2_new_array()
-  %v3 = add i64 0, 0
+  %v2 = call %Str @t2_str(i8* getelementptr ([26 x i8], [26 x i8]* @si_Chalk_Impl_INC_27, i64 0, i64 0), i64 25)
+  %v3 = call %Slot @t2_hget(%Slot %a0, %Str %v2)
+  %v4 = call %Array* @t2_aderef(%Slot %v3)
+  %v5 = call %Array* @t2_new_array()
+  %v6 = add i64 0, 0
   br label %loop1
 loop1:
-  %v4 = phi %Array* [ %v2, %entry0 ], [ %v4, %body2 ]
-  %v5 = phi i64 [ %v3, %entry0 ], [ %v17, %body2 ]
-  %v6 = call %Str @t2_str(i8* getelementptr ([26 x i8], [26 x i8]* @si_Chalk_Impl_INC_27, i64 0, i64 0), i64 25)
-  %v7 = call %Slot @t2_hget(%Slot %a0, %Str %v6)
-  %v8 = call %Array* @t2_aderef(%Slot %v7)
-  %v9 = call i64 @t2_alen(%Array* %v8)
-  %v10 = icmp sgt i64 %v9, %v5
+  %v7 = phi %Array* [ %v5, %entry0 ], [ %v7, %body2 ]
+  %v8 = phi i64 [ %v6, %entry0 ], [ %v17, %body2 ]
+  %v9 = call i64 @t2_alen(%Array* %v4)
+  %v10 = icmp sgt i64 %v9, %v8
   br i1 %v10, label %body2, label %exit3
 body2:
-  %v11 = call %Slot @t2_aget(%Array* %v8, i64 %v5)
-  call void @t2_apush(%Array* %v4, %Slot %v11)
+  %v11 = call %Slot @t2_aget(%Array* %v4, i64 %v8)
+  call void @t2_apush(%Array* %v7, %Slot %v11)
   %v13 = add i1 0, 1
   %v14 = call %Slot @t2_box_bool(i1 %v13)
-  call void @t2_apush(%Array* %v4, %Slot %v14)
+  call void @t2_apush(%Array* %v7, %Slot %v14)
   %v16 = add i64 0, 1
-  %v17 = add i64 %v5, %v16
+  %v17 = add i64 %v8, %v16
   br label %loop1
 exit3:
   %v18 = call %Array* @t2_new_array()
   %v19 = call %Array* @t2_new_array()
-  call void @t2_aappend(%Array* %v19, %Array* %v4)
+  call void @t2_aappend(%Array* %v19, %Array* %v7)
   call void @t2_aappend(%Array* %v18, %Array* %v19)
   %v22 = call %Slot @t2_aref(%Array* %v18)
   ret %Slot %v22
@@ -885,16 +911,16 @@ then1:
   br label %join4
 else2:
   %v27 = call %Str @t2_str(i8* getelementptr ([77 x i8], [77 x i8]* @si_Chalk_Impl_INC_22, i64 0, i64 0), i64 76)
-  %v28 = call %Slot @t2_box_str(%Str %v27)
+  %v28 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_22.box to i64))
   %v29 = call %Slot @t2_concat_s(%Slot %v28, %Slot %v6)
   %v30 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_INC_23, i64 0, i64 0), i64 6)
-  %v31 = call %Slot @t2_box_str(%Str %v30)
+  %v31 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_23.box to i64))
   %v32 = call %Slot @t2_concat_s(%Slot %v29, %Slot %v31)
   %v33 = call %Slot @t2_concat_s(%Slot %v32, %Slot %v4)
   %v34 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INC_24, i64 0, i64 0), i64 2)
-  %v35 = call %Slot @t2_box_str(%Str %v34)
+  %v35 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_24.box to i64))
   %v36 = call %Slot @t2_concat_s(%Slot %v33, %Slot %v35)
-  %v37 = call %Str @t2_slot_str(%Slot %v36)
+  %v37 = call %Str @t2_slot_ustr(%Slot %v36)
   %v38 = call %Str @t2_str(i8* getelementptr ([44 x i8], [44 x i8]* @si_Chalk_Impl_INC_25, i64 0, i64 0), i64 43)
   %v39 = call %Str @t2_die_msg(%Str %v37, %Str %v38)
   call void @t2_die_unwind(%Str %v39)
@@ -1049,24 +1075,24 @@ then3:
   %v42 = call %Str @t2_str(i8* getelementptr ([61 x i8], [61 x i8]* @si_Chalk_Impl_INC_28, i64 0, i64 0), i64 60)
   %v43 = call %Array* @t2_hkeys(%Slot %v9)
   %v44 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INC_29, i64 0, i64 0), i64 2)
-  %v45 = call %Slot @t2_box_str(%Str %v44)
+  %v45 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_29.box to i64))
   %v46 = call %Slot @t2_join_s(%Slot %v45, %Array* %v43)
-  %v47 = call %Slot @t2_box_str(%Str %v42)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_28.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v47, %Slot %v46)
   %v49 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_INC_30, i64 0, i64 0), i64 4)
-  %v50 = call %Slot @t2_box_str(%Str %v49)
+  %v50 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_30.box to i64))
   %v51 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v50)
   %v52 = load %Slot, %Slot* %v1
   %v53 = call %Slot @t2_concat_s(%Slot %v51, %Slot %v52)
   %v54 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_INC_23, i64 0, i64 0), i64 6)
-  %v55 = call %Slot @t2_box_str(%Str %v54)
+  %v55 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_23.box to i64))
   %v56 = call %Slot @t2_concat_s(%Slot %v53, %Slot %v55)
   %v57 = load %Slot, %Slot* %v0
   %v58 = call %Slot @t2_concat_s(%Slot %v56, %Slot %v57)
   %v59 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INC_24, i64 0, i64 0), i64 2)
-  %v60 = call %Slot @t2_box_str(%Str %v59)
+  %v60 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_24.box to i64))
   %v61 = call %Slot @t2_concat_s(%Slot %v58, %Slot %v60)
-  %v62 = call %Str @t2_slot_str(%Slot %v61)
+  %v62 = call %Str @t2_slot_ustr(%Slot %v61)
   %v63 = call %Str @t2_str(i8* getelementptr ([35 x i8], [35 x i8]* @si_Chalk_Impl_INC_31, i64 0, i64 0), i64 34)
   %v64 = call %Str @t2_die_msg(%Str %v62, %Str %v63)
   call void @t2_die_unwind(%Str %v64)
@@ -1093,10 +1119,10 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_Impl_INC_2, i64 0, i64 0), i64 28)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_2.box to i64))
   %v4 = call %Slot @t2_concat_s(%Slot %v3, %Slot %a0)
   %v5 = call %Str @t2_str(i8* getelementptr ([2 x i8], [2 x i8]* @si_Chalk_Impl_INC_3, i64 0, i64 0), i64 1)
-  %v6 = call %Slot @t2_box_str(%Str %v5)
+  %v6 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INC_3.box to i64))
   %v7 = call %Slot @t2_concat_s(%Slot %v4, %Slot %v6)
   %v8 = call %Str @t2_slot_str(%Slot %v7)
   call void @t2_eprint(%Str %v8)
@@ -1126,10 +1152,15 @@ call:
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_1 = private unnamed_addr constant [43 x i8] c"Chalk::Impl::INPUT_RECORD_SEPARATOR::STORE\00"
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_2 = private unnamed_addr constant [36 x i8] c"Chalk::Impl::INPUT_RECORD_SEPARATOR\00"
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_3 = private unnamed_addr constant [80 x i8] c"Unrecognized parameters for \22Chalk::Impl::INPUT_RECORD_SEPARATOR\22 constructor: \00"
+@si_Chalk_Impl_INPUT_RECORD_SEPARATOR_3.box = private constant %Str { i8* getelementptr ([80 x i8], [80 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_3, i64 0, i64 0), i64 79, i8 0 }
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_4 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_INPUT_RECORD_SEPARATOR_4.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_4, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_5 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_INPUT_RECORD_SEPARATOR_5.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_5, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_6 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_INPUT_RECORD_SEPARATOR_6.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_6, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_7 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_INPUT_RECORD_SEPARATOR_7.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_7, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_8 = private unnamed_addr constant [54 x i8] c" at Chalk::Impl::INPUT_RECORD_SEPARATOR::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_FETCH(%Slot %a0) {
 entry0:
@@ -1263,24 +1294,24 @@ then3:
   %v34 = call %Str @t2_str(i8* getelementptr ([80 x i8], [80 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_3, i64 0, i64 0), i64 79)
   %v35 = call %Array* @t2_hkeys(%Slot %v9)
   %v36 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_4, i64 0, i64 0), i64 2)
-  %v37 = call %Slot @t2_box_str(%Str %v36)
+  %v37 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_4.box to i64))
   %v38 = call %Slot @t2_join_s(%Slot %v37, %Array* %v35)
-  %v39 = call %Slot @t2_box_str(%Str %v34)
+  %v39 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_3.box to i64))
   %v40 = call %Slot @t2_concat_s(%Slot %v39, %Slot %v38)
   %v41 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_5, i64 0, i64 0), i64 4)
-  %v42 = call %Slot @t2_box_str(%Str %v41)
+  %v42 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_5.box to i64))
   %v43 = call %Slot @t2_concat_s(%Slot %v40, %Slot %v42)
   %v44 = load %Slot, %Slot* %v1
   %v45 = call %Slot @t2_concat_s(%Slot %v43, %Slot %v44)
   %v46 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_6, i64 0, i64 0), i64 6)
-  %v47 = call %Slot @t2_box_str(%Str %v46)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_6.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v45, %Slot %v47)
   %v49 = load %Slot, %Slot* %v0
   %v50 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v49)
   %v51 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_7, i64 0, i64 0), i64 2)
-  %v52 = call %Slot @t2_box_str(%Str %v51)
+  %v52 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_7.box to i64))
   %v53 = call %Slot @t2_concat_s(%Slot %v50, %Slot %v52)
-  %v54 = call %Str @t2_slot_str(%Slot %v53)
+  %v54 = call %Str @t2_slot_ustr(%Slot %v53)
   %v55 = call %Str @t2_str(i8* getelementptr ([54 x i8], [54 x i8]* @si_Chalk_Impl_INPUT_RECORD_SEPARATOR_8, i64 0, i64 0), i64 53)
   %v56 = call %Str @t2_die_msg(%Str %v54, %Str %v55)
   call void @t2_die_unwind(%Str %v56)
@@ -1307,10 +1338,15 @@ define internal %Slot @fi_Chalk_Impl_INPUT_RECORD_SEPARATOR_new_w(%Array* %args)
 @si_Chalk_Impl_OS_ERROR_1 = private unnamed_addr constant [29 x i8] c"Chalk::Impl::OS_ERROR::STORE\00"
 @si_Chalk_Impl_OS_ERROR_2 = private unnamed_addr constant [22 x i8] c"Chalk::Impl::OS_ERROR\00"
 @si_Chalk_Impl_OS_ERROR_3 = private unnamed_addr constant [66 x i8] c"Unrecognized parameters for \22Chalk::Impl::OS_ERROR\22 constructor: \00"
+@si_Chalk_Impl_OS_ERROR_3.box = private constant %Str { i8* getelementptr ([66 x i8], [66 x i8]* @si_Chalk_Impl_OS_ERROR_3, i64 0, i64 0), i64 65, i8 0 }
 @si_Chalk_Impl_OS_ERROR_4 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_OS_ERROR_4.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_OS_ERROR_4, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_OS_ERROR_5 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_OS_ERROR_5.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_OS_ERROR_5, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_OS_ERROR_6 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_OS_ERROR_6.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_OS_ERROR_6, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_OS_ERROR_7 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_OS_ERROR_7.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_OS_ERROR_7, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_OS_ERROR_8 = private unnamed_addr constant [40 x i8] c" at Chalk::Impl::OS_ERROR::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_OS_ERROR_FETCH(%Slot %a0) {
 entry0:
@@ -1446,24 +1482,24 @@ then3:
   %v34 = call %Str @t2_str(i8* getelementptr ([66 x i8], [66 x i8]* @si_Chalk_Impl_OS_ERROR_3, i64 0, i64 0), i64 65)
   %v35 = call %Array* @t2_hkeys(%Slot %v9)
   %v36 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_OS_ERROR_4, i64 0, i64 0), i64 2)
-  %v37 = call %Slot @t2_box_str(%Str %v36)
+  %v37 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_OS_ERROR_4.box to i64))
   %v38 = call %Slot @t2_join_s(%Slot %v37, %Array* %v35)
-  %v39 = call %Slot @t2_box_str(%Str %v34)
+  %v39 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_OS_ERROR_3.box to i64))
   %v40 = call %Slot @t2_concat_s(%Slot %v39, %Slot %v38)
   %v41 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_OS_ERROR_5, i64 0, i64 0), i64 4)
-  %v42 = call %Slot @t2_box_str(%Str %v41)
+  %v42 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_OS_ERROR_5.box to i64))
   %v43 = call %Slot @t2_concat_s(%Slot %v40, %Slot %v42)
   %v44 = load %Slot, %Slot* %v1
   %v45 = call %Slot @t2_concat_s(%Slot %v43, %Slot %v44)
   %v46 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_OS_ERROR_6, i64 0, i64 0), i64 6)
-  %v47 = call %Slot @t2_box_str(%Str %v46)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_OS_ERROR_6.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v45, %Slot %v47)
   %v49 = load %Slot, %Slot* %v0
   %v50 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v49)
   %v51 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_OS_ERROR_7, i64 0, i64 0), i64 2)
-  %v52 = call %Slot @t2_box_str(%Str %v51)
+  %v52 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_OS_ERROR_7.box to i64))
   %v53 = call %Slot @t2_concat_s(%Slot %v50, %Slot %v52)
-  %v54 = call %Str @t2_slot_str(%Slot %v53)
+  %v54 = call %Str @t2_slot_ustr(%Slot %v53)
   %v55 = call %Str @t2_str(i8* getelementptr ([40 x i8], [40 x i8]* @si_Chalk_Impl_OS_ERROR_8, i64 0, i64 0), i64 39)
   %v56 = call %Str @t2_die_msg(%Str %v54, %Str %v55)
   call void @t2_die_unwind(%Str %v56)
@@ -1492,10 +1528,15 @@ define internal %Slot @fi_Chalk_Impl_OS_ERROR_new_w(%Array* %args) {
 @si_Chalk_Impl_PROCESS_ID_3 = private unnamed_addr constant [31 x i8] c"Chalk::Impl::PROCESS_ID::STORE\00"
 @si_Chalk_Impl_PROCESS_ID_4 = private unnamed_addr constant [24 x i8] c"Chalk::Impl::PROCESS_ID\00"
 @si_Chalk_Impl_PROCESS_ID_5 = private unnamed_addr constant [68 x i8] c"Unrecognized parameters for \22Chalk::Impl::PROCESS_ID\22 constructor: \00"
+@si_Chalk_Impl_PROCESS_ID_5.box = private constant %Str { i8* getelementptr ([68 x i8], [68 x i8]* @si_Chalk_Impl_PROCESS_ID_5, i64 0, i64 0), i64 67, i8 0 }
 @si_Chalk_Impl_PROCESS_ID_6 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_PROCESS_ID_6.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_PROCESS_ID_6, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_PROCESS_ID_7 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_PROCESS_ID_7.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_PROCESS_ID_7, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_PROCESS_ID_8 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_PROCESS_ID_8.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_PROCESS_ID_8, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_PROCESS_ID_9 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_PROCESS_ID_9.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_PROCESS_ID_9, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_PROCESS_ID_10 = private unnamed_addr constant [42 x i8] c" at Chalk::Impl::PROCESS_ID::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_PROCESS_ID_FETCH(%Slot %a0) {
 entry0:
@@ -1689,24 +1730,24 @@ then3:
   %v34 = call %Str @t2_str(i8* getelementptr ([68 x i8], [68 x i8]* @si_Chalk_Impl_PROCESS_ID_5, i64 0, i64 0), i64 67)
   %v35 = call %Array* @t2_hkeys(%Slot %v9)
   %v36 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_PROCESS_ID_6, i64 0, i64 0), i64 2)
-  %v37 = call %Slot @t2_box_str(%Str %v36)
+  %v37 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_PROCESS_ID_6.box to i64))
   %v38 = call %Slot @t2_join_s(%Slot %v37, %Array* %v35)
-  %v39 = call %Slot @t2_box_str(%Str %v34)
+  %v39 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_PROCESS_ID_5.box to i64))
   %v40 = call %Slot @t2_concat_s(%Slot %v39, %Slot %v38)
   %v41 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_PROCESS_ID_7, i64 0, i64 0), i64 4)
-  %v42 = call %Slot @t2_box_str(%Str %v41)
+  %v42 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_PROCESS_ID_7.box to i64))
   %v43 = call %Slot @t2_concat_s(%Slot %v40, %Slot %v42)
   %v44 = load %Slot, %Slot* %v1
   %v45 = call %Slot @t2_concat_s(%Slot %v43, %Slot %v44)
   %v46 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_PROCESS_ID_8, i64 0, i64 0), i64 6)
-  %v47 = call %Slot @t2_box_str(%Str %v46)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_PROCESS_ID_8.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v45, %Slot %v47)
   %v49 = load %Slot, %Slot* %v0
   %v50 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v49)
   %v51 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_PROCESS_ID_9, i64 0, i64 0), i64 2)
-  %v52 = call %Slot @t2_box_str(%Str %v51)
+  %v52 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_PROCESS_ID_9.box to i64))
   %v53 = call %Slot @t2_concat_s(%Slot %v50, %Slot %v52)
-  %v54 = call %Str @t2_slot_str(%Slot %v53)
+  %v54 = call %Str @t2_slot_ustr(%Slot %v53)
   %v55 = call %Str @t2_str(i8* getelementptr ([42 x i8], [42 x i8]* @si_Chalk_Impl_PROCESS_ID_10, i64 0, i64 0), i64 41)
   %v56 = call %Str @t2_die_msg(%Str %v54, %Str %v55)
   call void @t2_die_unwind(%Str %v56)
@@ -1733,10 +1774,15 @@ define internal %Slot @fi_Chalk_Impl_PROCESS_ID_new_w(%Array* %args) {
 @si_Chalk_Impl_REAL_USER_ID_1 = private unnamed_addr constant [33 x i8] c"Chalk::Impl::REAL_USER_ID::STORE\00"
 @si_Chalk_Impl_REAL_USER_ID_2 = private unnamed_addr constant [26 x i8] c"Chalk::Impl::REAL_USER_ID\00"
 @si_Chalk_Impl_REAL_USER_ID_3 = private unnamed_addr constant [70 x i8] c"Unrecognized parameters for \22Chalk::Impl::REAL_USER_ID\22 constructor: \00"
+@si_Chalk_Impl_REAL_USER_ID_3.box = private constant %Str { i8* getelementptr ([70 x i8], [70 x i8]* @si_Chalk_Impl_REAL_USER_ID_3, i64 0, i64 0), i64 69, i8 0 }
 @si_Chalk_Impl_REAL_USER_ID_4 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_REAL_USER_ID_4.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_REAL_USER_ID_4, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_REAL_USER_ID_5 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_REAL_USER_ID_5.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_REAL_USER_ID_5, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_REAL_USER_ID_6 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_REAL_USER_ID_6.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_REAL_USER_ID_6, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_REAL_USER_ID_7 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_REAL_USER_ID_7.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_REAL_USER_ID_7, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_REAL_USER_ID_8 = private unnamed_addr constant [44 x i8] c" at Chalk::Impl::REAL_USER_ID::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_FETCH(%Slot %a0) {
 entry0:
@@ -1877,24 +1923,24 @@ then3:
   %v34 = call %Str @t2_str(i8* getelementptr ([70 x i8], [70 x i8]* @si_Chalk_Impl_REAL_USER_ID_3, i64 0, i64 0), i64 69)
   %v35 = call %Array* @t2_hkeys(%Slot %v9)
   %v36 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_REAL_USER_ID_4, i64 0, i64 0), i64 2)
-  %v37 = call %Slot @t2_box_str(%Str %v36)
+  %v37 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_REAL_USER_ID_4.box to i64))
   %v38 = call %Slot @t2_join_s(%Slot %v37, %Array* %v35)
-  %v39 = call %Slot @t2_box_str(%Str %v34)
+  %v39 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_REAL_USER_ID_3.box to i64))
   %v40 = call %Slot @t2_concat_s(%Slot %v39, %Slot %v38)
   %v41 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_REAL_USER_ID_5, i64 0, i64 0), i64 4)
-  %v42 = call %Slot @t2_box_str(%Str %v41)
+  %v42 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_REAL_USER_ID_5.box to i64))
   %v43 = call %Slot @t2_concat_s(%Slot %v40, %Slot %v42)
   %v44 = load %Slot, %Slot* %v1
   %v45 = call %Slot @t2_concat_s(%Slot %v43, %Slot %v44)
   %v46 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_REAL_USER_ID_6, i64 0, i64 0), i64 6)
-  %v47 = call %Slot @t2_box_str(%Str %v46)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_REAL_USER_ID_6.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v45, %Slot %v47)
   %v49 = load %Slot, %Slot* %v0
   %v50 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v49)
   %v51 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_REAL_USER_ID_7, i64 0, i64 0), i64 2)
-  %v52 = call %Slot @t2_box_str(%Str %v51)
+  %v52 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_REAL_USER_ID_7.box to i64))
   %v53 = call %Slot @t2_concat_s(%Slot %v50, %Slot %v52)
-  %v54 = call %Str @t2_slot_str(%Slot %v53)
+  %v54 = call %Str @t2_slot_ustr(%Slot %v53)
   %v55 = call %Str @t2_str(i8* getelementptr ([44 x i8], [44 x i8]* @si_Chalk_Impl_REAL_USER_ID_8, i64 0, i64 0), i64 43)
   %v56 = call %Str @t2_die_msg(%Str %v54, %Str %v55)
   call void @t2_die_unwind(%Str %v56)
@@ -1920,32 +1966,45 @@ define internal %Slot @fi_Chalk_Impl_REAL_USER_ID_new_w(%Array* %args) {
 ; chalk runtime: Chalk::Impl::SIG
 @si_Chalk_Impl_SIG_1 = private unnamed_addr constant [25 x i8] c"Chalk::Impl::SIG::refuse\00"
 @si_Chalk_Impl_SIG_2 = private unnamed_addr constant [29 x i8] c"chalk: refused at run time: \00"
+@si_Chalk_Impl_SIG_2.box = private constant %Str { i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_Impl_SIG_2, i64 0, i64 0), i64 28, i8 0 }
 @si_Chalk_Impl_SIG_3 = private unnamed_addr constant [2 x i8] c"\0A\00"
+@si_Chalk_Impl_SIG_3.box = private constant %Str { i8* getelementptr ([2 x i8], [2 x i8]* @si_Chalk_Impl_SIG_3, i64 0, i64 0), i64 1, i8 0 }
 @si_Chalk_Impl_SIG_4 = private unnamed_addr constant [31 x i8] c"%SIG emptied or assigned whole\00"
+@si_Chalk_Impl_SIG_4.box = private constant %Str { i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_Impl_SIG_4, i64 0, i64 0), i64 30, i8 0 }
 @si_Chalk_Impl_SIG_5 = private unnamed_addr constant [25 x i8] c"Chalk::Impl::SIG::DELETE\00"
 @si_Chalk_Impl_SIG_6 = private unnamed_addr constant [27 x i8] c"Chalk::Impl::SIG::%handler\00"
 @si_Chalk_Impl_SIG_7 = private unnamed_addr constant [25 x i8] c"Chalk::Impl::SIG::EXISTS\00"
 @si_Chalk_Impl_SIG_8 = private unnamed_addr constant [9 x i8] c"__WARN__\00"
+@si_Chalk_Impl_SIG_8.box = private constant %Str { i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_Impl_SIG_8, i64 0, i64 0), i64 8, i8 0 }
 @si_Chalk_Impl_SIG_9 = private unnamed_addr constant [8 x i8] c"__DIE__\00"
+@si_Chalk_Impl_SIG_9.box = private constant %Str { i8* getelementptr ([8 x i8], [8 x i8]* @si_Chalk_Impl_SIG_9, i64 0, i64 0), i64 7, i8 0 }
 @si_Chalk_Impl_SIG_10 = private unnamed_addr constant [25 x i8] c"an exists of the signal \00"
+@si_Chalk_Impl_SIG_10.box = private constant %Str { i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_SIG_10, i64 0, i64 0), i64 24, i8 0 }
 @si_Chalk_Impl_SIG_11 = private unnamed_addr constant [51 x i8] c" in %SIG (which signals there are is the system's)\00"
+@si_Chalk_Impl_SIG_11.box = private constant %Str { i8* getelementptr ([51 x i8], [51 x i8]* @si_Chalk_Impl_SIG_11, i64 0, i64 0), i64 50, i8 0 }
 @si_Chalk_Impl_SIG_12 = private unnamed_addr constant [24 x i8] c"Chalk::Impl::SIG::FETCH\00"
 @si_Chalk_Impl_SIG_13 = private unnamed_addr constant [59 x i8] c"the keys of %SIG (which signals there are is the system's)\00"
+@si_Chalk_Impl_SIG_13.box = private constant %Str { i8* getelementptr ([59 x i8], [59 x i8]* @si_Chalk_Impl_SIG_13, i64 0, i64 0), i64 58, i8 0 }
 @si_Chalk_Impl_SIG_14 = private unnamed_addr constant [26 x i8] c"Chalk::Impl::SIG::NEXTKEY\00"
 @si_Chalk_Impl_SIG_15 = private unnamed_addr constant [24 x i8] c"Chalk::Impl::SIG::STORE\00"
 @si_Chalk_Impl_SIG_16 = private unnamed_addr constant [17 x i8] c"Chalk::Impl::SIG\00"
 @si_Chalk_Impl_SIG_17 = private unnamed_addr constant [61 x i8] c"Unrecognized parameters for \22Chalk::Impl::SIG\22 constructor: \00"
+@si_Chalk_Impl_SIG_17.box = private constant %Str { i8* getelementptr ([61 x i8], [61 x i8]* @si_Chalk_Impl_SIG_17, i64 0, i64 0), i64 60, i8 0 }
 @si_Chalk_Impl_SIG_18 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_SIG_18.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_SIG_18, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_SIG_19 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_SIG_19.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_SIG_19, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_SIG_20 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_SIG_20.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_SIG_20, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_SIG_21 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_SIG_21.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_SIG_21, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_SIG_22 = private unnamed_addr constant [35 x i8] c" at Chalk::Impl::SIG::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_SIG_CLEAR(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_Impl_SIG_4, i64 0, i64 0), i64 30)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_4.box to i64))
   %v4 = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
@@ -2008,7 +2067,7 @@ then1:
   br label %join11
 else2:
   %v12 = call %Str @t2_str(i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_Impl_SIG_8, i64 0, i64 0), i64 8)
-  %v13 = call %Slot @t2_box_str(%Str %v12)
+  %v13 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_8.box to i64))
   %v14 = call i64 @t2_strcmp_s(%Slot %a1, %Slot %v13)
   %v15 = add i64 0, 0
   %v16 = icmp eq i64 %v14, %v15
@@ -2017,7 +2076,7 @@ then3:
   br label %join5
 else4:
   %v17 = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @si_Chalk_Impl_SIG_9, i64 0, i64 0), i64 7)
-  %v18 = call %Slot @t2_box_str(%Str %v17)
+  %v18 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_9.box to i64))
   %v19 = call i64 @t2_strcmp_s(%Slot %a1, %Slot %v18)
   %v20 = add i64 0, 0
   %v21 = icmp eq i64 %v19, %v20
@@ -2035,10 +2094,10 @@ then6:
   br label %join10
 else7:
   %v29 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_Impl_SIG_10, i64 0, i64 0), i64 24)
-  %v30 = call %Slot @t2_box_str(%Str %v29)
+  %v30 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_10.box to i64))
   %v31 = call %Slot @t2_concat_s(%Slot %v30, %Slot %a1)
   %v32 = call %Str @t2_str(i8* getelementptr ([51 x i8], [51 x i8]* @si_Chalk_Impl_SIG_11, i64 0, i64 0), i64 50)
-  %v33 = call %Slot @t2_box_str(%Str %v32)
+  %v33 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_11.box to i64))
   %v34 = call %Slot @t2_concat_s(%Slot %v31, %Slot %v33)
   %v35 = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %v34)
   %v36 = load i1, i1* @t2_dying
@@ -2103,7 +2162,7 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([59 x i8], [59 x i8]* @si_Chalk_Impl_SIG_13, i64 0, i64 0), i64 58)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_13.box to i64))
   %v4 = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
@@ -2127,7 +2186,7 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([59 x i8], [59 x i8]* @si_Chalk_Impl_SIG_13, i64 0, i64 0), i64 58)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_13.box to i64))
   %v4 = call %Slot @fi_Chalk_Impl_SIG_refuse(%Slot %v3)
   %v5 = load i1, i1* @t2_dying
   br i1 %v5, label %unwind1, label %cont2
@@ -2278,24 +2337,24 @@ then3:
   %v34 = call %Str @t2_str(i8* getelementptr ([61 x i8], [61 x i8]* @si_Chalk_Impl_SIG_17, i64 0, i64 0), i64 60)
   %v35 = call %Array* @t2_hkeys(%Slot %v9)
   %v36 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_SIG_18, i64 0, i64 0), i64 2)
-  %v37 = call %Slot @t2_box_str(%Str %v36)
+  %v37 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_18.box to i64))
   %v38 = call %Slot @t2_join_s(%Slot %v37, %Array* %v35)
-  %v39 = call %Slot @t2_box_str(%Str %v34)
+  %v39 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_17.box to i64))
   %v40 = call %Slot @t2_concat_s(%Slot %v39, %Slot %v38)
   %v41 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_SIG_19, i64 0, i64 0), i64 4)
-  %v42 = call %Slot @t2_box_str(%Str %v41)
+  %v42 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_19.box to i64))
   %v43 = call %Slot @t2_concat_s(%Slot %v40, %Slot %v42)
   %v44 = load %Slot, %Slot* %v1
   %v45 = call %Slot @t2_concat_s(%Slot %v43, %Slot %v44)
   %v46 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_SIG_20, i64 0, i64 0), i64 6)
-  %v47 = call %Slot @t2_box_str(%Str %v46)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_20.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v45, %Slot %v47)
   %v49 = load %Slot, %Slot* %v0
   %v50 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v49)
   %v51 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_SIG_21, i64 0, i64 0), i64 2)
-  %v52 = call %Slot @t2_box_str(%Str %v51)
+  %v52 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_21.box to i64))
   %v53 = call %Slot @t2_concat_s(%Slot %v50, %Slot %v52)
-  %v54 = call %Str @t2_slot_str(%Slot %v53)
+  %v54 = call %Str @t2_slot_ustr(%Slot %v53)
   %v55 = call %Str @t2_str(i8* getelementptr ([35 x i8], [35 x i8]* @si_Chalk_Impl_SIG_22, i64 0, i64 0), i64 34)
   %v56 = call %Str @t2_die_msg(%Str %v54, %Str %v55)
   call void @t2_die_unwind(%Str %v56)
@@ -2322,10 +2381,10 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_Impl_SIG_2, i64 0, i64 0), i64 28)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_2.box to i64))
   %v4 = call %Slot @t2_concat_s(%Slot %v3, %Slot %a0)
   %v5 = call %Str @t2_str(i8* getelementptr ([2 x i8], [2 x i8]* @si_Chalk_Impl_SIG_3, i64 0, i64 0), i64 1)
-  %v6 = call %Slot @t2_box_str(%Str %v5)
+  %v6 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_SIG_3.box to i64))
   %v7 = call %Slot @t2_concat_s(%Slot %v4, %Slot %v6)
   %v8 = call %Str @t2_slot_str(%Slot %v7)
   call void @t2_eprint(%Str %v8)
@@ -2356,10 +2415,15 @@ call:
 @si_Chalk_Impl_Scalar_2 = private unnamed_addr constant [27 x i8] c"Chalk::Impl::Scalar::STORE\00"
 @si_Chalk_Impl_Scalar_3 = private unnamed_addr constant [20 x i8] c"Chalk::Impl::Scalar\00"
 @si_Chalk_Impl_Scalar_4 = private unnamed_addr constant [64 x i8] c"Unrecognized parameters for \22Chalk::Impl::Scalar\22 constructor: \00"
+@si_Chalk_Impl_Scalar_4.box = private constant %Str { i8* getelementptr ([64 x i8], [64 x i8]* @si_Chalk_Impl_Scalar_4, i64 0, i64 0), i64 63, i8 0 }
 @si_Chalk_Impl_Scalar_5 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_Impl_Scalar_5.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_Scalar_5, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_Scalar_6 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_Impl_Scalar_6.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_Scalar_6, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_Impl_Scalar_7 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_Impl_Scalar_7.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_Scalar_7, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_Impl_Scalar_8 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_Impl_Scalar_8.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_Scalar_8, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_Impl_Scalar_9 = private unnamed_addr constant [38 x i8] c" at Chalk::Impl::Scalar::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_Impl_Scalar_FETCH(%Slot %a0) {
 entry0:
@@ -2500,24 +2564,24 @@ then3:
   %v34 = call %Str @t2_str(i8* getelementptr ([64 x i8], [64 x i8]* @si_Chalk_Impl_Scalar_4, i64 0, i64 0), i64 63)
   %v35 = call %Array* @t2_hkeys(%Slot %v9)
   %v36 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_Scalar_5, i64 0, i64 0), i64 2)
-  %v37 = call %Slot @t2_box_str(%Str %v36)
+  %v37 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Scalar_5.box to i64))
   %v38 = call %Slot @t2_join_s(%Slot %v37, %Array* %v35)
-  %v39 = call %Slot @t2_box_str(%Str %v34)
+  %v39 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Scalar_4.box to i64))
   %v40 = call %Slot @t2_concat_s(%Slot %v39, %Slot %v38)
   %v41 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_Impl_Scalar_6, i64 0, i64 0), i64 4)
-  %v42 = call %Slot @t2_box_str(%Str %v41)
+  %v42 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Scalar_6.box to i64))
   %v43 = call %Slot @t2_concat_s(%Slot %v40, %Slot %v42)
   %v44 = load %Slot, %Slot* %v1
   %v45 = call %Slot @t2_concat_s(%Slot %v43, %Slot %v44)
   %v46 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_Impl_Scalar_7, i64 0, i64 0), i64 6)
-  %v47 = call %Slot @t2_box_str(%Str %v46)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Scalar_7.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v45, %Slot %v47)
   %v49 = load %Slot, %Slot* %v0
   %v50 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v49)
   %v51 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_Impl_Scalar_8, i64 0, i64 0), i64 2)
-  %v52 = call %Slot @t2_box_str(%Str %v51)
+  %v52 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_Impl_Scalar_8.box to i64))
   %v53 = call %Slot @t2_concat_s(%Slot %v50, %Slot %v52)
-  %v54 = call %Str @t2_slot_str(%Slot %v53)
+  %v54 = call %Str @t2_slot_ustr(%Slot %v53)
   %v55 = call %Str @t2_str(i8* getelementptr ([38 x i8], [38 x i8]* @si_Chalk_Impl_Scalar_9, i64 0, i64 0), i64 37)
   %v56 = call %Str @t2_die_msg(%Str %v54, %Str %v55)
   call void @t2_die_unwind(%Str %v56)
@@ -2543,40 +2607,60 @@ define internal %Slot @fi_Chalk_Impl_Scalar_new_w(%Array* %args) {
 ; chalk runtime: Chalk::MOP::Class
 @si_Chalk_MOP_Class_1 = private unnamed_addr constant [27 x i8] c"Chalk::MOP::Class::_refuse\00"
 @si_Chalk_MOP_Class_2 = private unnamed_addr constant [29 x i8] c"chalk: refused at run time: \00"
+@si_Chalk_MOP_Class_2.box = private constant %Str { i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_2, i64 0, i64 0), i64 28, i8 0 }
 @si_Chalk_MOP_Class_3 = private unnamed_addr constant [2 x i8] c"\0A\00"
+@si_Chalk_MOP_Class_3.box = private constant %Str { i8* getelementptr ([2 x i8], [2 x i8]* @si_Chalk_MOP_Class_3, i64 0, i64 0), i64 1, i8 0 }
 @si_Chalk_MOP_Class_4 = private unnamed_addr constant [11 x i8] c"the stash \00"
+@si_Chalk_MOP_Class_4.box = private constant %Str { i8* getelementptr ([11 x i8], [11 x i8]* @si_Chalk_MOP_Class_4, i64 0, i64 0), i64 10, i8 0 }
 @si_Chalk_MOP_Class_5 = private unnamed_addr constant [25 x i8] c"Chalk::MOP::Class::$name\00"
 @si_Chalk_MOP_Class_6 = private unnamed_addr constant [63 x i8] c":: emptied or assigned whole (a change to the MOP at run time)\00"
+@si_Chalk_MOP_Class_6.box = private constant %Str { i8* getelementptr ([63 x i8], [63 x i8]* @si_Chalk_MOP_Class_6, i64 0, i64 0), i64 62, i8 0 }
 @si_Chalk_MOP_Class_7 = private unnamed_addr constant [26 x i8] c"Chalk::MOP::Class::DELETE\00"
 @si_Chalk_MOP_Class_8 = private unnamed_addr constant [25 x i8] c"a delete from the stash \00"
+@si_Chalk_MOP_Class_8.box = private constant %Str { i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_8, i64 0, i64 0), i64 24, i8 0 }
 @si_Chalk_MOP_Class_9 = private unnamed_addr constant [37 x i8] c":: (a change to the MOP at run time)\00"
+@si_Chalk_MOP_Class_9.box = private constant %Str { i8* getelementptr ([37 x i8], [37 x i8]* @si_Chalk_MOP_Class_9, i64 0, i64 0), i64 36, i8 0 }
 @si_Chalk_MOP_Class_10 = private unnamed_addr constant [26 x i8] c"Chalk::MOP::Class::EXISTS\00"
 @si_Chalk_MOP_Class_11 = private unnamed_addr constant [30 x i8] c"Chalk::MOP::Class::has_symbol\00"
 @si_Chalk_MOP_Class_12 = private unnamed_addr constant [28 x i8] c"Chalk::MOP::Class::$symbols\00"
 @si_Chalk_MOP_Class_13 = private unnamed_addr constant [36 x i8] c"Chalk::MOP::Class::$symbols_unknown\00"
 @si_Chalk_MOP_Class_14 = private unnamed_addr constant [9 x i8] c"whether \00"
+@si_Chalk_MOP_Class_14.box = private constant %Str { i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_MOP_Class_14, i64 0, i64 0), i64 8, i8 0 }
 @si_Chalk_MOP_Class_15 = private unnamed_addr constant [10 x i8] c":: holds \00"
+@si_Chalk_MOP_Class_15.box = private constant %Str { i8* getelementptr ([10 x i8], [10 x i8]* @si_Chalk_MOP_Class_15, i64 0, i64 0), i64 9, i8 0 }
 @si_Chalk_MOP_Class_16 = private unnamed_addr constant [82 x i8] c" (its presence is not known: the toolchain made it, or no symbol table was given)\00"
+@si_Chalk_MOP_Class_16.box = private constant %Str { i8* getelementptr ([82 x i8], [82 x i8]* @si_Chalk_MOP_Class_16, i64 0, i64 0), i64 81, i8 0 }
 @si_Chalk_MOP_Class_17 = private unnamed_addr constant [25 x i8] c"Chalk::MOP::Class::FETCH\00"
 @si_Chalk_MOP_Class_18 = private unnamed_addr constant [23 x i8] c"the keys of the stash \00"
+@si_Chalk_MOP_Class_18.box = private constant %Str { i8* getelementptr ([23 x i8], [23 x i8]* @si_Chalk_MOP_Class_18, i64 0, i64 0), i64 22, i8 0 }
 @si_Chalk_MOP_Class_19 = private unnamed_addr constant [46 x i8] c":: (perl's own names in it are not all known)\00"
+@si_Chalk_MOP_Class_19.box = private constant %Str { i8* getelementptr ([46 x i8], [46 x i8]* @si_Chalk_MOP_Class_19, i64 0, i64 0), i64 45, i8 0 }
 @si_Chalk_MOP_Class_20 = private unnamed_addr constant [27 x i8] c"Chalk::MOP::Class::NEXTKEY\00"
 @si_Chalk_MOP_Class_21 = private unnamed_addr constant [25 x i8] c"Chalk::MOP::Class::STORE\00"
 @si_Chalk_MOP_Class_22 = private unnamed_addr constant [24 x i8] c"a store into the stash \00"
+@si_Chalk_MOP_Class_22.box = private constant %Str { i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_MOP_Class_22, i64 0, i64 0), i64 23, i8 0 }
 @si_Chalk_MOP_Class_23 = private unnamed_addr constant [35 x i8] c"Chalk::MOP::Class::declare_symbols\00"
 @si_Chalk_MOP_Class_24 = private unnamed_addr constant [36 x i8] c"Chalk::MOP::Class::_assert_unsealed\00"
 @si_Chalk_MOP_Class_25 = private unnamed_addr constant [27 x i8] c"Chalk::MOP::Class::$sealed\00"
 @si_Chalk_MOP_Class_26 = private unnamed_addr constant [20 x i8] c"Chalk::MOP::Class: \00"
+@si_Chalk_MOP_Class_26.box = private constant %Str { i8* getelementptr ([20 x i8], [20 x i8]* @si_Chalk_MOP_Class_26, i64 0, i64 0), i64 19, i8 0 }
 @si_Chalk_MOP_Class_27 = private unnamed_addr constant [19 x i8] c" on sealed class '\00"
+@si_Chalk_MOP_Class_27.box = private constant %Str { i8* getelementptr ([19 x i8], [19 x i8]* @si_Chalk_MOP_Class_27, i64 0, i64 0), i64 18, i8 0 }
 @si_Chalk_MOP_Class_28 = private unnamed_addr constant [6 x i8] c"' -- \00"
+@si_Chalk_MOP_Class_28.box = private constant %Str { i8* getelementptr ([6 x i8], [6 x i8]* @si_Chalk_MOP_Class_28, i64 0, i64 0), i64 5, i8 0 }
 @si_Chalk_MOP_Class_29 = private unnamed_addr constant [29 x i8] c"construction ended at seal()\00"
+@si_Chalk_MOP_Class_29.box = private constant %Str { i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_29, i64 0, i64 0), i64 28, i8 0 }
 @si_Chalk_MOP_Class_30 = private unnamed_addr constant [37 x i8] c" at lib/Chalk/MOP/Class.pm line 42.\0A\00"
 @si_Chalk_MOP_Class_31 = private unnamed_addr constant [16 x i8] c"declare_symbols\00"
+@si_Chalk_MOP_Class_31.box = private constant %Str { i8* getelementptr ([16 x i8], [16 x i8]* @si_Chalk_MOP_Class_31, i64 0, i64 0), i64 15, i8 0 }
 @si_Chalk_MOP_Class_32 = private unnamed_addr constant [18 x i8] c"Chalk::MOP::Class\00"
 @si_Chalk_MOP_Class_33 = private unnamed_addr constant [5 x i8] c"name\00"
 @si_Chalk_MOP_Class_34 = private unnamed_addr constant [77 x i8] c"Required parameter 'name' is missing for \22Chalk::MOP::Class\22 constructor at \00"
+@si_Chalk_MOP_Class_34.box = private constant %Str { i8* getelementptr ([77 x i8], [77 x i8]* @si_Chalk_MOP_Class_34, i64 0, i64 0), i64 76, i8 0 }
 @si_Chalk_MOP_Class_35 = private unnamed_addr constant [7 x i8] c" line \00"
+@si_Chalk_MOP_Class_35.box = private constant %Str { i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_MOP_Class_35, i64 0, i64 0), i64 6, i8 0 }
 @si_Chalk_MOP_Class_36 = private unnamed_addr constant [3 x i8] c".\0A\00"
+@si_Chalk_MOP_Class_36.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_36, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_MOP_Class_37 = private unnamed_addr constant [45 x i8] c" at Chalk::MOP::Class::__INITFIELDS line 3.\0A\00"
 @si_Chalk_MOP_Class_38 = private unnamed_addr constant [11 x i8] c"superclass\00"
 @si_Chalk_MOP_Class_39 = private unnamed_addr constant [31 x i8] c"Chalk::MOP::Class::$superclass\00"
@@ -2584,6 +2668,7 @@ define internal %Slot @fi_Chalk_Impl_Scalar_new_w(%Array* %args) {
 @si_Chalk_MOP_Class_41 = private unnamed_addr constant [32 x i8] c"Chalk::MOP::Class::$parent_name\00"
 @si_Chalk_MOP_Class_42 = private unnamed_addr constant [4 x i8] c"mop\00"
 @si_Chalk_MOP_Class_43 = private unnamed_addr constant [76 x i8] c"Required parameter 'mop' is missing for \22Chalk::MOP::Class\22 constructor at \00"
+@si_Chalk_MOP_Class_43.box = private constant %Str { i8* getelementptr ([76 x i8], [76 x i8]* @si_Chalk_MOP_Class_43, i64 0, i64 0), i64 75, i8 0 }
 @si_Chalk_MOP_Class_44 = private unnamed_addr constant [45 x i8] c" at Chalk::MOP::Class::__INITFIELDS line 7.\0A\00"
 @si_Chalk_MOP_Class_45 = private unnamed_addr constant [24 x i8] c"Chalk::MOP::Class::$mop\00"
 @si_Chalk_MOP_Class_46 = private unnamed_addr constant [9 x i8] c"is_class\00"
@@ -2602,8 +2687,11 @@ define internal %Slot @fi_Chalk_Impl_Scalar_new_w(%Array* %args) {
 @si_Chalk_MOP_Class_59 = private unnamed_addr constant [32 x i8] c"Chalk::MOP::Class::$constructor\00"
 @si_Chalk_MOP_Class_60 = private unnamed_addr constant [32 x i8] c"Chalk::MOP::Class::$field_setup\00"
 @si_Chalk_MOP_Class_61 = private unnamed_addr constant [62 x i8] c"Unrecognized parameters for \22Chalk::MOP::Class\22 constructor: \00"
+@si_Chalk_MOP_Class_61.box = private constant %Str { i8* getelementptr ([62 x i8], [62 x i8]* @si_Chalk_MOP_Class_61, i64 0, i64 0), i64 61, i8 0 }
 @si_Chalk_MOP_Class_62 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_MOP_Class_62.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_62, i64 0, i64 0), i64 2, i8 0 }
 @si_Chalk_MOP_Class_63 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_MOP_Class_63.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_MOP_Class_63, i64 0, i64 0), i64 4, i8 0 }
 @si_Chalk_MOP_Class_64 = private unnamed_addr constant [36 x i8] c" at Chalk::MOP::Class::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_MOP_Class_CLEAR(%Slot %a0) {
 entry0:
@@ -2612,10 +2700,10 @@ entry0:
   %v2 = call %Str @t2_str(i8* getelementptr ([11 x i8], [11 x i8]* @si_Chalk_MOP_Class_4, i64 0, i64 0), i64 10)
   %v3 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_5, i64 0, i64 0), i64 24)
   %v4 = call %Slot @t2_hget(%Slot %a0, %Str %v3)
-  %v5 = call %Slot @t2_box_str(%Str %v2)
+  %v5 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_4.box to i64))
   %v6 = call %Slot @t2_concat_s(%Slot %v5, %Slot %v4)
   %v7 = call %Str @t2_str(i8* getelementptr ([63 x i8], [63 x i8]* @si_Chalk_MOP_Class_6, i64 0, i64 0), i64 62)
-  %v8 = call %Slot @t2_box_str(%Str %v7)
+  %v8 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_6.box to i64))
   %v9 = call %Slot @t2_concat_s(%Slot %v6, %Slot %v8)
   %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
@@ -2642,10 +2730,10 @@ entry0:
   %v2 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_8, i64 0, i64 0), i64 24)
   %v3 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_5, i64 0, i64 0), i64 24)
   %v4 = call %Slot @t2_hget(%Slot %a0, %Str %v3)
-  %v5 = call %Slot @t2_box_str(%Str %v2)
+  %v5 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_8.box to i64))
   %v6 = call %Slot @t2_concat_s(%Slot %v5, %Slot %v4)
   %v7 = call %Str @t2_str(i8* getelementptr ([37 x i8], [37 x i8]* @si_Chalk_MOP_Class_9, i64 0, i64 0), i64 36)
-  %v8 = call %Slot @t2_box_str(%Str %v7)
+  %v8 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_9.box to i64))
   %v9 = call %Slot @t2_concat_s(%Slot %v6, %Slot %v8)
   %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
@@ -2699,15 +2787,15 @@ else4:
   %v13 = call %Str @t2_str(i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_MOP_Class_14, i64 0, i64 0), i64 8)
   %v14 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_5, i64 0, i64 0), i64 24)
   %v15 = call %Slot @t2_hget(%Slot %a0, %Str %v14)
-  %v16 = call %Slot @t2_box_str(%Str %v13)
+  %v16 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_14.box to i64))
   %v17 = call %Slot @t2_concat_s(%Slot %v16, %Slot %v15)
   %v18 = call %Str @t2_str(i8* getelementptr ([10 x i8], [10 x i8]* @si_Chalk_MOP_Class_15, i64 0, i64 0), i64 9)
-  %v19 = call %Slot @t2_box_str(%Str %v18)
+  %v19 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_15.box to i64))
   %v20 = call %Slot @t2_concat_s(%Slot %v17, %Slot %v19)
   %v21 = load %Slot, %Slot* %v0
   %v22 = call %Slot @t2_concat_s(%Slot %v20, %Slot %v21)
   %v23 = call %Str @t2_str(i8* getelementptr ([82 x i8], [82 x i8]* @si_Chalk_MOP_Class_16, i64 0, i64 0), i64 81)
-  %v24 = call %Slot @t2_box_str(%Str %v23)
+  %v24 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_16.box to i64))
   %v25 = call %Slot @t2_concat_s(%Slot %v22, %Slot %v24)
   %v26 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v25)
   %v27 = load i1, i1* @t2_dying
@@ -2778,15 +2866,15 @@ else7:
   %v18 = call %Str @t2_str(i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_MOP_Class_14, i64 0, i64 0), i64 8)
   %v19 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_5, i64 0, i64 0), i64 24)
   %v20 = call %Slot @t2_hget(%Slot %a0, %Str %v19)
-  %v21 = call %Slot @t2_box_str(%Str %v18)
+  %v21 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_14.box to i64))
   %v22 = call %Slot @t2_concat_s(%Slot %v21, %Slot %v20)
   %v23 = call %Str @t2_str(i8* getelementptr ([10 x i8], [10 x i8]* @si_Chalk_MOP_Class_15, i64 0, i64 0), i64 9)
-  %v24 = call %Slot @t2_box_str(%Str %v23)
+  %v24 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_15.box to i64))
   %v25 = call %Slot @t2_concat_s(%Slot %v22, %Slot %v24)
   %v26 = load %Slot, %Slot* %v0
   %v27 = call %Slot @t2_concat_s(%Slot %v25, %Slot %v26)
   %v28 = call %Str @t2_str(i8* getelementptr ([82 x i8], [82 x i8]* @si_Chalk_MOP_Class_16, i64 0, i64 0), i64 81)
-  %v29 = call %Slot @t2_box_str(%Str %v28)
+  %v29 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_16.box to i64))
   %v30 = call %Slot @t2_concat_s(%Slot %v27, %Slot %v29)
   %v31 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v30)
   %v32 = load i1, i1* @t2_dying
@@ -2825,10 +2913,10 @@ entry0:
   %v2 = call %Str @t2_str(i8* getelementptr ([23 x i8], [23 x i8]* @si_Chalk_MOP_Class_18, i64 0, i64 0), i64 22)
   %v3 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_5, i64 0, i64 0), i64 24)
   %v4 = call %Slot @t2_hget(%Slot %a0, %Str %v3)
-  %v5 = call %Slot @t2_box_str(%Str %v2)
+  %v5 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_18.box to i64))
   %v6 = call %Slot @t2_concat_s(%Slot %v5, %Slot %v4)
   %v7 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @si_Chalk_MOP_Class_19, i64 0, i64 0), i64 45)
-  %v8 = call %Slot @t2_box_str(%Str %v7)
+  %v8 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_19.box to i64))
   %v9 = call %Slot @t2_concat_s(%Slot %v6, %Slot %v8)
   %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
@@ -2855,10 +2943,10 @@ entry0:
   %v2 = call %Str @t2_str(i8* getelementptr ([23 x i8], [23 x i8]* @si_Chalk_MOP_Class_18, i64 0, i64 0), i64 22)
   %v3 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_5, i64 0, i64 0), i64 24)
   %v4 = call %Slot @t2_hget(%Slot %a0, %Str %v3)
-  %v5 = call %Slot @t2_box_str(%Str %v2)
+  %v5 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_18.box to i64))
   %v6 = call %Slot @t2_concat_s(%Slot %v5, %Slot %v4)
   %v7 = call %Str @t2_str(i8* getelementptr ([46 x i8], [46 x i8]* @si_Chalk_MOP_Class_19, i64 0, i64 0), i64 45)
-  %v8 = call %Slot @t2_box_str(%Str %v7)
+  %v8 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_19.box to i64))
   %v9 = call %Slot @t2_concat_s(%Slot %v6, %Slot %v8)
   %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
@@ -2891,10 +2979,10 @@ entry0:
   %v2 = call %Str @t2_str(i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_MOP_Class_22, i64 0, i64 0), i64 23)
   %v3 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_5, i64 0, i64 0), i64 24)
   %v4 = call %Slot @t2_hget(%Slot %a0, %Str %v3)
-  %v5 = call %Slot @t2_box_str(%Str %v2)
+  %v5 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_22.box to i64))
   %v6 = call %Slot @t2_concat_s(%Slot %v5, %Slot %v4)
   %v7 = call %Str @t2_str(i8* getelementptr ([37 x i8], [37 x i8]* @si_Chalk_MOP_Class_9, i64 0, i64 0), i64 36)
-  %v8 = call %Slot @t2_box_str(%Str %v7)
+  %v8 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_9.box to i64))
   %v9 = call %Slot @t2_concat_s(%Slot %v6, %Slot %v8)
   %v10 = call %Slot @fi_Chalk_MOP_Class__refuse(%Slot %v9)
   %v11 = load i1, i1* @t2_dying
@@ -3088,16 +3176,16 @@ then1:
   br label %join4
 else2:
   %v27 = call %Str @t2_str(i8* getelementptr ([77 x i8], [77 x i8]* @si_Chalk_MOP_Class_34, i64 0, i64 0), i64 76)
-  %v28 = call %Slot @t2_box_str(%Str %v27)
+  %v28 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_34.box to i64))
   %v29 = call %Slot @t2_concat_s(%Slot %v28, %Slot %v6)
   %v30 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_MOP_Class_35, i64 0, i64 0), i64 6)
-  %v31 = call %Slot @t2_box_str(%Str %v30)
+  %v31 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_35.box to i64))
   %v32 = call %Slot @t2_concat_s(%Slot %v29, %Slot %v31)
   %v33 = call %Slot @t2_concat_s(%Slot %v32, %Slot %v4)
   %v34 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_36, i64 0, i64 0), i64 2)
-  %v35 = call %Slot @t2_box_str(%Str %v34)
+  %v35 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_36.box to i64))
   %v36 = call %Slot @t2_concat_s(%Slot %v33, %Slot %v35)
-  %v37 = call %Str @t2_slot_str(%Slot %v36)
+  %v37 = call %Str @t2_slot_ustr(%Slot %v36)
   %v38 = call %Str @t2_str(i8* getelementptr ([45 x i8], [45 x i8]* @si_Chalk_MOP_Class_37, i64 0, i64 0), i64 44)
   %v39 = call %Str @t2_die_msg(%Str %v37, %Str %v38)
   call void @t2_die_unwind(%Str %v39)
@@ -3157,16 +3245,16 @@ then15:
   br label %join18
 else16:
   %v68 = call %Str @t2_str(i8* getelementptr ([76 x i8], [76 x i8]* @si_Chalk_MOP_Class_43, i64 0, i64 0), i64 75)
-  %v69 = call %Slot @t2_box_str(%Str %v68)
+  %v69 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_43.box to i64))
   %v70 = call %Slot @t2_concat_s(%Slot %v69, %Slot %v6)
   %v71 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_MOP_Class_35, i64 0, i64 0), i64 6)
-  %v72 = call %Slot @t2_box_str(%Str %v71)
+  %v72 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_35.box to i64))
   %v73 = call %Slot @t2_concat_s(%Slot %v70, %Slot %v72)
   %v74 = call %Slot @t2_concat_s(%Slot %v73, %Slot %v4)
   %v75 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_36, i64 0, i64 0), i64 2)
-  %v76 = call %Slot @t2_box_str(%Str %v75)
+  %v76 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_36.box to i64))
   %v77 = call %Slot @t2_concat_s(%Slot %v74, %Slot %v76)
-  %v78 = call %Str @t2_slot_str(%Slot %v77)
+  %v78 = call %Str @t2_slot_ustr(%Slot %v77)
   %v79 = call %Str @t2_str(i8* getelementptr ([45 x i8], [45 x i8]* @si_Chalk_MOP_Class_44, i64 0, i64 0), i64 44)
   %v80 = call %Str @t2_die_msg(%Str %v78, %Str %v79)
   call void @t2_die_unwind(%Str %v80)
@@ -3314,21 +3402,21 @@ entry0:
   br i1 %v4, label %then1, label %else3
 then1:
   %v5 = call %Str @t2_str(i8* getelementptr ([20 x i8], [20 x i8]* @si_Chalk_MOP_Class_26, i64 0, i64 0), i64 19)
-  %v6 = call %Slot @t2_box_str(%Str %v5)
+  %v6 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_26.box to i64))
   %v7 = call %Slot @t2_concat_s(%Slot %v6, %Slot %a1)
   %v8 = call %Str @t2_str(i8* getelementptr ([19 x i8], [19 x i8]* @si_Chalk_MOP_Class_27, i64 0, i64 0), i64 18)
-  %v9 = call %Slot @t2_box_str(%Str %v8)
+  %v9 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_27.box to i64))
   %v10 = call %Slot @t2_concat_s(%Slot %v7, %Slot %v9)
   %v11 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_5, i64 0, i64 0), i64 24)
   %v12 = call %Slot @t2_hget(%Slot %a0, %Str %v11)
   %v13 = call %Slot @t2_concat_s(%Slot %v10, %Slot %v12)
   %v14 = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @si_Chalk_MOP_Class_28, i64 0, i64 0), i64 5)
-  %v15 = call %Slot @t2_box_str(%Str %v14)
+  %v15 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_28.box to i64))
   %v16 = call %Slot @t2_concat_s(%Slot %v13, %Slot %v15)
   %v17 = call %Str @t2_str(i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_29, i64 0, i64 0), i64 28)
-  %v18 = call %Slot @t2_box_str(%Str %v17)
+  %v18 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_29.box to i64))
   %v19 = call %Slot @t2_concat_s(%Slot %v16, %Slot %v18)
-  %v20 = call %Str @t2_slot_str(%Slot %v19)
+  %v20 = call %Str @t2_slot_ustr(%Slot %v19)
   %v21 = call %Str @t2_str(i8* getelementptr ([37 x i8], [37 x i8]* @si_Chalk_MOP_Class_30, i64 0, i64 0), i64 36)
   %v22 = call %Str @t2_die_msg(%Str %v20, %Str %v21)
   call void @t2_die_unwind(%Str %v22)
@@ -3366,10 +3454,10 @@ entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
   %v2 = call %Str @t2_str(i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_2, i64 0, i64 0), i64 28)
-  %v3 = call %Slot @t2_box_str(%Str %v2)
+  %v3 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_2.box to i64))
   %v4 = call %Slot @t2_concat_s(%Slot %v3, %Slot %a0)
   %v5 = call %Str @t2_str(i8* getelementptr ([2 x i8], [2 x i8]* @si_Chalk_MOP_Class_3, i64 0, i64 0), i64 1)
-  %v6 = call %Slot @t2_box_str(%Str %v5)
+  %v6 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_3.box to i64))
   %v7 = call %Slot @t2_concat_s(%Slot %v4, %Slot %v6)
   %v8 = call %Str @t2_slot_str(%Slot %v7)
   call void @t2_eprint(%Str %v8)
@@ -3401,7 +3489,7 @@ entry0:
   %v2 = load i1, i1* @t2_want
   %v3 = load i1, i1* @t2_void
   %v4 = call %Str @t2_str(i8* getelementptr ([16 x i8], [16 x i8]* @si_Chalk_MOP_Class_31, i64 0, i64 0), i64 15)
-  %v5 = call %Slot @t2_box_str(%Str %v4)
+  %v5 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_31.box to i64))
   %v6 = add i1 0, 0
   %v7 = add i1 0, 1
   store i1 %v6, i1* @t2_want
@@ -3600,24 +3688,24 @@ then3:
   %v42 = call %Str @t2_str(i8* getelementptr ([62 x i8], [62 x i8]* @si_Chalk_MOP_Class_61, i64 0, i64 0), i64 61)
   %v43 = call %Array* @t2_hkeys(%Slot %v9)
   %v44 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_62, i64 0, i64 0), i64 2)
-  %v45 = call %Slot @t2_box_str(%Str %v44)
+  %v45 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_62.box to i64))
   %v46 = call %Slot @t2_join_s(%Slot %v45, %Array* %v43)
-  %v47 = call %Slot @t2_box_str(%Str %v42)
+  %v47 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_61.box to i64))
   %v48 = call %Slot @t2_concat_s(%Slot %v47, %Slot %v46)
   %v49 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_MOP_Class_63, i64 0, i64 0), i64 4)
-  %v50 = call %Slot @t2_box_str(%Str %v49)
+  %v50 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_63.box to i64))
   %v51 = call %Slot @t2_concat_s(%Slot %v48, %Slot %v50)
   %v52 = load %Slot, %Slot* %v1
   %v53 = call %Slot @t2_concat_s(%Slot %v51, %Slot %v52)
   %v54 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_MOP_Class_35, i64 0, i64 0), i64 6)
-  %v55 = call %Slot @t2_box_str(%Str %v54)
+  %v55 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_35.box to i64))
   %v56 = call %Slot @t2_concat_s(%Slot %v53, %Slot %v55)
   %v57 = load %Slot, %Slot* %v0
   %v58 = call %Slot @t2_concat_s(%Slot %v56, %Slot %v57)
   %v59 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_36, i64 0, i64 0), i64 2)
-  %v60 = call %Slot @t2_box_str(%Str %v59)
+  %v60 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_36.box to i64))
   %v61 = call %Slot @t2_concat_s(%Slot %v58, %Slot %v60)
-  %v62 = call %Str @t2_slot_str(%Slot %v61)
+  %v62 = call %Str @t2_slot_ustr(%Slot %v61)
   %v63 = call %Str @t2_str(i8* getelementptr ([36 x i8], [36 x i8]* @si_Chalk_MOP_Class_64, i64 0, i64 0), i64 35)
   %v64 = call %Str @t2_die_msg(%Str %v62, %Str %v63)
   call void @t2_die_unwind(%Str %v64)
