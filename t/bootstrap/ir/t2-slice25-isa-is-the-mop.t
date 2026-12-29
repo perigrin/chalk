@@ -45,4 +45,17 @@ for my $case (
     is($got->[2], $want->[2], "$name: perl's exit code");
 }
 
+# PERL'S isa OPERATOR ASKS A CLASS'S OWN isa METHOD: not lowered, so refused by name.
+for my $case (
+    [ q{package A; sub new { bless {}, shift } sub isa { 1 } package main; my $o = A->new; print $o isa Foo ? "y" : "n", "\n";}, 'a class with an isa of its own' ],
+    [ q{package A; sub new { bless {}, shift } package main; sub yes { 1 } { no strict "refs"; *{"A::isa"} = \&yes; } my $o = A->new; print $o isa Foo ? "y" : "n", "\n";}, 'an isa given by a glob' ],
+) {
+    my ( $fh, $pl ) = Chalk::Test::Temp->file('.pl');
+    print $fh "use v5.36;\n$case->[0]"; close $fh;
+    require Chalk::CodeGen::Harness::TapDiff;
+    my $r = Chalk::CodeGen::Harness::TapDiff->compare($pl);
+    is( $r->{verdict}, 'REFUSED', "$case->[1]: refused" ) or diag $r->{llvm}{out};
+    like( $r->{why}, qr/an isa in a program where a class has an isa method of its own/, "$case->[1]: by name" );
+}
+
 done_testing;

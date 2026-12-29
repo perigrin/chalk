@@ -15,7 +15,11 @@ sub ownership ($b) {
         my %graphs;
         for my $c ( $b->{mop} ? $b->{mop}->classes : () ) {
             $graphs{ $c->name . '::' . $_->name } = $_->graph for $c->subs, $c->methods;
+            # (a class's constructor runs its field initialisers and its ADJUST blocks)
+            $graphs{ $c->name . '::new' } = undef if _is_feature_class($c);
         }
+        # (and a sub a glob gives a package as the program runs)
+        $graphs{"$_\@glob"} = undef for keys $b->glob_code_writes->%*;
         Chalk::IR::Analysis::Ownership->run(\%graphs);
     };
 }

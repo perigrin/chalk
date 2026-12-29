@@ -772,6 +772,10 @@ sub _value ($b, $v) {
         # drops: the run-time MOP has no such parent ("n" for perl's "y").
         out('an isa in a program that uses parent or base (inheritance the loader drops)')
             if $Chalk::IR::Loader::USED_MODULES{parent} || $Chalk::IR::Loader::USED_MODULES{base};
+        # (perl calls a class's own isa method for its answer)
+        out('an isa in a program where a class has an isa method of its own')
+            if grep { $_->name eq 'isa' } map { ( $_->subs, $_->methods ) } $b->{mop} ? $b->{mop}->classes : ()
+            or grep { /::isa\z/ } keys $b->glob_code_writes->%*;
         return $b->as( $b->emit(op => 'IsaOp', type => 'i1', inputs => [ $b->as( $b->value($o), '%Slot' ), $b->as( $b->value($c), '%Str' ) ]), $ty );
     }
     # `A xor B`: their truths differ.
