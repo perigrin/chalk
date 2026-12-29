@@ -175,7 +175,7 @@ sub _value ($b, $v) {
         # (and one item's, or a choice's: a list written out of their places)
         # (handed only to subs that copy their arguments, their values will do)
         my $strict = !$v->consumers->@* || grep { !( blessed($_) && $_->operation eq 'Call' && $_->is_sub_call && !$b->takes_aliases($_) ) } $v->consumers->@*;
-        return do { local $b->{fn}{alias_strict} = $strict; local $b->{fn}{alias_writes} = $strict; local $b->{fn}{of_alias_list} = 1; $b->alias_list( $v->inputs->[0] ) }
+        return do { local $b->{fn}{alias_strict} = $strict; local $b->{fn}{alias_writes} = $strict; local $b->{fn}{literal_cells} = 1; local $b->{fn}{of_alias_list} = 1; $b->alias_list( $v->inputs->[0] ) }
             if blessed( $v->inputs->[0] ) && ( $own || $v->inputs->[0]->operation =~ /\A(?:Slice|TernaryExpr)\z/
                 || $v->inputs->[0]->operation eq 'ArrayLiteral' && !defined $v->inputs->[0]->symbol );
         my $a = $b->emit(op => 'NewArgs', type => '%Array*');

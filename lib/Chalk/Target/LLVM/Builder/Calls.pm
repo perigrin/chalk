@@ -834,8 +834,11 @@ sub arg_alias ($b, $n) {
         # a store, so it is one where nothing may store through a reference or
         # into @_; else refused)
         if ( $b->{fn}{alias_refs} // $b->refs_into_args ) {
-            out('a literal passed where a sub takes a reference into @_ and a store may go through one (perl\'s literal is read-only)')
-                if $b->{stores_through} //= Chalk::IR::Node::Ref::stores_through( _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) );
+            if ( $b->{stores_through} //= Chalk::IR::Node::Ref::stores_through( _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) ) {
+                # (an item of a list a loop walks: the literal's read-only cell, a store through which dies)
+                return $b->ro_literal_ref( $n, $n ) if $b->{fn}{literal_cells};
+                out('a literal passed where a sub takes a reference into @_ and a store may go through one (perl\'s literal is read-only)');
+            }
             return $b->emit(op => 'Fresh', type => '%Slot', inputs => [ $b->as($b->value($n), '%Slot') ]);
         }
         return $b->as($b->value($n), '%Slot');
