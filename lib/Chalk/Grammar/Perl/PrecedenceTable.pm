@@ -3,29 +3,38 @@
 use 5.42.0;
 use utf8;
 use experimental 'class';
+use Chalk::Grammar::Perl::CoreTable;
 
 class Chalk::Grammar::Perl::PrecedenceTable {
     # Returns the operator precedence table.
     # Each entry: { assoc => 'left'|'right'|'nonassoc'|'chained', ops => [...] }
     # Lower index = higher precedence (tighter binding).
+    # The levels are CORE.tpm's (CoreTable), from `**` to `..`, and the low words.
+    #
+    # WHERE THE PARSER DIFFERS from CORE.tpm, which is perl's:
+    #   isa   is on `<`'s level there: `1 < $x isa C` is a syntax error. It has
+    #         a level of its own here, tighter, and the parser reads it.
+    #   ==    chains with != eq ne there. Here none of its level does: a chain is
+    #         refused.
     sub get_table() {
-        return (
-            { assoc => 'right',    ops => ['**'] },                                    # 0
-            { assoc => 'left',     ops => ['=~', '!~'] },                              # 1
-            { assoc => 'left',     ops => ['*', '/', '%', 'x'] },                      # 2
-            { assoc => 'left',     ops => ['+', '-', '.'] },                            # 3
-            { assoc => 'left',     ops => ['<<', '>>'] },                               # 4
-            { assoc => 'nonassoc', ops => ['isa'] },                                    # 5
-            { assoc => 'chained',  ops => ['<', '>', '<=', '>=', 'lt', 'gt', 'le', 'ge'] }, # 6
-            { assoc => 'nonassoc', ops => ['==', '!=', '<=>', 'eq', 'ne', 'cmp'] },    # 7
-            { assoc => 'left',     ops => ['&', '&.'] },                                  # 8
-            { assoc => 'left',     ops => ['|', '^', '|.', '^.'] },                    # 9
-            { assoc => 'left',     ops => ['&&'] },                                     # 10
-            { assoc => 'left',     ops => ['||', '//', '^^'] },                         # 11
-            { assoc => 'nonassoc', ops => ['..', '...'] },                              # 12
-            { assoc => 'left',     ops => ['and'], level => 103 },                      # 13
-            { assoc => 'left',     ops => ['or', 'xor'], level => 104 },                # 14
-        );
+        my ( @table, $started );
+        for my $level ( Chalk::Grammar::Perl::CoreTable::levels()->@* ) {
+            my ( @ops, %is, $assoc );
+            for my $op ( $level->@* ) {
+                next if $op->{fixity} ne 'infix';
+                $is{ $op->{name} } = true;
+                $assoc //= $op->{assoc};
+                push @ops, $op->{name} if $op->{name} ne 'isa';
+            }
+            $started = true if $is{'**'};
+            next if !$started || !@ops || $is{'='} || $is{','};
+            push @table, { assoc => 'nonassoc', ops => ['isa'] } if $is{isa};
+            my %entry = ( assoc => $assoc eq 'chain_na' ? 'nonassoc' : $assoc, ops => \@ops );
+            $entry{level} = low_word_level()     if $is{and};
+            $entry{level} = low_word_level() + 1 if $is{or};
+            push @table, \%entry;
+        }
+        return @table;
     }
 
     # perlop L24, L25: `and`, then `or xor` -- looser than ?: (Chalk level

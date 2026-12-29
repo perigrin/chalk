@@ -56,6 +56,15 @@ is( $tie->{returns}, undef, 'and no return type' );
 my ($none) = declared('sub time () Int;');
 is_deeply( $none->{params}, [], 'an empty signature is one' );
 
+# A declared type as a type of Chalk's lattice.
+use Chalk::Grammar::TypedPerl;
+for ( [ 'Num' => 'Num' ], [ 'Int|Inf' => 'Num' ], [ 'Str|Undef' => 'Maybe[Str]' ], [ 'Maybe[Int]' => 'Maybe[Int]' ],
+    [ 'Optional[Int]' => 'Int' ], [ 'List[Str]' => 'List' ], [ 'Any' => 'Unknown' ], [ 'None' => 'None' ], [ 'Maybe[Scalar]' => 'Scalar' ] )
+{
+    my ( $written, $name ) = $_->@*;
+    is( Chalk::Grammar::TypedPerl::type( ( declared("sub f () $written;") )[0]{returns} )->name, $name, "$written is $name" );
+}
+
 # Each of these has a body: Perl's own form keeps its one reading, and the typed ones have one.
 for my $source ( 'sub f ($x) { return $x }', 'sub f (Int $x) { return $x }', 'sub f ($x) Int { return $x }',
     'sub f :pure ($x) { return $x }', 'multi sub f ($x) { return $x }', 'sub + ($x, $y) { return $x }' )

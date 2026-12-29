@@ -54,4 +54,10 @@ $tree{$_} = read_by( $perl, $_ ) for @files;
 my $both = build_typed_perl_parser();
 ok( read_by( $both, $_ ) eq $tree{$_}, "$_: the same tree" ) for @files;
 
+# A string as substr's fourth argument (the third's number was asked of it too).
+{
+    my $r = $perl->parse_value('my $s = "abc"; substr($s, 0, 1, "x");');
+    ok( $r && !$r->is_zero, 'substr with a replacement parses' );
+}
+
 done_testing();

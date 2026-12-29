@@ -3,6 +3,8 @@
 use 5.42.0;
 use utf8;
 use experimental 'class';
+use Chalk::Grammar::Perl::CoreTable;
+use Chalk::Grammar::TypedPerl;
 
 # WHY A TABLE BESIDE TypeLibrary AND NOT IN IT. TypeLibrary's
 # %BUILTIN_SIGNATURES is read at PARSE time: a builtin named there has its
@@ -19,11 +21,8 @@ class Chalk::Grammar::Perl::BuiltinTable {
     my %FACTS = (
         # THE CASE FUNCTIONS (perlfunc: lc, lcfirst, uc, ucfirst): a string of
         # their argument's, in another case (which: changes_case, below).
-        lc        => { return_type => 'Str' },
-        uc        => { return_type => 'Str' },
-        lcfirst   => { return_type => 'Str' },
-        ucfirst   => { return_type => 'Str' },
-        quotemeta => { return_type => 'Str' },
+        # (CORE.tpm says what they return: see return_type, below.)
+        ( map { ( $_ => {} ) } qw(lc uc lcfirst ucfirst quotemeta) ),
 
         # THE TIE FUNCTIONS (perlfunc: tie, tied, untie): each of a variable's
         # tie -- its class's object behind the variable.
@@ -59,12 +58,9 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # `caller EXPR`, `readline` ("in list context, reads until end-of-file
         # ... and returns a list of lines"), `unpack`, `glob`, `localtime` (its
         # nine fields). Each is a scalar of its own in scalar context.
-        reverse   => { return_type => 'List', reorders => 1, reads_list => 1 },
-        caller    => { return_type => 'List' },
-        readline  => { return_type => 'List', handle_io => 1 },
-        unpack    => { return_type => 'List' },
-        glob      => { return_type => 'List' },
-        localtime => { return_type => 'List' },
+        # (CORE.tpm says so: see return_type, below.)
+        reverse   => { reorders => 1, reads_list => 1 },
+        readline  => { handle_io => 1 },
 
         # ITS LIST IN ANOTHER ORDER (perlfunc: sort, reverse): the elements of
         # its LIST, none added or taken away.
@@ -100,18 +96,24 @@ class Chalk::Grammar::Perl::BuiltinTable {
     # COLUMNS GIVEN A COLUMN AT A TIME, each builtin it names merged into its
     # row above (a builtin may be in several).
     my @COLUMNS = (
-        # WHAT IT RETURNS, for a builtin TypeLibrary has no signature for.
-        # A number of its operand's (perlfunc: "Numeric functions") -- an
-        # IV, a UV or an NV as it comes out: int(1e20) is an NV, hex of 16
-        # f's a UV. require's 1 (a file already loaded, or one B::SoN
-        # followed). index's position, -1 for none. Yes or no: perl's
-        # chdir, -d and -e (1 or ''). blessed's class name, the kind of thing
-        # `ref \$x` names (B::SoN's reftype_of_ref), the kind of thing a
-        # reference refers to (Scalar::Util's reftype).
+        # WHAT IT RETURNS, for a builtin TypeLibrary has no signature for:
+        # as CORE.tpm declares it, of the ones a backend asks about.
+        # reverse, caller, readline, unpack, glob and localtime give a LIST in
+        # list context; each is a scalar of its own in scalar context.
+        # index's is a position, -1 for none.
         return_type => {
-            ( map { ( $_ => 'Num' ) } qw(int abs rand hex oct) ),
-            require => q{Int}, index => q{Int}, mkdir => q{Int}, ftsize => q{Int},
-            ( map { ( $_ => 'Boolean' ) } qw(chdir ftdir ftis ftfile fteexec) ),
+            ( map { ( $_ => Chalk::Grammar::TypedPerl::returns( Chalk::Grammar::Perl::CoreTable::declared($_) ) ) } qw(lc uc lcfirst ucfirst quotemeta
+                reverse caller readline unpack glob localtime abs rand hex oct index mkdir chdir) ),
+            # CORE.tpm says Int. A backend takes an Int for an IV, and
+            # int(1e20) is an NV: a Num until Flow's Int is what it reads.
+            int => 'Num',
+            # And those CORE.tpm does not declare, or by another name: require's
+            # 1 (a file already loaded, or one B::SoN followed), -s, and yes or no
+            # of -d -e -f -x (1 or ''). blessed's class name, the kind of thing
+            # `ref \$x` names (B::SoN's reftype_of_ref), the kind of thing a
+            # reference refers to (Scalar::Util's reftype).
+            require => q{Int}, ftsize => q{Int},
+            ( map { ( $_ => 'Boolean' ) } qw(ftdir ftis ftfile fteexec) ),
             blessed => 'Str', reftype_of_ref => 'Str', reftype => 'Str',
             sub_defined => 'Boolean', overload_binop => 'Scalar',
         },

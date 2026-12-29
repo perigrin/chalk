@@ -3,92 +3,93 @@
 use 5.42.0;
 use utf8;
 use experimental 'class';
+use Chalk::Grammar::Perl::CoreTable;
+use Chalk::Grammar::TypedPerl;
 use Chalk::MOP::Type;
 
 class Chalk::Grammar::Perl::TypeLibrary {
-    # Builtin function signatures: argument types, minimum arity, and return type.
-    # Last entry in arg_types applies to all remaining positions (variadic).
-    # max_arity, where given: a named unary operator takes one operand, never
-    # a list (perlfunc gives each of these one EXPR), so `defined $a, $b` is
-    # (defined $a), $b -- a reading with more is rejected.
-    my %BUILTIN_SIGNATURES = (
-        # Array operations
-        # Variadic positions use List (Perl flattening: accepts scalars AND arrays)
-        push    => { min_arity => 2, arg_types => ['Array', 'List'],              return_type => 'Int' },
-        pop     => { min_arity => 1, max_arity => 1, arg_types => ['Array'],                     return_type => 'Scalar' },
-        shift   => { min_arity => 1, max_arity => 1, arg_types => ['Array'],                     return_type => 'Scalar' },
-        unshift => { min_arity => 2, arg_types => ['Array', 'List'],              return_type => 'Int' },
-        splice  => { min_arity => 1, arg_types => ['Array', 'Num', 'Num', 'List'], return_type => 'List' },
+    # Builtin function signatures: argument types, arity and return type, as
+    # CORE.tpm declares them (CoreTable). The last of arg_types is for every
+    # position after it too.
+    #
+    # THE BUILTINS THE PARSER CHECKS, and no other: a reading of the source that
+    # one of these signatures does not allow is rejected. A builtin added here
+    # would make the parser reject more.
+    #
+    # WHERE THE PARSER NEEDS ANOTHER ANSWER than CORE.tpm's, it is here, a field at
+    # a time (undef: the field is not there):
+    #   min_arity    the parser tells `push @a, $x` from (push @a), $x by what a
+    #                call must have, and its actions have no operand to put in for
+    #                a missing one ($_, @_): so more than perl asks for
+    #   arg_types    perl makes the operand a whole number itself: a Num may stand there
+    #   return_type  what the types of the IR hold today, until Flow reads
+    #                CoreTable itself
+    #   forms        BLOCK or EXPR first: see below
+    my %CHECKED = (
+        push    => { min_arity => 2 },
+        pop     => { min_arity => 1 },
+        shift   => { min_arity => 1 },
+        unshift => { min_arity => 2 },
+        splice  => { arg_types => [qw(Array Num Num List)] },
 
-        # Hash operations
-        keys    => { min_arity => 1, max_arity => 1, arg_types => ['Hash'],                      return_type => 'List' },
-        values  => { min_arity => 1, max_arity => 1, arg_types => ['Hash'],                      return_type => 'List' },
-        delete  => { min_arity => 1, max_arity => 1, arg_types => ['Scalar'],                    return_type => 'Scalar' },
-        exists  => { min_arity => 1, max_arity => 1, arg_types => ['Scalar'],                    return_type => 'Boolean' },
-        each    => { min_arity => 1, max_arity => 1, arg_types => ['Hash'],                      return_type => 'List' },
+        # (of an array too, in perl; the parser has only ever let a hash by)
+        keys   => { arg_types => ['Hash'] },
+        values => { arg_types => ['Hash'] },
+        each   => { arg_types => ['Hash'] },
+        delete => { min_arity => 1, max_arity => 1, arg_types => ['Scalar'], return_type => 'Scalar' },
+        exists => {},
 
-        # String operations
         # (length(undef) is undef, perl 5.12 on: the operand is not made a
-        # string first, which made it "" and the length 0 -- audit 3, N12)
-        length  => { min_arity => 0, max_arity => 1, arg_types => ['List'],                      return_type => 'Maybe[Int]' },
-        chomp   => { min_arity => 0, arg_types => ['List'],                       return_type => 'Int' },
-        chop    => { min_arity => 0, arg_types => ['List'],                       return_type => 'Str' },
-        chr     => { min_arity => 1, max_arity => 1, arg_types => ['Int'],                       return_type => 'Str' },
-        ord     => { min_arity => 0, max_arity => 1, arg_types => ['Str'],                       return_type => 'Int' },
-        join    => { min_arity => 2, arg_types => ['Str', 'List'],                return_type => 'Str' },
-        split   => { min_arity => 1, arg_types => ['Regex', 'Str', 'Num'],       return_type => 'List' },
-        sprintf => { min_arity => 1, arg_types => ['Str', 'List'],                return_type => 'Str' },
-        substr  => { min_arity => 2, arg_types => ['Str', 'Num', 'Num'],         return_type => 'Str' },
+        # string first, which made it "" and the length 0. CORE.tpm says Int.)
+        length  => { arg_types => ['List'], return_type => 'Maybe[Int]' },
+        chomp   => {},
+        chop    => {},
+        chr     => { min_arity => 1 },
+        ord     => {},
+        join    => { min_arity => 2 },
+        split   => { min_arity => 1, arg_types => [qw(Regex Str Num)] },
+        sprintf => {},
+        substr  => {},
 
-        # Type test
-        defined => { min_arity => 1, max_arity => 1, arg_types => ['Scalar'],                    return_type => 'Boolean' },
-        ref     => { min_arity => 1, max_arity => 1, arg_types => ['Scalar'],                    return_type => 'Str' },
-
-        # Context
-        scalar  => { min_arity => 1, max_arity => 1, arg_types => ['List'],                       return_type => 'Scalar' },
-
-        # Control (variadic: accept scalars and arrays via flattening)
-        die     => { min_arity => 0, arg_types => ['List'],                       return_type => 'None' },
-        warn    => { min_arity => 0, arg_types => ['List'],                       return_type => 'Boolean' },
+        defined => { min_arity => 1 },
+        ref     => { min_arity => 1 },
+        scalar  => { arg_types => ['List'] },
+        die     => {},
+        warn    => {},
 
         # Two forms each (perlfunc): `eval BLOCK` / `eval EXPR` (a string to
         # compile) and `do BLOCK` / `do EXPR` (a file to run). A `{` after
         # either is the BLOCK: as EXPR an anonymous hash is no string, so the
         # expr form's Str rejects it. Their value is the block's or the
         # code's, so no return type is claimed.
-        eval    => { min_arity => 0, arg_types => ['Str'],
-                     forms => { block => { min_arity => 1, arg_types => ['Code'] },
-                                expr  => { min_arity => 0, arg_types => ['Str'] } } },
-        do      => { min_arity => 1, arg_types => ['Str'],
-                     forms => { block => { min_arity => 1, arg_types => ['Code'] },
-                                expr  => { min_arity => 1, arg_types => ['Str'] } } },
+        eval => { max_arity => undef, return_type => undef,
+                  forms => { block => { min_arity => 1, arg_types => ['Code'] },
+                             expr  => { min_arity => 0, arg_types => ['Str'] } } },
+        do   => { max_arity => undef, return_type => undef,
+                  forms => { block => { min_arity => 1, arg_types => ['Code'] },
+                             expr  => { min_arity => 1, arg_types => ['Str'] } } },
 
-        # No arguments at all (perlfunc: time, times, wantarray, wait, fork,
-        # getppid): each is a term, so what follows is never its operand --
-        # `time - 1` is time() - 1, never time(-1).
-        time      => { min_arity => 0, max_arity => 0, arg_types => [], return_type => 'Int' },
-        times     => { min_arity => 0, max_arity => 0, arg_types => [], return_type => 'List' },
-        # 1, "" or undef by the caller's context: a Scalar (B::SoN's Wantarray)
-        wantarray => { min_arity => 0, max_arity => 0, arg_types => [], return_type => 'Scalar' },
-        wait      => { min_arity => 0, max_arity => 0, arg_types => [], return_type => 'Int' },
-        fork      => { min_arity => 0, max_arity => 0, arg_types => [] },
-        getppid   => { min_arity => 0, max_arity => 0, arg_types => [], return_type => 'Int' },
+        # No arguments at all: each is a term, so what follows is never its
+        # operand -- `time - 1` is time() - 1, never time(-1).
+        time      => {},
+        times     => {},
+        wantarray => { return_type => 'Scalar' },
+        wait      => {},
+        fork      => { return_type => undef },
+        getppid   => {},
 
-        # OO
-        bless   => { min_arity => 1, arg_types => ['Ref', 'Str'],               return_type => 'Object' },
+        bless => { return_type => 'Object' },
 
-        # I/O (variadic)
         # Two forms (perlfunc): `print LIST` and `print {FILEHANDLE} LIST`,
         # the block the filehandle, the LIST optional ($_ when it is empty).
-        print   => { min_arity => 0, arg_types => ['List'],                       return_type => 'Boolean',
-                     forms => { block => { min_arity => 1, arg_types => ['Code', 'List'] },
-                                expr  => { min_arity => 0, arg_types => ['List'] } } },
-        say     => { min_arity => 0, arg_types => ['List'],                       return_type => 'Boolean',
-                     forms => { block => { min_arity => 1, arg_types => ['Code', 'List'] },
-                                expr  => { min_arity => 0, arg_types => ['List'] } } },
+        print => { return_type => 'Boolean',
+                   forms => { block => { min_arity => 1, arg_types => ['Code', 'List'] },
+                              expr  => { min_arity => 0, arg_types => ['List'] } } },
+        say   => { return_type => 'Boolean',
+                   forms => { block => { min_arity => 1, arg_types => ['Code', 'List'] },
+                              expr  => { min_arity => 0, arg_types => ['List'] } } },
 
-        # Flow control (variadic: return LIST)
-        return  => { min_arity => 0, arg_types => ['List'],                       return_type => 'List' },
+        return => { return_type => 'List' },
 
         # Block-first builtins. Each has TWO signatures (perlfunc), and `forms`
         # names them by the CallExpression alternatives that spell them:
@@ -102,16 +103,51 @@ class Chalk::Grammar::Perl::TypeLibrary {
         # follows its close: the two readings never cover the same tokens.
         # sort's second form is `sort LIST`. The top-level entry, which the
         # IR's readers consult, stays the block form.
-        map     => { min_arity => 2, arg_types => ['Code', 'List'],              return_type => 'List',
-                     forms => { block => { min_arity => 2, arg_types => ['Code', 'List'] },
-                                expr  => { min_arity => 1, arg_types => ['List'] } } },
-        grep    => { min_arity => 2, arg_types => ['Code', 'List'],              return_type => 'List',
-                     forms => { block => { min_arity => 2, arg_types => ['Code', 'List'] },
-                                expr  => { min_arity => 1, arg_types => ['List'] } } },
-        sort    => { min_arity => 1, arg_types => ['List'],                      return_type => 'List',
-                     forms => { block => { min_arity => 2, arg_types => ['Code', 'List'] },
-                                expr  => { min_arity => 1, arg_types => ['List'] } } },
+        map  => { min_arity => 2,
+                  forms => { block => { min_arity => 2, arg_types => ['Code', 'List'] },
+                             expr  => { min_arity => 1, arg_types => ['List'] } } },
+        grep => { min_arity => 2,
+                  forms => { block => { min_arity => 2, arg_types => ['Code', 'List'] },
+                             expr  => { min_arity => 1, arg_types => ['List'] } } },
+        sort => { min_arity => 1, arg_types => ['List'],
+                  forms => { block => { min_arity => 2, arg_types => ['Code', 'List'] },
+                             expr  => { min_arity => 1, arg_types => ['List'] } } },
     );
+
+    # A parameter's type, as the parser asks for it: 'List' takes anything.
+    sub _wants ($type) {
+        return 'List' if !$type;
+        my $name = Chalk::Grammar::TypedPerl::type($type)->name;
+        return $name eq 'Unknown' ? 'List' : $name;
+    }
+
+    # The signature CORE.tpm's first declaration of $name gives.
+    sub _signature ($name) {
+        my $declared = Chalk::Grammar::Perl::CoreTable::declared($name);
+        my @params   = grep { !$_->{invocant} } $declared->[0]{params}->@*;
+        my ( $min, $slurpy ) = ( 0, false );
+        for my $p (@params) {
+            my $first = $p->{type}[0];
+            my $list  = ref $first && $first->[0] eq 'List' || $first eq 'List';
+            if    ($list)                                                                  { $slurpy = true }
+            elsif ( !defined $p->{default} && !( ref $first && $first->[0] eq 'Optional' ) ) { $min++ }
+        }
+        my %signature = ( min_arity => $min, arg_types => [ map { _wants( $_->{type} ) } @params ],
+            return_type => Chalk::Grammar::TypedPerl::returns($declared) );
+        # (a named unary operator takes one operand, never a list, so
+        # `defined $a, $b` is (defined $a), $b: a reading with more is rejected)
+        $signature{max_arity} = scalar @params if !$slurpy && @params < 2;
+        return \%signature;
+    }
+
+    my %BUILTIN_SIGNATURES;
+    for my $name ( keys %CHECKED ) {
+        my $signature = _signature($name);
+        my $differs   = $CHECKED{$name};
+        for my $field ( keys $differs->%* ) { $signature->{$field} = $differs->{$field} }
+        for my $field ( keys $signature->%* ) { delete $signature->{$field} unless defined $signature->{$field} }
+        $BUILTIN_SIGNATURES{$name} = $signature;
+    }
 
     # Returns the signature hash for a builtin, or undef if not a builtin.
     sub get_builtin($name) {
@@ -174,71 +210,29 @@ class Chalk::Grammar::Perl::TypeLibrary {
         return $type;
     }
 
-    # Binary operator signatures: operand types and result type.
-    my %BINARY_OP_SIGNATURES;
-    {
-        my $num_num_num  = { left => 'Num',    right => 'Num',   result => 'Num' };
-        my $num_num_bool = { left => 'Num',    right => 'Num',   result => 'Boolean' };
-        my $str_str_str  = { left => 'Str',    right => 'Str',   result => 'Str' };
-        my $str_str_bool = { left => 'Str',    right => 'Str',   result => 'Boolean' };
-        # Operators that accept anything and whose RESULT is one of the operands
-        # rather than a type of their own: `&&` yields whichever side it
-        # short-circuited on, `=` yields the value assigned. The result is
-        # genuinely undetermined at signature level -- Unknown, not List, since
-        # these produce a single value and not a sequence.
-        my $any_any_any  = { left => 'List',    right => 'List',   result => 'Unknown' };
-        my $any_any_bool = { left => 'List',    right => 'List',   result => 'Boolean' };
-        my $int_int_int  = { left => 'Int',    right => 'Int',   result => 'Int' };
-
-        # Arithmetic
-        for my $op (qw(+ - * / **)) {
-            $BINARY_OP_SIGNATURES{$op} = $num_num_num;
-        }
-        # `%` is an integer whatever arrives: 7.5 % 2 is 1, 1e30 % 7 is 5
-        # (perl 5.42.0), as B::SoN's Modulo row says.
-        $BINARY_OP_SIGNATURES{'%'} = { left => 'Num', right => 'Num', result => 'Int' };
-
-        # String
-        $BINARY_OP_SIGNATURES{'.'} = $str_str_str;
-        $BINARY_OP_SIGNATURES{'x'} = { left => 'Str', right => 'Int', result => 'Str' };
-
-        # Numeric comparison. `<=>` and `cmp` yield -1, 0 or 1: an Int, not a
-        # Boolean (1 <=> 2 is -1), as B::SoN's NumCmp and StrCmp rows say.
-        for my $op (qw(== != < > <= >=)) {
-            $BINARY_OP_SIGNATURES{$op} = $num_num_bool;
-        }
-        $BINARY_OP_SIGNATURES{'<=>'} = { left => 'Num', right => 'Num', result => 'Int' };
-
-        # String comparison
-        for my $op (qw(eq ne lt gt le ge)) {
-            $BINARY_OP_SIGNATURES{$op} = $str_str_bool;
-        }
-        $BINARY_OP_SIGNATURES{'cmp'} = { left => 'Str', right => 'Str', result => 'Int' };
-
-        # Logical (short-circuit, return operand)
-        for my $op ('&&', '||', '//', 'and', 'or') {
-            $BINARY_OP_SIGNATURES{$op} = $any_any_any;
-        }
-        $BINARY_OP_SIGNATURES{'xor'} = $any_any_bool;
-
-        # Bitwise
-        for my $op (qw(& | ^ << >>)) {
-            $BINARY_OP_SIGNATURES{$op} = $int_int_int;
-        }
-
-        # Type test
-        $BINARY_OP_SIGNATURES{'isa'} = { left => 'Scalar', right => 'Str', result => 'Boolean' };
-
-        # Regex binding
-        $BINARY_OP_SIGNATURES{'=~'} = { left => 'Str', right => 'Regex', result => 'Boolean' };
-        $BINARY_OP_SIGNATURES{'!~'} = { left => 'Str', right => 'Regex', result => 'Boolean' };
-
-        # Range
-        $BINARY_OP_SIGNATURES{'..'} = { left => 'Int', right => 'Int', result => 'List' };
-        $BINARY_OP_SIGNATURES{'...'} = { left => 'Int', right => 'Int', result => 'List' };
-
-        # Assignment
-        $BINARY_OP_SIGNATURES{'='} = $any_any_any;
+    # Binary operator signatures: operand types and result type, as CORE.tpm
+    # declares them, for the operators the parser checks. Unknown is the result
+    # of one that gives one of its operands (`&&`, `=`). Where another answer is
+    # needed it is given here:
+    #   % <=>  an integer, as B::SoN's rows say; CORE.tpm also has NaN's answers
+    #   .. ... the range of a list, of whole numbers; CORE.tpm has the strings too
+    #   =~     whether it matched; CORE.tpm has its captures, in list context
+    #   x      of a string; CORE.tpm has a list's too
+    my %BINARY_OP_SIGNATURES = map { $_ => {} } qw(+ - * / ** % . x == != < > <= >= <=> eq ne lt gt le ge cmp
+        && || // and or xor & | ^ << >> isa =~ !~ .. ... =);
+    my %BINARY_DIFFERS = (
+        '%'   => { result => 'Int' },
+        '<=>' => { result => 'Int' },
+        '..'  => { left => 'Int', right => 'Int' },
+        '...' => { left => 'Int', right => 'Int' },
+        '=~'  => { result => 'Boolean' },
+        'x'   => { left => 'Str', result => 'Str' },
+    );
+    for my $op ( keys %BINARY_OP_SIGNATURES ) {
+        my $declared = Chalk::Grammar::Perl::CoreTable::declared( $op, 'infix' );
+        my ( $left, $right ) = map { _wants( $_->{type} ) } $declared->[0]{params}->@*;
+        $BINARY_OP_SIGNATURES{$op} = { left => $left, right => $right, result => Chalk::Grammar::TypedPerl::returns($declared),
+            ( $BINARY_DIFFERS{$op} // {} )->%* };
     }
 
     # Returns the signature hash for a binary operator, or undef if unknown.
@@ -246,17 +240,19 @@ class Chalk::Grammar::Perl::TypeLibrary {
         return $BINARY_OP_SIGNATURES{$op};
     }
 
-    # Unary operator signatures: operand type and result type.
-    my %UNARY_OP_SIGNATURES = (
+    # Unary operator signatures: operand type and result type, from CORE.tpm too.
+    my %UNARY_OP_SIGNATURES = map { $_ => {} } qw(- + ! not ~), '\\';
+    my %UNARY_DIFFERS = (
         # NOT NUMERIC ON A STRING: -"abc" is "-abc" (pp_negate), so a negation
-        # is a Scalar, as B::SoN's Negate row says.
-        '-'   => { operand => 'Scalar', result => 'Scalar' },
-        '+'   => { operand => 'Num', result => 'Num' },
-        '!'   => { operand => 'List', result => 'Boolean' },
-        'not' => { operand => 'List', result => 'Boolean' },
-        '~'   => { operand => 'Int', result => 'Int' },
-        '\\'  => { operand => 'List', result => 'Ref' },
+        # is a Scalar, as B::SoN's Negate row says. CORE.tpm says Num.
+        '-'  => { operand => 'Scalar', result => 'Scalar' },
+        '\\' => { result => 'Ref' },   # (of a list, one of each)
     );
+    for my $op ( keys %UNARY_OP_SIGNATURES ) {
+        my $declared = Chalk::Grammar::Perl::CoreTable::declared( $op, 'prefix' );
+        $UNARY_OP_SIGNATURES{$op} = { operand => _wants( $declared->[0]{params}[0]{type} ), result => Chalk::Grammar::TypedPerl::returns($declared),
+            ( $UNARY_DIFFERS{$op} // {} )->%* };
+    }
 
     # Returns the signature hash for a unary operator, or undef if unknown.
     sub get_unary_op($op) {
