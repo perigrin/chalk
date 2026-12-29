@@ -19,7 +19,7 @@ class Chalk::IR::Analysis::Ownership :isa(Chalk::IR::Analysis) {
     field %loud;     # refaddr of a graph -> 1 where it is not quiet
 
     # run(\%graphs) -> the analysis. $graphs: a sub's full name => its graph, or undef where it has none here.
-    sub run ( $class, $graphs, @ ) {
+    sub run ( $class, $graphs ) {
         my $self = $class->new( graphs => $graphs );
         $self->_find;
         return $self;
