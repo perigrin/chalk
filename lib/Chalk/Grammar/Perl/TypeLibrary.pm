@@ -259,6 +259,32 @@ class Chalk::Grammar::Perl::TypeLibrary {
         return $UNARY_OP_SIGNATURES{$op};
     }
 
+    # WHAT CORE.tpm HAS NO WORD FOR, of what an operator or a builtin gives for
+    # operands of one kind (measured, and the same for pvm):
+    #   whole       Ints give an Int where it declares a Num: 1 + 2, but not 1 / 2
+    #   inf         what an infinite operand gives; for one with no `inf`, any number
+    #   infs        what two of them may give as well: Inf - Inf is NaN
+    #   keeps_text  text stays text: -"abc" is "-abc"
+    #   step        its other operand is the Int 1
+    #   for         [ types, what it gives for these ], apart from what it declares:
+    #               length(undef) is undef, and ref of no reference is false
+    my %GIVES = (
+        'infix +'     => { whole => true, inf => ['Inf'], infs => ['NaN'] },
+        'infix -'     => { whole => true, inf => ['Inf'], infs => ['NaN'] },
+        'infix *'     => { whole => true, inf => [ 'Inf', 'NaN' ] },
+        'infix %'     => { whole => true },
+        'prefix -'    => { whole => true, inf => ['Inf'], keeps_text => true },
+        'prefix ++'   => { whole => true, inf => ['Inf'], keeps_text => true, step => true },
+        'prefix --'   => { whole => true, inf => ['Inf'], step => true },
+        'named abs'   => { whole => true, inf => ['Inf'] },
+        'named int'   => { inf => ['Inf'] },
+        'named length' => { for => [ ['Undef'], ['Undef'] ] },
+        'named ref'    => { for => [ [qw(Undef False Str DualVar Glob)], ['False'] ] },
+    );
+
+    # gives($op, $fixity) -> those facts of it, {} where CORE.tpm says it all.
+    sub gives ( $op, $fixity ) { return $GIVES{"$fixity $op"} // {} }
+
     # Every operator each table describes. For the agreement test with
     # B::SoN's table (t/bootstrap/operator-table-agrees-with-b-son.t).
     sub binary_ops() { return sort keys %BINARY_OP_SIGNATURES }
