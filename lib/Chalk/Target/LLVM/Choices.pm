@@ -168,6 +168,8 @@ class Chalk::Target::LLVM::Choices {
             if    ( $s->is_point($x) )         { push @p, $x }
             elsif ( $x->operation eq 'Phi' )   { push @p, $x->region }
             elsif ( $x->_is_choice )           { push @todo, $x->inputs->[0] }
+            # (a capture read at a memory version is read there, wherever its match ran)
+            elsif ( $x->operation eq 'RegexCapture' && blessed( $x->mem_in ) ) { push @todo, $x->mem_in }
             else                               { push @todo, grep { blessed($_) } $x->inputs->@*, $x->memory_operand }
         }
         return @p;

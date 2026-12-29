@@ -143,4 +143,61 @@ same 'a group that took no part in the last match' => <<'P';
 sub k ($t, $n) { if ($t =~ /(\w)(\d)?/) { k("z9", 0) if $n; return defined $2 ? "d$2" : "u" } } say k("a", 1); say k("a", 0); say k("a5", 0);
 P
 
+# A CHOICE OF THE CAPTURE past the `&&` its match ran in: made after the call,
+# not where the match's branch met.
+same 'a capture in one arm of a choice' => <<'P';
+sub g ($x) { return $x }
+sub f ( $s, $d ) {
+    if ( $d < 3 && $s =~ /\A([dH])(.*)/ ) {
+        my $r = g( f( 'dx', $d + 1 ) );
+        return $r . ( $d ? $2 : 1 );
+    }
+    return "leaf$d";
+}
+say f( $_, 0 ) for 'H*', 'H12', 'H', 'd5', 'q';
+P
+same 'its length in one arm' => <<'P';
+sub g ($x) { return $x }
+sub f ( $s, $d ) {
+    if ( $d < 3 && $s =~ /\A([dH])(.*)/ ) {
+        my $r = g( f( 'dx', $d + 1 ) );
+        return $r . ( $d ? length $2 : 1 );
+    }
+    return "leaf$d";
+}
+say f( $_, 0 ) for 'H*', 'H12', 'H', 'd5', 'q';
+P
+same 'a capture tested and picked' => <<'P';
+sub g ($x) { return $x }
+sub f ( $s, $d ) {
+    if ( $d < 3 && $s =~ /\A([dH])(.*)/ ) {
+        my $r = g( f( 'dx', $d + 1 ) );
+        return $r . ( $2 eq '*' ? -1 : length $2 ? $2 : 1 );
+    }
+    return "leaf$d";
+}
+say f( $_, 0 ) for 'H*', 'H12', 'H', 'd5', 'q';
+P
+same 'a capture with a default' => <<'P';
+sub g ($x) { return $x }
+sub f ( $s, $d ) {
+    if ( $d < 3 && $s =~ /\A([dH])(.*)/ ) {
+        my $r = g( f( 'dx', $d + 1 ) );
+        return $r . ( $1 // 'none' );
+    }
+    return "leaf$d";
+}
+say f( $_, 0 ) for 'H*', 'H12', 'H', 'd5', 'q';
+P
+same 'a capture on the right of an and' => <<'P';
+sub g ($x) { return $x }
+sub f ( $s, $d ) {
+    if ( $d < 3 && $s =~ /\A([dH])(.*)/ ) {
+        my $r = g( f( 'dx', $d + 1 ) );
+        return $r . ( $d && $2 );
+    }
+    return "leaf$d";
+}
+say f( $_, 0 ) for 'H*', 'H12', 'H', 'd5', 'q';
+P
 done_testing;
