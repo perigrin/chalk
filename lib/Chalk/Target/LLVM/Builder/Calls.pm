@@ -20,12 +20,17 @@ sub ownership ($b) {
     };
 }
 
+# ties() -> true where the program ties a variable
+sub ties ($b) {
+    return $b->{ties} //= grep( { $_->operation eq 'Call' && $_->is_tie_builtin } _all_nodes( $b->{mop}, $b->{root_ret} ) ) ? 1 : 0;
+}
+
 # may_borrow() -> true where no op but a call runs the program's code (a tie's
 # class, an overloaded operator's, a signal handler), and none of it can see
 # when a value goes (a DESTROY).
 sub may_borrow ($b) {
     return 0 if $b->destroys || $b->special_containers->{'%SIG'};
-    return 0 if grep { $_->operation eq 'Call' && $_->is_tie_builtin } _all_nodes( $b->{mop}, $b->{root_ret} );
+    return 0 if $b->ties;
     return !grep { my %o = $_->overloads; %o } $b->{mop} ? $b->{mop}->classes : ();
 }
 
@@ -368,6 +373,7 @@ sub glob_code_writes ($b) {
         for my $n ( grep { $_->operation eq 'EntryWrite' } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) {
             my $t = $n->inputs->[0];
             next unless $t isa Chalk::IR::Node && $t->operation eq 'EntryDef' && ( $t->sigil // '' ) eq '&';
+            out('a DESTROY given to a class as the program runs') if $t->symbol eq 'DESTROY';
             push $w{ ( $t->package // 'main' ) . '::' . $t->symbol }->@*, $n;
         }
         \%w;
@@ -1827,10 +1833,13 @@ sub func ($b, $sub, $name, %o) {
     $b->{fn}{jumps} = {};   # this function's early exits
     $b->{fn}{rethrows_taken} = {};
     $b->walk($start);
-    # (a way out B::SoN gave that T2 never took would skip its restores)
+    # (a way out B::SoN gave that T2 never took would skip its restores. Not one
+    # of what T2 has no die for: a field given its value, and an element read
+    # through what is no reference, which stops the program -- unless tied)
+    my $no_die = $b->ties ? qr/\AFieldInit\z/ : qr/\A(?:FieldInit|Subscript)\z/;
     out('a rethrow edge T2 never takes (a ' . $_->inputs->[0]->operation . ')')
         for grep { $b->{has_eval} && !$b->{fn}{rethrows_taken}{ refaddr($_) } }
-            grep { $_->operation eq 'Exc' && grep { blessed($_) && $_->operation eq 'Unwind' && $_->rethrow } ( $_->consumers // [] )->@* } $g->component;
+            grep { $_->operation eq 'Exc' && $_->inputs->[0]->operation !~ $no_die && grep { blessed($_) && $_->operation eq 'Unwind' && $_->rethrow } ( $_->consumers // [] )->@* } $g->component;
     out('an early exit to a merge never reached') if $b->{fn}{jumps}->%*;
     out('an eval left open at the end') if $b->{fn}{evals}->@*;
     my $v = $ret->inputs->[0];
@@ -2220,6 +2229,7 @@ sub opened_fh ($b, $v) {
 # sub returned, a copy) -- a print or close of what is no handle dies.
 sub fh_handle ($b, $fh) {
     return $b->value($fh) if blessed($fh) && $fh->operation eq 'PostfixDeref';   # (looked up where it stands: fh_lookup)
+    if ( my $left = blessed($fh) && $b->{fn}{memo}{ 'fh-left:' . refaddr($fh) } ) { return $left }   # (past its scope: scope_drop)
     if ( blessed($fh) && $fh->operation eq 'Constant' && ( $fh->const_type // '' ) eq 'glob' && ( $fh->value // '' ) =~ /\A(?:main::)?DATA\z/ ) {
         my $text = $Chalk::IR::Loader::DATA_SECTION // out('DATA in a program with no __DATA__ or __END__ text');
         return $b->emit(op => 'FhData', type => '%Slot', inputs => [ $b->const_str($text) ]);

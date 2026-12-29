@@ -531,6 +531,9 @@ sub list_assign ($b, $s) {
         # risk 4). A read after names this Assign.)
         # ONE AN EARLIER LIST ASSIGN GAVE ITS VALUE is that value for good, as in
         # `my ($u, $v) = @l; my $k = $u; ($u, $v) = @m`: $k is the first $u.
+        # (`my ($u, $v) = @_` is no statement, and gives it when it is read: now)
+        $b->value($t) if $b->{fn}{argsarr} && !$b->{fn}{memo}{ refaddr($t) } && !$s->is_args_list_assign
+            && grep { blessed($_) && $_->is_args_list_assign && grep { blessed($_) && refaddr($_) == refaddr($t) } $_->inputs->@[ 0 .. $_->targets - 1 ] } ( $t->consumers // [] )->@*;
         $b->{fn}{memo}{ refaddr($t) } //= $v;
         my $kept = $t->is_location ? $t : $b->_read_in_memory($t);
         $b->emit(op => 'Store', type => 'void', inputs => [ $v, $b->location($kept) ]) if $kept;
@@ -591,12 +594,26 @@ sub scope_drop ($b, $s) {
         $b->emit(op => 'HandedEnd', type => 'void', inputs => [$from]);
         return;
     }
+    # (a file handle's: closed here, but for another variable holding it -- which
+    # a use of this one from here on is, `$k = $o`: the handle as it is now)
+    if ( !$b->fresh_var($v) && $b->opened_fh($v) ) {
+        $b->{fn}{memo}{ 'fh-left:' . refaddr($v) } = $b->fh_handle($v);
+        $b->emit(op => 'CellEnd', type => 'void', inputs => [ $b->fh_cell($v) ]);
+        return;
+    }
+    # (one made anew each pass: this pass's cell, a closure's to keep)
+    if ( $b->fresh_var($v) ) {
+        my $held = $b->{fn}{locs}{ 'fresh:' . $v->name . '#' . ( $v->can('targ') ? $v->targ // '' : '' ) };
+        $b->emit(op => 'CellEnd', type => 'void', inputs => [$held]) if $held;
+        return;
+    }
     if ( $v->operation eq 'LexicalAccess' && $v->is_location && ( $v->sigil // '$' ) eq '$' ) {
         my $at = $b->location($v);
         $b->emit(op => $at->op eq 'Alloca' ? 'CellEnd' : 'ScopeEnd', type => 'void', inputs => [$at]);
         return;
     }
     my $n = $v->is_my_hash ? $b->hash_of($v) : $b->value($v);
+
     if ( $s->handed_on ) { $b->emit(op => 'HandOn', type => 'void', inputs => [ $b->as( $n, '%Slot' ) ]) }
     else { $b->emit(op => 'ScopeEnd', type => 'void', inputs => [$n]) }
     return;

@@ -65,6 +65,32 @@ sub emit ($b, %a) {
     return $n;
 }
 
+# ends_read_a_local() -> true where an END block may read a variable the
+# program gives a `local` value: an `exit` or a die inside that `local` leaves
+# it in force here (perl undoes it first), so such a way out is a named stop.
+sub ends_read_a_local ($b) {
+    my @end = map { Chalk::IR::Graph::program_nodes( $_->[1]->returns->[0] ) }
+        grep { $_->[0] eq 'END' && blessed( $_->[1] ) } @Chalk::IR::Loader::PHASE_GRAPHS;
+    return 0 unless @end;
+    # (a method's or a code value's reads are anyone's)
+    my $any = grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method|indirect)\z/ } @end;
+    my $elem = $any || grep { $_->operation =~ /\A(?:Subscript|PostfixDeref|Exists|Slice)\z/ && !( blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'EntryDef' ) } @end;
+    my %read = map { ( $_->symbol => 1 ) } grep { $_->operation eq 'EntryDef' } @end;
+    $read{','} = $read{'\\'} = 1 if grep { $_->operation eq 'Call' && $_->is_builtin && ( $_->name // '' ) ne '' } @end;
+    # shortcut: an END with a loop over $_ of its own is taken to read only that one
+    delete $read{_} if grep { $_->operation eq 'LocalAlias' && ( $_->name // '' ) eq '_' } @end;
+    for my $n ( _all_nodes( $b->{mop}, $b->{root_ret} ) ) {
+        my $op = $n->operation;
+        if ( $op eq 'LocalAlias' ) { return 1 if $any || $read{ $n->name // '' } }
+        elsif ( $op eq 'EntryWrite' && $n->local ) { return 1 if $any || $read{ $n->inputs->[0]->symbol // '' } }
+        elsif ( $op eq 'ElemRestore' ) {
+            my $c = $n->inputs->[0];
+            return 1 if $any || ( blessed($c) && $c->operation eq 'EntryDef' ? $read{ $c->symbol } : $elem );
+        }
+    }
+    return 0;
+}
+
 # The program: its control chain walked forward from Start to its Return.
 sub build ($b, $ret) {
     out('no Return') unless blessed($ret) && $ret->operation eq 'Return';
@@ -137,6 +163,7 @@ sub build ($b, $ret) {
             $b->emit(op => 'AtExit', type => 'void', attr => { fn => '@x_' . scalar $b->{atexit}->@* });
         }
     }
+    $b->emit(op => 'EndsReadLocal', type => 'void') if $b->ends_read_a_local;
     $b->{fn}{jumps} = {};
     $b->walk($start);
     out('an early exit to a merge never reached') if $b->{fn}{jumps}->%*;

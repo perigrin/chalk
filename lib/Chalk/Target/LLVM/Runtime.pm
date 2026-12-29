@@ -568,10 +568,19 @@ done:
 @lit_destroy = private unnamed_addr constant [8 x i8] c"DESTROY\00"
 @lit_cleanup = private unnamed_addr constant [15 x i8] c"\09(in cleanup) \00"
 @msg_cleanup = private unnamed_addr constant [98 x i8] c"chalk: refused at run time: a DESTROY that dies of what is no line (perl warns of it with its at)\0A"
+define internal i1 @t2_objects_left() {
+  %tb = call %Slot @t2_ghash(%Slot* @t2_objects)
+  %ks = call %Array* @t2_hkeys(%Slot %tb)
+  %n = call i64 @t2_alen(%Array* %ks)
+  call void @t2_drop_array(%Array* %ks)
+  %left = icmp ne i64 %n, 0
+  ret i1 %left
+}
 define internal void @t2_destroys_on(i1 %warns) {
   store i1 (i8*, i64)* @t2_destroy, i1 (i8*, i64)** @t2_destroy_fn
   store void (%Slot)* @t2_object, void (%Slot)** @t2_object_fn
   store void ()* @t2_destroy_all, void ()** @t2_destroy_all_fn
+  store i1 ()* @t2_objects_left, i1 ()** @t2_objects_left_fn
   store i1 %warns, i1* @t2_cleanup_warns
   ret void
 }
@@ -595,6 +604,13 @@ define internal i8* @t2_destroyer(%Slot %o) {
 }
 ; t2_destroy(p, kind) -> true where the block at p, its count gone, is an object
 ; whose DESTROY kept it: one more is counted, and it is destroyed again later.
+define internal i1 @t2_same_class(%Slot %x, %Slot %y) {
+  %xs = call %Str @t2_slot_str(%Slot %x)
+  %ys = call %Str @t2_slot_str(%Slot %y)
+  %d = call i64 @t2_strcmp(%Str %xs, %Str %ys)
+  %r = icmp eq i64 %d, 0
+  ret i1 %r
+}
 define internal i1 @t2_destroy(i8* %p, i64 %kind) {
 entry:
   switch i64 %kind, label %no [ i64 3, label %look
@@ -618,21 +634,39 @@ object:
   %tag64 = extractvalue %Slot %v, 1
   %tag = trunc i64 %tag64 to i8
   %o = call %Slot @t2_slot(i8 %tag, i64 %a)
-  %f = call i8* @t2_destroyer(%Slot %o)
-  %nof = icmp eq i8* %f, null
-  br i1 %nof, label %gone, label %call
-call:
+  %f1 = call i8* @t2_destroyer(%Slot %o)
+  %nof = icmp eq i8* %f1, null
+  br i1 %nof, label %gone, label %first
+first:
   %b = getelementptr i8, i8* %p, i64 -8
   %h = bitcast i8* %b to i64*
   %w0 = load i64, i64* %h
   %w01 = or i64 %w0, 1   ; (its caller\'s, for the call)
   store i64 %w01, i64* %h
+  br label %call
+call:   ; (blessed into another class by its DESTROY: that one\'s runs too)
+  %f = phi i8* [ %f1, %first ], [ %f2, %again ]
+  %z0 = call %Slot @t2_hdelete(%Slot %tb, %Str %k)   ; (an exit in it must not run it again)
+  call void @t2_drop(%Slot %z0)
+  %c0 = call %Slot @t2_class_of(%Slot %o)
+  call void @t2_dup(%Slot %c0)
   call void @t2_destroy_call(%Slot %o, i8* %f)
+  %c1 = call %Slot @t2_class_of(%Slot %o)
+  %same = call i1 @t2_same_class(%Slot %c0, %Slot %c1)
+  call void @t2_drop(%Slot %c0)
+  %f2 = call i8* @t2_destroyer(%Slot %o)
+  %nof2 = icmp eq i8* %f2, null
+  %stay = or i1 %same, %nof2
+  br i1 %stay, label %over, label %again
+again:
+  br label %call
+over:
   %w = load i64, i64* %h
   %c = trunc i64 %w to i32
   %one = icmp eq i32 %c, 1
   br i1 %one, label %gone, label %kept
 kept:
+  call void @t2_object(%Slot %o)
   %never = icmp slt i32 %c, 0
   %w1 = sub i64 %w, 1
   %w2 = select i1 %never, i64 %w, i64 %w1
@@ -1965,8 +1999,48 @@ destroy:
 done:
   ret void
 }
+; WHAT perl UNDOES BEFORE AN END BLOCK at an exit or a die -- the callers\' objects
+; let go, a `local` over -- is not undone here: where an END block could see
+; that, the program stops and says so.
+@t2_ends_read_local = internal global i1 0
+@t2_objects_left_fn = internal global i1 ()* null
+@msg_endlocal = private unnamed_addr constant [105 x i8] c"chalk: refused at run time: an END block after an exit or a die inside a `local` it may read the var of\0A\00"
+@msg_endobj = private unnamed_addr constant [99 x i8] c"chalk: refused at run time: an END block after an exit or a die in a sub, with objects to DESTROY\0A\00"
+define internal void @t2_before_ends(i1 %sub) {
+entry:
+  %n = load i64, i64* @t2_nends
+  %none = icmp eq i64 %n, 0
+  br i1 %none, label %ok, label %some
+some:
+  %l = load i1, i1* @t2_ends_read_local
+  br i1 %l, label %local, label %objects
+local:
+  store i64 0, i64* @t2_nends
+  call void @t2_stop(i8* getelementptr ([105 x i8], [105 x i8]* @msg_endlocal, i64 0, i64 0), i64 104)
+  unreachable
+objects:
+  %f = load i1 ()*, i1 ()** @t2_objects_left_fn
+  %has = icmp ne i1 ()* %f, null
+  %ask = and i1 %has, %sub
+  br i1 %ask, label %look, label %ok
+look:
+  %left = call i1 %f()
+  br i1 %left, label %object, label %ok
+object:
+  store i64 0, i64* @t2_nends
+  call void @t2_stop(i8* getelementptr ([99 x i8], [99 x i8]* @msg_endobj, i64 0, i64 0), i64 98)
+  unreachable
+ok:
+  ret void
+}
+define internal void @t2_exit_sub(i64 %v) {
+  call void @t2_before_ends(i1 1)
+  call void @t2_exit(i64 %v)
+  unreachable
+}
 define internal void @t2_exit(i64 %v) {
   %c = trunc i64 %v to i32
+  call void @t2_before_ends(i1 0)
   call void @t2_run_ends()
   call void @exit(i32 %c)
   unreachable
@@ -5543,6 +5617,7 @@ define internal void @t2_die_raw(%Str %mu) {
   %p = extractvalue %Str %m, 0
   %n = extractvalue %Str %m, 1
   call i64 @write(i32 2, i8* %p, i64 %n)
+  call void @t2_before_ends(i1 1)
   call void @t2_run_ends()
   call void @exit(i32 255)
   unreachable
@@ -10045,6 +10120,46 @@ done:
   call void @t2_drop_array(%Array* %s)
   ret %Array* %r
 }
+; t2_aempty(a, from): the elements of a from `from` on given up. In a program with a
+; DESTROY, one after another, the last first, its length as it was till all are
+; gone: what perl lets a DESTROY see. One that then stores there: refused (perl loses it).
+@msg_emptied = private unnamed_addr constant [83 x i8] c"chalk: refused at run time: a DESTROY stored into the array or hash being emptied\0A\00"
+define internal void @t2_aempty(%Array* %a, i64 %from) {
+entry:
+  %df = load i1 (i8*, i64)*, i1 (i8*, i64)** @t2_destroy_fn
+  %none = icmp eq i1 (i8*, i64)* %df, null
+  br i1 %none, label %cut, label %each
+cut:
+  call void @t2_acut(%Array* %a, i64 %from)
+  ret void
+each:
+  %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
+  %ep = getelementptr %Array, %Array* %a, i32 0, i32 2
+  %len = load i64, i64* %lp
+  br label %loop
+loop:
+  %i = phi i64 [ %len, %each ], [ %i1, %one ]
+  %more = icmp sgt i64 %i, %from
+  br i1 %more, label %one, label %gone
+one:
+  %i1 = sub i64 %i, 1
+  %els = load %Slot*, %Slot** %ep
+  %p = getelementptr %Slot, %Slot* %els, i64 %i1
+  %v = load %Slot, %Slot* %p
+  store %Slot { i8 0, i64 1 }, %Slot* %p
+  call void @t2_drop(%Slot %v)
+  br label %loop
+gone:
+  %now = load i64, i64* %lp
+  %same = icmp eq i64 %now, %len
+  br i1 %same, label %out, label %stored
+stored:
+  call void @t2_stop(i8* getelementptr ([83 x i8], [83 x i8]* @msg_emptied, i64 0, i64 0), i64 82)
+  unreachable
+out:
+  store i64 %from, i64* %lp
+  ret void
+}
 ; WHOLE ASSIGN IN PLACE (`@a = LIST`, `%h = LIST` on the container a tie or a
 ; reference names): the list copied first -- it may read the aggregate --
 ; then, for a tied one, perl\'s calls; for any other, cleared and refilled.
@@ -10060,8 +10175,7 @@ entry:
   %d = or i1 %d0, %da
   br i1 %d, label %plain, label %tied
 plain:
-  %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
-  call void @t2_acut(%Array* %a, i64 0)
+  call void @t2_aempty(%Array* %a, i64 0)
   call void @t2_aappend(%Array* %a, %Array* %c)
   %c8 = bitcast %Array* %c to i8*
   call void @t2_drop_ptr(i8* %c8, i64 3)
@@ -10105,8 +10219,7 @@ entry:
   br i1 %d, label %plain, label %tied
 plain:
   ; (element 0 is the hash\'s class: kept)
-  %lp = getelementptr %Array, %Array* %a, i32 0, i32 0
-  call void @t2_acut(%Array* %a, i64 1)
+  call void @t2_aempty(%Array* %a, i64 1)
   call void @t2_hfroma(%Slot %h, %Array* %c)
   %c8 = bitcast %Array* %c to i8*
   call void @t2_drop_ptr(i8* %c8, i64 3)

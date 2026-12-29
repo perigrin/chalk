@@ -1430,11 +1430,15 @@ sub mop_load ($b, $cell) { return $b->emit(op => 'MopLoad', type => '%Slot', inp
 sub mop_store ($b, $cell, $v) { return $b->emit(op => 'MopStore', type => 'void', inputs => [ $cell, $v ]) }
 # special_cell($EntryDef) -> the %Slot* of a special scalar ($$, $/), whose
 # metaobject start-up makes its Impl object (special_startup); its reads and
-# writes are that object's FETCH and STORE, calls that may die.
+# writes are that object's FETCH and STORE. A write may die; a read only where
+# a program ties one.
 sub special_cell ($b, $n) {
     return $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named( 'special::' . special_key($n) ) });
 }
-sub special_load ($b, $n) { return $b->emit_call(op => 'MopLoad', type => '%Slot', inputs => [ $b->special_cell($n) ]) }
+sub special_load ($b, $n) {
+    my $load = $b->ties ? 'emit_call' : 'emit';
+    return $b->$load( op => 'MopLoad', type => '%Slot', inputs => [ $b->special_cell($n) ] );
+}
 sub special_store ($b, $n, $v) { return $b->emit_call(op => 'MopStore', type => 'void', inputs => [ $b->special_cell($n), $v ]) }
 
 # scalar_addr($EntryDef) -> the %Slot* of the scalar its name is bound to now.

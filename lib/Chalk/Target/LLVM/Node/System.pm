@@ -39,7 +39,8 @@ class Chalk::Target::LLVM::Node::Mkdir :isa(Chalk::Target::LLVM::Node) { method 
 class Chalk::Target::LLVM::Node::Print :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { $self->_void( '@t2_' . ( ( $self->attr->{fd} // 1 ) == 2 ? 'eprint' : 'print' ) ) }
 }
-class Chalk::Target::LLVM::Node::Exit :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_exit') } }
+class Chalk::Target::LLVM::Node::Exit :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void( $self->attr->{in_sub} ? '@t2_exit_sub' : '@t2_exit' ) } }
+class Chalk::Target::LLVM::Node::EndsReadLocal :isa(Chalk::Target::LLVM::Node) { method to_ll () { 'store i1 1, i1* @t2_ends_read_local' } }
 class Chalk::Target::LLVM::Node::AtExit :isa(Chalk::Target::LLVM::Node) {
     method to_ll () { 'call void @t2_atexit(void ()* ' . $self->attr->{fn} . ')' }
 }

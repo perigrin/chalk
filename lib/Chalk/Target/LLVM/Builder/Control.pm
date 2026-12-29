@@ -264,13 +264,13 @@ sub walk ($b, $ctl) {
         }
         # exit: the process ends with the status (0 when none is given). Like
         # a die, nothing after it in its block runs.
-        # shortcut: END blocks are not run (T2 refuses a program with one).
+
         elsif ($op eq 'Call' && $s->ends_program) {
             my ($x) = grep { blessed($_) } $s->inputs->@*;
             my $v = $x
                 ? $b->as( $b->value($x), 'i64' )
                 : $b->emit(op => 'Const', type => 'i64', attr => { value => 0 });
-            $b->emit(op => 'Exit', type => 'void', inputs => [$v]);
+            $b->emit(op => 'Exit', type => 'void', inputs => [$v], attr => { in_sub => !!$b->{fn}{in_func} });
             $b->{fn}{cur}{term} = ['unreachable'];
             $b->{fn}{cur}{dead} = 1;
             my $dead = $b->new_block('dead');
@@ -283,7 +283,19 @@ sub walk ($b, $ctl) {
         # by the version it was made at -- making a cell writes nothing.
         # (A FOREACH'S VARIABLE's is the element: taken here, at the top of the
         # pass, whatever a callee makes of the array before a closure is made)
-        elsif ($op eq 'MakeCell') { $b->value($s) if $s->of_element; $ctl = $s }
+        elsif ($op eq 'MakeCell') {
+            $b->value($s) if $s->of_element;
+            # (THE CLOSURE OVER A `my` MADE ANEW EACH PASS, made here with its last
+            # cell: made where it is first read it could be past the `my`'s end,
+            # which lets the pass's cell go)
+            if ( $s->fresh_each_pass && $b->destroys ) {
+                $b->{fn}{cells_walked}{ refaddr($s) } = 1;
+                for my $c ( grep { blessed($_) && $_->operation eq 'AnonSub' } ( $s->consumers // [] )->@* ) {
+                    $b->value($c) unless grep { blessed($_) && !$b->{fn}{cells_walked}{ refaddr($_) } } $c->inputs->@*;
+                }
+            }
+            $ctl = $s;
+        }
         # A STORE THROUGH A CELL (a captured variable written): what it is
         # given, then the store into the variable's storage.
         elsif ($op eq 'CellWrite') {

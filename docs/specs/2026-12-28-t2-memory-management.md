@@ -1,6 +1,7 @@
 # T2 memory management
 
-**Status:** DRAFT for perigrin's review (2026-12-28). Nothing here is built.
+**Status:** all six stages are built (2026-12-28). What was built, where it
+differs from the design, and its known limits are in "As built", at the end.
 
 Points marked **[decided]** are perigrin's. Points marked **[proposal]** are
 Claude's and are open to correction.
@@ -162,13 +163,13 @@ A `my` that is not observable gets no entry; T2 drops it at its last use.
 
 ### The pass
 
-A new pass, `Chalk::Target::LLVM::Ownership`, runs after `Schedule`, which
+T2's pass, `Chalk::Target::LLVM::Ownership`, runs after `Schedule`, which
 already knows where each value is made and used. It adds `Dup` and `Drop` nodes;
 `Printer` prints them. It turns each `ScopeDrop` into a drop at that point. Counts
 are about how T2 stores values and when it schedules them, so they belong to T2.
 
-Who owns and who borrows, and whether a sub keeps its argument, follow from the
-graph alone. They are an analysis on T1, so another target can use them:
+Which calls leave a borrowed value alone follows from the
+graph alone. It is an analysis on T1, so another target can use it:
 `Chalk::IR::Analysis::Ownership`. `Chalk::IR::Analysis` is only the parent class
 that defines what an analysis is; the type inference it holds today moves to
 `Chalk::IR::Analysis::Types`, until `Chalk::IR::Analysis::Flow` (type inference
@@ -227,6 +228,83 @@ Peak memory of the three programs measured above is recorded at each stage.
   after; better types shrink it.
 - **Cost.** Stage 3 may be slower than today. Stage 5 is meant to win it back.
   Lobster reports removing about 95% of counts; that is for Lobster programs.
+
+## As built
+
+### Who does what
+
+| Level | Where | What it says or does |
+|---|---|---|
+| T1 | `ScopeDrop` on the wire, written by B::SoN | where a scope, a statement or a call gives a value up |
+| analysis | `Chalk::IR::Analysis::Ownership`, from the graphs alone | which calls end no value their caller holds |
+| T2 | `Chalk::Target::LLVM::Ownership` and the runtime | counts, frees, reuse |
+
+`ScopeDrop` has three forms: of a value; of a value *handed on* (a sub's last
+statement leaves it to its caller's statement); and of nothing, where a statement
+that called a sub ends and what was handed on to it goes.
+
+A program with no `DESTROY` that does something gets none, but for one case: a
+`my $fh` that an `open` fills inside a block, a loop or an `eval`.
+
+### The header
+
+One 64-bit word before each block: the count (32 bits), the kind (8), the size in
+16-byte units (8; 0xA1 where the block is `malloc`'s own) and a mark (16). A
+constant has a count that never changes.
+
+### Values that point inside a block
+
+These hold an address that is not a block's start, so a count cannot be found
+from the address alone. Each keeps its owner alive another way.
+
+| Value | What keeps the block alive |
+|---|---|
+| an element's alias (`foreach`, `map`, `\$a[0]`) | a block of its own (kind 9) that counts the container |
+| `@_`'s elements | the caller holds its arguments until the call returns |
+| a cell kept in the frame | the frame; where a closure may keep it, a block (kind 6) |
+| a constant's bytes | never freed |
+| a saved `local` | a block of its own (kind 10) that counts what it puts back |
+
+### Reuse
+
+Perceus finds reuse as it compiles: a drop paired with an allocation of the same
+size. T2 does it as the program runs: a freed block of up to 512 bytes goes on a
+list for its size, and the next allocation of that size takes it. No pairing has
+to be proven, so there is no case to get wrong. A program built with
+`CHALK_T2_CHECK_HEAP=1` reuses nothing, so that a use after a free is caught.
+
+### Where the program stops, by name
+
+- An `END` block after an `exit` or a `die` inside a `local` it may read, or in a
+  sub while objects wait for their `DESTROY`.
+- A `DESTROY` that stores into the array or hash being emptied (perl loses what it
+  stores).
+- `AUTOLOAD` used as a `DESTROY`; a `DESTROY` given to a class as the program runs.
+- `$x = undef @a`: perl 5.44 clears `$x` and leaves `@a` as it was.
+
+### Where it still differs from perl
+
+Each was measured. None changes a program without a `DESTROY` that prints, or
+without a look at its open file descriptors or at STDERR.
+
+- **Several values one call hands on** can go in another order. perl's order comes
+  from how its stack of temporaries is packed when a sub returns.
+- **A parameter that is the object's only holder**, overwritten in the sub: the
+  object goes when the call returns (rule 3, decided).
+- **A file handle held by a variable never read again** may close earlier or later.
+- **`(in cleanup)`** is printed for a `die` in a `DESTROY` if warnings may be on
+  anywhere in the program. The wire does not say where `no warnings` holds.
+- **An object kept again as the program ends**: perl dies with "DESTROY created new
+  reference to dead object"; T2 goes on.
+- T2 does not buffer what it writes to a file, so `-s` on an open one is larger.
+
+### What is never freed
+
+A tied container's fetched value; what an `untie` or a tied array's own table held;
+the operands of `qx` and `glob`; some values on the way to a death message; cycles;
+and a value whose address was read as a number (`refaddr` as a key), so that no
+other value can take the address. That last does not hold in a program with a
+`DESTROY`, where perl's own addresses are reused too.
 
 ## Sources
 

@@ -22,7 +22,7 @@ two regex functions giving up numbers. So this stage can win a few percent, and 
    use, is one that stores nothing, gives nothing up and runs no code of the program; and that last use is in the
    same block. What it was read out of is given up after that use, not before.
 3. **A quiet call** counts as such an op. A sub is quiet when each node of its graph that is fixed, or makes a memory
-   version, is itself a quiet call. A method call is quiet when every method of that name is.
+   version, is itself a quiet call, a store into the sub's own `my` or parameter, or a read that may make what it reads. A method call is quiet when every method of that name is.
 
 Rules 2 and 3 stand down for the whole program where an op may run the program's code (a tie, an overloaded operator,
 a `%SIG` handler) or where a program can see when a value goes (a `DESTROY`).

@@ -1469,7 +1469,7 @@ entry0:
   call void @t2_drop_str(%Str %v9)
   %v13 = add i64 0, 1
   %v14 = add i64 0, 255
-  call void @t2_exit(i64 %v14)
+  call void @t2_exit_sub(i64 %v14)
   unreachable
 dead1:
   unreachable
@@ -3100,7 +3100,7 @@ entry0:
   call void @t2_drop_str(%Str %v9)
   %v13 = add i64 0, 1
   %v14 = add i64 0, 255
-  call void @t2_exit(i64 %v14)
+  call void @t2_exit_sub(i64 %v14)
   unreachable
 dead1:
   unreachable
@@ -4481,7 +4481,7 @@ entry0:
   call void @t2_drop_str(%Str %v9)
   %v13 = add i64 0, 1
   %v14 = add i64 0, 255
-  call void @t2_exit(i64 %v14)
+  call void @t2_exit_sub(i64 %v14)
   unreachable
 dead1:
   unreachable

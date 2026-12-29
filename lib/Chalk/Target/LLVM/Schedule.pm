@@ -423,9 +423,27 @@ class Chalk::Target::LLVM::Schedule {
                 $last = $m if !$last || $last->operation eq 'MemStart'
                     || $m->operation ne 'MemStart' && $self->dominates( map { $_->operation eq 'Phi' ? $_->region : $_ } $last, $m );
             }
-            push @v, $last;
+            push @v, $last if $last && !$self->_made_past( $n, $last );
         }
         return grep { defined } @v;
+    }
+
+    # _made_past($n, $version) -> true where something $n is made of stands where
+    # memory has changed since $version (`my @l = ( @$o, push( @$o, 9 ) )`): no
+    # place for $n has both, so each list in it is made where it is read.
+    method _made_past ( $n, $m ) {
+        my $from = $m->operation eq 'MemStart' ? undef : $m->operation eq 'Phi' ? $m->region : $m;
+        my %seen;
+        my @todo = $n->inputs->@*;
+        while (@todo) {
+            my $x = shift @todo;
+            next if !blessed($x) || $seen{ refaddr($x) }++;
+            my $at = $self->is_point($x) ? $x : $x->operation eq 'Phi' ? $x->region : undef;
+            if ( !$at ) { push @todo, $x->inputs->@*, $self->_reads_at($x); next }
+            my $v = $self->version($at);
+            return 1 if $v && refaddr($v) != refaddr($m) && ( !$from || $self->dominates( $from, $at ) );
+        }
+        return 0;
     }
 
     # _before_the_die($at) -> $at, or, where a die gets there (a catch's top, its

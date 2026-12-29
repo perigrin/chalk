@@ -63,7 +63,7 @@ class Chalk::Target::LLVM::Choices {
                 push @todo, $u unless $seen{ refaddr($u) }++ || $u->operation eq 'Phi' || $s->is_point($u);
             }
         }
-        my $at = $c->is_pinned ? $c->control_in : $s->place($c);
+        my $at = $self->_where($c);
         return 1 if $at && $done->{ refaddr($at) };
         %seen = ();
         push @todo, grep { blessed($_) } $c->inputs->@*;
@@ -188,11 +188,29 @@ class Chalk::Target::LLVM::Choices {
         return $self->_phi( $c, $region, @in );
     }
 
+    # _where($choice) -> the point its branch goes after: where it is pinned, or
+    # used. No later than where a variable's hold on what it picks from ends,
+    # `$x = $x && 0`: it takes the value, or lets it go, there.
+    method _where ($c) {
+        return $c->control_in if $c->is_pinned;
+        my $at = $s->place($c) // return undef;
+        my @made = $self->_made_in($c);
+        for my $v ( grep { blessed($_) } $c->inputs->@* ) {
+            push @made, $self->_made_in($v);
+        }
+        for my $v ( grep { blessed($_) && $_->operation ne 'Constant' } $c->inputs->@* ) {
+            for my $d ( grep { blessed($_) && $_->operation eq 'ScopeDrop' && !$_->handed_on } $v->consumers->@* ) {
+                my $from = $d->control_in // next;
+                next unless $s->dominates( $d, $at );
+                $at = $from unless grep { !$s->dominates( $_, $from ) } @made;
+            }
+        }
+        return $at;
+    }
+
     # _split($choice) -> a branch where the choice is used, and it the merge.
     method _split ($c) {
-        # (one pinned stands where it is pinned)
-        my $at = $c->is_pinned ? $c->control_in : $s->place($c);
-        return () unless $at;
+        my $at = $self->_where($c) // return ();
         my ( $yes, $no ) = $self->_values($c);
         my $test = $c->inputs->[0];
         my @new;

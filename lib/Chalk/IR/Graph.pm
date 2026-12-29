@@ -353,6 +353,7 @@ class Chalk::IR::Graph {
     # graphs, and g's walk counted f's shift as its own (review of 4e1e9969).
     method component() {
         my (%seen, @out);
+        my %leaving;    # what is on the way out of a call that dies
         my @q = grep { blessed($_) } $self->nodes->@*;
         while (defined(my $n = shift @q)) {
             next if $seen{ refaddr($n) }++;
@@ -376,7 +377,11 @@ class Chalk::IR::Graph {
                     && ( $_->binds_a_list || blessed($_->inputs->[-1]) && $_->inputs->[-1]->operation eq 'ArgsSource' )
             } ($n->consumers // [])->@*
                 if $op eq 'LexicalAccess' && $n->can('consumers');
-            next unless $op =~ /\A(?:If|Loop|Proj|Region)\z/ && $n->can('consumers');
+            # A CALL'S WAY OUT IF IT DIES is the graph's own, each step to its end.
+            push @q, grep { blessed($_) && $_->operation eq 'Exc' } ($n->consumers // [])->@*;
+            $leaving{ refaddr($n) } = 1
+                if $op eq 'Exc' || $n->can('control_in') && blessed($n->control_in) && $leaving{ refaddr($n->control_in) };
+            next unless ( $op =~ /\A(?:If|Loop|Proj|Region)\z/ || $leaving{ refaddr($n) } ) && $n->can('consumers');
             push @q, grep {
                 blessed($_) && (
                     $_->operation eq 'Proj'
