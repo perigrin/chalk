@@ -7,7 +7,7 @@ use Chalk::Test::Temp;
 
 # (perl's own lexical import, which B::SoN and T2 compile)
 sub import ( $class, @names ) {
-    my %sub = ( flow_cases => \&flow_cases, values_under_perl => \&values_under_perl, wires => \&wires, graphs => \&graphs, probed => \&probed );
+    my %sub = ( flow_cases => \&flow_cases, values_under_perl => \&values_under_perl, wires => \&wires, graphs => \&graphs, probed => \&probed, printing => \&printing );
     no warnings 'experimental::builtin';
     builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
     return;
@@ -79,6 +79,13 @@ sub wires ( $cases, $jobs = 3 ) {
         $wire{ $c->{name} } = [ $wire, length $wire ? '' : Chalk::CodeGen::Harness::AuditProbe::_one_line( defined $why ? "$sub: $why" : $said ) ];
     }
     return \%wire;
+}
+
+# printing($case) -> the program with each probe printing what it is given: kinds of references, not
+# their addresses, so that two runs can be compared
+sub printing ($case) {
+    my ( undef, @line ) = $case->{lines}->@*;
+    return join "\n", q{sub main::PROBE { my $n = shift; print $n; for my $v (@_) { print ' ', !defined $v ? 'undef' : ref $v ? ref $v : '[' . $v =~ s/\(0x[0-9a-f]+\)/(ADDRESS)/gr . ']' } print "\n" }}, @line, '';
 }
 
 # graphs($wire) -> its graphs by name, but those of Unseen: code no analysis may read.

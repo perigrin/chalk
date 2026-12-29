@@ -15,4 +15,6 @@ They come from the test programs of a paper that is not public yet, at its commi
 `lib/Unseen.pm` stands for code that cannot be read. An analysis gets no graph of it.
 
 `refused.tsv` lists each program Chalk refuses, and why.
+`differs.tsv` lists each program whose compiled form does not print what perl prints, and why:
+"silent" is a wrong answer, "stops" ends the program with a message.
 `t/lib/Chalk/Test/FlowCase.pm` reads the programs.
