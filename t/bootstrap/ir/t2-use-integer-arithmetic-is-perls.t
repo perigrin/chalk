@@ -51,6 +51,6 @@ same( 'a zero divisor', q{use integer; my $x = $ENV{CHALK_NO_SUCH} // 7; print e
 same( 'only what is in its scope', q{my $x = $ENV{CHALK_NO_SUCH} // 7; print $x / 2, " ", do { use integer; $x / 2 }, "\n";} );
 same( 'op= and a loop', q{use integer; my $t = 0.5; for my $i (1 .. 4) { $t += $i * 1.9; $t /= 2 } my %h = (k => 7.7); $h{k} -= 0.9; print "$t $h{k}\n";} );
 same( 'a wrap round a loop', q{use integer; my $t = 1; $t *= 3 for 1 .. 50; print "$t\n"; my $n = 0; for (my $i = 0; $i < 5.9; $i += 1.9) { $n++ } print "$n\n";} );
-same( 'Chalk::IR::Analysis::Types::_iv_div', q{sub _iv_div ( $a, $k ) { use integer; return $a / $k; } print _iv_div( -9, 4 ), " ", _iv_div( 9223372036854775807, 3 ), "\n";} =~ s/^/use v5.42;\n/r );
+same( 'Chalk::IR::Analysis::Ranges::_iv_div', q{sub _iv_div ( $a, $k ) { use integer; return $a / $k; } print _iv_div( -9, 4 ), " ", _iv_div( 9223372036854775807, 3 ), "\n";} =~ s/^/use v5.42;\n/r );
 
 done_testing;

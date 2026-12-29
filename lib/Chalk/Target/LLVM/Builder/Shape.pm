@@ -355,7 +355,7 @@ sub _type_rule ($b, $v) {
     if ( $op eq 'Negate' ) {
         my $t = $b->type_of( $v->inputs->[0] );
         return '%Slot' if $t =~ /\A%(?:Slot|Str)\z/;
-        return Chalk::IR::Analysis::Types::int_is_iv($v) ? 'i64' : '%Slot' if $t eq 'i64' || $v->stamp_is('Int');   # static type
+        return Chalk::IR::Analysis::Ranges::int_is_iv($v) ? 'i64' : '%Slot' if $t eq 'i64' || $v->stamp_is('Int');   # static type
     }
     # A UV CONSTANT (past IV_MAX, a UV perl folded) is a %Slot's UV.
     return '%Slot' if $op eq 'Constant' && ( defined _uv_constant($v) || _is_utf8_constant($v) );
@@ -368,7 +368,7 @@ sub _type_rule ($b, $v) {
     # the doubles' (a double is an integer to perl only below 2**53).
     # (an i64 T1's intervals prove within 2**53 in size divides as a double)
     return '%Slot' if $op eq 'Divide' && $b->type_of( ( $b->num_operands($v) )[0] ) ne 'double'
-        && !( $b->type_of( ( $b->num_operands($v) )[0] ) eq 'i64' && Chalk::IR::Analysis::Types::int_within( ( $b->num_operands($v) )[0], '-9007199254740992', '9007199254740992' ) );
+        && !( $b->type_of( ( $b->num_operands($v) )[0] ) eq 'i64' && Chalk::IR::Analysis::Ranges::int_within( ( $b->num_operands($v) )[0], '-9007199254740992', '9007199254740992' ) );
     # ARITHMETIC ON A %Slot is perl's: Ints stay Ints until they overflow. Done
     # as doubles (T1 may say Num), fact(20) lost its digits.
     return $b->arith_type($v) if $ARITH{$op};
@@ -427,7 +427,7 @@ sub arith_type ($b, $v) {
     my @in = $b->num_operands($v);
     my @t = map { $b->type_of($_) } @in;
     return '%Slot' if grep { $_ ne 'i64' && $_ ne 'double' && $_ ne 'i1' } @t;
-    return Chalk::IR::Analysis::Types::int_is_iv($v) ? 'i64' : '%Slot' unless grep { $_ eq 'double' } @t;
+    return Chalk::IR::Analysis::Ranges::int_is_iv($v) ? 'i64' : '%Slot' unless grep { $_ eq 'double' } @t;
     return ( grep { _not_whole_constant($_) } @in ) ? 'double' : '%Slot';
 }
 
@@ -564,7 +564,7 @@ sub number_phi_type ($b, $phi, $st) {
 sub _wide_way_in ($b, $phi) {
     my @in = grep { blessed($_) } $phi->inputs->@*;
     return scalar grep { $b->type_of($_) =~ /\A%(?:Slot|Str)\z/ } @in if $phi->stamp_is('Num');
-    return !Chalk::IR::Analysis::Types::int_is_iv($phi) && scalar grep { $b->type_of($_) !~ /\A(?:i64|i1)\z/ } @in;
+    return !Chalk::IR::Analysis::Ranges::int_is_iv($phi) && scalar grep { $b->type_of($_) !~ /\A(?:i64|i1)\z/ } @in;
 }
 
 # _eval_want_of($Phi) -> the context of the eval whose value $Phi is (B::SoN's

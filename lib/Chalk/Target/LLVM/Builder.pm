@@ -28,7 +28,7 @@ use Chalk::IR::Loader ();
 use Chalk::IR::Graph;   # program_nodes, own_nodes, component: whose nodes are whose
 use Chalk::Target::LLVM::Choices;
 use Chalk::IR::Analysis::Ownership ();   # which calls end nothing their caller holds
-use Chalk::IR::Analysis::Types ();   # integer_intervals, int_is_iv: T1's integer intervals
+use Chalk::IR::Analysis::Ranges ();   # integer_intervals, int_is_iv: T1's integer intervals
 
 
 use Chalk::Target::LLVM::Node ();
@@ -104,9 +104,9 @@ sub build ($b, $ret) {
     }
     $b->{fn}{ret} = $ret;
     # T1'S INTEGER INTERVALS, which an integer + - * asks before it is an i64
-    # op (Chalk::IR::Analysis::Types::integer_intervals: run in T1; here where it has
+    # op (Chalk::IR::Analysis::Ranges::integer_intervals: run in T1; here where it has
     # not, a graph made without it).
-    Chalk::IR::Analysis::Types::integer_intervals($ret);
+    Chalk::IR::Analysis::Ranges::integer_intervals($ret);
     # (THE PROGRAM'S Return, for what asks of the whole program: in a sub,
     # {ret} is the sub's -- a question asked there first saw only the sub)
     $b->{root_ret} = $ret;

@@ -10,6 +10,7 @@ class Chalk::IR::Loader;
 use Chalk::Sereal::Decoder ();
 use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
+use Chalk::IR::Analysis::Ranges;
 use Chalk::IR::Analysis::Types;   # load still runs it; see the note at its call
 use Chalk::IR::Node::Coerce;   # _insert_str_coercions builds these directly
 use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
@@ -1516,6 +1517,7 @@ sub load ($class, $wire) {
     # never sent. That number reaching zero is what finishing the split means.
     my $analysed = Chalk::IR::Analysis::Types->run(
         \%graphs, (ref $data->{classes} eq "HASH" ? $data->{classes} : undef));
+    Chalk::IR::Analysis::Ranges->run($analysed);
     @PHASE_GRAPHS = map { [ $_->[0], $analysed->{ $_->[1] } ] } @PHASE_BLOCKS;
     # REGEX CODE BLOCK BODIES, by the name a match carries (code_bodies): the
     # lowering makes each a function the matcher calls.

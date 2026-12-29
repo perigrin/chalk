@@ -45,7 +45,7 @@ my $LOST_ALLOWED = 0;
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 use Chalk::IR::Loader ();
-use Chalk::IR::Analysis::Types ();
+use Chalk::IR::Analysis::Ranges ();
 use Chalk::IR::Graph ();
 use Chalk::CodeGen::Harness::T2Case ();
 
@@ -113,7 +113,7 @@ sub answers ($src) {
             # (nor did an argument count's id say what it is asked for)
             $id =~ s/\|presence_test\b//g;
             my $k = "$name|$id#" . $nth{$name}{$id}++;
-            my @a = ( Chalk::IR::Analysis::Types::int_is_iv($n) ? 'iv' : (), Chalk::IR::Analysis::Types::int_within( $n, "-$EXACT", $EXACT ) ? 'e53' : () );
+            my @a = ( Chalk::IR::Analysis::Ranges::int_is_iv($n) ? 'iv' : (), Chalk::IR::Analysis::Ranges::int_within( $n, "-$EXACT", $EXACT ) ? 'e53' : () );
             $out{$k} = join ',', @a if @a;
         }
     }

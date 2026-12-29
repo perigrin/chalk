@@ -58,7 +58,7 @@ class Chalk::IR::Node {
     # decoration, not a structural property of the node's content.
     field $schedule_data :reader = undef;
 
-    # T1's integer interval for this value, [lo, hi], as Chalk::IR::Analysis::Types's
+    # T1's integer interval for this value, [lo, hi], as Chalk::IR::Analysis::Ranges's
     # integer_intervals proved it; undef where nothing is proven. Cached on the
     # node, like Simple's _idepth, so it lives and dies with the node: no table
     # beside the graph, and nothing chalk cannot compile when it compiles
@@ -233,7 +233,7 @@ class Chalk::IR::Node {
         return;
     }
 
-    # Set by Chalk::IR::Analysis::Types::integer_intervals only.
+    # Set by Chalk::IR::Analysis::Ranges::integer_intervals only.
     method set_int_interval($iv) {
         $int_interval = $iv;
         return;
