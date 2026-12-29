@@ -52,7 +52,7 @@ class Chalk::Target::LLVM::Ownership {
         UnpackFloat UnpackInt UnpackHex UnpackC SlotNumCmp SlotArith SlotStep SlotMod SlotDiv Numify IntOf Rand AbsOf Pow
         BitOp BitNumeric BitSigned BitNumified BitOpMade Shift SlotNeg SlotNegInteger SlotIV Defined Truth HexOct Select
         DieMsg OvBinop ClassOf IsaOp RefType KindOfRef ReferentType ReferentAddress HGet HExists HDelete HSet
-        Print FhPrint PrintSel Warn Utf8Encode Utf8Decode Chdir Mkdir StopUnless ArgsArity FtDir FtFile FtExec FtIs FtSize Call
+        Print FhPrint PrintSel Warn Utf8Encode Utf8Decode Chdir Mkdir StopUnless ArgsArity SelfOk FtDir FtFile FtExec FtIs FtSize Call
         CallCode MCall MResolve Store GStore MopStore SStore AliasStore Fresh ROImm ROImmIfFalse SRef SCell ElemCell BindAddr
         Load MopLoad SDeref SDerefAlias APush AUnshift ASet AAppend AUnshiftL AAssign APushIf APushAlias APushAliasIf
         AAppendAlias AShift APop ASplice AExists ASlice LSlice ALen ASetLen AGet OneOf ARef ADeref ADerefR ADerefWhole

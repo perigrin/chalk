@@ -856,6 +856,9 @@ sub _deserialize_graph ($method_data) {
             $node = $factory->make_unique($op, %args)
                 if defined $nd->{control_in} && blessed($node->control_in)
                 && refaddr($node->control_in) != refaddr($nodes[ $nd->{control_in} ]);
+            # (A MATCH FOR ITS CAPTURES AND ONE FOR ITS TRUTH, `(/(b)/, scalar(/(b)/))`)
+            $node = $factory->make_unique($op, %args)
+                if $op =~ /\A(?:RegexMatch|Match)\z/ && $node->stamp && $nd->{stamp} && $node->stamp->text ne $nd->{stamp}->text;
             # (A PINNED READ AND A PLAIN ONE of one content are two nodes too:
             # interned, a pinned memory version became the plain read -- no
             # version -- or the plain read was pinned where it is not made.)
@@ -1332,7 +1335,7 @@ sub load ($class, $wire) {
     our $DOWARN = ref $data->{dowarn} eq 'HASH'
         ? { map { ( $_ => ( $data->{dowarn}{$_} ? 1 : 0 ) ) } qw(on all_on all_off) }
         : undef;
-    # BEGIN and END blocks of main with effects: loaded as graphs of their
+    # BEGIN and END blocks with effects: loaded as graphs of their
     # own, [phase, name] in source order; the program lowering runs a BEGIN
     # before its main line and an END after it (pvm 258).
     our @PHASE_BLOCKS = ();
@@ -1379,9 +1382,8 @@ sub load ($class, $wire) {
             ( $_->{op} // '' ) !~ /\A(?:Start|Constant|Copy|ReadOnly|MemStart|Return)\z/
                 && !( $is_use && ( $_->{op} // '' ) eq 'Call' )
         } @nodes;
-        if (@effects && ( $p->{phase} // '' ) =~ /\A(?:BEGIN|END)\z/ && ( $p->{package} // 'main' ) eq 'main'
-                && !$is_use) {
-            my $name = "main::__$p->{phase}_" . $phase_n++;
+        if (@effects && ( $p->{phase} // '' ) =~ /\A(?:BEGIN|END)\z/ && !$is_use) {
+            my $name = ( $p->{package} // 'main' ) . "::__$p->{phase}_" . $phase_n++;
             $data->{methods}{$name} = { map { $_ => $p->{$_} } qw(nodes start returns) };
             push @PHASE_BLOCKS, [ $p->{phase}, $name ];
             next;

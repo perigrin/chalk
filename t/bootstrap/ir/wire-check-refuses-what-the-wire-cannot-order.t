@@ -22,7 +22,6 @@ my $CALL2 = qr/a call used both as a list and as a scalar/;
 my $W5    = qr/a captured variable passed to a sub that writes its argument/;
 my $DIV   = qr/a (?:division|modulus) whose divisor may be zero, on no control chain/;
 my $DEREF = qr/a dereference nothing reads, which may still die/;
-my $W8    = qr/a DESTROY method \(\w+::DESTROY\)/;
 my $W9    = qr/a read through an element that is not there, which perl makes/;
 
 # Does this B::SoN put a division that may fault on the control chain? (Its
@@ -109,7 +108,7 @@ for my $case (
         undef, 'W7: a die of an object' ],
     [ q{eval { die "plain\n" }; print "got $@";}, undef, 'W7: a die of a string' ],
     # W8
-    [ q{my @o; sub DESTROY { push @o, "d" } { my $x = bless [], "main"; } print "@o\n";}, $W8, 'W8: DESTROY' ],
+    [ q{my @o; sub DESTROY { push @o, "d" } { my $x = bless [], "main"; } print "@o\n";}, undef, 'W8: DESTROY' ],
     # W9: B::SoN makes the element a read goes through (audit 2026-11-22), so
     # perl's answer, not the refusal (which stays for a wire that does not)
     [ q{my $h = { a => 1 }; my $v = $h->{b}{c}; print exists $h->{b} ? "viv" : "none", "\n";}, undef, 'W9: a nested read of a missing key' ],

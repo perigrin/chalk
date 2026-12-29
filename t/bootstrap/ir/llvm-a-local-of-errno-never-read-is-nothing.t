@@ -1,5 +1,5 @@
-# ABOUTME: A `local $!` or `local $?` in a program that reads neither but to put it back changes
-# ABOUTME: nothing it can see: T2 lowers it as nothing (Test::Chalk's lives); a real read refuses.
+# ABOUTME: A `local $!` or `local $?` lowers through T2 with perl's output, whether the program
+# ABOUTME: reads either but to put it back (Test::Chalk's lives) or not.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -11,7 +11,7 @@ my $LLI = Chalk::CodeGen::Harness::LLI->lli;
 plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
 use Chalk::CodeGen::Pipeline ();
 
-# WHY. T2 has no $! (errno) or $? (a child's status). Test::Chalk's lives
+# WHY. Test::Chalk's lives
 # does `local ($@, $!, $?)` so the block it runs leaves the caller's
 # untouched; the local reads each to put it back, and that read was refused.
 # Where nothing else in the program reads them, the save and the restore
@@ -29,6 +29,8 @@ sub lower ($src) {
 for my $case (
     [ q{sub f { local $!; print "a\n" } f(); print "b\n";}, 'local $!' ],
     [ q{sub f { local ($!, $?); print "a\n" } f(); print "b\n";}, 'local ($!, $?)' ],
+    [ q{sub f { local $!; print "a\n" } f(); print "[$!]\n";}, 'local $!, read after' ],
+    [ q{sub f { local $?; 1 } f(); print $? + 0, "\n";}, 'local $?, read after' ],
     [ q{use Test::Chalk; ok(lives { 1 }, "lives"); done_testing;}, q{Test::Chalk's lives} ],
 ) {
     my ($src, $name) = @$case;
@@ -38,9 +40,5 @@ for my $case (
     my ($lf, $llp) = Chalk::Test::Temp->file('.ll');
     print $lf $ll; close $lf;
     is(scalar qx(timeout 20 $LLI $llp 2>&1), scalar qx($^X -Ilib -It/lib $pl 2>&1), "$name: perl's output");
-}
-for my $src ( q{sub f { local $!; print "a\n" } f(); print "[$!]\n";}, q{sub f { local $?; 1 } f(); print $? + 0, "\n";} ) {
-    my (undef, $ll) = lower($src);
-    ok(!defined $ll, "a read of it stays refused: $src");
 }
 done_testing;

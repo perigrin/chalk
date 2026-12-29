@@ -149,6 +149,9 @@ sub pos_reset ($b, $to) {
     $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $b->pos_cells($to);
 }
 
+# match_truth($match) -> whether it matched: a match's value in scalar context.
+sub match_truth ($b, $m) { return $b->emit(op => 'Defined', type => 'i1', inputs => [ $b->regex_result($m) ]) }
+
 # regex_list($match) -> an array ref of what the match gives in list context.
 sub regex_list ($b, $m) {
     my $k = 'rxl' . refaddr($m);

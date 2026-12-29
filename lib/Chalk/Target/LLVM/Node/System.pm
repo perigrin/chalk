@@ -47,7 +47,12 @@ class Chalk::Target::LLVM::Node::AtExit :isa(Chalk::Target::LLVM::Node) {
 # A STOP AT RUN TIME (exit 255, the message to STDERR) where a condition T2
 # cannot answer at build time fails: refused there, never answered wrong.
 class Chalk::Target::LLVM::Node::StopUnless :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_stop_unless') } }
-class Chalk::Target::LLVM::Node::RunEnds :isa(Chalk::Target::LLVM::Node) { method to_ll () { 'call void @t2_run_ends()' } }
+class Chalk::Target::LLVM::Node::RunEnds :isa(Chalk::Target::LLVM::Node) { method to_ll () { 'call void @t2_finish()' } }
+# $?: read, and stored.
+class Chalk::Target::LLVM::Node::Status    :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_status_slot') } }
+class Chalk::Target::LLVM::Node::SetStatus :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_set_status') } }
+# $!'s number (its message is Chalk::Impl::OS_ERROR's FETCH).
+class Chalk::Target::LLVM::Node::Errno     :isa(Chalk::Target::LLVM::Node) { method to_ll () { my $n = $self->name; "$n.e = call i32 \@t2_errno()\n  $n = sext i32 $n.e to i64" } }
 
 # IN-MEMORY HANDLES (t2_fh_*): a handle is a %Slot, undef where none is open.
 class Chalk::Target::LLVM::Node::FhROpen :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_fh_ropen') } }

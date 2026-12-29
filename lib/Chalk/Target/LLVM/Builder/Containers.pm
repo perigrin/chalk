@@ -1296,6 +1296,7 @@ sub array_of ($b, $n) {
 # strict refs), checked as perl's (t2_hderef_whole); elsewhere as it is.
 sub whole_hash ($b, $d, $r) {
     return $r unless defined $d->line;
+    $b->{fn}{checked_derefs}{ refaddr($d) } = 1;
     return $b->{fn}{memo}{ 'whole:' . refaddr($d) } //= do {
         my $at = $b->deref_at($d);
         my $h = $b->emit(op => 'HDerefWhole', type => '%Slot', inputs => [ $r ],
@@ -1310,6 +1311,7 @@ sub whole_hash ($b, $d, $r) {
 # site, and an eval around it catches it. (A COPY's pinned dereference has died
 # before it if either would -- Schedule's checked: no way out here.)
 sub whole_deref ($b, $d, $r) {
+    $b->{fn}{checked_derefs}{ refaddr($d) } = 1;
     my $at = $b->deref_at($d);
     my $a = $b->emit(op => 'ADerefWhole', type => '%Array*', inputs => [ $b->as($r, '%Slot') ],
         attr => { strict => ( $d->strict ? 1 : 0 ), msg => $at->{msg}, id => $at->{id} });

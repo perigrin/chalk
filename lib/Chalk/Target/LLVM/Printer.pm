@@ -120,6 +120,15 @@ sub _functions ($bld) {
                     $off // 0, $mn, $mx, $len + 1, $len + 1, $STR, $strs->{$nm}, $len),
                 '  br i1 %aok, label %call, label %bad', 'bad:', '  ret %Slot zeroinitializer', 'call:';
         }
+        # A METHOD'S INVOCANT, which may be a class's name: perl's die (with a
+        # signature, at the method's own line, which the wire does not say: a stop).
+        if ($fn->{method_of}) {
+            my @s = map { my $l = byte_length($_); sprintf 'i8* getelementptr ([%d x i8], [%d x i8]* %s%d, i64 0, i64 0), i64 %d', $l + 1, $l + 1, $STR, $strs->{$_}, $l } $fn->{method_of}->@*;
+            push @arity, "  %so.c = call %Str \@t2_str($s[0])", "  %so.m = call %Str \@t2_str($s[1])",
+                ( $fn->{takes_sig} ? () : '  %so.at = load %Str, %Str* @t2_call_at' ), '  %so.s = call %Slot @t2_aget(%Array* %args, i64 0)',
+                '  %so = call i1 @t2_self_ok(%Slot %so.s, %Str %so.c, %Str %so.m, %Str ' . ( $fn->{takes_sig} ? 'zeroinitializer' : '%so.at' ) . ', i1 0)',
+                '  br i1 %so, label %self, label %noself', 'noself:', '  ret %Slot zeroinitializer', 'self:';
+        }
         if ($fn->{list}) {   # @_ already an %Array
             push @L, "define internal %Slot $fn->{name}_w(%Array* %args) {", '  %w = load i1, i1* @t2_want', @arity,
                 "  %r = call %Slot $fn->{name}(%Array* %args)", @norm, '}', '';

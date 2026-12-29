@@ -1,6 +1,7 @@
 # ABOUTME: The runtime hands a freed block to the next allocation of its size, the last one freed first (memory
 # ABOUTME: stage 6), and never to one of another size. A checking program uses none again.
 use 5.42.0;
+BEGIN { delete $ENV{CHALK_T2_CHECK_HEAP} }   # (a checking program hands no block on)
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;

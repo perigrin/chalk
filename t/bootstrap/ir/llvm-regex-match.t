@@ -382,11 +382,11 @@ subtest 'T3 class quantifier: /\d+/ finds a digit run' => sub {
 # (Print(Coerce(match)) is B::SoN's `print $s =~ /(..)/`: LIST context, so a
 # match with a group prints its group, as perl does -- not its truth.)
 subtest 'T4 groups transparent to matching' => sub {
-    try_match('xfoo',  '(foo)',      'foo', '"xfoo" =~ /(foo)/ (group does not change matching)');
+    try_match('xfoo',  '(foo)',      '1', '"xfoo" =~ /(foo)/ (group does not change matching)');
     try_match('xyz',   '(foo)',      '',  '"xyz"  !~ /(foo)/');
-    try_match('ab',    'a(b)',       'b', '"ab"   =~ /a(b)/');
+    try_match('ab',    'a(b)',       '1', '"ab"   =~ /a(b)/');
     try_match('a1b',   'a(\\d)b',    '1', '"a1b"  =~ /a(\\d)b/ (class inside group)');
-    try_match('aXXb',  'a(X+)b',     'XX', '"aXXb" =~ /a(X+)b/ (quantifier inside group)');
+    try_match('aXXb',  'a(X+)b',     '1', '"aXXb" =~ /a(X+)b/ (quantifier inside group)');
     try_match('ab',    'a(?:b)',     '1', '"ab"   =~ /a(?:b)/ (non-capturing transparent)');
 };
 

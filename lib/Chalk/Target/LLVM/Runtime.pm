@@ -1899,8 +1899,7 @@ none:
   ret %Slot zeroinitializer
 stopped:
   call i64 @write(i32 2, i8* getelementptr ([60 x i8], [60 x i8]* @lit_substr_out, i64 0, i64 0), i64 59)
-  call void @t2_run_ends()
-  call void @exit(i32 255)
+  call void @t2_die_end()
   unreachable
 }
 ; substr(s, off, len, r): s with the part substr(s, off, len) names replaced by r
@@ -1998,9 +1997,75 @@ none:
 }
 ; END BLOCKS: the program\'s, in the order they run (t2_atexit adds one);
 ; t2_run_ends runs them once, at every way out -- the main line\'s end, an
-; exit, a die (atexit(3) is not run by lli for an exit the program calls).
+; exit, a die (atexit(3) is not run by lli for an exit the program calls). An
+; exit or a die in one goes on with the next (t2_ends_at). perl gets there with
+; $! at EINVAL.
 @t2_ends = internal global [64 x void ()*] zeroinitializer
 @t2_nends = internal global i64 0
+@t2_ends_at = internal global i64 0
+; $?: a wait status, and what the program will exit with once it is ending.
+@t2_status = internal global i64 0
+define internal void @t2_set_status(i64 %v) {
+  %m = and i64 %v, 65535
+  %lost = icmp eq i64 %v, -1
+  %s = select i1 %lost, i64 -1, i64 %m
+  store i64 %s, i64* @t2_status
+  ret void
+}
+define internal %Slot @t2_status_slot() {
+  %v = load i64, i64* @t2_status
+  %s = call %Slot @t2_box_i64(i64 %v)
+  ret %Slot %s
+}
+; t2_leave: the END blocks, then out with what they left $?.
+define internal void @t2_leave() {
+  call void @t2_run_ends()
+  %v = load i64, i64* @t2_status
+  %c = trunc i64 %v to i32
+  %b = and i32 %c, 255
+  call void @exit(i32 %b)
+  unreachable
+}
+; t2_finish: the main line\'s end, $? 0 until an END block sets it.
+define internal void @t2_finish() {
+entry:
+  store i64 0, i64* @t2_status
+  call void @t2_run_ends()
+  %v = load i64, i64* @t2_status
+  %none = icmp eq i64 %v, 0
+  br i1 %none, label %ok, label %set
+set:
+  call void @t2_leave()
+  unreachable
+ok:
+  ret void
+}
+; t2_die_end: out after an uncaught die\'s message (my_failure_exit): with $!,
+; or $? >> 8 where that is 0, or 255. One in an END block says so too.
+@lit_endfail = private unnamed_addr constant [36 x i8] c"END failed--call queue aborted.\0A\00\00\00\00"
+define internal void @t2_die_end() {
+entry:
+  %at = load i64, i64* @t2_ends_at
+  %main = icmp eq i64 %at, 0
+  br i1 %main, label %code, label %end
+end:
+  call i64 @write(i32 2, i8* getelementptr ([36 x i8], [36 x i8]* @lit_endfail, i64 0, i64 0), i64 32)
+  br label %code
+code:
+  %e = call i32 @t2_errno()
+  %e8 = and i32 %e, 255
+  %e64 = zext i32 %e8 to i64
+  %w = load i64, i64* @t2_status
+  %wh = lshr i64 %w, 8
+  %w8 = and i64 %wh, 255
+  %noe = icmp eq i64 %e64, 0
+  %c1 = select i1 %noe, i64 %w8, i64 %e64
+  %noc = icmp eq i64 %c1, 0
+  %c = select i1 %noc, i64 255, i64 %c1
+  store i64 %c, i64* @t2_status
+  call void @t2_leave()
+  unreachable
+}
 define internal void @t2_atexit(void ()* %f) {
   %n = load i64, i64* @t2_nends
   %p = getelementptr [64 x void ()*], [64 x void ()*]* @t2_ends, i64 0, i64 %n
@@ -2011,18 +2076,24 @@ define internal void @t2_atexit(void ()* %f) {
 }
 define internal void @t2_run_ends() {
 entry:
-  %n = load i64, i64* @t2_nends
-  store i64 0, i64* @t2_nends
   br label %loop
 loop:
-  %i = phi i64 [ 0, %entry ], [ %i1, %body ]
+  %n = load i64, i64* @t2_nends
+  %i = load i64, i64* @t2_ends_at
   %more = icmp slt i64 %i, %n
   br i1 %more, label %body, label %ended
 body:
+  %i1 = add i64 %i, 1
+  store i64 %i1, i64* @t2_ends_at
+  %first = icmp eq i64 %i, 0
+  br i1 %first, label %fresh, label %run
+fresh:
+  call void @t2_set_errno(i32 22)
+  br label %run
+run:
   %p = getelementptr [64 x void ()*], [64 x void ()*]* @t2_ends, i64 0, i64 %i
   %f = load void ()*, void ()** %p
   call void %f()
-  %i1 = add i64 %i, 1
   br label %loop
 ended:
   %all = load void ()*, void ()** @t2_destroy_all_fn
@@ -2045,7 +2116,8 @@ done:
 define internal void @t2_before_ends(i1 %sub) {
 entry:
   %n = load i64, i64* @t2_nends
-  %none = icmp eq i64 %n, 0
+  %at = load i64, i64* @t2_ends_at
+  %none = icmp eq i64 %n, %at
   br i1 %none, label %ok, label %some
 some:
   %l = load i1, i1* @t2_ends_read_local
@@ -2075,10 +2147,9 @@ define internal void @t2_exit_sub(i64 %v) {
   unreachable
 }
 define internal void @t2_exit(i64 %v) {
-  %c = trunc i64 %v to i32
+  call void @t2_set_status(i64 %v)
   call void @t2_before_ends(i1 0)
-  call void @t2_run_ends()
-  call void @exit(i32 %c)
+  call void @t2_leave()
   unreachable
 }
 define internal %Str @t2_concat(%Str %x, %Str %y) {
@@ -3858,8 +3929,7 @@ die:
   %in = extractvalue %Str %is, 1
   call i64 @write(i32 2, i8* %ip, i64 %in)
   call i64 @write(i32 2, i8* %at, i64 %atn)
-  call void @t2_run_ends()
-  call void @exit(i32 255)
+  call void @t2_die_end()
   unreachable
 }
 define internal %Slot @t2_apop_d(%Array* %a) {
@@ -5657,8 +5727,7 @@ define internal void @t2_die_raw(%Str %mu) {
   %n = extractvalue %Str %m, 1
   call i64 @write(i32 2, i8* %p, i64 %n)
   call void @t2_before_ends(i1 1)
-  call void @t2_run_ends()
-  call void @exit(i32 255)
+  call void @t2_die_end()
   unreachable
 }
 ; EVAL: $@ (@t2_err), the evals open at run time, and the dying flag a die
@@ -10632,7 +10701,7 @@ done:
 ; t2_qx(cmd) -> qx`CMD` / readpipe in scalar context: the command run by
 ; libc popen, all it printed read back. T2\'s prints are write(2)s, never
 ; buffered, so nothing waits to be flushed before the fork. Its exit status
-; ($?) is not kept.
+; is $?\'s.
 declare i8* @popen(i8*, i8*)
 declare i32 @pclose(i8*)
 declare i64 @fread(i8*, i64, i64, i8*)
@@ -10672,6 +10741,8 @@ grown:
   br label %read
 close:
   %rc = call i32 @pclose(i8* %f)
+  %rc64 = sext i32 %rc to i64
+  call void @t2_set_status(i64 %rc64)
   br label %out
 out:
   %ob = phi i8* [ %b0, %entry ], [ %buf, %close ]
@@ -11942,6 +12013,18 @@ path:
   %s = call %Str @t2_slot_str(%Slot %p)
   ret %Str %s
 }
+; (isatty: perl asks it of each file it opens, and $! keeps its answer)
+declare i32 @isatty(i32)
+define internal void @t2_opened(i32 %fd) {
+entry:
+  %ok = icmp sge i32 %fd, 0
+  br i1 %ok, label %ask, label %done
+ask:
+  call i32 @isatty(i32 %fd)
+  br label %done
+done:
+  ret void
+}
 ; open of a path to write (flags: open(2)\'s; a file made is 0666 under the
 ; umask, as perl\'s). A handle whatever came of it, as perl
 ; makes the glob first; t2_fh_opened says whether the file is open (1), or
@@ -11950,6 +12033,7 @@ define internal %Slot @t2_fh_fopen(%Str %s, i32 %flags) {
   %c = call i8* @t2_cstr(%Str %s)
   %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 %flags, i32 438)
   call void @t2_free(i8* %c)
+  call void @t2_opened(i32 %fd)
   %h = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
@@ -11993,6 +12077,7 @@ define internal %Slot @t2_fh_fropen(%Str %s) {
   %c = call i8* @t2_cstr(%Str %s)
   %fd = call i32 (i8*, i32, ...) @open(i8* %c, i32 0)
   call void @t2_free(i8* %c)
+  call void @t2_opened(i32 %fd)
   %h = call %Slot @t2_fh_new(i8* null, i64 0, %Slot* null)
   %f = call %Fh* @t2_fh_ptr(%Slot %h)
   %f4 = getelementptr %Fh, %Fh* %f, i32 0, i32 4
@@ -12543,6 +12628,63 @@ walk:
   %r = call i1 @t2_isa_walk(%Str %cs, %Str %c)
   ret i1 %r
 no:
+  ret i1 0
+}
+; t2_self_ok(s, c, m, at, whole) -> true where s may be the $self of c\'s
+; method m: an object, and (whole: m called by its full name, not found by a
+; class) one of c. Else perl\'s die at at, false. No site: a stop by name.
+@lit_so_m = private unnamed_addr constant [23 x i8] c"Cannot invoke method \22\00"
+@lit_so_n = private unnamed_addr constant [20 x i8] c"\22 on a non-instance\00"
+@lit_so_c = private unnamed_addr constant [28 x i8] c"Cannot invoke a method of \22\00"
+@lit_so_i = private unnamed_addr constant [22 x i8] c"\22 on an instance of \22\00"
+@lit_so_q = private unnamed_addr constant [2 x i8] c"\22\00"
+@msg_self = private unnamed_addr constant [71 x i8] c"chalk: refused at run time: a method of a class called on no instance\0A\00"
+define internal i1 @t2_self_ok(%Slot %s, %Str %c, %Str %m, %Str %at, i1 %whole) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  %ref = icmp eq i8 %t, 5
+  br i1 %ref, label %held, label %bad
+held:
+  br i1 %whole, label %walk, label %ok
+walk:
+  %is = call i1 @t2_isa_op(%Slot %s, %Str %c)
+  br i1 %is, label %ok, label %bad
+ok:
+  ret i1 1
+bad:
+  %sn = extractvalue %Str %at, 1
+  %known = icmp ne i64 %sn, 0
+  br i1 %known, label %say, label %stop
+stop:
+  call void @t2_stop(i8* getelementptr ([71 x i8], [71 x i8]* @msg_self, i64 0, i64 0), i64 70)
+  unreachable
+say:
+  %cl = call %Slot @t2_class_of(%Slot %s)
+  %ct = extractvalue %Slot %cl, 0
+  %plain = icmp eq i8 %ct, 0
+  %nr = xor i1 %ref, true
+  %none = or i1 %plain, %nr
+  br i1 %none, label %non, label %other
+non:
+  %a = call %Str @t2_str(i8* getelementptr ([23 x i8], [23 x i8]* @lit_so_m, i64 0, i64 0), i64 22)
+  %a1 = call %Str @t2_concat(%Str %a, %Str %m)
+  %b = call %Str @t2_str(i8* getelementptr ([20 x i8], [20 x i8]* @lit_so_n, i64 0, i64 0), i64 19)
+  %a2 = call %Str @t2_concat(%Str %a1, %Str %b)
+  br label %die
+other:
+  %e = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @lit_so_c, i64 0, i64 0), i64 27)
+  %e1 = call %Str @t2_concat(%Str %e, %Str %c)
+  %f = call %Str @t2_str(i8* getelementptr ([22 x i8], [22 x i8]* @lit_so_i, i64 0, i64 0), i64 21)
+  %e2 = call %Str @t2_concat(%Str %e1, %Str %f)
+  %cs = call %Str @t2_slot_str(%Slot %cl)
+  %e3 = call %Str @t2_concat(%Str %e2, %Str %cs)
+  %q = call %Str @t2_str(i8* getelementptr ([2 x i8], [2 x i8]* @lit_so_q, i64 0, i64 0), i64 1)
+  %e4 = call %Str @t2_concat(%Str %e3, %Str %q)
+  br label %die
+die:
+  %w = phi %Str [ %a2, %non ], [ %e4, %other ]
+  %msg = call %Str @t2_concat(%Str %w, %Str %at)
+  call void @t2_die_unwind(%Str %msg)
   ret i1 0
 }
 @msg_dyn = private unnamed_addr constant [76 x i8] c"a method named at run time by other than a plain name: stopped (chalk, T2)\0A\00"

@@ -44,7 +44,8 @@ sub emit_call ($b, %a) {
             $b->const_str( $site->site_package // 'main' ), $b->const_str( $site->file // '' ),
             $b->emit(op => 'Const', type => 'i64', attr => { value => $site->line }) ]);
     }
-    my $r = $b->emit( %a, attr => { ( $a{attr} // {} )->%*, quiet => $site && $b->ownership->quiet($site) } );
+    my $quiet = $site && $b->ownership->quiet($site);
+    my $r = $b->emit( %a, attr => { ( $a{attr} // {} )->%*, quiet => $quiet } );
     $b->emit(op => 'FramePop', type => 'void') if $FRAMES && $site;
     $b->after_call;
     return $r;
@@ -279,6 +280,7 @@ sub call ($b, $c) {
         $b->mop_store( $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named("${pkg}::AUTOLOAD") }), $b->as( $b->const_str($full), '%Slot' ) );
     }
     my @args = $c->inputs->@*;
+
     # A CLOSURE OF A METHOD READING ITS FIELDS is handed the object, last:
     # called from that method only (its name is the closure's prefix).
     my @self;
@@ -315,6 +317,7 @@ sub call ($b, $c) {
     if ($fn->{list}) {
         # @_ BUILT HERE: the caller's arguments, aliased.
         my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
+        $b->self_ok( $c, $fn, $args[0] );
         $b->list_arity($c, $fn, $arr) if ( defined $fn->{maxargs} || $fn->{arity} && $fn->{arity}[2] ) && grep { _is_list($_) && !$b->_one_value_call($_) } @args;
         $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
         return $b->emit_call(op => 'Call', type => '%Slot', inputs => [ $arr, @self ], attr => { fn => $fn->{name} }, site => $c);
@@ -335,6 +338,7 @@ sub call ($b, $c) {
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $l, $b->scalar_arg($a) ]) }
         }
         $b->list_arity($c, $fn, $l) if $fn->{signature};
+        $b->self_ok( $c, $fn, $args[0] );
         my @pass = map { $b->emit(op => 'AGet', type => '%Slot', inputs => [ $l, $b->emit(op => 'Const', type => 'i64', attr => { value => $_ }) ]) } 0 .. $fn->{nargs} - 1;
         push @pass, @self;
         $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
@@ -344,9 +348,29 @@ sub call ($b, $c) {
     push @pass, $b->emit(op => 'Undef', type => '%Slot') while @pass < $fn->{nargs};
     splice @pass, $fn->{nargs};
     push @pass, @self;
+    $b->self_ok( $c, $fn, $args[0] );
     $b->set_want($c) if $fn->{listret} || $fn->{reads_want};
     return $b->emit_call(op => 'Call', type => '%Slot', inputs => \@pass, attr => { fn => $fn->{name} }, site => $c);
 }
+
+# self_ok($call, $fn, $invocant): A METHOD'S INVOCANT MAY BE NO OBJECT --
+# `P->m`, `P::m("P")` -- and perl's method dies of it: after the arguments,
+# before its body. With a signature the die is at the method's own line, which
+# the wire does not say: a stop by name.
+sub self_ok ($b, $c, $fn, $o) {
+    return unless $fn->{method_of} && blessed($o) && !_is_self($o);
+    my $whole = $c->dispatch_kind eq 'direct' ? 1 : 0;
+    my $made = $o->operation eq 'Call' && $b->_constructs($o);
+    return if $made && !$whole;
+    out('a method called with a list as its invocant') if _is_list($o) && !$made && !$b->_one_value_call($o);
+    my $at = $fn->{takes_sig} ? '' : ' at ' . ( $c->file // '-' ) . ' line ' . ( $c->line // 0 ) . ".\n";
+    my $site = $b->const_str($at);
+    $b->emit(op => 'SelfOk', type => 'i1', inputs => [ $b->scalar_arg($o), ( map { $b->const_str($_) } $fn->{method_of}->@* ), $site ], attr => { whole => $whole });
+    $b->after_call;
+}
+
+# _is_self($node) -> it is a method's $self.
+sub _is_self ($n) { return $n->operation eq 'LexicalAccess' && ( $n->sigil // '' ) eq '$' && ( $n->symbol // '' ) eq 'self' }
 
 # list_arity($call, $fn, $args): a signature's arity checked where the call
 # passes a list, its count known only as it runs: perl's die, at the call.
@@ -1352,10 +1376,10 @@ sub func ($b, $sub, $name, %o) {
         && ( $ret->inputs->[0]->can('want') ? $ret->inputs->[0]->want // '' : '' ) ne 'scalar'   # `scalar(keys %h)`: a count always
         ? $ret->inputs->[0] : undef;
 
-    # `return /x/` (a match its last statement): its groups in a list, its
-    # truth in a scalar.
+    # `return /x/` (a match its last statement, in its caller's context: a
+    # List): its groups in a list, its truth in a scalar.
     my $mret = $ret->inputs->@* == 1 && blessed( $ret->inputs->[0] ) && $ret->inputs->[0]->operation =~ /\A(?:RegexMatch|Match)\z/
-        ? $ret->inputs->[0] : undef;
+        && _is_list( $ret->inputs->[0] ) ? $ret->inputs->[0] : undef;
     # A LIST-CONTEXT COPY OF A SUB (Chalk::IR::Loader's CONTEXT_COPY: its
     # caller's-context eval made a list one) returning a list: only a call in
     # list context runs it, and its value is that list.
@@ -1609,6 +1633,11 @@ sub func ($b, $sub, $name, %o) {
         $fn->{pname} = $name;
         $b->{strs}{$name} //= scalar keys $b->{strs}->%*;
     }
+    if ( $is_method && $sub->isa('Chalk::MOP::Method') ) {   # (its class and its name: its invocant's check)
+        $fn->{method_of} = [ $name =~ /\A(.*)::(\w+)\z/s ];
+        $b->{strs}{$_} //= scalar keys $b->{strs}->%* for $fn->{method_of}->@*;
+        $fn->{takes_sig} = ( ( $sub->signature // {} )->{kind} // '' ) ne 'implicit';
+    }
     my @argn = map { Chalk::Target::LLVM::Node::_n(op => 'Arg', type => '%Slot', attr => { index => $_ }) } 0 .. ( $is_method ? $nargs : scalar @reads ) - 1;
     $argn[$_]->set_name("%a$_") for 0 .. $#argn;
     my $argsarr = $list ? Chalk::Target::LLVM::Node::_n(op => 'Arg', type => '%Array*', attr => { index => 0 }) : undef;
@@ -1832,14 +1861,25 @@ sub func ($b, $sub, $name, %o) {
                      : undef;
     $b->{fn}{jumps} = {};   # this function's early exits
     $b->{fn}{rethrows_taken} = {};
+    $b->{fn}{checked_derefs} = {};   # the dereferences made with perl's die (whole_deref, whole_hash)
     $b->walk($start);
     # (a way out B::SoN gave that T2 never took would skip its restores. Not one
     # of what T2 has no die for: a field given its value, and an element read
-    # through what is no reference, which stops the program -- unless tied)
-    my $no_die = $b->ties ? qr/\AFieldInit\z/ : qr/\A(?:FieldInit|Subscript)\z/;
+    # or asked for through what is no reference, which stops the program -- unless tied;
+    # nor a list assign to variables of what stands on its own, each with its own way out: a
+    # copy's dereference has one where it is copied; nor a dereference made
+    # without perl's die, which stops the program on what is no reference)
+    my $plain = sub ($n) {
+        return 0 if $b->ties;
+        return !$b->{fn}{checked_derefs}{ refaddr($n) } if $n->operation eq 'PostfixDeref';
+        return 0 if $n->operation ne 'Assign' || !defined $n->targets;
+        return !grep { blessed($_) && $_->operation !~ /\A(?:LexicalAccess|Constant|Parameter)\z/ && !$_->is_pinned
+                && !( $_->operation eq 'PostfixDeref' && $_->copy ) } $n->inputs->@*;
+    };
+    my $no_die = $b->ties ? qr/\AFieldInit\z/ : qr/\A(?:FieldInit|Subscript|Exists)\z/;
     out('a rethrow edge T2 never takes (a ' . $_->inputs->[0]->operation . ')')
         for grep { $b->{has_eval} && !$b->{fn}{rethrows_taken}{ refaddr($_) } }
-            grep { $_->operation eq 'Exc' && $_->inputs->[0]->operation !~ $no_die && grep { blessed($_) && $_->operation eq 'Unwind' && $_->rethrow } ( $_->consumers // [] )->@* } $g->component;
+            grep { $_->operation eq 'Exc' && $_->inputs->[0]->operation !~ $no_die && !$plain->( $_->inputs->[0] ) && grep { blessed($_) && $_->operation eq 'Unwind' && $_->rethrow } ( $_->consumers // [] )->@* } $g->component;
     out('an early exit to a merge never reached') if $b->{fn}{jumps}->%*;
     out('an eval left open at the end') if $b->{fn}{evals}->@*;
     my $v = $ret->inputs->[0];
@@ -1871,6 +1911,7 @@ sub func ($b, $sub, $name, %o) {
         $r = $b->emit(op => 'Select', type => '%Slot', inputs => [ $want, $l, $b->emit(op => 'Undef', type => '%Slot') ]);
     }
     elsif ($listret) {
+        $b->void_return( $void, $ret );
         # A FRESH ARRAY of it: a constant one is made once, at entry, and the
         # caller may write the list it is handed (`for (f()) { $_ = 0 }`).
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
@@ -1901,7 +1942,7 @@ sub func ($b, $sub, $name, %o) {
             $tsv = $b->pick( $b->truth( $b->value($c) ), $c, sub ($i) { $last[$i] ? $b->as( $b->value( $last[$i] ), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot') } );
         }
         my $sv = $tsv ? $tsv
-               : $mret ? $b->as( $b->value($mret), '%Slot' )
+               : $mret ? $b->as( $b->match_truth($mret), '%Slot' )
                : $la ? $b->as( $la->[0], '%Slot' )
 
                : blessed( $ret->inputs->[1] ) ? $b->as($b->value( $ret->inputs->[1] ), '%Slot') : $b->emit(op => 'Undef', type => '%Slot');
@@ -1945,6 +1986,34 @@ sub func ($b, $sub, $name, %o) {
 }
 
 
+# void_return($void, $Return): where the caller wants nothing, a list of values
+# is not given: its own variables' go as their scopes ended, then what the
+# statement made, the last first, as perl's do. Asked only where a DESTROY can tell.
+# shortcut: an array, a hash or a choice among them goes in T2's order; upgrade when a program shows it.
+sub void_return ($b, $void, $ret) {
+    my $l = $ret->inputs->[0];
+    return unless $b->destroys && blessed($l) && $l->operation eq 'ArrayLiteral' && !defined $l->symbol;
+    my @item = $l->inputs->@*;
+    my $call = sub ($i) { $i->operation eq 'Call' && $i->is_sub_call };
+    return if grep { !blessed($_) || !$call->($_) && ( _is_list($_) || defined _caller_way($_) || _is_choice($_) ) } @item;
+    my ( @left, %own );
+    for ( my $c = $ret->control_in; blessed($c) && $c->operation eq 'ScopeDrop'; $c = $c->control_in ) {
+        my ($v) = grep { blessed($_) } $c->inputs->@*;
+        next unless $v && grep { refaddr($_) == refaddr($v) } @item;
+        unshift @left, $v unless $own{ refaddr($v) }++;
+    }
+    push @left, grep { !$own{ refaddr($_) } } reverse @item;
+    my @v = map { _is_list($_) ? $b->array_of($_) : $b->as( $b->value($_), '%Slot' ) } @left;
+    my $from = $b->{fn}{cur};
+    my ( $none, $given ) = ( $b->new_block('void_ret'), $b->new_block('ret') );
+    $from->{term} = [ 'condbr', $void, $none, $given ];
+    $b->{fn}{cur} = $none;
+    $b->emit(op => 'ScopeEnd', type => 'void', inputs => [$_]) for @v;
+    $none->{term} = [ 'retval', $b->emit(op => 'Undef', type => '%Slot') ];
+    $b->{fn}{cur} = $given;
+    return;
+}
+
 # _scalar_call($Call) -> perl called it in scalar context (B::SoN's want):
 # one value, whatever its sub returns.
 sub _scalar_call ($c) { return ( ( $c->can('want') ? $c->want : undef ) // '' ) eq 'scalar' ? 1 : 0 }
@@ -1975,7 +2044,7 @@ sub _caller_way ($w, $seen = undef) {
         return ( grep { blessed($_) } $w->inputs->@* ) ? 'items' : 'empty';
     }
     return 'whole' if defined _whole($w);
-    return 'match' if $op =~ /\A(?:RegexMatch|Match)\z/;
+    return 'match' if $op =~ /\A(?:RegexMatch|Match)\z/ && _is_list($w);
     # (a list assign: its targets, or the count assigned)
     return 'assign' if $op eq 'Assign' && $w->can('targets') && defined $w->targets;
     # (a slice: its elements, or its last element's scalar)
@@ -2049,7 +2118,7 @@ sub ctx_way ($b, $want, $w) {
         out('a /g match in its caller\'s context') if ( $w->flags // '' ) =~ /g/;
         my $copy = $b->emit(op => 'NewArray', type => '%Array*');
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $copy, $b->array_of($w) ]);
-        return $sel->( $copy, $b->value($w) );
+        return $sel->( $copy, $b->match_truth($w) );
     }
     # (a sub's, a method's, a code value's: handed this context, it gives its
     # list's reference or its scalar -- set_want, by $b->{fn}{tail}. A sub T2

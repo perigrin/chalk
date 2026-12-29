@@ -86,8 +86,7 @@ sub _list_rule ($n) {
     return 0 if $n->operation eq 'Subscript';
     return 1 if $n->stamp_is(qw(List Array Hash)); # static type
     return 1 if $n->operation eq 'Call' && $n->gives_a_list;
-    # A MATCH IN LIST CONTEXT (B::SoN stamps it Boolean): by what takes it.
-    return _match_in_list($n) if $n->operation =~ /\A(?:RegexMatch|Match)\z/;
+
     return 1 if $n->operation =~ /\A(?:LexicalAccess|Parameter)\z/ && ( $n->sigil // '' ) =~ /\A[@%]\z/;
     # (a merge of an array's or a hash's versions, B::SoN's stamp Unknown or
     # Hash: `@p` after a loop that whole-assigns it -- one it refuses is
@@ -136,37 +135,6 @@ sub _refs_each_item ($n) {
         return 0 if grep { !Chalk::Target::LLVM::Builder::_scalar_ref_of($_) } @items;
     }
     return 1;
-}
-
-# _match_in_list($match) -> 1 if what takes the match takes a list: print (a
-# Coerce B::SoN put there is no scalar context), a list's element, a sub
-# call's argument, a builtin's list (Call::takes_a_list), a list assignment.
-# Returned, its context is the caller's: refused.
-sub _match_in_list ($n) {
-    my $list = 0;
-    for my $c ( grep { blessed($_) } ( $n->consumers // [] )->@* ) {
-        my $op = $c->operation;
-        # (a value it takes: a statement after a pinned match that takes the
-        # match as its memory version names it by mem_in, not an input)
-        my @args = $c->inputs->@*;
-        next unless grep { blessed($_) && refaddr($_) == refaddr($n) } @args;
-        my $is_in = sub ($x) { grep { blessed($_) && refaddr($_) == refaddr($x) } @args };
-        # (returned: the sub gives its list or its truth by its caller's context -- func)
-        next if $op eq 'Return' && $c->inputs->@* == 1;
-        Chalk::Target::LLVM::Builder::out('a match returned (its context is its caller\'s)') if $op eq 'Return';
-        if ( $op eq 'Coerce' && grep { blessed($_) && $_->operation eq 'Print' } ( $c->consumers // [] )->@* ) { $list = 1; next }
-        $list = 1 if $op =~ /\A(?:Print|ArrayLiteral|ListAppend)\z/ && $is_in->($n);
-        $list = 1 if $op eq 'Call' && $c->is_sub_call;
-        $list = 1 if $op eq 'Call' && $c->takes_a_list;
-        $list = 1 if $op eq 'Call' && $c->reorders_list;
-        $list = 1 if $op eq 'HashLiteral';
-        # (a list assign's values, not its targets: `my ($p, $q) = (m//, c())`)
-        $list = 1 if $op eq 'Assign' && $c->can('targets') && defined $c->targets
-            && grep { blessed( $args[$_] ) && refaddr( $args[$_] ) == refaddr($n) } $c->targets .. $#args;
-        $list = 1 if $op eq 'Assign' && blessed( $c->inputs->[-1] ) && refaddr( $c->inputs->[-1] ) == refaddr($n)
-            && ( ( $c->can('targets') && defined $c->targets ) || grep { blessed($_) && $_->can('sigil') && ( $_->sigil // '' ) =~ /\A[\@%]\z/ } $c->inputs->@[ 0 .. $c->inputs->$#* - 1 ] );
-    }
-    return $list;
 }
 
 sub _list_use ($c) {

@@ -223,7 +223,7 @@ node	adjacency-11_oo:1	Foo::__INITFIELDS|Constant|const_type=integer|value=3#0	i
 node	adjacency-11_oo:1	Foo::new|Constant|const_type=integer|value=0#0	iv,e53
 node	adjacency-11_oo:1	Foo::new|Count|LexicalAccess|name=%args|Call#8#0	iv
 case	adjacency-13_opaque:1	726098816b74907a4605e4c1ca295b75	OK
-node	adjacency-13_opaque:1	main::__PROGRAM__|Count|ArrayLiteral#5|Call#2#0	iv
+node	adjacency-13_opaque:1	main::__PROGRAM__|Count|ArrayLiteral#5|Call#3#0	iv
 case	adjacency-14_recursive:1	c6edab7cf5c03c6347c989a9a11f8e73	OK
 node	adjacency-14_recursive:1	main::__PROGRAM__::__REGEXCODE__:1.0|Constant|const_type=integer|value=5#0	iv,e53
 node	adjacency-14_recursive:1	main::__PROGRAM__|Add|Constant|const_type=integer|value=1|Constant|const_type=integer|value=1#0	iv,e53

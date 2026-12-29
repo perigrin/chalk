@@ -285,10 +285,14 @@ to be proven, so there is no case to get wrong. A program built with
 ### Where it still differs from perl
 
 Each was measured. None changes a program without a `DESTROY` that prints, or
-without a look at its open file descriptors or at STDERR.
+without a look at its open file descriptors, at STDERR or at its exit status.
 
-- **Several values one call hands on** can go in another order. perl's order comes
-  from how its stack of temporaries is packed when a sub returns.
+- **Several values one call hands on** can go in another order in two cases: a sub
+  called for nothing that returns a `map`, `grep`, `reverse` or whole array; and a list
+  that mixes the sub's variables with new objects (`return ($x, D->new)`). perl's
+  order comes from how its stack of temporaries is packed when a sub returns. A plain
+  `return ($a, $b)` goes in perl's order, in every context.
+  Every object is still freed. Accepted by perigrin, 2026-12-29.
 - **A parameter that is the object's only holder**, overwritten in the sub: the
   object goes when the call returns (rule 3, decided).
 - **A file handle held by a variable never read again** may close earlier or later.
@@ -296,6 +300,9 @@ without a look at its open file descriptors or at STDERR.
   anywhere in the program. The wire does not say where `no warnings` holds.
 - **An object kept again as the program ends**: perl dies with "DESTROY created new
   reference to dead object"; T2 goes on.
+- **`local $! = 3; die "x\n"`, uncaught**: perl exits with 3 where the `die` is inside
+  the scope of the `local`, T2 with the outer value. The wire is the same for a `die`
+  just after the scope, and that one is right.
 - T2 does not buffer what it writes to a file, so `-s` on an open one is larger.
 
 ### What is never freed

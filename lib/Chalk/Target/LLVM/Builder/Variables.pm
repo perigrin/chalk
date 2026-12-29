@@ -46,8 +46,8 @@ sub make_due ($b, $point, $safe = 0) {
     # (one that dies takes the way out of the statement it is read for: the next)
     my ($next) = $point->operation eq 'If' ? $point : $point->successors;
     local $b->{fn}{stmt} = $next // $b->{fn}{stmt};
-    # (a `local $!` or `$?`'s save, never read but to put back: nothing -- walk)
-    $b->settle_read($_) for grep { !$b->{fn}{memo}{ refaddr($_) } && !$b->_errno_or_status_unread($_) } map { ( $_->{ refaddr($point) } // [] )->@* } $b->{fn}{due}->@[ 0 .. ( $safe ? 0 : 1 ) ];
+
+    $b->settle_read($_) for grep { !$b->{fn}{memo}{ refaddr($_) } } map { ( $_->{ refaddr($point) } // [] )->@* } $b->{fn}{due}->@[ 0 .. ( $safe ? 0 : 1 ) ];
     return;
 }
 

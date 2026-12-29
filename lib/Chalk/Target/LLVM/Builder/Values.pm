@@ -205,7 +205,10 @@ sub _value ($b, $v) {
     # ($! IS A DUALVAR -- errno's number, its message as a string -- and its
     # FETCH answers the message: read only where every use is as a string
     # (`die "...: $!"`); else refused, until the dualvar type is chalk's.)
+    # (Its NUMBER where it is only put back, as a `local $!` does.)
+    if ( _is_status($v) ) { return $b->emit( op => 'Status', type => '%Slot' ) }
     if ( $v->operation eq 'EntryDef' && $v->metaobject_class && ( $v->sigil // '' ) eq '$' ) {
+        return $b->as( $b->emit( op => 'Errno', type => 'i64' ), '%Slot' ) if $v->symbol eq '!' && _only_put_back($v);
         out('$! read other than as a string (its number and its message are one dualvar)')
             if $v->symbol eq '!'
             && grep { $_->operation ne 'Coerce' || ( $_->to_repr // '' ) ne 'Str' }
@@ -435,11 +438,12 @@ sub _value ($b, $v) {
         return $b->emit(op => 'LocalTime', type => $ty, inputs => [ $t, $now ]);
     }
     # qx`CMD` / readpipe IN SCALAR CONTEXT: all the command printed (t2_qx).
-    # In a list (its lines) it is not T2's; nor a program reading $? (its
-    # exit status is not kept). Printed, the lines are the whole text.
+    # In a list (its lines) it is not T2's; nor a program reading $? (sh's,
+    # not perl's own, where the command is not found). Printed, the lines are
+    # the whole text.
     if ($op eq 'BacktickExpr') {
         out('a qx in list context') if _is_list($v);
-        out('a qx where the program reads $?') if grep { $_->operation eq 'EntryDef' && ( $_->symbol // '' ) eq '?' && !$b->_errno_or_status_unread($_) } _all_nodes($b->{mop}, $b->{fn}{ret});
+        out('a qx where the program reads $?') if grep { _is_status($_) && !_only_put_back($_) } _all_nodes($b->{mop}, $b->{fn}{ret});
         my ($cmd) = grep { blessed($_) } $v->inputs->@*;
         out('a qx of no command') unless $cmd;
         return $b->as($b->emit(op => 'Qx', type => '%Str', inputs => [ $b->as($b->value($cmd), '%Str') ]), $ty);
@@ -791,7 +795,7 @@ sub _value ($b, $v) {
     return $b->as( $b->emit(op => 'Load', type => '%Slot', inputs => [ ( $b->pos_cells( $v->inputs->[0] ) )[0] ]), $ty )
         if $op eq 'Call' && $v->gives_match_offset;
     return $b->array_of($v) if ( $op eq 'RegexMatch' || $op eq 'Match' ) && _is_list($v);
-    return $b->as($b->emit(op => 'Defined', type => 'i1', inputs => [ $b->regex_result($v) ]), $ty) if $op eq 'RegexMatch' || $op eq 'Match';
+    return $b->as( $b->match_truth($v), $ty ) if $op eq 'RegexMatch' || $op eq 'Match';
     return $b->regex_capture($v) if $op eq 'RegexCapture';
     # A REGEX MATCH, literal or a qr value: no engine in T2 yet (the fallback has one).
     out('a regex match: T2 has no regex engine yet') if $op =~ /\A(?:RegexMatch|Match|RegexSubst|Subst|QrConst|Split)\z/;

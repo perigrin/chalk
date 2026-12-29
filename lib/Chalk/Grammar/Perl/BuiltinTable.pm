@@ -312,7 +312,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
             system exec fork wait waitpid kill sleep alarm setpgrp setpriority syscall
             socket connect bind listen accept shutdown send recv pipe_op sockpair ssockopt
             dbmopen dbmclose fcntl ioctl
-            srand formline reset study lock weaken unweaken rand bless require dofile tie untie
+            srand formline reset study lock weaken unweaken rand backtick bless require dofile tie untie
             readline eof select warn rcatline sselect overload_binop) },
         # IT IS A MEMORY VERSION: a write a later read in the graph may see
         # (a class, %INC, a tie, a handle's buffer, a __WARN__ handler's store).

@@ -24,14 +24,15 @@ sub same ( $src, $name ) {
     is $r->{verdict}, 'SAME', $name or diag $r->{why} // '', "\n", $r->{llvm}{out} // '', "want\n", $r->{perl}{out} // '';
 }
 
-# The two sorts free their own buffers, which never leave them.
+# t2_cut is the allocator's: it cuts small blocks from a slab. The two sorts
+# free their own buffers, which never leave them.
 {
     my %asks;
     for my $fn ( split /(?=^define )/m, Chalk::Target::LLVM::Runtime::prelude() ) {
         my ($name) = $fn =~ /\Adefine [^\@]*\@(\w+)/ or next;
         $asks{$name} = 1 if $fn =~ /call [^\@\n]*\@(?:malloc|calloc|realloc)\(/;
     }
-    is join( ' ', sort keys %asks ), 't2_alloc t2_asort t2_msort t2_realloc', 'only the allocator and the sorts ask for memory';
+    is join( ' ', sort keys %asks ), 't2_alloc t2_asort t2_cut t2_msort t2_realloc', 'only the allocator and the sorts ask for memory';
 }
 
 same( 'my $s = "ab"; $s .= "c" for 1 .. 3; print "$s ", "ab", "\n";',     'a constant appended to is not changed' );

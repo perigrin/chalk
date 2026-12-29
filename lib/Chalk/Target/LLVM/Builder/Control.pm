@@ -414,11 +414,12 @@ sub walk ($b, $ctl) {
             $b->value($s);
             $ctl = $s;
         }
-        # A `local $!` OR `local $?` (its write, and its restore) where the
-        # program reads neither but to put it back: no value of it is ever
-        # seen, so it is nothing (Test::Chalk's lives). T2 has no errno or
-        # child status; a real read of one is refused where it is made.
-        elsif ($op eq 'EntryWrite' && $b->_errno_or_status_unread( $s->inputs->[0] )) { $ctl = $s }
+        # $? WRITTEN: what the program exits with, in an END block or a die.
+        elsif ($op eq 'EntryWrite' && _is_status( $s->inputs->[0] )) {
+            out('a glob bind of $?') if $s->can('binds') && $s->binds;
+            $b->emit( op => 'SetStatus', type => 'void', inputs => [ $b->as( $b->value( $s->inputs->[1] ), 'i64' ) ] );
+            $ctl = $s;
+        }
         # A SCALAR WHOSE METAOBJECT IS CHALK'S ($$, $!, $/) WRITTEN: its STORE.
         # A `local` of one (docs/plans/2026-12-16, "saves and restores the
         # slot's value"): what its FETCH answers first is the save -- each
@@ -602,8 +603,8 @@ sub walk ($b, $ctl) {
         # (B::SoN: `my %g = %h` of a hash the program writes, its pairs read
         # there; one in a loop body or an arm) is made there.
         elsif ($op eq 'HashLiteral' && _is_list($s)) { $b->value($s) if defined $s->symbol; $ctl = $s }
-        # A chdir OR A require is made where it stands (the next -d reads its cwd).
-        elsif ($op eq 'Call' && $s->changes_state) { $b->value($s); $ctl = $s }
+        # A chdir, A require OR A COMMAND is made where it stands (the next -d reads its cwd).
+        elsif ($op eq 'BacktickExpr' || $op eq 'Call' && $s->changes_state) { $b->value($s); $ctl = $s }
         # `defined &{EXPR}` asks the stash where it stands (a glob assignment may define the sub).
         elsif ($op eq 'Call' && ( $s->builtin_kind // '' ) =~ /\A(?:sub_defined|overloaded_op)\z/) { $b->value($s); $ctl = $s }
         # A lock is a no-op without threads (its operand the variable, not a value).
@@ -654,27 +655,22 @@ sub walk ($b, $ctl) {
 # or the value's message with its site (t2_die_value); stored there in an
 # eval open here, else up the calls or perl's exit, as a die of a message is.
 # Its __DIE__ handler would be handed a string: refused where %SIG is used.
-# _errno_or_status_unread($target) -> true when $target is main's $! or $?
-# and every read of it in the program only puts it back: each EntryDef of it
-# is used as a value nowhere but as a write's target, or as what a write to
-# it stores (a `local`'s restore).
-sub _errno_or_status_unread ($b, $t) {
-    return 0 unless blessed($t) && $t->operation eq 'EntryDef' && ( $t->sigil // '' ) eq '$'
-        && ( $t->symbol // '' ) =~ /\A[!?]\z/ && ( $t->package // 'main' ) eq 'main';
-    my $sym = $t->symbol;
-    return $b->{errno_unread}{$sym} //= do {
-        my $same = sub ($x) { blessed($x) && $x->operation eq 'EntryDef' && ( $x->symbol // '' ) eq $sym && ( $x->sigil // '' ) eq '$' };
-        my $ok = 1;
-        for my $d ( grep { $same->($_) } Chalk::Target::LLVM::Builder::_all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) {
-            for my $u ( $d->consumers->@* ) {
-                my @in = $u->inputs->@*;
-                next unless grep { blessed($_) && refaddr($_) == refaddr($d) } map { ref $_ eq 'ARRAY' ? @$_ : $_ } @in;   # (its value, not its memory)
-                next if $u->operation eq 'EntryWrite' && $same->( $in[0] );   # (its target, or what is put back into it)
-                $ok = 0;
-            }
-        }
-        $ok;
-    };
+# _is_status($node) -> it is main's $?.
+sub _is_status ($n) {
+    return blessed($n) && $n->operation eq 'EntryDef' && ( $n->sigil // '' ) eq '$' && ( $n->symbol // '' ) eq '?' && ( $n->package // 'main' ) eq 'main';
+}
+
+# _only_put_back($read) -> true for a read of $! or $? used as a value nowhere
+# but as a write's target, or as what a write to the same variable stores (a
+# `local`'s restore).
+sub _only_put_back ($d) {
+    for my $u ( $d->consumers->@* ) {
+        my @in = $u->inputs->@*;
+        next unless grep { blessed($_) && refaddr($_) == refaddr($d) } map { ref $_ eq 'ARRAY' ? @$_ : $_ } @in;   # (its value, not its memory)
+        next if $u->operation eq 'EntryWrite' && blessed( $in[0] ) && $in[0]->operation eq 'EntryDef' && ( $in[0]->symbol // '' ) eq $d->symbol && ( $in[0]->sigil // '' ) eq '$';
+        return 0;
+    }
+    return 1;
 }
 
 sub dies_of_a_value ($b, $s) {
@@ -1335,8 +1331,14 @@ sub topic_alias ($b) {
                     && !grep { $_->operation =~ /\A(?:Subscript|Slice)\z/ } _listed_items($c) )
         } grep { $_->operation eq 'LocalAlias' && ( $_->name // '' ) eq '_' } @all;
         # (so is a variable of an unnamed list, stored by its name)
-        my %stored = map { ( $_->inputs->[0]->symbol => 1 ) } grep { $_->operation eq 'Assign' && blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'LexicalAccess' } @all;
-        my $var_stored = grep { $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '$' && $stored{ $_->symbol } } @listed;
+        # (a package's is stored by an EntryWrite; an s///, tr or chomp stores either in place)
+        my $named = sub ($n) {
+            return '' unless blessed($n);
+            return $n->symbol if $n->operation eq 'LexicalAccess' && ( $n->sigil // '' ) eq '$';
+            return $n->is_package_scalar ? $n->package . '::' . $n->symbol : '';
+        };
+        my %stored = map { ( $named->( $_->inputs->[0] ) => 1 ) } grep { $_->operation =~ /\A(?:Assign|EntryWrite|RegexSubst|Transliterate|Chomp)\z/ } @all;
+        my $var_stored = grep { my $v = $named->($_); $v ne '' && $stored{$v} } @listed;
         # (and where $_ itself is an argument, and a sub may write its own)
         my $handed = $aliased && $b->writes_args && grep { $_->operation eq 'Call' && $_->is_sub_call && grep { $b->is_topic($_) } $_->inputs->@* } @all;
         # (AND WHERE $_ MAY BE A MAGIC LVALUE -- a substr or $#a item, B::SoN's
