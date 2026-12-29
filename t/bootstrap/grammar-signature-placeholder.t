@@ -91,6 +91,33 @@ my sub rejects($src, $label) {
 }
 
 # ============================================================================
+# A nameless slurpy, and what a signature is recorded as: a nameless parameter
+# is its sigil (as on B::SoN's wire), so the ones after it keep their places.
+# ============================================================================
+
+{
+    parses(q(sub foo($a, @) { $a }), 'nameless slurpy array -- sub foo($a, @)');
+    parses(q(sub foo($a, %) { $a }), 'nameless slurpy hash -- sub foo($a, %)');
+    parses(q(sub foo( $a, @ ) { $a }), 'nameless slurpy array, spaced');
+    parses(q(my $f = sub (@) { 1 };), 'nameless slurpy array of an anonymous sub');
+    parses(q(method foo($a, @) { $a }), 'nameless slurpy array of a method');
+    rejects(q(my $x = @;), 'a bare @ is no variable elsewhere');
+
+    my sub params($sig) {
+        my $parser = build_perl_ir_parser($gen_grammar, start => 'Program');    # (a MOP of its own)
+        my $mop = Chalk::Bootstrap::Semiring::SemanticAction::current_mop();
+        my $result = $parser->parse_value("sub foo($sig) { 1 }");
+        return 'no parse' if !defined($result) || $result->is_zero();
+        my ($foo) = grep { $_->name eq 'foo' } $mop->for_class('main')->subs;
+        return join ' ', $foo->params->@* if $foo;
+        return 'no sub';
+    }
+    for my $sig ('$a, $b', '$, $b', '$a, $', '$, $, $c', '$', '$a, @', '$, %', '$a, @r', '') {
+        is(params($sig), $sig =~ s/,//gr, "($sig) is recorded with every parameter in its place");
+    }
+}
+
+# ============================================================================
 # Section 2: Regression guards — existing signature forms still work
 # ============================================================================
 

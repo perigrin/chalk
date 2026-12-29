@@ -124,9 +124,9 @@ class Chalk::Bootstrap::Perl::Actions {
     # threading is validated. Tests disable it to prove the threading builds
     # the chain on its own; production leaves it enabled.
     my $_control_rebuild_enabled = true;
-    sub disable_control_rebuild { $_control_rebuild_enabled = false }
-    sub enable_control_rebuild  { $_control_rebuild_enabled = true }
-    sub control_rebuild_enabled { $_control_rebuild_enabled }
+    sub disable_control_rebuild ($) { $_control_rebuild_enabled = false }
+    sub enable_control_rebuild  ($) { $_control_rebuild_enabled = true }
+    sub control_rebuild_enabled ($) { $_control_rebuild_enabled }
 
     ADJUST {
         # Phase 7d Step 3: $factory and $typed both point at the same
@@ -1026,7 +1026,7 @@ class Chalk::Bootstrap::Perl::Actions {
         # via TypeInferenceActions::MethodDefinition which sets
         # method_return_type in the TI focus hash.
         my $method_name_str = defined $method_name ? $method_name->value() : '<unknown>';
-        my $ti_ctx = Chalk::Bootstrap::Semiring::SemanticAction::current_type_context();
+        my $ti_ctx = Chalk::Bootstrap::Semiring::SemanticAction->current_type_context();
         die "MethodDefinition: TI context unavailable for '$method_name_str'"
             unless defined $ti_ctx;
         my $ti_focus = $ti_ctx->extract();
@@ -1461,8 +1461,9 @@ class Chalk::Bootstrap::Perl::Actions {
     method ScalarSignatureParam($ctx) {
         # Get the variable name from scanned text
         my $text = $ctx->scanned_text();
-        # Extract just the variable name (first $word)
-        if ($text =~ /(\$\w+)/) {
+        # Just the variable name (first $word); a nameless one is its sigil,
+        # and keeps its place: `($, $b)` has $b second.
+        if ($text =~ /(\$\w*)/) {
             return _make_var_const($factory, $1);
         }
         return undef;
@@ -1471,7 +1472,7 @@ class Chalk::Bootstrap::Perl::Actions {
     # §11 SlurpySignatureParam — return variable name
     method SlurpySignatureParam($ctx) {
         my $text = $ctx->scanned_text();
-        if ($text =~ /([@%]\w+)/) {
+        if ($text =~ /([@%]\w*)/) {
             return _make_var_const($factory, $1);
         }
         return undef;
@@ -1852,7 +1853,7 @@ class Chalk::Bootstrap::Perl::Actions {
     method _dq_parts($ctx, $cref, $in_group) {
         my @parts;
         my $lit = '';
-        my $flush = sub {
+        my $flush = sub () {
             push @parts, _make_const($factory, $lit) if length $lit;
             $lit = '';
         };

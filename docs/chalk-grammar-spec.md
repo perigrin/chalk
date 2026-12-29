@@ -322,14 +322,17 @@ SignatureParam ::= ScalarSignatureParam
     | SlurpySignatureParam ;
 
 ScalarSignatureParam ::= ScalarVariable
-    | ScalarVariable _ /=/ _ Expression ;
+    | ScalarVariable _ /=/ _ Expression
+    | /\$(?![\w{])/ ;
 
 SlurpySignatureParam ::= ArrayVariable
-    | HashVariable ;
+    | HashVariable
+    | /[@%](?=\s*[,)])/ ;
 ```
 
 Trailing comma is allowed via `SignatureParams _ /,/`. Covers:
-`($x)`, `($x, $y)`, `($x = undef)`, `($operation, %params)`.
+`($x)`, `($x, $y)`, `($x = undef)`, `($operation, %params)`, `($, $y)`, `($x, @)`.
+A nameless parameter is recorded as its sigil, so those after it keep their index.
 
 ### §12 Expressions
 

@@ -160,7 +160,8 @@ ScalarSignatureParam ::= ScalarVariable
     | /\$(?![\w{])/ ;
 
 SlurpySignatureParam ::= ArrayVariable
-    | HashVariable ;
+    | HashVariable
+    | /[@%](?=\s*[,)])/ ;
 
 # §12  EXPRESSIONS
 # All operators at the same structural level. Precedence semiring resolves.
