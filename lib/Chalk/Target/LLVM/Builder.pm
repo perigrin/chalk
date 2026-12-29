@@ -35,7 +35,7 @@ use Chalk::Target::LLVM::Node ();
 use Chalk::Native ();   # the C functor: a call of Chalk::Native::NAME is a call of C's NAME
 use Chalk::Target::LLVM::Printer ();   # its %CONVERT: which conversions there are
 
-sub out { die "T2: out of its slices ($_[0])\n" }
+sub out ($why) { die "T2: out of its slices ($why)\n" }
 
 # eval_regions_at(@nodes) -> { entry node address => the eval's Region }. A TRY MAKES NO NODE
 # WHERE IT BEGINS, so a try or eval beginning its body names the same entry,

@@ -9,7 +9,7 @@ use Chalk::IR::Node::BinOp;
 class Chalk::IR::Node::BitOr :isa(Chalk::IR::Node::BinOp) {
     method operation() { 'BitOr' }
     method staleness_kind() { 'transparent' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
     method op_str()    { '|' }
 
     # numeric or string (`&.`), as the producer read the op; none: perl decides

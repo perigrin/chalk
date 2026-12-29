@@ -264,7 +264,7 @@ class Chalk::Bootstrap::Semiring::SemanticAction {
     # Class method: return the SemanticAction instance currently executing
     # a complete event. Allows action methods in Actions.pm to access
     # update_scope/update_annotations without needing a reference to the semiring.
-    sub current_instance { return $_current_instance }
+    sub current_instance ($) { return $_current_instance }
 
     # Class method: run $code -- a nested parse, from inside an action --
     # and put back the state of the action that is running: the current
@@ -308,7 +308,7 @@ class Chalk::Bootstrap::Semiring::SemanticAction {
     # Class method: return the TypeInference Context for the current complete event.
     # Called by action methods (e.g. MethodDefinition in Actions.pm) to read
     # type annotations computed by TypeInference.
-    sub current_type_context { return $_type_context }
+    sub current_type_context ($) { return $_type_context }
 
     # Check if value is zero by reading the Context's is_zero flag.
     method is_zero($value) {

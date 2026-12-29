@@ -92,11 +92,11 @@ sub headed ($line) {
 # THE METACLASSES' PART (Chalk::Impl::*, a stash's Chalk::MOP::Class): built
 # once by tools/build-impl-runtime.pl beside this file, never per program.
 # impl_text -> its functions' text (Impl.ll).
-sub impl_text { state $t = _beside('Impl.ll'); return $t }
+sub impl_text () { state $t = _beside('Impl.ll'); return $t }
 
 # impl_functions -> { class => { sub => function } } of Impl.tsv; a class
 # the build refused, { class => { '-' => 'REFUSED: why' } }.
-sub impl_functions {
+sub impl_functions () {
     state $m = do {
         my %m;
         for ( split /\n/, _beside('Impl.tsv') ) {
@@ -134,7 +134,7 @@ method reached($program) {
 # (0 undef, 1 Int -- an IV, 2 Num -- an NV, 3 Str, 4 a UV past IV_MAX; 5 and
 # up references and the runtime's own) and an i64 payload (an IV's or a UV's
 # bits, a Num's bits, a Str's heap pointer). Numbers print as perl prints them: %.15g, Inf, -Inf, NaN.
-sub prelude { return '%Str = type { i8*, i64, i8 }
+sub prelude () { return '%Str = type { i8*, i64, i8 }
 %Slot = type { i8, i64 }
 ; A SCALAR CONTAINER: its slot and its metaobject (null: a plain scalar);
 ; defined before any constant sizes it

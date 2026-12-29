@@ -56,7 +56,7 @@ class Chalk::IR::Node::AnonSub :isa(Chalk::IR::Value) {
     # the dedup from inside, by baking $anon_id into content_hash. The observed
     # behaviour is per-call, so that is what this reports — identity_kind
     # describes what make() DOES, not which branch it took.
-    sub identity_kind { 'per_call' }
+    sub identity_kind ($) { 'per_call' }
 
     # Keyed on the NAME when there is one: the name encodes the site, the site
     # is the identity, and merging two same-named AnonSubs is what perl itself

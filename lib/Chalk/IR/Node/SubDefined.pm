@@ -12,7 +12,7 @@ class Chalk::IR::Node::SubDefined :isa(Chalk::IR::Value) {
     field $unless :param :reader = [];   # graphs whose run may change it
 
     method operation() { 'SubDefined' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
 
     method content_hash() {
         return join('|', 'SubDefined', "name=$name", 'answer=' . ( $answer ? 1 : 0 ),

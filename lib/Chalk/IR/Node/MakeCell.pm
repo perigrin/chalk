@@ -55,5 +55,5 @@ class Chalk::IR::Node::MakeCell :isa(Chalk::IR::Value) {
     # ArrayRef already hit exactly this (019eb6ff item 4): `[1,2]` and `[1,2]`
     # are two distinct arrays, and hash-consing them made one malloc that two
     # "distinct" refs silently aliased.
-    sub identity_kind { 'per_call' }
+    sub identity_kind ($) { 'per_call' }
 }

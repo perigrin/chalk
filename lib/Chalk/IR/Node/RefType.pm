@@ -10,6 +10,6 @@ class Chalk::IR::Node::RefType :isa(Chalk::IR::Node::UnaryOp) {
     method operation() { 'RefType' }
     method reads_class() { return 1 }
     method staleness_kind() { 'transparent' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
     method op_str()    { 'ref' }
 }

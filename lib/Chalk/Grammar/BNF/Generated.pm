@@ -8,7 +8,7 @@ class Chalk::Grammar::BNF::Generated {
     use Chalk::Grammar::Rule;
     use Chalk::Grammar::Symbol;
 
-    sub grammar {
+    sub grammar () {
         my @rules;
 
         push @rules, Chalk::Grammar::Rule->new(

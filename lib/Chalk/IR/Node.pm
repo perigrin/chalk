@@ -194,7 +194,7 @@ class Chalk::IR::Node {
     # class"), so an instance method could not be consulted at the point that
     # needs it. A plain sub in a class block is a class method, inherits
     # through :isa like any other, and is findable via can().
-    sub identity_kind { return 'per_call' }
+    sub identity_kind ($) { return 'per_call' }
 
     method class() {
         return $compat_class if defined $compat_class;

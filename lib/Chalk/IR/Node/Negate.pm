@@ -14,6 +14,6 @@ class Chalk::IR::Node::Negate :isa(Chalk::IR::Node::UnaryOp) {
 
     method operation() { 'Negate' }
     method staleness_kind() { 'transparent' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
     method op_str()    { '-' }
 }

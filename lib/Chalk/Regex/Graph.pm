@@ -18,7 +18,7 @@ sub translit ( $from, $to, $flags ) { return Chalk::Regex::Graph->new->_translit
 # REGEXES ARE GRAPHS (perigrin, 2026-11-11). A constant regex is not run by a
 # regex engine: each pattern is compiled, here, into the graph of its own sub
 #
-#     sub { my ($s) = @_; ...; return $found ? [start, end, g1s, g1e, ...] : undef }
+#     sub ($s) { ...; return $found ? [start, end, g1s, g1e, ...] : undef }
 #
 # built of what any Perl sub is built of -- substr, string compares, loops,
 # ifs, an array -- so a backend lowers it like any other sub (T2 calls it where
@@ -125,15 +125,15 @@ method _translit ( $from, $to, $flags ) {
     $self->set( acc => $self->str_(''), 'Str' );
     $self->set( count => $self->int_(0) );
     $self->set( i => $self->int_(0) );
-    $self->while_( sub { $self->lt_( $self->get('i'), $state{len} ) }, sub {
+    $self->while_( sub () { $self->lt_( $self->get('i'), $state{len} ) }, sub () {
         my $c = $self->char( $self->get('i') );
         $self->set( out => $c, 'Str' );
         my $chain;
         $chain = sub ($k) {
             return if $k > $#map;
             $self->if_( $self->op2( 'StrEq', $c, $self->str_( $map[$k][0] ) ),
-                sub { $self->set( out => $self->str_( $map[$k][1] ) ); $self->set( count => $self->add( $self->get('count'), $self->int_(1) ) ) },
-                sub { $chain->( $k + 1 ) } );
+                sub () { $self->set( out => $self->str_( $map[$k][1] ) ); $self->set( count => $self->add( $self->get('count'), $self->int_(1) ) ) },
+                sub () { $chain->( $k + 1 ) } );
         };
         $chain->(0);
         $self->set( acc => $self->cat( $self->get('acc'), $self->get('out') ) );
@@ -408,7 +408,7 @@ method if_ ( $cond, $then_cb, $else_cb = undef ) {
 method switch_ ( $var, $lo, $hi, $cb ) {
     return $cb->($lo) if $lo == $hi;
     my $mid = int( ( $lo + $hi + 1 ) / 2 );
-    $self->if_( $self->lt_( $self->get($var), $self->int_($mid) ), sub { $self->switch_( $var, $lo, $mid - 1, $cb ) }, sub { $self->switch_( $var, $mid, $hi, $cb ) } );
+    $self->if_( $self->lt_( $self->get($var), $self->int_($mid) ), sub () { $self->switch_( $var, $lo, $mid - 1, $cb ) }, sub () { $self->switch_( $var, $mid, $hi, $cb ) } );
 }
 
 # --- the stack ----------------------------------------------------------------
@@ -452,13 +452,13 @@ method build ( $p ) {
             # (pos() undef: from 0; no empty match to avoid: -1)
             $self->set( gf => $self->int_(0) );
             $self->set( gz => $self->int_(-1) );
-            $self->if_( $self->node( 'Defined', in => [ $state{pfrom} ], stamp => 'Boolean' ), sub { $self->set( gf => $state{pfrom} ) } );
-            $self->if_( $self->node( 'Defined', in => [ $state{pnoempty} ], stamp => 'Boolean' ), sub { $self->set( gz => $state{pnoempty} ) } );
+            $self->if_( $self->node( 'Defined', in => [ $state{pfrom} ], stamp => 'Boolean' ), sub () { $self->set( gf => $state{pfrom} ) } );
+            $self->if_( $self->node( 'Defined', in => [ $state{pnoempty} ], stamp => 'Boolean' ), sub () { $self->set( gz => $state{pnoempty} ) } );
             $self->search( $self->get('gf'), $self->get('gz') );
         }
         else { $self->search( $self->int_(0), $self->int_(-1) ) }
         $self->set( res => $self->undef_, 'Maybe[ArrayRef]' );
-        $self->if_( $self->op2( 'NumGe', $self->get('found'), $self->int_(0) ), sub {
+        $self->if_( $self->op2( 'NumGe', $self->get('found'), $self->int_(0) ), sub () {
             $self->set( res => $self->stmt( 'ArrayLiteral', in => [ map { $self->get("r$_") } 0 .. 1 + 2 * $state{ng} ], stamp => 'ArrayRef' ) );
         } );
         $self->ret( $self->get('res') );
@@ -469,21 +469,21 @@ method build ( $p ) {
     $state{out} = $self->node( 'ArrayLiteral', f => { symbol => 'out' }, stamp => 'Array' );
     if ( $f eq 'list' ) {
         $self->search( $self->int_(0), $self->int_(-1) );
-        $self->if_( $self->op2( 'NumGe', $self->get('found'), $self->int_(0) ), sub { $self->push_groups( $state{ng} ? () : $self->int_(1) ) } );
+        $self->if_( $self->op2( 'NumGe', $self->get('found'), $self->int_(0) ), sub () { $self->push_groups( $state{ng} ? () : $self->int_(1) ) } );
     }
     else {    # all: from where the last match ended; not empty again where it was
         $self->set( from => $self->int_(0) );
         $self->set( noempty => $self->int_(-1) );
         if ( $state{from} ) {   # (the first from pos(): undef, 0)
-            $self->if_( $self->node( 'Defined', in => [ $state{pfrom} ], stamp => 'Boolean' ), sub { $self->set( from => $state{pfrom} ) } );
-            $self->if_( $self->node( 'Defined', in => [ $state{pnoempty} ], stamp => 'Boolean' ), sub { $self->set( noempty => $state{pnoempty} ) } );
+            $self->if_( $self->node( 'Defined', in => [ $state{pfrom} ], stamp => 'Boolean' ), sub () { $self->set( from => $state{pfrom} ) } );
+            $self->if_( $self->node( 'Defined', in => [ $state{pnoempty} ], stamp => 'Boolean' ), sub () { $self->set( noempty => $state{pnoempty} ) } );
         }
         $self->set( done => $self->int_(0) );
-        $self->while_( sub { $self->eq_( $self->get('done'), $self->int_(0) ) }, sub {
+        $self->while_( sub () { $self->eq_( $self->get('done'), $self->int_(0) ) }, sub () {
             $self->search( $self->get('from'), $self->get('noempty') );
-            $self->if_( $self->lt_( $self->get('found'), $self->int_(0) ), sub { $self->set( done => $self->int_(1) ) }, sub {
+            $self->if_( $self->lt_( $self->get('found'), $self->int_(0) ), sub () { $self->set( done => $self->int_(1) ) }, sub () {
                 $self->push_groups( $state{ng} ? () : $self->text( $self->get('r0'), $self->get('r1') ) );
-                $self->if_( $self->eq_( $self->get('r0'), $self->get('r1') ), sub { $self->set( noempty => $self->get('r1') ) }, sub { $self->set( noempty => $self->int_(-1) ) } );
+                $self->if_( $self->eq_( $self->get('r0'), $self->get('r1') ), sub () { $self->set( noempty => $self->get('r1') ) }, sub () { $self->set( noempty => $self->int_(-1) ) } );
                 $self->set( from => $self->get('r1') );
             } );
         } );
@@ -500,9 +500,9 @@ method build_subst () {
     $self->set( from => $self->int_(0) );
     $self->set( noempty => $self->int_(-1) );
     $self->set( done => $self->int_(0) );
-    $self->while_( sub { $self->eq_( $self->get('done'), $self->int_(0) ) }, sub {
+    $self->while_( sub () { $self->eq_( $self->get('done'), $self->int_(0) ) }, sub () {
         $self->search( $self->get('from'), $self->get('noempty') );
-        $self->if_( $self->lt_( $self->get('found'), $self->int_(0) ), sub { $self->set( done => $self->int_(1) ) }, sub {
+        $self->if_( $self->lt_( $self->get('found'), $self->int_(0) ), sub () { $self->set( done => $self->int_(1) ) }, sub () {
             $self->set( acc => $self->cat( $self->get('acc'), $self->text( $self->get('last'), $self->get('r0') ) ) );
             for my $seg ( $state{segs}->@* ) {
                 if    ( $seg->{kind} eq 'lit' ) { $self->set( acc => $self->cat( $self->get('acc'), $self->str_( $seg->{text} ) ) ) }
@@ -515,7 +515,7 @@ method build_subst () {
                     for my $k ( 0 .. $state{ng} ) {
                         $self->set( "cap$k" => $self->undef_, 'Maybe[Str]' );
                         $self->if_( $self->op2( 'NumGe', $self->get( 'r' . 2 * $k ), $self->int_(0) ),
-                            sub { $self->set( "cap$k" => $self->text( $self->get( 'r' . 2 * $k ), $self->get( 'r' . ( 2 * $k + 1 ) ) ) ) } );
+                            sub () { $self->set( "cap$k" => $self->text( $self->get( 'r' . 2 * $k ), $self->get( 'r' . ( 2 * $k + 1 ) ) ) ) } );
                         push @caps, $self->get("cap$k");
                     }
                     my $lit = $self->node( 'ArrayLiteral', in => \@caps, stamp => 'Array' );
@@ -528,14 +528,14 @@ method build_subst () {
                     my $k = $seg->{n};
                     $self->set( gv => $self->str_(''), 'Str' );
                     $self->if_( $self->op2( 'NumGe', $self->get( 'r' . 2 * $k ), $self->int_(0) ),
-                        sub { $self->set( gv => $self->text( $self->get( 'r' . 2 * $k ), $self->get( 'r' . ( 2 * $k + 1 ) ) ) ) } );
+                        sub () { $self->set( gv => $self->text( $self->get( 'r' . 2 * $k ), $self->get( 'r' . ( 2 * $k + 1 ) ) ) ) } );
                     $self->set( acc => $self->cat( $self->get('acc'), $self->get('gv') ) );
                     delete $state{var}{gv};
                 }
             }
             $self->set( last => $self->get('r1') );
             $self->set( count => $self->add( $self->get('count'), $self->int_(1) ) );
-            $self->if_( $self->eq_( $self->get('r0'), $self->get('r1') ), sub { $self->set( noempty => $self->get('r1') ) }, sub { $self->set( noempty => $self->int_(-1) ) } );
+            $self->if_( $self->eq_( $self->get('r0'), $self->get('r1') ), sub () { $self->set( noempty => $self->get('r1') ) }, sub () { $self->set( noempty => $self->int_(-1) ) } );
             $self->set( from => $self->get('r1') );
             $self->set( done => $self->int_(1) ) unless $state{global};
         } );
@@ -553,25 +553,25 @@ method cat ( $a, $b ) { return $self->op2( 'Concat', $a, $b, 'Str' ) }
 method build_split () {
     $state{out} = $self->node( 'ArrayLiteral', f => { symbol => 'out' }, stamp => 'Array' );
     my $push = sub ($v) { $self->stmt( 'Call', in => [ $state{out}, $v ], f => { dispatch_kind => 'builtin', name => 'push', param_names => [] }, stamp => 'Int' ) };
-    $self->if_( $self->lt_( $self->int_(0), $state{len} ), sub {
+    $self->if_( $self->lt_( $self->int_(0), $state{len} ), sub () {
         $self->set( last => $self->int_(0) );
         if ( $state{awk} ) {
-            $self->while_( sub { $self->and_( $self->lt_( $self->get('last'), $state{len} ), $self->in_set( { ranges => [ [ 9, 13 ], [ 32, 32 ] ], neg => 0 }, $self->char( $self->get('last') ) ) ) },
-                sub { $self->set( last => $self->add( $self->get('last'), $self->int_(1) ) ) } );
+            $self->while_( sub () { $self->and_( $self->lt_( $self->get('last'), $state{len} ), $self->in_set( { ranges => [ [ 9, 13 ], [ 32, 32 ] ], neg => 0 }, $self->char( $self->get('last') ) ) ) },
+                sub () { $self->set( last => $self->add( $self->get('last'), $self->int_(1) ) ) } );
         }
         $self->set( fields => $self->int_(1) );
         $self->set( done => $self->int_(0) );
-        $self->while_( sub { $self->eq_( $self->get('done'), $self->int_(0) ) }, sub {
-            $self->if_( $self->and_( $self->lt_( $self->int_(0), $state{limit} ), $self->op2( 'NumGe', $self->get('fields'), $state{limit} ) ), sub { $self->set( done => $self->int_(1) ) }, sub {
+        $self->while_( sub () { $self->eq_( $self->get('done'), $self->int_(0) ) }, sub () {
+            $self->if_( $self->and_( $self->lt_( $self->int_(0), $state{limit} ), $self->op2( 'NumGe', $self->get('fields'), $state{limit} ) ), sub () { $self->set( done => $self->int_(1) ) }, sub () {
                 $self->search( $self->get('last'), $self->get('last') );
                 # (an empty match at the end splits nothing -- but with a limit
                 # it does: `split //, "ab", 5` is a, b and "" -- audit 3, N12)
                 $self->if_( $self->or_( $self->lt_( $self->get('found'), $self->int_(0) ), $self->and_( $self->and_( $self->eq_( $self->get('r0'), $self->get('r1') ), $self->eq_( $self->get('r0'), $state{len} ) ), $self->or_( $self->eq_( $state{limit}, $self->int_(0) ), $self->eq_( $self->get('last'), $state{len} ) ) ) ),
-                    sub { $self->set( done => $self->int_(1) ) }, sub {
+                    sub () { $self->set( done => $self->int_(1) ) }, sub () {
                         $push->( $self->text( $self->get('last'), $self->get('r0') ) );
                         for my $k ( 1 .. $state{ng} ) {
                             $self->set( gv => $self->undef_, 'Maybe[Str]' );
-                            $self->if_( $self->op2( 'NumGe', $self->get( 'r' . 2 * $k ), $self->int_(0) ), sub { $self->set( gv => $self->text( $self->get( 'r' . 2 * $k ), $self->get( 'r' . ( 2 * $k + 1 ) ) ) ) } );
+                            $self->if_( $self->op2( 'NumGe', $self->get( 'r' . 2 * $k ), $self->int_(0) ), sub () { $self->set( gv => $self->text( $self->get( 'r' . 2 * $k ), $self->get( 'r' . ( 2 * $k + 1 ) ) ) ) } );
                             $push->( $self->get('gv') );
                             delete $state{var}{gv};
                         }
@@ -580,14 +580,14 @@ method build_split () {
                     } );
             } );
         } );
-        $self->if_( $self->or_( $self->lt_( $self->get('last'), $state{len} ), $self->op2( 'NumNe', $state{limit}, $self->int_(0) ) ), sub { $push->( $self->text( $self->get('last'), $state{len} ) ) } );
+        $self->if_( $self->or_( $self->lt_( $self->get('last'), $state{len} ), $self->op2( 'NumNe', $state{limit}, $self->int_(0) ) ), sub () { $push->( $self->text( $self->get('last'), $state{len} ) ) } );
         # LIMIT 0: the empty fields at the end are dropped
-        $self->if_( $self->eq_( $state{limit}, $self->int_(0) ), sub {
+        $self->if_( $self->eq_( $state{limit}, $self->int_(0) ), sub () {
             $self->set( trim => $self->int_(1) );
-            $self->while_( sub { $self->and_( $self->eq_( $self->get('trim'), $self->int_(1) ), $self->lt_( $self->int_(0), $self->node( 'Count', in => [ $state{out} ], stamp => 'Int' ) ) ) }, sub {
+            $self->while_( sub () { $self->and_( $self->eq_( $self->get('trim'), $self->int_(1) ), $self->lt_( $self->int_(0), $self->node( 'Count', in => [ $state{out} ], stamp => 'Int' ) ) ) }, sub () {
                 my $x = $self->stmt( 'Call', in => [ $state{out} ], f => { dispatch_kind => 'builtin', name => 'pop', param_names => [] }, stamp => 'Scalar' );
                 $self->if_( $self->and_( $self->node( 'Defined', in => [$x], stamp => 'Boolean' ), $self->lt_( $self->int_(0), $self->node( 'Length', in => [$x], stamp => 'Int' ) ) ),
-                    sub { $push->($x); $self->set( trim => $self->int_(0) ) } );
+                    sub () { $push->($x); $self->set( trim => $self->int_(0) ) } );
             } );
             delete $state{var}{trim};
         } );
@@ -603,7 +603,7 @@ sub replacement ( $repl, $ngroups ) {
     my ( @segs, $lit ) = ();
     $lit = '';
     my @c = split //, $repl;
-    my $flush = sub { push @segs, { kind => 'lit', text => $lit } if length $lit; $lit = '' };
+    my $flush = sub () { push @segs, { kind => 'lit', text => $lit } if length $lit; $lit = '' };
     for ( my $i = 0; $i <= $#c; $i++ ) {
         my $ch = $c[$i];
         if ( $ch eq '\\' && $i < $#c ) {
@@ -638,7 +638,7 @@ method push_groups ( @instead ) {
     if ( !$state{ng} ) { $self->stmt( 'Call', in => [ $state{out}, @instead ], f => { dispatch_kind => 'builtin', name => 'push', param_names => [] }, stamp => 'Int' ); return }
     for my $k ( 1 .. $state{ng} ) {
         $self->set( gv => $self->undef_, 'Maybe[Str]' );
-        $self->if_( $self->op2( 'NumGe', $self->get("r" . 2 * $k), $self->int_(0) ), sub { $self->set( gv => $self->text( $self->get( "r" . 2 * $k ), $self->get( "r" . ( 2 * $k + 1 ) ) ) ) } );
+        $self->if_( $self->op2( 'NumGe', $self->get("r" . 2 * $k), $self->int_(0) ), sub () { $self->set( gv => $self->text( $self->get( "r" . 2 * $k ), $self->get( "r" . ( 2 * $k + 1 ) ) ) ) } );
         $self->stmt( 'Call', in => [ $state{out}, $self->get('gv') ], f => { dispatch_kind => 'builtin', name => 'push', param_names => [] }, stamp => 'Int' );
         delete $state{var}{gv};
     }
@@ -653,8 +653,8 @@ method search ( $from, $noempty ) {
     $self->set( noempty_at => $noempty );
     $state{gstart} = $from;    # where \G matches
     $self->while_(
-        sub { $self->and_( $self->lt_( $self->get('found'), $self->int_(0) ), $self->op2( 'NumLe', $self->get('start'), $state{last} ) ) },
-        sub { $self->attempt; $self->set( start => $self->add( $self->get('start'), $self->int_(1) ) ) },
+        sub () { $self->and_( $self->lt_( $self->get('found'), $self->int_(0) ), $self->op2( 'NumLe', $self->get('start'), $state{last} ) ) },
+        sub () { $self->attempt; $self->set( start => $self->add( $self->get('start'), $self->int_(1) ) ) },
     );
     delete $state{var}{$_} for qw(start noempty_at);
 }
@@ -668,16 +668,16 @@ method attempt () {
     $self->set( run => $self->int_(1) );
     $self->set( "k$_" => $self->int_(-1) ) for 0 .. $NS - 1;
     $self->while_(
-        sub { $self->eq_( $self->get('run'), $self->int_(1) ) },
-        sub {
+        sub () { $self->eq_( $self->get('run'), $self->int_(1) ) },
+        sub () {
             $self->set( fail => $self->int_(0) );
             $self->switch_( 'pc', 0, $last, sub ($k) { $self->step($k) } );
-            $self->if_( $self->eq_( $self->get('fail'), $self->int_(1) ), sub { $self->backtrack } );
+            $self->if_( $self->eq_( $self->get('fail'), $self->int_(1) ), sub () { $self->backtrack } );
             delete $state{var}{fail};
         },
     );
     # (the stack is not left with this start's choices: emptied on a match)
-    $self->while_( sub { $self->lt_( $self->int_(0), $self->depth ) }, sub { $self->pop_ } );
+    $self->while_( sub () { $self->lt_( $self->int_(0), $self->depth ) }, sub () { $self->pop_ } );
     for ( qw(pc pos run), map {"k$_"} 0 .. $NS - 1 ) { delete $state{var}{$_} }
 }
 
@@ -690,7 +690,7 @@ method step ( $k ) {
     my $pos = $self->get('pos');
     if ( $op eq 'set' ) {
         $self->if_( $self->and_( $self->lt_( $pos, $state{len} ), $self->in_set( $a[0], $self->char($pos) ) ),
-            sub { $self->set( pos => $self->add( $pos, $self->int_(1) ) ); $self->next_($k) }, sub { $self->fail } );
+            sub () { $self->set( pos => $self->add( $pos, $self->int_(1) ) ); $self->next_($k) }, sub () { $self->fail } );
     }
     elsif ( $op eq 'rlit' ) {
         # a literal known at run time: the subject has it here, character for character
@@ -699,7 +699,7 @@ method step ( $k ) {
         my $end = $self->add( $pos, $n );
         $self->if_( $self->and_( $self->op2( 'NumLe', $end, $state{len} ),
                            $self->op2( 'StrEq', $self->node( 'Call', in => [ $state{s}, $pos, $n ], f => { dispatch_kind => 'builtin', name => 'substr', param_names => [] }, stamp => 'Str' ), $lit ) ),
-            sub { $self->set( pos => $end ); $self->next_($k) }, sub { $self->fail } );
+            sub () { $self->set( pos => $end ); $self->next_($k) }, sub () { $self->fail } );
     }
     elsif ( $op eq 'split' ) { $self->push_( $self->int_( $a[1] ), $pos ); $self->set( pc => $self->int_( $a[0] ) ) }
     elsif ( $op eq 'jmp' ) { $self->set( pc => $self->int_( $a[0] ) ) }
@@ -708,15 +708,15 @@ method step ( $k ) {
         $self->set( "k$a[0]" => $pos );
         $self->next_($k);
     }
-    elsif ( $op eq 'check' ) { $self->if_( $self->eq_( $pos, $self->get("k$a[0]") ), sub { $self->fail }, sub { $self->next_($k) } ) }
-    elsif ( $op eq 'assert' ) { $self->if_( $self->assertion( $a[0] ), sub { $self->next_($k) }, sub { $self->fail } ) }
+    elsif ( $op eq 'check' ) { $self->if_( $self->eq_( $pos, $self->get("k$a[0]") ), sub () { $self->fail }, sub () { $self->next_($k) } ) }
+    elsif ( $op eq 'assert' ) { $self->if_( $self->assertion( $a[0] ), sub () { $self->next_($k) }, sub () { $self->fail } ) }
     elsif ( $op eq 'look' ) {
         my $L = $state{looks}[ $a[0] ];
         my $bar = $self->int_( -1 - $state{nslots} - $a[0] );
         if ( $L->{ahead} ) { $self->push_( $bar, $pos ); $self->next_($k) }
         else {
             # BEHIND: its body from pos - width, which must end where it began
-            $self->if_( $self->lt_( $pos, $self->int_( $L->{width} ) ), sub { $self->fail_look( $a[0] ) }, sub {
+            $self->if_( $self->lt_( $pos, $self->int_( $L->{width} ) ), sub () { $self->fail_look( $a[0] ) }, sub () {
                 $self->push_( $bar, $pos );
                 $self->set( pos => $self->sub_( $pos, $self->int_( $L->{width} ) ) );
                 $self->next_($k);
@@ -730,15 +730,15 @@ method step ( $k ) {
         # pos where the lookaround stands
         $self->set( c => $self->int_(0) );
         $self->set( v => $self->int_(0) );
-        $self->while_( sub { $self->op2( 'NumNe', $self->get('c'), $self->int_($bar) ) },
-            sub { $self->set( v => $self->pop_, 'Scalar' ); $self->set( c => $self->pop_, 'Scalar' ) } );
+        $self->while_( sub () { $self->op2( 'NumNe', $self->get('c'), $self->int_($bar) ) },
+            sub () { $self->set( v => $self->pop_, 'Scalar' ); $self->set( c => $self->pop_, 'Scalar' ) } );
         $self->set( pos => $self->get('v') );
         delete $state{var}{$_} for qw(c v);
         $L->{neg} ? $self->fail : $self->set( pc => $self->int_( $L->{after} ) );
     }
     elsif ( $op eq 'match' ) {
         # (m//g: not an empty match where the last one was)
-        $self->if_( $self->and_( $self->eq_( $pos, $self->get('start') ), $self->eq_( $pos, $self->get('noempty_at') ) ), sub { $self->fail }, sub { $self->accept } );
+        $self->if_( $self->and_( $self->eq_( $pos, $self->get('start') ), $self->eq_( $pos, $self->get('noempty_at') ) ), sub () { $self->fail }, sub () { $self->accept } );
     }
     else { die "Chalk::Regex::Graph: no instruction $op" }
 }
@@ -767,17 +767,17 @@ method backtrack () {
     my $NS = $state{nslots};
     my $nl = scalar $state{looks}->@*;
     $self->while_(
-        sub { $self->and_( $self->eq_( $self->get('fail'), $self->int_(1) ), $self->lt_( $self->int_(0), $self->depth ) ) },
-        sub {
+        sub () { $self->and_( $self->eq_( $self->get('fail'), $self->int_(1) ), $self->lt_( $self->int_(0), $self->depth ) ) },
+        sub () {
             my $v = $self->pop_;
             my $c = $self->pop_;
             $self->set( c => $c, 'Scalar' );
             $self->if_( $self->op2( 'NumGe', $c, $self->int_(0) ),
-                sub { $self->set( pc => $c ); $self->set( pos => $v ); $self->set( fail => $self->int_(0) ) },
-                sub {
+                sub () { $self->set( pc => $c ); $self->set( pos => $v ); $self->set( fail => $self->int_(0) ) },
+                sub () {
                     $self->if_( $self->op2( 'NumGt', $c, $self->int_( -1 - $NS ) ),
-                        sub { $self->switch_( 'c', -$NS, -1, sub ($j) { $self->set( 'k' . ( -1 - $j ) => $v ) } ) },
-                        sub {
+                        sub () { $self->switch_( 'c', -$NS, -1, sub ($j) { $self->set( 'k' . ( -1 - $j ) => $v ) } ) },
+                        sub () {
                             return unless $nl;
                             # a lookaround's barrier: its body failed
                             $self->switch_( 'c', -$NS - $nl, -1 - $NS, sub ($j) {
@@ -789,7 +789,7 @@ method backtrack () {
             delete $state{var}{c};
         },
     );
-    $self->if_( $self->eq_( $self->get('fail'), $self->int_(1) ), sub { $self->set( run => $self->int_(0) ) } );
+    $self->if_( $self->eq_( $self->get('fail'), $self->int_(1) ), sub () { $self->set( run => $self->int_(0) ) } );
 }
 
 # in_set($set, $char) -> a Boolean: the character is in the set.
@@ -816,7 +816,7 @@ method in_set ( $s, $c ) {
 method is_word ( $i ) {
     $self->set( w => $self->int_(0) );
     $self->if_( $self->and_( $self->op2( 'NumGe', $i, $self->int_(0) ), $self->lt_( $i, $state{len} ) ),
-        sub { $self->if_( $self->in_set( Chalk::Regex::Parse::word_set( $state{u} ), $self->char($i) ), sub { $self->set( w => $self->int_(1) ) } ) } );
+        sub () { $self->if_( $self->in_set( Chalk::Regex::Parse::word_set( $state{u} ), $self->char($i) ), sub () { $self->set( w => $self->int_(1) ) } ) } );
     my $w = $self->get('w');
     delete $state{var}{w};
     return $w;
@@ -836,8 +836,8 @@ method assertion ( $kind ) {
     if ( $kind eq 'mbol' ) {
         # pos 0, or after a newline (guarded: substr($s, -1) is the last character)
         $self->set( m => $self->int_(0) );
-        $self->if_( $self->eq_( $pos, $self->int_(0) ), sub { $self->set( m => $self->int_(1) ) },
-            sub { $self->if_( $nl->( $self->sub_( $pos, $self->int_(1) ) ), sub { $self->set( m => $self->int_(1) ) } ) } );
+        $self->if_( $self->eq_( $pos, $self->int_(0) ), sub () { $self->set( m => $self->int_(1) ) },
+            sub () { $self->if_( $nl->( $self->sub_( $pos, $self->int_(1) ) ), sub () { $self->set( m => $self->int_(1) ) } ) } );
         my $m = $self->get('m');
         delete $state{var}{m};
         return $self->eq_( $m, $self->int_(1) );
@@ -856,10 +856,10 @@ method assertion ( $kind ) {
 method ascii_only () {
     $self->set( i => $self->int_(0) );
     $self->while_(
-        sub { $self->and_( $self->lt_( $self->get('i'), $state{len} ), $self->op2( 'StrLe', $self->char( $self->get('i') ), $self->str_("\x7f") ) ) },
-        sub { $self->set( i => $self->add( $self->get('i'), $self->int_(1) ) ) },
+        sub () { $self->and_( $self->lt_( $self->get('i'), $state{len} ), $self->op2( 'StrLe', $self->char( $self->get('i') ), $self->str_("\x7f") ) ) },
+        sub () { $self->set( i => $self->add( $self->get('i'), $self->int_(1) ) ) },
     );
-    $self->if_( $self->lt_( $self->get('i'), $state{len} ), sub {
+    $self->if_( $self->lt_( $self->get('i'), $state{len} ), sub () {
         my $p = $self->stmt( 'Print', in => [ $self->node( 'Constant', f => { const_type => 'glob', value => 'STDERR' }, stamp => 'Glob' ),
             $self->str_("T2: a regex's \\d \\w \\s, /i or posix class against a character past ASCII (perl's rules there are Unicode's)\n") ],
             f => { has_filehandle => 1 }, stamp => 'Maybe[Boolean]' );

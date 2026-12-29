@@ -42,5 +42,5 @@ class Chalk::IR::Node::ListAppend :isa(Chalk::IR::Value) {
     # it lapses the moment a ListAppend takes a non-Phi first input -- e.g. a
     # nested map feeding another. Standing on its own costs nothing: an append
     # is a distinct step at a distinct loop position, like the Phi it feeds.
-    sub identity_kind { 'per_call' }
+    sub identity_kind ($) { 'per_call' }
 }

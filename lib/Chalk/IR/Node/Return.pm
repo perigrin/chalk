@@ -19,7 +19,7 @@ class Chalk::IR::Node::Return :isa(Chalk::IR::Node) {
 
     method operation() { 'Return' }
     method staleness_kind() { 'opaque' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
 
     # The returned value in LIST context: all N values. Control flows through
     # the control_in decoration (set via set_control_in), not through an

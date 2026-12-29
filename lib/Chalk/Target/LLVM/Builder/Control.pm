@@ -839,7 +839,7 @@ sub close_eval ($b, $r, $end) {
     # (in list context a caught die gives the empty list; in a merge a sub
     # returns, in its caller's context: the empty list or undef -- audit 8, R15, trd1138)
     $from_catch->{value} = sub ( $p, $ty ) {
-        my $empty = sub { $b->emit(op => 'NewArray', type => '%Array*') };
+        my $empty = sub () { $b->emit(op => 'NewArray', type => '%Array*') };
         return $empty->() if ( $r->eval_want // '' ) eq 'list' && $ty eq '%Array*';
         my $rwant = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } or return undef;
         return $b->emit(op => 'Select', type => '%Slot', inputs => [ $rwant, $b->emit(op => 'ARef', type => '%Slot', inputs => [ $empty->() ]), $b->emit(op => 'Undef', type => '%Slot') ]);

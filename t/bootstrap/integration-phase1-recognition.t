@@ -12,7 +12,7 @@ use Chalk::Bootstrap::Semiring::Boolean;
 use Chalk::Bootstrap::Desugar;
 
 # Get the BNF meta-grammar
-my $grammar = Chalk::Grammar::BNF->grammar();
+my $grammar = Chalk::Grammar::BNF::grammar();
 my $semiring = Chalk::Bootstrap::Semiring::Boolean->new();
 
 # IMPORTANT: The current Earley parser may not support quantifiers on nonterminal references.

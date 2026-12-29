@@ -9,7 +9,7 @@ use Chalk::IR::Node::Access;
 class Chalk::IR::Node::Subscript :isa(Chalk::IR::Node::Access) {
     method operation() { 'Subscript' }
 
-    sub identity_kind { q(hash_consed) }
+    sub identity_kind ($) { q(hash_consed) }
 
     # is_arg_element -> true for $_[N]: an element of @_ by a constant index.
     method is_arg_element() {

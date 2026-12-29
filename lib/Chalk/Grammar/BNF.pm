@@ -8,7 +8,7 @@ class Chalk::Grammar::BNF {
     use Chalk::Grammar::Rule;
     use Chalk::Grammar::Symbol;
 
-    sub grammar {
+    sub grammar () {
         my @rules;
 
         # Grammar ::= /(?:\s|#[^\n]*)*/ Rule+

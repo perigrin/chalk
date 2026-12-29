@@ -1294,7 +1294,7 @@ sub sprintf_value ($b, $v, $ty, $f, @args) {
         $b->emit(op => 'AAppend', type => 'void', inputs => [ $all, $b->as_list($_) ]) for @args;
     }
     my $at = 0;
-    my $next = sub {
+    my $next = sub () {
         return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $all, $b->emit(op => 'Const', type => 'i64', attr => { value => $at++ }) ]) if $all;
         return @args ? $b->as( $b->value( shift @args ), '%Slot' ) : $b->emit(op => 'Undef', type => '%Slot');
     };

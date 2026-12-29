@@ -20,6 +20,6 @@ class Chalk::IR::Node::Modulo :isa(Chalk::IR::Node::BinOp) {
         return;
     }
     method staleness_kind() { 'transparent' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
     method op_str()    { '%' }
 }

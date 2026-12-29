@@ -2367,7 +2367,7 @@ sub io_value ($b, $v) {
         my $ok;
         # (perl opens a nameless file for a literal undef)
         out('an open of undef') if $to->operation eq 'Constant' && !defined $to->value;
-        my $path = sub { $b->emit(op => 'FhPath', type => '%Str', inputs => [ $b->as( $b->value($to), '%Slot' ) ]) };
+        my $path = sub () { $b->emit(op => 'FhPath', type => '%Str', inputs => [ $b->as( $b->value($to), '%Slot' ) ]) };
         if ( $m eq '<' && $to->operation eq 'Constant' && ( $to->const_type // '' ) eq 'ref' ) {
             $h = $b->emit(op => 'FhROpen', type => '%Slot', inputs => [ $b->const_str( $to->value ) ]);
         }

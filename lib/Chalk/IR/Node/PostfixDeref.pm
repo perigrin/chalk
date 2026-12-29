@@ -137,7 +137,7 @@ class Chalk::IR::Node::PostfixDeref :isa(Chalk::IR::Value) {
         return scalar grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) =~ /\A(?:method|indirect)\z/ } @all;
     }
     method staleness_kind() { 'transparent' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
 
     method content_hash() {
         return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ($place ? 'place' : ()), ($soft ? 'soft' : ()),

@@ -12,7 +12,7 @@ class Chalk::IR::Node::RegexCapture :isa(Chalk::IR::Value) {
 
     method operation() { 'RegexCapture' }
     method staleness_kind() { 'opaque' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
 
     method content_hash() {
         return join('|', 'RegexCapture', "n=$n", $self->_serialize_inputs());

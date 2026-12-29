@@ -41,7 +41,7 @@ class Chalk::IR::Node::LexicalAccess :isa(Chalk::IR::Node::Access) {
 
     method operation() { 'LexicalAccess' }
 
-    sub identity_kind { q(hash_consed) }
+    sub identity_kind ($) { q(hash_consed) }
 
     # A SCALAR THAT IS A LOCATION is read and stored through memory, not
     # bound as an SSA value: a shared file lexical, or a `my $x` the producer

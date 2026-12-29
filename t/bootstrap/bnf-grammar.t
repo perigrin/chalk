@@ -9,7 +9,7 @@ use Chalk::Grammar::Rule;
 use Chalk::Grammar::Symbol;
 
 # Test 1: Grammar returns an arrayref
-my $grammar = Chalk::Grammar::BNF->grammar();
+my $grammar = Chalk::Grammar::BNF::grammar();
 ok(ref($grammar) eq 'ARRAY', 'grammar() returns an arrayref');
 
 # Test 2: Verify exactly 10 rules

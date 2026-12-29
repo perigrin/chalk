@@ -9,7 +9,7 @@ use Chalk::IR::Node::UnaryOp;
 class Chalk::IR::Node::Complement :isa(Chalk::IR::Node::UnaryOp) {
     method operation() { 'Complement' }
     method staleness_kind() { 'transparent' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
     method op_str()    { '~' }
     # Under feature "bitwise": `~` is numeric, `~.` string (B::SoN's flavor).
     field $flavor :param :reader = undef;

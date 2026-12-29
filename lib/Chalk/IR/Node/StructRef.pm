@@ -10,5 +10,5 @@ use Chalk::IR::Value;
 class Chalk::IR::Node::StructRef :isa(Chalk::IR::Value) {
     method operation() { 'StructRef' }
     method staleness_kind() { 'opaque' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
 }

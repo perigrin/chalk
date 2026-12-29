@@ -32,7 +32,7 @@ class Chalk::IR::Node::EntryDef :isa(Chalk::IR::Node::Access) {
 
     method operation() { 'EntryDef' }
 
-    sub identity_kind { q(hash_consed) }
+    sub identity_kind ($) { q(hash_consed) }
 
     # The qualified spelling, composed in ONE place -- see the note on
     # LexicalAccess::name. This is the variable's name WITHOUT its package;

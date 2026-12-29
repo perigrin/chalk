@@ -9,7 +9,7 @@ use Chalk::Grammar::Rule;
 use Chalk::Grammar::Symbol;
 
 # Get the BNF meta-grammar
-my $grammar = Chalk::Grammar::BNF->grammar();
+my $grammar = Chalk::Grammar::BNF::grammar();
 
 # Test 1: Grammar is an arrayref
 ok(ref($grammar) eq 'ARRAY', 'grammar() returns an arrayref');

@@ -10,7 +10,7 @@ use Chalk::IR::Value;
 class Chalk::IR::Node::TernaryExpr :isa(Chalk::IR::Value) {
     method operation() { 'TernaryExpr' }
     method staleness_kind() { 'transparent' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
 
     # const_choices -> what either arm can be (each once), where both are
     # made of constants.

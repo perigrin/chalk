@@ -9,7 +9,7 @@ use Chalk::IR::Node::UnaryOp;
 class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     method operation() { 'Ref' }
     method staleness_kind() { 'transparent' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
     method op_str()    { '\\' }
 
     # `\(@a)`: a reference to each element of its operand. Identity-bearing:

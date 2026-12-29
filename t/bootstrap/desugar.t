@@ -229,7 +229,7 @@ sub reference($value, $quant = undef) {
 # Test 9: Full BNF desugaring produces 12 rules
 # 10 original + Rule_plus + Rule_star (from Rule+); Quantifier? passes through
 {
-    my $grammar = Chalk::Grammar::BNF->grammar();
+    my $grammar = Chalk::Grammar::BNF::grammar();
     my $result = Chalk::Bootstrap::Desugar::desugar_grammar($grammar);
     is(scalar $result->@*, 12, 'full BNF: 10 original + 2 helpers = 12 rules');
 
@@ -242,7 +242,7 @@ sub reference($value, $quant = undef) {
 
 # Test 10: Only ? quantified symbols remain in desugared output (+ and * are desugared)
 {
-    my $grammar = Chalk::Grammar::BNF->grammar();
+    my $grammar = Chalk::Grammar::BNF::grammar();
     my $result = Chalk::Bootstrap::Desugar::desugar_grammar($grammar);
 
     my $found_plus_or_star = false;
@@ -274,7 +274,7 @@ my $bool_semiring = Chalk::Bootstrap::Semiring::Boolean->new();
 
 # Test 11: Desugared grammar + Earley + Boolean parses simple rule
 {
-    my $grammar = Chalk::Grammar::BNF->grammar();
+    my $grammar = Chalk::Grammar::BNF::grammar();
     my $desugared = Chalk::Bootstrap::Desugar::desugar_grammar($grammar);
 
     my $parser = Chalk::Bootstrap::Earley->new(
@@ -288,7 +288,7 @@ my $bool_semiring = Chalk::Bootstrap::Semiring::Boolean->new();
 
 # Test 12: Parses rule with alternatives
 {
-    my $grammar = Chalk::Grammar::BNF->grammar();
+    my $grammar = Chalk::Grammar::BNF::grammar();
     my $desugared = Chalk::Bootstrap::Desugar::desugar_grammar($grammar);
 
     my $parser = Chalk::Bootstrap::Earley->new(
@@ -302,7 +302,7 @@ my $bool_semiring = Chalk::Bootstrap::Semiring::Boolean->new();
 
 # Test 13: Parses multi-rule input (exercises Rule+ via Rule_plus)
 {
-    my $grammar = Chalk::Grammar::BNF->grammar();
+    my $grammar = Chalk::Grammar::BNF::grammar();
     my $desugared = Chalk::Bootstrap::Desugar::desugar_grammar($grammar);
 
     my $parser = Chalk::Bootstrap::Earley->new(
@@ -370,7 +370,7 @@ Atom ::= Identifier | InlineRegex ;};
 # Test 16: Full BNF meta-grammar self-hosting recognition
 # Parse all 10 BNF rules as a single input through desugared grammar + Earley
 {
-    my $grammar = Chalk::Grammar::BNF->grammar();
+    my $grammar = Chalk::Grammar::BNF::grammar();
     my $desugared = Chalk::Bootstrap::Desugar::desugar_grammar($grammar);
 
     my $parser = Chalk::Bootstrap::Earley->new(
@@ -395,7 +395,7 @@ Atom ::= Identifier | InlineRegex ;};
 
 # Test 17: Parses rule with quantifier in body (exercises Quantifier_opt)
 {
-    my $grammar = Chalk::Grammar::BNF->grammar();
+    my $grammar = Chalk::Grammar::BNF::grammar();
     my $desugared = Chalk::Bootstrap::Desugar::desugar_grammar($grammar);
 
     my $parser = Chalk::Bootstrap::Earley->new(

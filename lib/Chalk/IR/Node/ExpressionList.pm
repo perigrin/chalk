@@ -9,7 +9,7 @@ use Chalk::IR::Value;
 class Chalk::IR::Node::ExpressionList :isa(Chalk::IR::Value) {
     method operation() { 'ExpressionList' }
     method staleness_kind() { 'opaque' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
 
     # Items are stored as a single arrayref in inputs->[0].
     # Empty list is permitted: ExpressionList(inputs => [[]]).

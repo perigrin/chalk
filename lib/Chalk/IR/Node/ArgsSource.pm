@@ -22,7 +22,7 @@ use Chalk::IR::Node::Access;
 # per graph is correct rather than a collision.
 class Chalk::IR::Node::ArgsSource :isa(Chalk::IR::Node::Access) {
     method operation() { 'ArgsSource' }
-    sub identity_kind { q(hash_consed) }
+    sub identity_kind ($) { q(hash_consed) }
 
     method content_hash() {
         return join('|', 'ArgsSource', $self->_serialize_inputs());

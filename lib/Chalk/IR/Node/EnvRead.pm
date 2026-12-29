@@ -15,7 +15,7 @@ class Chalk::IR::Node::EnvRead :isa(Chalk::IR::Value) {
     method operation() { 'EnvRead' }
     method makes_the_same() { return 1 }
     method staleness_kind() { 'opaque' }
-    sub identity_kind { 'hash_consed' }
+    sub identity_kind ($) { 'hash_consed' }
 
     # makes_a_string -> it makes a string (never a qr value).
     method makes_a_string() { return 1 }
