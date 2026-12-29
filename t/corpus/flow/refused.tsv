@@ -1,0 +1,106 @@
+006-last-leaves-with-what-the-turn-wrote	main::__PROGRAM__: GAP: loop control (last) inside a loop body not yet lowered
+007-redo-goes-back-to-the-top-with-what-the-turn-wrote	main::__PROGRAM__: GAP: a loop control (`redo`) inside a branch arm is not yet lowered -- only `last` carries an exit edge
+008-defer-runs-on-the-way-out	main::__PROGRAM__: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+024-lists-of-different-lengths-meet-position-by-position	main::f: GAP: a ternary with a multi-element list arm not yet lowered
+034-a-write-through-map-joins	main::__PROGRAM__: GAP: a map or grep over a `my` scalar its block may write is not yet lowered -- $_ is perl's alias of the variable, and the walk binds it to
+037-grep-gives-the-variables-themselves	main::__PROGRAM__: GAP: a foreach over a grep whose body stores its alias is not yet lowered -- perl stores the element grep handed on, the wire's walk stores a
+044-a-truth-test-may-write-the-object-it-tests	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+053-destroy-may-write-where-a-value-is-dropped	load: GAP: wire invariant L4: main::__PROGRAM__: ScopeDrop#19 is a memory version no Return or Unwind reaches backwards
+054-an-overloaded-operator-is-a-call	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+056-looking-at-a-variable-through-a-reference-does-not-write-it	Data::Dumper::Dumpperl: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk
+060-a-false-value-may-be-a-string-a-number-or-an-object	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+063-ref-eq-array-does-not-prove-an-array-a-class-may-be-named-ar	Scalar::Util::__FILE__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+079-goto-f-gives-what-f-gives	main::g: GAP: `goto` transfers control and is not compiled; the jump, the statements it skips, and the label would otherwise be dropped with no diagnostic
+084-an-operator-may-give-the-variable-itself	main::__PROGRAM__: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (or), whose body may store, is not yet lowered
+088-redo-does-not-run-the-test	main::__PROGRAM__: GAP: a loop control (`redo`) inside a branch arm is not yet lowered -- only `last` carries an exit edge
+090-code-in-a-pattern-may-write	main::__PROGRAM__: GAP: a regex code block holding a emptyavhv is not yet lowered -- only code that runs straight through and cannot die is
+094-the-last-turn-may-lack-a-position	main::__PROGRAM__: GAP: a foreach with several iterator variables not yet lowered
+099-comparing-addresses-that-were-asked-for-is-no-error	Scalar::Util::__FILE__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+102-an-overloaded-dereference-is-a-call	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+109-a-weak-reference-becomes-undef	Scalar::Util::__FILE__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+120-a-conversion-gets-undef-for-its-other-operand	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+121-a-conversion-is-no-result-of-the-comparison	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+124-an-append-may-write-and-then-die	main::__PROGRAM__: GAP: code under `use warnings FATAL` is not yet lowered -- a warning there is a die, which the graph has no place for
+126-a-default-by-may-write-the-caller-s-object	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+128-a-tied-array-is-no-array	main::__PROGRAM__: GAP: a tie of an aggregate through a reference is not yet lowered -- its reads could not be ordered as the calls they are
+147-undef-read-as-an-array	load: GAP: a dereference nothing reads, which may still die (of undef, under strict refs) (in main::__PROGRAM__)
+153-a-sub-that-was-not-called	main::__PROGRAM__: GAP: an anonymous sub whose value is neither called nor bound where the wire can name it (main::__PROGRAM__::__ANON__:3:15) is not yet lowere
+160-an-object-whose-text-is-a-reference	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+161-text-with-an-object-in-it-need-not-be-text	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+162-a-comparison-may-give-anything	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+163-adding-to-a-copy-calls-the-copy-constructor	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+167-an-unseen-value-may-be-of-a-class-known-to-break-the-contrac	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+168-an-overload-that-breaks-its-operator-s-contract-is-an-error	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+170-a-method-missing-from-an-object-s-class-runs-its-autoload	load: GAP: a DESTROY method (B::AUTOLOAD), or an AUTOLOAD perl calls for one: nothing on the wire says where an object goes, so it would never run
+172-the-block-of-any-may-write-what-it-looks-at	main::__PROGRAM__: GAP: `anywhile` is a branch op with no case in the walk, so it is not yet lowered
+175-a-class-named-by-the-caller-is-the-class-of-the-object	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+185-a-block-in-a-call-may-write-what-stands-for	List::Util::import: GAP: `goto` transfers control and is not compiled; the jump, the statements it skips, and the label would otherwise be dropped with no diagn
+186-an-overload-that-only-looks-at-its-operands-leaves-them-alon	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+188-a-named-sub-may-be-given-another-name	main::__PROGRAM__: GAP: an assignment whose target is rv2gv (a Concat) is not yet lowered -- its store would be lost
+197-an-overloaded-operator-is-given-the-value-itself	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+202-an-overload-that-perl-makes-another-operator-out-of	B::SoN: skipped a BEGIN block: GAP: an anonymous sub closing over $seen has a capture that does not resolve to a slot in the enclosing pad (a nested closure's g
+204-a-sub-that-is-given-a-part-of-a-string-writes-the-string	main::__PROGRAM__: GAP: substr or $#a handed to a sub that may store through $_[N] is not yet lowered -- perl's alias is a magic lvalue, and the wire has no suc
+205-a-weak-reference-may-go-after-it-was-tested	Scalar::Util::__FILE__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+214-a-declared-sub-called-through-a-variable-may-lend-what-it-is	List::Util::import: GAP: `goto` transfers control and is not compiled; the jump, the statements it skips, and the label would otherwise be dropped with no diagn
+215-weaken-called-through-a-variable	Scalar::Util::__FILE__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+216-a-file-handle-can-print	Carp::caller_info: GAP: short-circuit with a non-value arm inside an if/else arm not yet lowered
+221-a-reference-that-is-blessed-later-was-plain-before	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+230-a-signal-handler-may-write-at-any-time	main::__PROGRAM__: GAP: an anonymous sub closing over $g has a capture that does not resolve to a slot in the enclosing pad (a nested closure's grandparent capt
+236-an-operand-that-was-tested-may-still-be-written-before-it-is	main::__PROGRAM__: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+249-an-object-as-a-key	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+252-autoload-runs-where-there-is-no-destroy	load: GAP: a DESTROY method (Auto::AUTOLOAD), or an AUTOLOAD perl calls for one: nothing on the wire says where an object goes, so it would never run
+254-an-overload-may-write-what-is-followed-or-measured	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+255-an-overloaded-count-keeps-the-object	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+256-an-assignment-hands-its-variable-on	main::__PROGRAM__: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
+263-a-module-that-is-declared-says-nothing-of-what-is-inside	Carp::caller_info: GAP: a call's argument perl hands on as an SV (entersub) is read when the callee reads @_, after the call or a later argument may store it (a
+265-a-function-named-at-run-time-or-a-default	main::__PROGRAM__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+274-a-list-view-of-an-object-is-another-array-each-time	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+279-a-constant-sub-is-its-constant	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+282-a-constant-called-as-a-method	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+283-a-method-that-a-module-makes	Class::Struct::import: GAP: `goto` transfers control and is not compiled; the jump, the statements it skips, and the label would otherwise be dropped with no di
+287-the-last-turn-of-a-loop-with-two-variables	main::__PROGRAM__: GAP: a foreach with several iterator variables not yet lowered
+288-a-state-that-may-be-passed-by	main::f: GAP: void-context 'and' arm did not converge (statement-modifier loop or unhandled arm op)
+297-new-runs-the-fields-and-then-adjust	B::SoN: GAP: Point's constructor is refused (GAP: Point's constructor: a field default the producer does not model (Point $x)) -- not yet lowered B::SoN: no wir
+298-a-field-that-is-given-runs-no-initialiser	B::SoN: GAP: Point's constructor is refused (GAP: Point's constructor: a field default the producer does not model (Point $x)) -- not yet lowered B::SoN: no wir
+302-use-calls-import	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+306-blessed-tells-an-object-from-what-is-none	Scalar::Util::__FILE__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+321-two-refaliased-elements-may-be-one-variable	main::__PROGRAM__: GAP: an assignment that makes a name an alias (`\$x = \$y`) is not yet lowered
+325-a-constant-found-while-the-program-is-compiled	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+327-an-element-refaliased-to-another	main::__PROGRAM__: GAP: an assignment that makes a name an alias (`\$x = \$y`) is not yet lowered
+337-a-write-to-a-variable-of-perl-s-own-may-die	main::__PROGRAM__: GAP: capture $1 inside a s///e replacement reads the substitution's OWN match, which is a cycle the wire has no defer-patch for (only a loop
+338-filling-a-hash-may-die	Can't load loadable object for module Hash::Util: B::SoN compiles Perl, not XS BEGIN failed--compilation aborted at /opt/perl-5.44.0/lib/perl5/5.44.0/x86_64-lin
+340-no-calls-unimport-with-the-list	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+351-an-element-written-after-its-array-was-read	main::__PROGRAM__: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list
+357-a-state-array-starts-with-what-an-earlier-call-left	main::config: GAP: a `state` array's initialiser is not yet lowered -- its store reaches no Return
+361-a-builtin-that-writes-makes-the-element-first	main::__PROGRAM__: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+368-the-sub-that-a-sort-is-given	main::__PROGRAM__: GAP: a sort comparator chosen at runtime (a subref, not a block or a named sub) is not yet lowered -- no static name addresses it
+370-what-the-block-of-a-reduce-gave-last-time	List::Util::import: GAP: `goto` transfers control and is not compiled; the jump, the statements it skips, and the label would otherwise be dropped with no diagn
+371-asking-a-scalar-through-undef-makes-it	main::__PROGRAM__: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored
+374-a-named-parameter-has-what-is-given-by-its-name	main::f: GAP: a named signature parameter is not yet lowered
+382-the-initialiser-of-a-field-stands-in-for-what-is-not-given	B::SoN: GAP: Box's constructor is refused (GAP: Box's constructor: a field default the producer does not model (Box $b)) -- not yet lowered B::SoN: no wire: 1 r
+396-a-pattern-in-a-variable-may-have-groups	main::__PROGRAM__: GAP: `split` with a runtime-interpolated pattern is not yet lowered -- the pattern is not a compile-time literal
+401-the-right-side-of-an-or-may-be-a-list	main::__PROGRAM__: GAP: a short-circuit whose right side is a list of several values is not lowered
+402-a-list-after-an-or-may-make-its-elements	main::__PROGRAM__: GAP: a short-circuit whose right side is a list of several values is not lowered
+403-wantarray-in-a-sort-block-is-undef	main::k: GAP: a regex code block holding a wantarray is not yet lowered -- only code that runs straight through and cannot die is
+410-a-state-array-or-hash-is-given-its-value-on-the-first-call-o	main::f: GAP: a `state` array's initialiser is not yet lowered -- its store reaches no Return
+416-a-write-that-may-be-to-a-tied-variable-may-return	main::__PROGRAM__: GAP: a reference to a tied aggregate is not yet lowered -- reads through it could not be ordered as the calls they are
+419-a-tied-variable-that-is-passed-on-is-not-read	main::__PROGRAM__: GAP: an element of a tied hash or array taken as a place (a call's argument) is not lowered -- perl FETCHes it only if the callee reads it
+420-s-that-finds-nothing-calls-no-store	main::__PROGRAM__: GAP: a tie of a lexical the sub also stores, or refers to, is not lowered
+421-a-store-may-move-the-element-that-is-written	main::__PROGRAM__: GAP: a reference to a tied aggregate is not yet lowered -- reads through it could not be ordered as the calls they are
+423-an-if-in-a-do-gives-the-variable	main::__PROGRAM__: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
+429-a-return-in-a-try-leaves-the-sub	main::g: GAP: a try body that returns or leaves a loop is not yet lowered -- inside the eval it stands for, it would leave the eval instead
+430-a-finally-runs-on-both-ways	main::__PROGRAM__: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+431-a-goto-back-meets-what-comes-before-its-label	main::__PROGRAM__: GAP: `goto` transfers control and is not compiled; the jump, the statements it skips, and the label would otherwise be dropped with no diagno
+434-a-for-without-a-test-ends-only-by-last	main::__PROGRAM__: GAP: loop control (last) inside a loop body not yet lowered
+435-last-with-a-label-leaves-the-outer-loop	main::__PROGRAM__: GAP: loop control (last) inside a loop body not yet lowered
+437-vec-writes-a-part-of-a-string	main::__PROGRAM__: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+438-nomethod-stands-for-an-operator-that-is-not-overloaded	load: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+440-s-ee-is-a-string-eval	main::__PROGRAM__: GAP: a string eval of code known here, where warnings are on, is not yet lowered -- a warning names (eval N)
+451-an-eval-that-dies-puts-back-what-was-there	main::__PROGRAM__: GAP: capture $1 inside a s///e replacement reads the substitution's OWN match, which is a cycle the wire has no defer-patch for (only a loop
+452-a-sub-has-what-its-caller-matched	main::seen: GAP: capture $1 inside a s///e replacement reads the substitution's OWN match, which is a cycle the wire has no defer-patch for (only a loop Phi's b
+455-a-replacement-sees-what-its-pattern-found	main::__PROGRAM__: GAP: a capture variable read after a s///, whose match sets it, is not yet lowered
+458-the-next-turn-of-a-loop-sees-what-this-one-matched-and-the-c	main::__PROGRAM__: GAP: a capture variable read in a loop, of a match made before the loop, where the loop matches too, is not yet lowered -- a later pass reads
+459-a-while-after-its-statement-has-no-block-that-puts-the-group	main::__PROGRAM__: GAP: a capture variable read after a s///, whose match sets it, is not yet lowered
+460-what-the-test-of-a-do-until-matched-stays-and-what-its-block	main::__PROGRAM__: GAP: an until whose condition is not a negatable comparison is not yet lowered
+469-looks-like-number-leaves-a-str-that-reads-as-a-number-a-str	Scalar::Util::__FILE__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
+470-looks-like-number-tells-what-is-no-number-at-all	Scalar::Util::__FILE__: GAP: `\&$x` of a value not known to be a code reference is not yet lowered
