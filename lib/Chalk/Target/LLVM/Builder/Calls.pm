@@ -1650,6 +1650,7 @@ sub func ($b, $sub, $name, %o) {
     my $argsarr = $list ? Chalk::Target::LLVM::Node::_n(op => 'Arg', type => '%Array*', attr => { index => 0 }) : undef;
     $argsarr->set_name('%a0') if $argsarr;
     local $b->{fn} = $fn;   # (what is known of the sub being built is its record's: a new one knows nothing)
+    $fn->{sub} = $sub;
     $b->{fn}{in_field_default} = 1 if blessed($sub) && $sub->isa('Chalk::MOP::Phaser::FieldInit');
     $b->{fn}{argsarr} = $argsarr;
     # A READ OF `my (...) = @_` made where it is used reads @_ then: one the

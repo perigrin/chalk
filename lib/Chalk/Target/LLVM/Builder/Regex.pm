@@ -13,6 +13,33 @@ package Chalk::Target::LLVM::Builder;
 sub regex_result ($b, $m) {
     my $k = 'rx' . refaddr($m);
     return $b->{fn}{memo}{$k} if $b->{fn}{memo}{$k};
+    my $r = $b->_run_match( $m, $k );
+    $b->keep_groups( $m, $r ) if grep { $_->operation eq 'RegexCapture' && blessed( $_->mem_in ) } $m->consumers->@*;
+    return $r;
+}
+
+# keep_groups($match, $result): A CAPTURE READ AT A MEMORY VERSION (B::SoN: a
+# call since may have run its match again) reads the groups perl keeps with the
+# match's op, one place for every call of its sub: the last result that matched,
+# and its subject. kept_groups($match) -> where, two scalars of the program.
+# (Named by the sub and the node: a sub's copy for a context has the same ids.)
+sub keep_groups ($b, $m, $r) {
+    my $matched = $b->emit(op => 'Defined', type => 'i1', inputs => [$r]);
+    my @now = ( $r, $b->as( $b->value( $m->inputs->[0] ), '%Slot' ) );
+    for my $at ( $b->kept_groups($m) ) {
+        my $new = $b->emit(op => 'Select', type => '%Slot', inputs => [ $matched, shift @now, $b->emit(op => 'Load', type => '%Slot', inputs => [$at]) ]);
+        $b->emit(op => 'Store', type => 'void', inputs => [ $new, $at ]);
+    }
+    return;
+}
+sub kept_groups ($b, $m) {
+    my $sub = $b->{fn}{sub} // out('a capture of the main program read at a memory version');
+    my $of  = join ' ', $sub->class ? $sub->class->name : '', $sub->name, $m->id;
+    return map { $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named("$_ of $of") }) } 'groups', 'subject';
+}
+
+# _run_match($match, $key) -> what its matcher returns, kept in the memo as $key.
+sub _run_match ($b, $m, $k) {
     my @code = $b->code_bodies($m);
     # A MATCH WHOSE BLOCKS RUN STORES what they store: every read of an earlier
     # version is made before it (a read between two such matches saw the second).
@@ -448,10 +475,13 @@ sub regex_capture ($b, $c) {
     # ITS MATCH MADE IN AN ARM (of an &&) is not here: made again, which is
     # the same match unless running it changes something (pos, a code block).
     out('a capture of a /g match or one with code blocks, made again in another block')
-        if !$b->{fn}{memo}{ 'rx' . refaddr($m) } && ( ( $m->flags // '' ) =~ /g/ || ( $m->can('code_bodies') && $m->code_bodies && $m->code_bodies->@* ) );
-    my $arr = $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $b->regex_result($m) ]);
+        if !blessed( $c->mem_in ) && !$b->{fn}{memo}{ 'rx' . refaddr($m) } && ( ( $m->flags // '' ) =~ /g/ || ( $m->can('code_bodies') && $m->code_bodies && $m->code_bodies->@* ) );
+    my ( $rx, $str ) = blessed( $c->mem_in )
+        ? map { $b->emit(op => 'Load', type => '%Slot', inputs => [$_]) } $b->kept_groups($m)
+        : ( $b->regex_result($m), $b->ustr( $m->inputs->[0] ) );
+    $str = $b->emit(op => 'SlotUstr', type => '%Str', inputs => [$str]) if $str->type eq '%Slot';
+    my $arr = $b->emit(op => 'ADeref', type => '%Array*', inputs => [$rx]);
     my ( $s, $e ) = map { $b->as( $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => 2 * $n + $_ }) ]), 'i64' ) } 0, 1;
-    my $str = $b->ustr( $m->inputs->[0] );
     my $len = $b->emit(op => 'Arith', type => 'i64', inputs => [ $e, $s ], attr => { op => 'sub' });
     my $yes = $b->emit(op => 'Const', type => 'i1', attr => { value => 1 });
     my $sub = $b->emit(op => 'Substr', type => '%Slot', inputs => [ $str, $s, $len, $yes, $yes ]);
