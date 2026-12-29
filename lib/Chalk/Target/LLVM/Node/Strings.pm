@@ -13,6 +13,8 @@ class Chalk::Target::LLVM::Node::StrCmpS :isa(Chalk::Target::LLVM::Node) { metho
 class Chalk::Target::LLVM::Node::JoinS :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_join_s') } }
 class Chalk::Target::LLVM::Node::SlotUstr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_slot_ustr_own') } }
 class Chalk::Target::LLVM::Node::Stringify :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_stringify') } }
+class Chalk::Target::LLVM::Node::TagLost :isa(Chalk::Target::LLVM::Node) { method to_ll () { 'store i1 true, i1* @t2_tag_lost' } }
+class Chalk::Target::LLVM::Node::AsBytes :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_as_bytes') } }
 class Chalk::Target::LLVM::Node::StrCase :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_strcase') } }
 class Chalk::Target::LLVM::Node::QuoteMeta :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_quotemeta') } }
 class Chalk::Target::LLVM::Node::IsAscii :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('i1 @t2_is_ascii') } }
@@ -48,7 +50,7 @@ class Chalk::Target::LLVM::Node::Utf8Decode :isa(Chalk::Target::LLVM::Node) {
         return $self->name . ' = call %Slot @t2_utf8_decode(' . $self->_args($self->inputs->@*) . ', ' . $self->_cstr($a{msg}, $a{id}) . ')';
     }
 }
-class Chalk::Target::LLVM::Node::StrRev :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_strrev') } }
+class Chalk::Target::LLVM::Node::StrRev :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_strrev') } }
 class Chalk::Target::LLVM::Node::Repeat :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_repeat') } }
 class Chalk::Target::LLVM::Node::Fmt :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Str @t2_fmt') } }
 

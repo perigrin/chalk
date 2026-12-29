@@ -161,7 +161,6 @@ sub _extract_fields ($node, $id_remap) {
     }
     # The fields the loader reads for these ops (_deserialize_graph), written
     # under the same keys so a graph round-trips whole.
-    if ($op eq 'Length')        { return { ( $node->bytes ? ( bytes => 1 ) : () ) } }
     if ($op eq 'Count')         { return { ( $node->presence_test ? ( presence_test => 1 ) : () ) } }
     if ($op eq 'ScopeDrop')     { return { ( $node->handed_on ? ( handed_on => 1 ) : () ) } }
     if ($op eq 'ReadOnly') {
@@ -794,9 +793,6 @@ sub _deserialize_graph ($method_data) {
         }
         elsif ($op eq 'ScopeDrop') {
             $args{handed_on} = 1 if $fields->{handed_on};
-        }
-        elsif ($op eq 'Length') {
-            $args{bytes} = 1 if $fields->{bytes};
         }
         elsif ($op eq 'Count') {
             $args{presence_test} = 1 if $fields->{presence_test};

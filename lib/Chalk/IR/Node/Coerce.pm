@@ -25,6 +25,9 @@ class Chalk::IR::Node::Coerce :isa(Chalk::IR::Value) {
 
     method operation() { 'Coerce' }
     method makes_the_same() { return 1 }
+
+    # `use bytes`: the string's buffer, whatever way it is encoded.
+    method to_bytes() { return $to_repr eq 'Bytes' }
     method staleness_kind() { 'transparent' }
     sub identity_kind { 'hash_consed' }
 

@@ -73,9 +73,9 @@ sub _uv_constant ($v) {
     return uv_digits( $v->value // return undef );
 }
 
-# _is_wide_constant($Constant) -> true where it is a string with a character past 0xFF.
-sub _is_wide_constant ($v) {
-    return $v->operation eq 'Constant' && ( $v->const_type // '' ) eq 'string' && ( $v->value // '' ) =~ /[^\x00-\xff]/ ? 1 : 0;
+# _is_utf8_constant($Constant) -> true where it is a string perl keeps as UTF-8.
+sub _is_utf8_constant ($v) {
+    return $v->operation eq 'Constant' && ( $v->const_type // '' ) eq 'string' && $v->is_utf8 ? 1 : 0;
 }
 
 # uv_digits($decimal) -> where an integer constant's decimal string is past
@@ -510,7 +510,6 @@ sub _value ($b, $v) {
         return $b->emit(op => 'StrCase', type => '%Str', inputs => [ $b->as($b->value($a[0]), '%Str'), $m ]);
     }
     if ($op eq 'Length') {
-        out('length under `use bytes`') if $v->bytes;
         # perl's length counts characters; T2's strings are bytes, a string
         # constant's one a character (each below 0x100, the Printer's
         # byte_length; a wider one refused) -- and a qx's undecoded bytes are
@@ -544,9 +543,9 @@ sub _value ($b, $v) {
         if ( defined( my $u = _uv_constant($v) ) ) {
             return $b->as( $b->emit(op => 'ConstUV', type => '%Slot', attr => { value => $u }), $ty );
         }
-        # A STRING WITH A CHARACTER PAST 0xFF is a character string: its UTF-8,
+        # A STRING PERL KEEPS AS UTF-8 is a character string: its UTF-8,
         # tagged so. (An op that takes bytes only stops at it, by name.)
-        if ( _is_wide_constant($v) ) {
+        if ( _is_utf8_constant($v) ) {
             my $bytes = $c;
             utf8::encode($bytes);
             $b->{strs}{$bytes} //= scalar keys $b->{strs}->%*;
@@ -574,6 +573,8 @@ sub _value ($b, $v) {
         # (A HASH READ WHOLE, as one value: how many keys)
         return $b->as( $b->emit(op => 'HCount', type => 'i64', inputs => [ $b->hash_of( $v->inputs->[0] ) ]), $ty )
             if $ty ne '%Array*' && ( _whole( $v->inputs->[0] ) // '' ) eq '%';
+        return $b->as( $b->emit(op => 'AsBytes', type => '%Slot', inputs => [ $b->as($b->value($v->inputs->[0]), '%Slot') ]), $ty )
+            if $v->to_bytes;
         return $b->emit(op => 'Stringify', type => '%Slot', inputs => [ $b->as($b->value($v->inputs->[0]), '%Slot') ])
             if $ty eq '%Slot' && $v->stamp_is('Str'); # static type
         return $b->as($b->value($v->inputs->[0]), $ty);
@@ -950,15 +951,15 @@ sub builtin_value ($b, $v, $ty) {
     my @a = grep { blessed($_) } $v->inputs->@*;
     return $b->as( $b->emit(op => 'Time', type => 'i64'), $ty ) if $kind eq 'epoch_seconds';
     if ($kind eq 'reversed') {
-        # IN SCALAR CONTEXT (a list's is an array): its list joined, its bytes last first.
+        # IN SCALAR CONTEXT (a list's is an array): its list joined, its characters last first.
         out('a reverse of $_') unless @a;
         my $arr = $b->emit(op => 'NewArray', type => '%Array*');
         for my $e (@a) {
             if (_is_list($e)) { $b->emit(op => 'AAppend', type => 'void', inputs => [ $arr, $b->array_of($e) ]) }
             else { $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->value($e), '%Slot' ) ]) }
         }
-        my $s = $b->emit(op => 'Join', type => '%Str', inputs => [ $b->const_str(''), $arr ]);
-        return $b->as( $b->emit(op => 'StrRev', type => '%Str', inputs => [ $b->ascii_str( $s, 'a reverse' ) ]), $ty );
+        my $s = $b->emit(op => 'JoinS', type => '%Slot', inputs => [ $b->as( $b->const_str(''), '%Slot' ), $arr ]);
+        return $b->as( $b->emit(op => 'StrRev', type => '%Slot', inputs => [$s]), $ty );
     }
     return $b->sprintf_value($v, $ty, @a) if $kind eq 'formatted';
     return $b->format_write($v, $ty, @a) if $kind eq 'format_line';

@@ -1165,6 +1165,9 @@ define internal %Str @t2_str_utf8(i8* %p, i64 %n) {
   %c = insertvalue %Str %b, i8 1, 2
   ret %Str %c
 }
+; t2_tag_lost: a character string past ASCII has been taken as bytes: a string
+; made of them has not the tag it has in perl, which `use bytes` can see.
+@t2_tag_lost = internal global i1 false
 ; t2_downgrade(s): a utf8-tagged string as bytes, each character 0-0xFF its
 ; byte (a coercion: the tag is trusted, its bytes well-formed); a character
 ; past 0xFF a stop. A bytes-tagged string is itself.
@@ -1205,6 +1208,7 @@ wide:
   call void @t2_stop(i8* getelementptr ([65 x i8], [65 x i8]* @msg_wide, i64 0, i64 0), i64 64)
   unreachable
 pair:
+  store i1 true, i1* @t2_tag_lost
   %ci = add i64 %i, 1
   %cp = getelementptr i8, i8* %p, i64 %ci
   %c = load i8, i8* %cp
@@ -1580,6 +1584,38 @@ same:
 plain:
   %ps = call %Str @t2_slot_str(%Slot %s)
   %b = call %Slot @t2_box_str(%Str %ps)
+  ret %Slot %b
+}
+; t2_as_bytes(s) -> its buffer as a string of bytes, the tag dropped (`use
+; bytes`); undef where there is none. An untagged one past ASCII is a stop once
+; a tag was lost: it may be the one that lost it.
+@msg_asbytes = private unnamed_addr constant [109 x i8] c"`use bytes` of a string past ASCII, in a program that took a character string as bytes: stopped (chalk, T2)\0A\00"
+define internal %Slot @t2_as_bytes(%Slot %s) {
+entry:
+  %t = extractvalue %Slot %s, 0
+  %u = icmp eq i8 %t, 0
+  br i1 %u, label %undef, label %str
+undef:
+  ret %Slot zeroinitializer
+str:
+  %v = call %Str @t2_slot_ustr(%Slot %s)
+  %p = extractvalue %Str %v, 0
+  %n = extractvalue %Str %v, 1
+  %tag = extractvalue %Str %v, 2
+  %untagged = icmp ne i8 %tag, 1
+  %lost = load i1, i1* @t2_tag_lost
+  %ascii = call i1 @t2_is_ascii(%Str %v)
+  %past = xor i1 %ascii, true
+  %un1 = and i1 %untagged, %lost
+  %unsure = and i1 %un1, %past
+  br i1 %unsure, label %stop, label %copy
+stop:
+  call void @t2_stop(i8* getelementptr ([109 x i8], [109 x i8]* @msg_asbytes, i64 0, i64 0), i64 108)
+  unreachable
+copy:
+  %c = call %Str @t2_str_copy(i8* %p, i64 %n)
+  call void @t2_drop_read(%Str %v, %Slot %s)
+  %b = call %Slot @t2_box_str(%Str %c)
   ret %Slot %b
 }
 ; t2_meet(s, other) -> s, upgraded where only the other is tagged utf8.
@@ -3968,6 +4004,8 @@ entry:
   %cap = alloca i64
   store i64 0, i64* %cap
   %sep = call %Str @t2_slot_ustr(%Slot %seps)
+  %sn = extractvalue %Str %sep, 1
+  %nosep = icmp eq i64 %sn, 0
   %n = call i64 @t2_alen(%Array* %a)
   %e = call %Str @t2_str(i8* null, i64 0)
   br label %loop
@@ -3977,7 +4015,8 @@ loop:
   %more = icmp slt i64 %i, %n
   br i1 %more, label %body, label %done
 body:
-  %first = icmp eq i64 %i, 0
+  %first0 = icmp eq i64 %i, 0
+  %first = or i1 %first0, %nosep    ; (an empty separator\'s tag is no matter)
   br i1 %first, label %item, label %between
 between:
   %pre = call %Str @t2_append(%Str %acc, i64* %cap, %Str %sep)
@@ -11204,9 +11243,12 @@ define internal i64 @t2_time() {
   %t = call i64 @time(i64* null)
   ret i64 %t
 }
-; reverse in scalar context: the string\'s bytes, last first.
-define internal %Str @t2_strrev(%Str %s) {
+; reverse in scalar context: the string\'s characters, last first.
+define internal %Slot @t2_strrev(%Slot %v) {
 entry:
+  %s = call %Str @t2_slot_ustr(%Slot %v)
+  %tag = extractvalue %Str %s, 2
+  %chars = icmp eq i8 %tag, 1
   %p = extractvalue %Str %s, 0
   %n = extractvalue %Str %s, 1
   %n1 = add i64 %n, 1
@@ -11221,15 +11263,26 @@ loop:
 body:
   %src = getelementptr i8, i8* %p, i64 %i
   %c = load i8, i8* %src
-  %j0 = sub i64 %n, %i
-  %j = sub i64 %j0, 1
+  %two = icmp uge i8 %c, 192
+  %three = icmp uge i8 %c, 224
+  %four = icmp uge i8 %c, 240
+  %w2 = zext i1 %two to i64
+  %w3 = zext i1 %three to i64
+  %w4 = zext i1 %four to i64
+  %w5 = add i64 %w2, %w3
+  %w6 = add i64 %w5, %w4
+  %w7 = add i64 %w6, 1
+  %w = select i1 %chars, i64 %w7, i64 1
+  %i2 = add i64 %i, %w
+  %j = sub i64 %n, %i2
   %dst = getelementptr i8, i8* %buf, i64 %j
-  store i8 %c, i8* %dst
-  %i2 = add i64 %i, 1
+  call i8* @memcpy(i8* %dst, i8* %src, i64 %w)
   br label %loop
 done:
-  %r = call %Str @t2_str(i8* %buf, i64 %n)
-  ret %Str %r
+  %r = call %Str @t2_like(%Str %s, i8* %buf, i64 %n)
+  call void @t2_drop_read(%Str %s, %Slot %v)
+  %b = call %Slot @t2_box_str(%Str %r)
+  ret %Slot %b
 }
 ; s x n: n copies of s ("" for n < 1).
 define internal %Str @t2_repeat(%Str %s, i64 %k) {
