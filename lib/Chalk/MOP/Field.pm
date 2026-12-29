@@ -41,6 +41,9 @@ class Chalk::MOP::Field {
     field $is_reader     :param :reader = false;
     field $attributes    :param = [];
 
+    # set_type($type): the type analysis settled on, as Method's set_return_type.
+    method set_type($new) { $type = $new; return $type }
+
     method attributes() { return $attributes->@* }
 
     method has_attribute($name) {

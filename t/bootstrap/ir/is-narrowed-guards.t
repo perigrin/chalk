@@ -46,12 +46,13 @@ subtest 'the predicate is what the nine guards actually call' => sub {
     # one that will misread `Unknown` the moment 3b lands. Sweep for the old
     # spelling so a reintroduced one fails HERE, with this explanation,
     # rather than as a silent miscompile after the gate is removed.
-    # BOTH files. The guards moved to Analysis.pm when the inference passes
+    # EACH file. The guards moved to Analysis.pm when the inference passes
     # left the loader, but the loader still decodes stamps off the wire and
     # could regrow one. Either file gaining a bare `defined ->stamp`
     # is the regression this sweeps for.
     for my $path (qw(
         lib/Chalk/IR/Analysis/Types.pm
+        lib/Chalk/IR/Analysis/Calls.pm
         lib/Chalk/IR/Loader.pm
     )) {
         open my $fh, '<', $path or die "cannot read $path: $!";

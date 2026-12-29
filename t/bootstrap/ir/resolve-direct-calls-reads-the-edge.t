@@ -117,12 +117,14 @@ subtest 'the graph-name hash is not read AT ALL' => sub {
     unlike($src, qr/\|\|\s*\$graphs->\{ \$node->name/,
            'no name-hash fallback remains in the resolve');
 
-    # And the ordering that made it necessary must not come back: an early
-    # resolve would silently re-introduce the fallback path.
-    my ($attach_at) = $src =~ /\A(.*?)^\s+_attach_call_targets\(/ms;
-    ok(defined $attach_at, 'the attach call is present');
-    unlike($attach_at // '', qr/^\s+_resolve_direct_calls\(/m,
-           'and no resolve runs before it');
+    # And the ordering that made it necessary must not come back: the calls are
+    # connected before type inference starts, so no resolve can run first.
+    my $load = do {
+        open my $fh, '<', 'lib/Chalk/IR/Loader.pm' or die $!;
+        local $/; <$fh>;
+    };
+    like($load, qr/Analysis::Calls->run\(.*Analysis::Types->run\(/s,
+         'the calls are connected before any type is inferred');
 };
 
 done_testing;

@@ -1,6 +1,6 @@
 # Types by flow analysis
 
-**Status:** 2026-12-29. perigrin has answered every question. Stage 1 is done; its numbers are under "Before the work".
+**Status:** 2026-12-29. perigrin has answered every question. Stages 1 and 2 are done; the numbers of stage 1 are under "Before the work".
 
 Points marked **[decided]** are perigrin's. Points marked **[proposal]** are
 Claude's and are open to correction.

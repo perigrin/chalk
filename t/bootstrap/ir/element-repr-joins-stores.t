@@ -5,7 +5,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::Test::Temp;
 use Chalk::IR::Loader ();
-use Chalk::IR::Analysis::Types ();
+use Chalk::IR::Analysis::Calls ();
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
@@ -36,7 +36,7 @@ sub load ($src) {
 sub subscript_reprs ($graphs) {
     my @r;
     for my $gn (sort keys %$graphs) {
-        for my $n (Chalk::IR::Analysis::Types::_all_graph_nodes($graphs->{$gn})) {
+        for my $n (Chalk::IR::Analysis::Calls::_all_graph_nodes($graphs->{$gn})) {
             next unless blessed($n) && $n->can('operation');
             push @r, $n->stamp_name || 'undef'
                 if $n->operation eq 'Subscript';
@@ -68,7 +68,7 @@ subtest 'the element join reaches the backend' => sub {
         or die 'B::SoN produced no wire', "\n";
     my $entry = $g->{'main::__PROGRAM__'} or die 'no entry graph', "\n";
     my @rets = grep { $_->operation eq 'Return' }
-               Chalk::IR::Analysis::Types::_all_graph_nodes($entry);
+               Chalk::IR::Analysis::Calls::_all_graph_nodes($entry);
     die 'no Return', "\n" unless @rets;
 
     require Chalk::Target::LLVM;

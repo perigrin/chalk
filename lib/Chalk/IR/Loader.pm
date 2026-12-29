@@ -10,6 +10,7 @@ class Chalk::IR::Loader;
 use Chalk::Sereal::Decoder ();
 use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
+use Chalk::IR::Analysis::Calls;
 use Chalk::IR::Analysis::Ranges;
 use Chalk::IR::Analysis::Types;   # load still runs it; see the note at its call
 use Chalk::IR::Node::Coerce;   # _insert_str_coercions builds these directly
@@ -1484,7 +1485,7 @@ sub load ($class, $wire) {
             # Its caller's-context eval is an eval in this context.
             $_->set_eval_want($ctx) for grep {
                 $_->operation eq 'Region' && ( $_->eval_want // '' ) eq 'runtime'
-            } Chalk::IR::Analysis::Types::_all_graph_nodes($graphs{$key});
+            } Chalk::IR::Analysis::Calls::_all_graph_nodes($graphs{$key});
             # Its returned call is made in this context, typed afresh by
             # Analysis from its callee's reading for it -- as are the Phis it
             # reaches the Return through (the producer typed both a list).
@@ -1498,16 +1499,8 @@ sub load ($class, $wire) {
         }
     }
 
-    # ANALYSIS LIVES IN ITS OWN MODULE, BODIES AND ALL. The passes are not
-    # deserialization -- every one takes graphs plus class metadata and none
-    # touches the JSON -- so they are in Chalk::IR::Analysis::Types.
-    #
-    # An earlier step moved only the CALL SEQUENCE and left the pass bodies
-    # here, which made the two modules mutually dependent: Analysis called back
-    # into this file, so a compile-time `use` on both sides was a load cycle and
-    # only a runtime `require` broke it. That cycle was the code reporting that
-    # the split was a file boundary rather than a real one. The bodies have now
-    # moved too, the dependency points one way, and `use` at the top is enough.
+    # THE ANALYSES, each its own module: the MOP and what each call runs, then
+    # the types, then the integer ranges those types allow.
     #
     # STILL TO DO, and this is the actual boundary: load should not call
     # this at all. The loader's job is to reproduce the graph the frontend
@@ -1515,8 +1508,8 @@ sub load ($class, $wire) {
     # callers keep working during the transition; measured by
     # t/bootstrap/ir/loader-reproduces-the-wire.t, it adds 16 stamps the wire
     # never sent. That number reaching zero is what finishing the split means.
-    my $analysed = Chalk::IR::Analysis::Types->run(
-        \%graphs, (ref $data->{classes} eq "HASH" ? $data->{classes} : undef));
+    Chalk::IR::Analysis::Calls->run( \%graphs, $data->{classes} );
+    my $analysed = Chalk::IR::Analysis::Types->run( \%graphs );
     Chalk::IR::Analysis::Ranges->run($analysed);
     @PHASE_GRAPHS = map { [ $_->[0], $analysed->{ $_->[1] } ] } @PHASE_BLOCKS;
     # REGEX CODE BLOCK BODIES, by the name a match carries (code_bodies): the
@@ -1526,7 +1519,7 @@ sub load ($class, $wire) {
     # join its arms (a value and undef) to Scalar.
     for my $key (map { $_->{list} // () } values %CONTEXT_COPY) {
         for my $r (grep { $_->operation eq 'Region' && ( $_->eval_want // '' ) eq 'list' }
-                   Chalk::IR::Analysis::Types::_all_graph_nodes($analysed->{$key})) {
+                   Chalk::IR::Analysis::Calls::_all_graph_nodes($analysed->{$key})) {
             $_->set_stamp( Chalk::MOP::Type->named('List') ) for grep {
                 $_->operation eq 'Phi' && blessed($_->region) && $_->region == $r
             } ($r->consumers // [])->@*;
