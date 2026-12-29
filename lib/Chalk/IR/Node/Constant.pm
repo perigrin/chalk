@@ -21,7 +21,18 @@ class Chalk::IR::Node::Constant :isa(Chalk::IR::Value) {
         return join('|', 'Constant',
             "const_type=$const_type",
             "value=" . (defined $value ? $value : 'undef'),
-            ( defined $flags ? "flags=$flags" : () ));
+            ( defined $flags ? "flags=$flags" : () ),
+            ( $self->is_utf8 ? 'utf8' : () ));
+    }
+
+    # Whether it is kept as UTF-8, more bytes than characters: "\x{e9}" is one
+    # byte, the same character of UTF-8 source two. (In the hash: equal strings,
+    # which `use bytes` tells apart.)
+    method is_utf8() {
+        return 0 unless defined $value;
+        my $characters = length($value);
+        use bytes;
+        return length($value) != $characters ? 1 : 0;
     }
 
     # A string or an integer is the one string it spells.

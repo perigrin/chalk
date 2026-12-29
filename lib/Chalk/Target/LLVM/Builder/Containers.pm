@@ -1157,6 +1157,8 @@ sub sub_copies ($b, $l) {
 
 # hash_key($n) -> $n's value as a hash's key (t2_slot_key).
 sub hash_key ($b, $n) {
+    # (a constant key past ASCII: perl keeps in its key table how it was encoded, which no one is told)
+    $b->emit(op => 'TagLost', type => 'void') if $n->operation eq 'Constant' && ( $n->value // '' ) =~ /[^\x00-\x7f]/;
     my $v = $b->value($n);
     return $v->type eq '%Slot' ? $b->emit(op => 'SlotKey', type => '%Str', inputs => [$v]) : $b->as($v, '%Str');
 }

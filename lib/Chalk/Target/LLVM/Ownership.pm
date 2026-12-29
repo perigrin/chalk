@@ -19,7 +19,7 @@ class Chalk::Target::LLVM::Ownership {
 
     # A NEW VALUE, or one whose count it hands over.
     my %MAKES = map { ( $_ => 1 ) } qw(
-        Concat ConcatS Join JoinS SlotUstr Stringify SlotKey StrCase QuoteMeta Substr SubstrRep Chr ConstUtf8
+        Concat ConcatS Join JoinS SlotUstr Stringify AsBytes SlotKey StrCase QuoteMeta Substr SubstrRep Chr ConstUtf8
         PackC PackQ PackDouble StrRev Repeat Fmt FormField ChopChar UnpackHex Utf8Encode Utf8Decode Chdir Qx LocalTime FhReadline
         BitOp BitOpMade SlotNeg SlotStep DieMsg KindOfRef ReferentType OvBinop
         Call CallCode MCall
@@ -43,7 +43,7 @@ class Chalk::Target::LLVM::Ownership {
     );
     # THESE ONLY READ their operands: what they keep, the runtime counts.
     my %READS = map { ( $_ => 1 ) } qw(
-        Convert Concat ConcatS StrCmp StrCmpS SlotUstr Stringify SlotKey StrCase QuoteMeta IsAscii StrLen SlotLength
+        Convert Concat ConcatS StrCmp StrCmpS SlotUstr Stringify AsBytes SlotKey StrCase QuoteMeta IsAscii StrLen SlotLength
         Join JoinS Substr SubstrRep Index PackC PackQ Chr Ord StrRev Repeat Fmt FormField RTrim Chomp ChompN ChopChar
         UnpackFloat UnpackInt UnpackHex UnpackC SlotNumCmp SlotArith SlotStep SlotMod SlotDiv Numify IntOf Rand AbsOf Pow
         BitOp BitNumeric BitSigned BitNumified BitOpMade Shift SlotNeg SlotNegInteger SlotIV Defined Truth HexOct Select

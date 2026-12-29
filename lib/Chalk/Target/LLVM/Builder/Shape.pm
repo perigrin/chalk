@@ -342,6 +342,7 @@ sub _type_rule ($b, $v) {
         if $op eq 'Call' && $v->reads_call_stack;
     # A STRING MADE OF WHAT A %Slot HOLDS may be of characters past 0xFF (tagged
     # utf8), as a %Slot's may be; of any other, bytes.
+    return '%Slot' if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'reversed' && !_is_list($v);
     return '%Slot' if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'character';   # (past 0xFF one may be tagged utf8)
     return '%Slot' if $op =~ /\A(?:RegexSubst|Transliterate)\z/ && !$v->is_in_place;   # (so may its new string)
     return '%Slot' if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'joined'
@@ -388,7 +389,9 @@ sub _type_rule ($b, $v) {
         return Chalk::IR::Analysis::Types::int_is_iv($v) ? 'i64' : '%Slot' if $t eq 'i64' || $v->stamp_is('Int');   # static type
     }
     # A UV CONSTANT (past IV_MAX, a UV perl folded) is a %Slot's UV.
-    return '%Slot' if $op eq 'Constant' && ( defined _uv_constant($v) || _is_wide_constant($v) );
+    return '%Slot' if $op eq 'Constant' && ( defined _uv_constant($v) || _is_utf8_constant($v) );
+    # (a string's buffer: undef where there is no string)
+    return '%Slot' if $op eq 'Coerce' && $v->to_bytes;
     # % OF WHAT IS NOT AN i64 (a UV, an NV, a string) is pp_modulo's, at run time.
     return '%Slot' if $op eq 'Modulo' && grep { $b->type_of($_) ne 'i64' } $b->num_operands($v);
     # / OF AN INTEGER THAT MAY BE PAST 2**53 (an i64, what a %Slot holds) may be

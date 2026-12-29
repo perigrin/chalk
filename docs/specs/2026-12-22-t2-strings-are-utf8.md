@@ -86,6 +86,21 @@ Decided (owner, 2026-12-22: "We will leverage type checks to verify that
 - A string read from a dynamic `%Slot` is of unknown kind. Only a coercion
   (which reads the run-time tag) makes it `Str` or `UStr`.
 
+### Under `use bytes` (owner, 2026-12-28)
+
+`use bytes` ignores the encoding flag: an op takes the string's buffer as it
+is. In T1 the operand is converted, `Coerce` to `Bytes`, and the op itself is
+the usual one. This is not the character-to-byte coercion above: `"\xe9"`
+with the flag on is two bytes here, and nothing is ever too wide.
+
+- T2 lowers the conversion with `t2_as_bytes`: the same buffer, tagged bytes.
+- `length` is converted today. B::SoN refuses every other string op under
+  `use bytes` by name.
+- Two constants with equal characters, one flagged and one not, are two
+  nodes: only `use bytes` can tell them apart.
+- Where T2 has dropped a flag perl keeps (a constant hash key's), the
+  conversion stops by name.
+
 ### How the check is made
 
 LLVM's type checker makes it: `%UStr` is its own named type, with

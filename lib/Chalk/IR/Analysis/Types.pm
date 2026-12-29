@@ -2614,6 +2614,7 @@ sub _narrow_unknown_coercions ($graphs) {
                 # such node to die in the backend for want of a Scalar arm.
                 # _is_narrowed states the rule; both callers now use it.
                 next unless blessed($c) && $c->isa('Chalk::IR::Node::Coerce');
+                next if $c->to_bytes;    # (work of its own, whatever its operand is)
 
                 my $operand = ($c->inputs // [])->[0];
                 next unless $operand isa Chalk::IR::Value;
