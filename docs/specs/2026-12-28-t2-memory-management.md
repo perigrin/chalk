@@ -200,7 +200,16 @@ Each stage works on its own and is measured.
 6. **Reuse (Perceus).** A block whose last count just went is handed to the next
    allocation of its size.
 
-Later: LXR's cycle tracing; stack allocation of values that never escape.
+Later, after types by flow analysis, in this order **[decided, 2026-12-29]**:
+
+1. LXR's cycle tracing. A value whose address was read is never freed (see "What is
+   never freed"), so a cycle that holds one could not be freed either. **[proposal]** `refaddr`,
+   `==` on references and `HASH(0x...)` give a number from a counter, which is never
+   used again, and the value is freed as any other.
+2. Making the peak smaller. First count the memory by kind at the peak, in use and
+   waiting for reuse.
+
+Also later: stack allocation of values that never escape.
 
 ## Testing
 
@@ -312,6 +321,20 @@ the operands of `qx` and `glob`; some values on the way to a death message; cycl
 and a value whose address was read as a number (`refaddr` as a key), so that no
 other value can take the address. That last does not hold in a program with a
 `DESTROY`, where perl's own addresses are reused too.
+
+### Peak memory, 2026-12-29
+
+Resident, compiled with `clang -O2`, no Boehm. The output is perl's in each row.
+
+| Input | Compiled, no frees | Compiled now | T2 run by perl |
+|---|---|---|---|
+| 1.6 KB | 225 MB | 20 MB | 41 MB |
+| 56 KB | 728 MB | 34 MB | 46 MB |
+| 201 KB | 4,569 MB | 74 MB | 74 MB |
+| T2's own source, 20 MB | not measured | 4,463 MB | 3,097 MB |
+
+What holds the difference in the last row is not known. It is not the values whose
+address was read: with that rule off, the peak is 4,405 MB.
 
 ## Sources
 
