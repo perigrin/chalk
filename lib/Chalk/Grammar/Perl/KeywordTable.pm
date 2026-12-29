@@ -79,6 +79,7 @@ class Chalk::Grammar::Perl::KeywordTable {
     # Returns arrayref of rule names or undef if keyword has no dedicated rules.
     my %KEYWORD_RULES = (
         'class'     => [qw(ClassBlock)],
+        'package'   => [qw(PackageDeclaration)],   # (Typed Perl's; Perl's grammar has none)
         'sub'       => [qw(SubroutineDefinition AnonymousSub)],
         'method'    => [qw(MethodDefinition)],
         'use'       => [qw(UseDeclaration)],

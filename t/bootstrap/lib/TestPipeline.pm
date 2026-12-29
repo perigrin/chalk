@@ -13,6 +13,8 @@ sub import ( $class, @names ) {
         grammars_match => \&grammars_match, perl_bnf_text => \&perl_bnf_text, perl_pipeline => \&perl_pipeline,
         build_perl_recognizer => \&build_perl_recognizer, build_perl_ir_parser => \&build_perl_ir_parser,
         parse_perl_source => \&parse_perl_source,
+        typed_perl_grammar => \&typed_perl_grammar, build_typed_perl_parser => \&build_typed_perl_parser,
+        parse_declarations => \&parse_declarations,
     );
     no warnings 'experimental::builtin';
     builtin::export_lexically( $_ => $sub{$_} // die "$_ is not exported by $class" ) for @names;
@@ -35,6 +37,8 @@ use Chalk::Grammar::Perl::KeywordTable;
 use Chalk::Grammar::Perl::TypeLibrary;
 use Chalk::Bootstrap::Semiring::Structural;
 use Chalk::Bootstrap::Perl::Actions;
+use Chalk::Bootstrap::TypedPerl::Actions;
+use Chalk::Grammar::TypedPerl;
 use Chalk::MOP;
 use Chalk::Bootstrap::BNF::Target::Perl;
 
@@ -222,6 +226,34 @@ sub build_perl_ir_parser {
     return _build_perl_parser_with_actions(
         $grammar, Chalk::Bootstrap::Perl::Actions->new(), %opts,
     );
+}
+
+# The Typed Perl grammar: the Perl one with docs/chalk-typed-perl.bnf on top.
+my $_typed_perl_grammar;
+sub typed_perl_grammar () {
+    return $_typed_perl_grammar if $_typed_perl_grammar;
+    my $file = 'docs/chalk-typed-perl.bnf';
+    open my $fh, '<:utf8', $file or die "Cannot read $file: $!";
+    my $text  = do { local $/; <$fh> };
+    my $added = parse_ir( build_parser(), $text ) // die "$file does not parse\n";
+    my $code = Chalk::Bootstrap::BNF::Target::Perl->new->generate(
+        Chalk::Grammar::TypedPerl::extend( perl_pipeline(), $added ) );
+    $code =~ s/Chalk::Grammar::BNF::Generated/Chalk::Grammar::TypedPerl::Generated/g;
+    eval $code;
+    die "the generated Typed Perl grammar: $@" if $@;
+    return $_typed_perl_grammar = Chalk::Grammar::TypedPerl::Generated::grammar();
+}
+
+sub build_typed_perl_parser () {
+    return _build_perl_parser_with_actions(
+        typed_perl_grammar(), Chalk::Bootstrap::TypedPerl::Actions->new, start => 'Program' );
+}
+
+# The declarations of a .tpm file's source, by a parser of build_typed_perl_parser.
+sub parse_declarations ( $parser, $source ) {
+    $parser->semiring->flush_tie_log;
+    $parser->semiring->reset_cache;
+    return Chalk::Grammar::TypedPerl::declarations( $parser->parse_value($source) );
 }
 
 # Parse a Perl source string through the full pipeline.

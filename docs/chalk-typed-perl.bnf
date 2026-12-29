@@ -1,0 +1,101 @@
+# ============================================================================
+# Typed Perl: what types add to Perl
+# ============================================================================
+#
+# Read on top of docs/chalk-bootstrap.bnf (Chalk::Grammar::TypedPerl::extend).
+# A rule of that file named here gets the alternatives given here after its
+# own; none of its rules changes, and it does not name this file. So a default
+# (`$class = __PACKAGE__`) is parsed as the same expression is in a .pm file.
+#
+# ============================================================================
+
+# §1  STATEMENTS
+
+CompoundStatement ::= TypedSubroutine
+    | PackageDeclaration
+    | TypedOur ;
+
+PackageDeclaration ::= /package\b/ WS DeclaredWord _ /;/ ;
+
+TypedOur ::= /our\b/ WS TypeExpression WS TypedVariable _ /;/ ;
+
+# §2  SUBS
+
+# Every sub that Perl's SubroutineDefinition is not: one that ends in `;`
+# (alts 0, 1), or has a body and something typed (alt 2: a return type; 3: a
+# typed parameter) or that only a declaration has (4: an attribute; 5: an
+# operator's name; 6: `multi`). A sub with none of these is Perl's alone, so
+# each sub has one reading.
+TypedSubroutine ::= TypedSubHead _ TypedSubSignature? _ /;/
+    | TypedSubHead _ TypedSubSignature _ TypeExpression _ /;/
+    | TypedSubHead _ TypedSubSignature _ TypeExpression _ Block
+    | TypedSubHead _ TypedSignature _ Block
+    | SubKeyword WS SubName AttributeList _ Signature? _ Block
+    | SubKeyword WS OperatorName _ Signature? _ Block
+    | MultiKeyword WS DeclaredWord _ Signature? _ Block ;
+
+TypedSubHead ::= SubKeyword WS SubName AttributeList? ;
+
+SubKeyword ::= /sub\b/
+    | MultiKeyword ;
+
+MultiKeyword ::= /multi(?:\s|#[^\n]*)+sub\b/ ;
+
+SubName ::= DeclaredWord
+    | OperatorName ;
+
+# A name being declared: any word, `sub and` and `sub method` too.
+DeclaredWord ::= /[a-zA-Z_]\w*(?:::[a-zA-Z_]\w*)*/ ;
+
+# An operator, as it is written: a file test, `x=`, or punctuation.
+OperatorName ::= /-[a-zA-Z]\b/
+    | /x=/
+    | /[-+*\/%.=<>!~&|^,\\]+/ ;
+
+# An attribute's argument that is no name: `:tighter(<<)`, `:prototype(\[$@%])`.
+Attribute ::= /:/ _ QualifiedIdentifier /\((?!\s*[a-zA-Z_]\w*(?:::[a-zA-Z_]\w*)*\s*\))(?<P>(?:[^()\\]|\\.|\((?&P)\))*)\)/ ;
+
+# §3  SIGNATURES
+
+TypedSubSignature ::= Signature
+    | TypedSignature ;
+
+# At least one parameter has a type, or an invocant is set apart by a colon:
+# one with neither is Perl's Signature.
+TypedSignature ::= /\(/ _ TypedParams _ /\)/
+    | /\(/ _ Invocant _ /:/ _ TypedParams _ /\)/
+    | /\(/ _ Invocant _ /:/ _ SignatureParams _ /\)/ ;
+
+Invocant ::= TypedParam
+    | SignatureParam ;
+
+TypedParams ::= TypedParam
+    | SignatureParams _ /,/ _ TypedParam
+    | TypedParams _ /,/ _ TypedParam
+    | TypedParams _ /,/ _ SignatureParam ;
+
+# (alts 2, 3: `\(@list)`, each item of the list by reference)
+TypedParam ::= TypeExpression WS TypedVariable AttributeList?
+    | TypeExpression WS TypedVariable _ /=/ _ Expression
+    | TypeExpression WS /\\\(/ _ TypedVariable _ /\)/
+    | TypeExpression WS /\\\(/ _ TypedVariable _ /=/ _ Expression _ /\)/ ;
+
+# `\@array`: the argument itself, not its items.
+TypedVariable ::= /\\?[$@%&*][a-zA-Z_]\w*/ ;
+
+# §4  TYPES
+
+TypeExpression ::= TypeTerm
+    | TypeExpression _ /\|/ _ TypeTerm ;
+
+TypeTerm ::= DeclaredWord
+    | DeclaredWord _ /\[/ _ TypeExpression _ /\]/ ;
+
+# §5  PERL THAT CHALK'S GRAMMAR DOES NOT HAVE, AND A DEFAULT USES
+# (`*STDIN`, `*$fh`, `${*$fh}`)
+
+Atom ::= GlobVariable ;
+
+GlobVariable ::= /\*\$?[a-zA-Z_]\w*(?:::[a-zA-Z_]\w*)*/ ;
+
+CircumfixDeref ::= /\$\{(?!\^)/ _ Expression _ /\}/ ;
