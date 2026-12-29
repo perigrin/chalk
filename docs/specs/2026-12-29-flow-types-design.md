@@ -1,6 +1,6 @@
 # Types by flow analysis
 
-**Status:** 2026-12-29. perigrin has answered every question. Nothing is built yet.
+**Status:** 2026-12-29. perigrin has answered every question. Stage 1 is done; its numbers are under "Before the work".
 
 Points marked **[decided]** are perigrin's. Points marked **[proposal]** are
 Claude's and are open to correction.
@@ -305,6 +305,45 @@ The order is perigrin's choice **[decided]**. Each ends with a clean validation 
 T2 would multiply the bits of a string. Stage 9 alone cannot do that, and stage 10
 changes both at once.
 
+## Before the work
+
+Measured on 2026-12-29. "Values" are the nodes that have a type. "Load" is the time to read
+the wire and make the graphs, under perl, and "types" is the part of it `Types.pm` takes.
+
+| Program | Wire | Subs | Nodes | Values | `Scalar` | `Unknown` | Load | Types | Peak |
+|---|---|---|---|---|---|---|---|---|---|
+| `closures.pl` | 4 KB | 3 | 36 | 24 | 5 (21%) | 0 | 0.02 s | 0.01 s | 17 MB |
+| `class_fields.pl` | 14 KB | 7 | 137 | 98 | 14 (14%) | 6 (6%) | 0.08 s | 0.06 s | 18 MB |
+| `control_flow.pl` | 4 KB | 1 | 70 | 48 | 0 | 0 | 0.02 s | 0.02 s | 17 MB |
+| `earley-ambiguous.t` | 1,168 KB | 146 | 8,941 | 6,473 | 2,562 (40%) | 364 (6%) | 5.59 s | 4.74 s | 56 MB |
+| the loader, as a program | 6,063 KB | 1,269 | 59,181 | 41,790 | 13,578 (32%) | 2,164 (5%) | 36.93 s | 31.87 s | 237 MB |
+| T2 itself | 20,085 KB | 3,203 | 209,818 | 151,091 | 52,838 (35%) | 10,346 (7%) | 164.77 s | 144.79 s | 758 MB |
+
+The first three are in B::SoN's `t/corpus`, the fourth in Chalk's `t/bootstrap`.
+
+T2 lowering its own source, the whole run:
+
+| | Time | Peak |
+|---|---|---|
+| T2 under perl | 531 s | 3,090 MB |
+| the compiled T2 | 711 s | 4,465 MB |
+
+Other jobs ran on the machine during both, so the times are upper limits. The peaks are not affected.
+
+Today's types at the paper's marks, for the 366 programs with graphs (542 marks with a value):
+
+| Today's type is | Marks |
+|---|---|
+| the marked one | 213 |
+| wider | 260 (`Scalar` 202, `Unknown` 40, another 18) |
+| **too narrow** | 49 |
+| **a different one** | 20 |
+
+So at 69 marks today's type is wrong, not only vague.
+
+What the compiled programs print, against perl: 26 print something else or stop, and
+`t/corpus/flow/differs.tsv` says why for each. 78 more are refused by T2.
+
 ## How we know it is right
 
 1. **perl.** Chalk's tests for Flow are programs with the types expected at marked
@@ -313,7 +352,7 @@ changes both at once.
    Chalk's own suite as corpus tests, one file to a program **[decided]**. Only the programs,
    their titles, the arguments they run with and the module they share are copied, and
    not the text around them. A file beside them says which
-   version they are from. B::SoN translates 401 of them today and refuses 71, nearly all by name.
+   version they are from. Chalk gives graphs for 366 of them today and refuses 106 by name.
    Chalk must give the marked type or refuse by name. The refusals are a list in the
    suite, and a program that leaves it or joins it is reported.
    A type wider than the marked one is a failure. What only a checker reports, in 37 of them, is not tested.

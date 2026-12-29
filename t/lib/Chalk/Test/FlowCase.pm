@@ -66,6 +66,8 @@ sub wires ( $cases, $jobs = 3 ) {
     mkdir "$dir/w";
     my %file = map {
         my ( undef, @line ) = $_->{lines}->@*;
+        # (a copy is handed on: given $x itself, a call that perl lets write it, $x would live in memory)
+        s/main::PROBE\((\d+), scalar\((.*)\)\);\z/main::PROBE($1, my \$probe_$1 = $2);/ for @line;
         ( $_->{name} => _write( "$dir/$_->{name}.pl", 'sub main::PROBE { return }', @line ) )
     } @$cases;
     local $ENV{PERL5LIB} = join ':', "$ENV{PWD}/$DIR/lib", $ENV{PERL5LIB} // ();
@@ -95,6 +97,15 @@ sub graphs ($wire) {
     return { map { ( $_ => $g->{$_} ) } grep { !/\AUnseen::/ } keys %$g };
 }
 
+# _copied($node) -> the value stored in a probe's copy, or the node where it is none
+sub _copied ($node) {
+    return $node unless $node->operation eq 'LexicalAccess' && ( $node->symbol // '' ) =~ /\Aprobe_/;
+    for ( my $m = $node->mem_in; $m; $m = $m->mem_in ) {
+        return $m->inputs->[1] if $m->operation eq 'Assign' && ( $m->inputs->[0]->symbol // '' ) eq $node->symbol;
+    }
+    die 'no store of the copy $' . $node->symbol . "\n";
+}
+
 # probed($graphs) -> { N => [node, ...] }: what each call of the probe at mark N is given.
 sub probed ($graphs) {
     my %at;
@@ -102,7 +113,7 @@ sub probed ($graphs) {
         my $g = $graphs->{$name} or next;
         for my $call ( grep { $_->operation eq 'Call' && ( $_->name // '' ) eq 'main::PROBE' } $g->component ) {
             my ( $n, @given ) = $call->inputs->@*;
-            push $at{ $n->value }->@*, \@given;
+            push $at{ $n->value }->@*, [ map { _copied($_) } @given ];
         }
     }
     return \%at;
