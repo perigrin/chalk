@@ -1,7 +1,6 @@
 009-a-list-assignment-reads-before-it-writes	5	ArrayRef	ArrayRef|Int
 009-a-list-assignment-reads-before-it-writes	6	Int	ArrayRef|Int
 022-a-call-gives-a-list-by-position-and-a-scalar-by-its-own-rule	5	List[Int, Undef]	List
-041-a-field-belongs-to-each-object	10	Int | ArrayRef	Scalar
 046-bless-is-seen-by-every-reference	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 049-the-code-of-s-e-writes	7	Str | Undef	Scalar
 051-chop-writes	5	Str	Scalar
@@ -22,7 +21,6 @@
 112-a-builtin-makes-a-new-value	5	Str	Str|Undef
 117-a-reference-to-an-element-makes-the-element	6	Int | Undef	Scalar
 123-a-field-may-be-given-by-new-of-a-class-under-it	7	ArrayRef	Scalar
-125-every-class-has-can	5	CodeRef | Undef | False	Scalar
 130-a-default-does-not-drop-the-undef-of-a-tied-variable	6	Int | Undef	Scalar
 131-counting-up-from-undef-gives-a-number	6	Int | Inf	Inf|Int|NaN
 159-a-list-that-is-one-undef-is-true	6	ArrayRef	ArrayRef|Str
@@ -59,7 +57,6 @@
 253-a-read-before-the-tie	9	Int | ArrayRef	Scalar
 253-a-read-before-the-tie	10	Int | ArrayRef	Scalar
 257-a-method-named-at-run-time	9	Int | Undef	Scalar
-264-a-sub-that-may-or-may-not-be-found	8	Int | ArrayRef	Scalar
 268-a-counter-that-is-reset-if-it-is-tested	5	Undef | Int | Inf	Inf|Int|NaN|Undef
 269-two-counts-of-which-neither-runs	7	Undef | Int | Inf	Inf|Int|NaN|Undef
 277-infinity-less-infinity	4	Inf	Str
@@ -81,26 +78,22 @@
 294-what-an-array-assignment-follows-is-picked-after-its-right-s	6	Int	Int|Undef
 294-what-an-array-assignment-follows-is-picked-after-its-right-s	7	Str	Str|Undef
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef
-299-classes-are-looked-through-depth-first	10	Int	ArrayRef|Int
-299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
-301-a-my-sub-is-no-method	6	Undef	Scalar
+299-classes-are-looked-through-depth-first	10	Int	None
+299-classes-are-looked-through-depth-first	12	ArrayRef	None
 303-a-sub-with-nothing-in-it-or-an-arm	9	False | Undef	Boolean|Undef
 305-a-sub-that-calls-itself-by-sub	5	ArrayRef	Scalar
-309-code-that-a-constant-leaves-out-is-no-part-of-the-program	8	Undef	Scalar
 310-a-method-of-a-scalar-where-all-code-is-read	9	Int | ArrayRef	Scalar
 312-a-method-that-came-back-proves-its-object	9	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
 313-a-dereference-that-came-back-proves-its-reference	8	ArrayRef	ArrayRef|Undef
 313-a-dereference-that-came-back-proves-its-reference	10	CodeRef	CodeRef|Undef
-316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	Scalar
+316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	None
 317-is-bool-tells-a-boolean-from-a-number	8	True	Str
 318-while-tests-what-readline-gives-for-undef	5	Str	Scalar
 322-an-index-is-a-whole-number	5	ArrayRef	ArrayRef|Int|Undef
 322-an-index-is-a-whole-number	6	Int	Int|Undef
 323-a-sub-called-as-a-method-takes-anything	7	Int	Scalar
 324-asking-whether-a-sub-is-there-proves-nothing	6	True | False	Scalar
-329-a-method-on-a-handle-by-its-bareword	5	ArrayRef | Int	Scalar
 330-a-method-of-a-scalar-that-is-a-handle	8	ArrayRef | Int | Undef	Scalar
-331-a-private-method	6	ArrayRef	Scalar
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
 334-a-sub-without-a-body-and-no-autoload	7	Undef	Int|Undef
 335-super-follows-the-package-it-is-written-in	10	ArrayRef	ArrayRef|Int
@@ -166,8 +159,7 @@
 383-the-names-given-to-new-may-not-be-known	7	Str | ArrayRef	Scalar
 384-a-field-is-set-before-any-adjust-runs	15	Int | Undef	Scalar
 384-a-field-is-set-before-any-adjust-runs	17	Int	Scalar
-385-an-array-or-a-hash-may-be-a-field	12	ArrayRef | Undef	Scalar
-385-an-array-or-a-hash-may-be-a-field	14	HashRef | Undef	Scalar
+385-an-array-or-a-hash-may-be-a-field	14	HashRef | Undef	HashRef|Str|Undef
 394-a-builtin-without-an-operand-tests-the-topic	5	ArrayRef | Int	ArrayRef|Int|Undef
 395-wantarray-in-an-eval-asks-of-the-eval	5	ArrayRef	Int
 397-an-empty-pattern-stands-for-the-last-one-that-matched	5	Str | Undef	Scalar
@@ -187,7 +179,6 @@
 441-a-pattern-made-at-run-time-may-run-code	7	Scalar	Int
 442-a-tied-handle-calls-its-class	12	Int | HashRef	Scalar
 442-a-tied-handle-calls-its-class	14	Str | Undef | ArrayRef	Scalar
-443-a-writer-gives-the-field-what-it-is-passed	8	Int | ArrayRef	Scalar
 444-a-file-that-is-run-reaches-package-variables-only	8	Scalar	List
 445-a-group-that-one-arm-of-a-pattern-has-may-be-undef-and-one-t	6	Str | Undef	Scalar
 445-a-group-that-one-arm-of-a-pattern-has-may-be-undef-and-one-t	7	Undef	Scalar

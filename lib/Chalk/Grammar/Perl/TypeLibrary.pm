@@ -298,6 +298,11 @@ class Chalk::Grammar::Perl::TypeLibrary {
     );
     sub moves ($name) { return $MOVES{$name} }
 
+    # THE METHODS THAT EVERY CLASS HAS, and what each gives; one that gives nothing is called by `use`.
+    my %UNIVERSAL = ( can => [qw(CodeRef Undef False)], isa => ['Boolean'], DOES => ['Boolean'], VERSION => ['Scalar'], import => ['Undef'], unimport => ['Undef'] );
+    sub universal ($name)       { return $UNIVERSAL{$name} }
+    sub finds_a_method ($name)  { return $name eq 'can' }
+
     # WHAT PERL FILLS a variable of its own with, by its name; undef for one that a program names.
     my %FILLED = (
         '@ARGV' => ['Str'], '%ENV' => ['Str'], '%SIG' => ['Str'], '%+' => ['Str'], '$@' => ['Str'], '$0' => ['Str'], '$!' => ['DualVar'],

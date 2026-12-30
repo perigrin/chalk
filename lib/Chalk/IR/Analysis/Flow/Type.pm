@@ -11,6 +11,7 @@ use Chalk::MOP::Type;
 class Chalk::IR::Analysis::Flow::Type {
     field $bits :param :reader;
     field $to   :param :reader;    # where its references lead: the number of a set of places
+    field $names :param :reader;   # and which classes of the program its text may name: a set of their places
 
     # THE KINDS OF VALUE, a bit each, and no value is of two. A named type is the
     # kinds below it: every Int is a Num, so Num has Int's bits as well.
@@ -61,37 +62,44 @@ class Chalk::IR::Analysis::Flow::Type {
     my %KEPT;
     my $LEADS = $BIT{Ref} | $BIT{container};
 
-    my sub of ( $set, $to ) {
+    my sub of ( $set, $to, $names ) {
         # (all but False is all: Scalar's shorter name in a union)
         $set |= $BIT{False} if ( $set | $BIT{False} ) == $BIT{Scalar};
-        $to = $NOWHERE unless $set & $LEADS;
-        return $KEPT{"$set $to"} //= __PACKAGE__->new( bits => $set, to => $to );
+        $to    = $NOWHERE unless $set & $LEADS;
+        $names = $NOWHERE unless $set & ( $BIT{str} | $BIT{DualVar} );
+        return $KEPT{"$set $to $names"} //= __PACKAGE__->new( bits => $set, to => $to, names => $names );
     }
 
     # ref_to($kind, $place) -> a reference of that kind to that place; container($place) -> the array or hash itself.
-    sub ref_to ( $class, $kind, $place ) { return of( $BIT{ $ALSO{$kind} // $kind }, _set($place) ) }
-    sub container ( $class, $place ) { return of( $BIT{container}, _set($place) ) }
+    sub ref_to ( $class, $kind, $place ) { return of( $BIT{ $ALSO{$kind} // $kind }, _set($place), $NOWHERE ) }
+    sub container ( $class, $place ) { return of( $BIT{container}, _set($place), $NOWHERE ) }
+
+    # naming(@places) -> it with its text naming one of these classes, or none of the program's.
+    method naming (@classes) { return of( $bits, $to, _set(@classes) ) }
+    # classes -> the places of those it may name, none of them where it may name any.
+    method classes ()         { return $SET[$names]->@* }
+    method names_any_class () { return $names == $ANYWHERE }
 
     # places -> where it may lead, none of them where it leads anywhere.
     method places ()         { return $SET[$to]->@* }
     method leads_anywhere () { return $to == $ANYWHERE }
 
     # kinds -> it without that.
-    method kinds () { return of( $bits, $ANYWHERE ) }
+    method kinds () { return of( $bits, $ANYWHERE, $ANYWHERE ) }
 
     # as_object -> what bless gives of it: objects, in the same places.
     my @BLESSED = map { [ $BIT{ $_->[0] }, $BIT{ $_->[1] } ] } ( map { [ $_ . 'Ref', "Blessed[Ref[$_]]" ] } qw(Array Hash Code Scalar Glob) ), [ 'ref', 'blessed' ];
     method as_object () {
         my $set = $bits & $BIT{'Blessed[Ref]'};
         for my $pair (@BLESSED) { $set |= $pair->[1] if $bits & $pair->[0] }
-        return of( $set, $to );
+        return of( $set, $to, $NOWHERE );
     }
 
     # as_container -> the arrays and hashes its references lead to.
-    method as_container () { return of( $bits & $LEADS ? $BIT{container} : 0, $to ) }
+    method as_container () { return of( $bits & $LEADS ? $BIT{container} : 0, $to, $NOWHERE ) }
 
     # as_list -> the arrays and hashes that are values of a list in it; single -> what is one value.
-    method as_list () { return of( $bits & $BIT{container}, $to ) }
+    method as_list () { return of( $bits & $BIT{container}, $to, $NOWHERE ) }
     method single ()  { return $self->_drop( $BIT{several} | $BIT{container} ) }
 
     # named(@names) -> the set of the types of those names; None is the empty one.
@@ -102,7 +110,7 @@ class Chalk::IR::Analysis::Flow::Type {
             next if $name eq 'None';
             $set |= $BIT{ $ALSO{$name} // $name } // die "no type $name\n";
         }
-        return of( $set, $ANYWHERE );
+        return of( $set, $ANYWHERE, $ANYWHERE );
     }
 
     # declared($type) -> the set a type of CORE.tpm's is (Chalk::Grammar::TypedPerl's form of one).
@@ -131,7 +139,7 @@ class Chalk::IR::Analysis::Flow::Type {
 
     method join ($other) {
         return $self if $other == $self;
-        return of( $bits | $other->bits, _union( $to, $other->to ) );
+        return of( $bits | $other->bits, _union( $to, $other->to ), _union( $names, $other->names ) );
     }
 
     # holds($other) -> every value of $other is of a kind in this.
@@ -142,8 +150,8 @@ class Chalk::IR::Analysis::Flow::Type {
 
     method is_none () { return $bits == 0 }
 
-    method _keep ($set) { return of( $bits & $set, $to ) }
-    method _drop ($set) { return of( ( $bits | $set ) ^ $set, $to ) }
+    method _keep ($set) { return of( $bits & $set, $to, $names ) }
+    method _drop ($set) { return of( ( $bits | $set ) ^ $set, $to, $names ) }
 
     # WHAT A TEST LEAVES of it, each member by itself. One that only partly fits stays whole:
     # an Int that is false is an Int still, though True is not in it.
@@ -163,14 +171,14 @@ class Chalk::IR::Analysis::Flow::Type {
         my $n = $bits & ( $BIT{Num} | $BIT{Inf} | $BIT{NaN} );
         $n |= $BIT{Int} if $bits & ( $BIT{Undef} | $BIT{False} | $BIT{Glob} | $BIT{Ref} );
         $n |= $BIT{Num} | $BIT{Inf} | $BIT{NaN} if $bits & ( $BIT{str} | $BIT{DualVar} );
-        return of( $n, $ANYWHERE );
+        return of( $n, $NOWHERE, $NOWHERE );
     }
 
     # as_string -> the text each member is read as: a Str is itself.
     method as_string () {
         my $s = $bits & $BIT{Str};
-        $s = $BIT{Str} if $bits != $s;
-        return of( $s, $ANYWHERE );
+        return $self if $bits == $s;
+        return of( $BIT{Str}, $NOWHERE, $ANYWHERE );
     }
 
     # text -> its largest members, as they are written in a union.

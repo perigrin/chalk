@@ -60,6 +60,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field %methods;     # last part of a name -> the subs with it
     field %assigned;    # last part of a name -> the places of the names a sub was given
     field %graph_name;  # refaddr of a graph -> its name (%$graphs holds it)
+    field %class_at;    # the place of a class of the program -> its name
+    field $any_class = false;    # a class is not one by its name alone: its parents change, or it is named like a number
     field %code_at;     # place -> the name of the sub it is
     field %stored;      # place -> some store names it
     field %counted;     # "ARRAY INDEX": a loop goes on while the index is below the array's count
@@ -482,16 +484,85 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             push @of, $NOT_READ   if !@of && !defined $given && !$call->xs;
         }
         elsif ( $kind eq 'method' ) {
+            my $found = $self->_found($call);
+            return $found if $found;
             my $name  = $call->name =~ s/.*:://sr;
             my @given = ( $assigned{$name} // [] )->@*;
             for my $p (@given) { push @of, $self->_code_of( $self->_ask($p) )->@* }
             push @of, ( $methods{$name} // [] )->@*;
             push @of, ( $methods{AUTOLOAD} // [] )->@*;
-            push @of, $NOT_READ if !$whole || !@of && !@given;
+            push @of, $NOT_READ if !$whole;
         }
         else { push @of, $NOT_READ }
         return \@of;
     }
+    # _classes($type) -> [ the classes, by their places, that a value may be of or name ], undef where it may be any.
+    method _classes ($is) {
+        return undef if $any_class || !$whole || $is->names_any_class || $is->leads_anywhere || !$self->_ask( $unknown + $BLESSED )->is_none;
+        my %of = map { ( $_ => true ) } $is->classes;
+        for my $p ( $is->places ) {
+            my $by = $self->_ask( $p + $BLESSED );
+            return undef if $by->names_any_class;
+            $of{$_} = true for $by->classes;
+        }
+        return [ sort { $a <=> $b } keys %of ];
+    }
+    # _receiver($call) -> what a method is called on. (a class's new that B::SoN knows names its class apart)
+    method _receiver ($call) {
+        return $self->_input( $call, 0 ) if !$self->_names_its_class($call);
+        return $STR->naming( $self->_class_place( $call->class_name // '' ) // () );
+    }
+    method _names_its_class ($call) {
+        return true if !$call->has_receiver;
+        my $class = $self->_class( $call->class_name // return false ) // return false;
+        return $class->constructor && $call->name eq 'new' ? true : false;
+    }
+    # _found($call) -> [ the subs that a method call runs, by the class of what it is called on ], or undef where that
+    # is not known.
+    method _found ($call) {
+        my $name = $call->name;
+        my $on   = $self->_receiver($call);
+        return [] if $on->is_none;
+        my ( $from, $method ) = $name =~ /\A(.*)::([^:]+)\z/s ? ( $1, $2 ) : ( undef, $name );
+        # (one in UNIVERSAL is every class's, also of those that no name here is of)
+        return undef if $graphs->{"UNIVERSAL::$method"} || $assigned{$method} || $methods{AUTOLOAD} || defined $from && $from ne 'SUPER';
+        my @class;
+        if ( defined $from ) {
+            my $class = $self->_class( $call->site_package ) // return undef;
+            my $above = $class->superclass // return undef;
+            @class = ( $above->name );
+        }
+        else { @class = map { $class_at{$_} } ( $self->_classes($on) // return undef )->@* }
+        my %run;
+        for my $class (@class) {
+            my $sub = $self->_find( $class, $method );
+            return undef if !defined $sub && !$self->_is_universal($method);
+            $run{$sub} = true if defined $sub;
+        }
+        return [ sort keys %run ];
+    }
+    method _is_universal ($name) { return !$methods{$name} && Chalk::Grammar::Perl::TypeLibrary::universal($name) ? true : false }
+    method _class ($name) {
+        my ($any) = values $graphs->%*;
+        return $any->mop ? $any->mop->for_class($name) : undef;
+    }
+    # _find($class, $method) -> the sub, in it or the classes above it; undef where none is seen.
+    method _find ( $name, $method ) {
+        my $class = $self->_class($name);
+        while ($class) {
+            my $sub = $class->name . "::$method";
+            return $sub      if $graphs->{$sub};
+            return $NOT_READ if $class->knows_symbols && $class->has_symbol($method);
+            $class = $class->superclass;
+        }
+        return undef;
+    }
+    # _class_place($name) -> the place that stands for a class of the program, by its name; undef for another name.
+    method _class_place ($name) {
+        $name =~ s/\A(?:main)?::(?=.)//;
+        return $place{"class $name"};
+    }
+
     # _code_of($type) -> [ the subs that a reference to code may lead to ].
     method _code_of ($code) {
         return [$NOT_READ] if $code->leads_anywhere;
@@ -812,6 +883,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             }
             return [ $target, $self->_ask_node($value), $value ];
         }
+        # (perl's own method of a file handle may fill what it is given, as read does)
+        if ( $op eq 'Call' && $self->_may_be_on_a_handle($m) ) {
+            my ( $handle, @given ) = $m->inputs->@*;
+            return map { [ $_, $SCALAR, undef, true ] } grep { $self->_is_place($_) } @given;
+        }
         if ( $op eq 'FieldInit' ) { return [ $m, $self->_ask_node( $m->inputs->[1] ), $m->inputs->[1] ] }
         if ( $op eq 'MakeCell' ) {
             return () if $m->of_element || $located{ $home[ $self->_number($m) ] . ' ' . $m->cell_name };
@@ -1094,7 +1170,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my @tied = $self->_is_place($what) ? $self->_places_of($what) : $self->_containers( $self->_container($what) );
             $self->_give( $_ + $TIED, $INT ) for @tied;
         }
-        if ( $node->blesses ) { $self->_give( $_ + $BLESSED, $INT ) for $self->_containers( $self->_input( $node, 0 ) ) }
+        if ( $node->blesses ) {
+            my $by = $node->inputs->$#* ? $self->_input( $node, 1 ) : $STR;
+            # (a value that is no text names one as well: undef is main)
+            my $is = $STR->holds($by) && !$by->names_any_class ? $STR->naming( $by->classes ) : $STR;
+            if ( !$by->is_none ) { $self->_give( $_ + $BLESSED, $is ) for $self->_containers( $self->_input( $node, 0 ) ) }
+        }
         return;
     }
     # _is_of_array($node) -> is it an element of an array?
@@ -1213,8 +1294,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $self->_put( $self->_place("my $sub \$self"), $self_is, undef ) if !$self_is->is_none;
         }
         my $laid = $self->_laid( \@in, $call ) // return;
-        $self->_lay( $self->_args($sub), $laid, lends => true, both => true );
-        $self->_pair( $self->_named( $sub, $_ ), $laid, $_, undef ) for sort keys( ( $pairs_from{$sub} // {} )->%* );
+        # (the class of such a new is its first argument)
+        my $more = $kind eq 'method' && $self->_names_its_class($call) ? 1 : 0;
+        $self->_put( $self->_element( $self->_args($sub), 0 ), $self->_receiver($call), undef ) if $more;
+        $self->_lay( $self->_args($sub), $laid, from => -$more, lends => true, both => true );
+        $self->_pair( $self->_named( $sub, $_ ), $laid, $_ - $more, undef ) for sort keys( ( $pairs_from{$sub} // {} )->%* );
         # (`&f;` hands on the array itself, for the sub to change)
         if ( $call->shares_args ) {
             my $own = $self->_args( $home[ $self->_number($call) ] );
@@ -1284,7 +1368,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _given ( $call, @contexts ) {
         my $is = $NONE;
         # (a file handle has methods of perl's own)
-        if ( $call->dispatch_kind eq 'method' && $self->_input( $call, 0 )->may_be( 'Glob', 'GlobRef' ) ) { $is = $_ eq 'scalar' ? $is->join($SCALAR) : $LIST for @contexts }
+        if ( $self->_may_be_on_a_handle($call) ) { $is = $_ eq 'scalar' ? $is->join($SCALAR) : $LIST for @contexts }
+        my $any = $call->dispatch_kind eq 'method' && $self->_is_universal( $call->name ) ? Chalk::Grammar::Perl::TypeLibrary::universal( $call->name ) : undef;
+        $is = $is->join( Chalk::Grammar::Perl::TypeLibrary::finds_a_method( $call->name ) ? $self->_can($call) : Chalk::IR::Analysis::Flow::Type->named( $any->@* ) ) if $any;
         for my $sub ( $self->_ran($call)->@* ) {
             for my $context (@contexts) {
                 my $which = $context eq 'scalar' ? 'scalar' : 'list';
@@ -1292,6 +1378,20 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             }
         }
         return $is;
+    }
+    method _may_be_on_a_handle ($call) { return ( $call->dispatch_kind // '' ) eq 'method' && $self->_receiver($call)->may_be( 'Glob', 'GlobRef' ) }
+    # _can($call) -> what `can` gives: a reference to each sub that a call of that method may run, or a false value.
+    method _can ($call) {
+        my $none = $UNDEF->join($FALSE);
+        my $what = $call->inputs->[1] // return $none;
+        return $NONE if $self->_ask_node($what)->is_none;
+        return $none->join( Chalk::IR::Analysis::Flow::Type->named('CodeRef') ) if !$whole || $what->operation ne 'Constant' || $uncertain && $uncertain == $what || $assigned{ $what->value };
+        my $classes = $self->_classes( $self->_receiver($call) );
+        my @subs    = $classes ? map { $self->_find( $class_at{$_}, $what->value ) // () } $classes->@* : ();
+        @subs = ( $methods{ $what->value } // [] )->@* if !$classes || @subs < $classes->@*;
+        $none = $none->join( $self->_code($_) ) for @subs;
+        $none = $none->join( Chalk::IR::Analysis::Flow::Type->named('CodeRef') ) if Chalk::Grammar::Perl::TypeLibrary::universal( $what->value );
+        return $none;
     }
     # _result($sub, $context) -> what its returns give there.
     method _result ( $sub, $context ) {
@@ -1347,7 +1447,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $is->may_be('several') ? $SCALAR : $is->single->join($INT);
     }
 
-    method _new_object ($node) { return Chalk::IR::Analysis::Flow::Type->ref_to( 'Object', $self->_variable($node) ) }
+    method _new_object ($node) {
+        $self->_give( $self->_variable($node) + $BLESSED, $STR->naming( $self->_class_place( $node->class_name ) // () ) );
+        return Chalk::IR::Analysis::Flow::Type->ref_to( 'Object', $self->_variable($node) );
+    }
 
     # _copy($from, \@to, $value, $sub): the elements of an array or hash, by their keys, into others.
     method _copy ( $from, $to, $value, $sub ) {
@@ -1542,6 +1645,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $unknown = $self->_place('any');
         $writes{$NOT_READ}{$unknown} = 1;
         for my $name ( sort keys $graphs->%* ) { push $methods{ $name =~ s/.*:://sr }->@*, $name }
+        for my $name ( sort { $a cmp $b } ( map { $_->mop ? map { $_->name } $_->mop->classes : () } ( values $graphs->%* )[0] // () ), map { /\A(.*)::/s ? $1 : () } keys $graphs->%* ) {
+            $class_at{ $self->_place("class $name") } = $name;
+            $any_class = true if $name =~ /\A[-0-9]/;
+        }
+        $any_class = true if grep { $_->operation eq 'EntryDef' && $_->sigil eq '@' && $_->symbol =~ /(?:\A|::)ISA\z/ } @nodes;
         for my $i ( 0 .. $#nodes ) {
             my $node = $nodes[$i];
             my $op   = $node->operation;
@@ -1811,7 +1919,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $is->may_be('container') ? $LIST : $is;
     }
 
-    method _constant ($node) { return Chalk::IR::Analysis::Flow::Type->literal( $node->const_type // 'string', $node->value ) }
+    method _constant ($node) { 
+        my $is = Chalk::IR::Analysis::Flow::Type->literal( $node->const_type // 'string', $node->value );
+        return $is if !$is->names_any_class;
+        return $is->naming( $self->_class_place( $node->value ) // () );
+    }
     method _makes ($node) {
         return $LIST if $self->_is_list($node);
         return $MAKES{ $node->operation };

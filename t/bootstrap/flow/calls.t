@@ -58,4 +58,15 @@ gives( 'ArrayRef|Int|Undef', 'but not after a shift',           "my \@a = (1, []
 gives( 'ArrayRef|Int|Undef', 'nor where one was written',       "my \@a; \$a[0] = 1; \$a[1] = []; shift \@a; my \$x = \$a[0];\n$see" );
 gives( 'ArrayRef|Undef', 'of an array in an array',             "my \$r = [1, []]; my \$x = \$r->[1];\n$see" );
 
+# --- a method, by the class of the object
+my $two = "package A { sub new (\$c) { return bless {}, \$c } sub m (\$s) { return 1 } } package B { sub new (\$c) { return bless [], \$c } sub m (\$s) { return [] } }\n";
+gives( 'Int',          'a method of its class',                 "$two my \$x = A->new->m;\n$see" );
+gives( 'ArrayRef|Int', 'or of either',                          "$two my \$o = rand > 1 ? A->new : B->new; my \$x = \$o->m;\n$see" );
+gives( 'Int',          'by a name in a variable',               "$two my \$n = 'A'; my \$x = \$n->m;\n$see" );
+gives( 'ArrayRef|Int', 'which may be any',                      "$two my \$n = \$ARGV[0]; my \$x = \$n->m;\n$see" );
+gives( 'ArrayRef|Int', 'blessed twice',                         "$two my \$o = A->new; bless \$o, 'B'; my \$x = \$o->m;\n$see" );
+gives( 'Int',          'of the class above',                    "class P { method m { 1 } } class Q :isa(P) { } class R { method m { [] } }\nmy \$x = Q->new->m;\n$see" );
+gives( 'CodeRef|False|Undef', 'can',                            "$two my \$x = A->can('m');\n$see" );
+gives( 'Boolean',      'and isa',                               "$two my \$x = A->new->isa('B');\n$see" );
+
 done_testing;
