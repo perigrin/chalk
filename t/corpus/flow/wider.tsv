@@ -1,6 +1,5 @@
 009-a-list-assignment-reads-before-it-writes	5	ArrayRef	ArrayRef|Int
 009-a-list-assignment-reads-before-it-writes	6	Int	ArrayRef|Int
-022-a-call-gives-a-list-by-position-and-a-scalar-by-its-own-rule	5	List[Int, Undef]	List
 046-bless-is-seen-by-every-reference	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 049-the-code-of-s-e-writes	7	Str | Undef	Scalar
 057-defined-removes-undef-and-only-undef	6	Int	Int|Undef
@@ -14,7 +13,6 @@
 112-a-builtin-makes-a-new-value	5	Str	Str|Undef
 117-a-reference-to-an-element-makes-the-element	6	Int | Undef	Scalar
 131-counting-up-from-undef-gives-a-number	6	Int | Inf	Inf|Int|NaN
-159-a-list-that-is-one-undef-is-true	6	ArrayRef	ArrayRef|Str
 169-what-comes-from-outside-is-a-string	10	Str | Undef	Scalar
 173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	ArrayRef|Undef
 191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	ArrayRef|Str
@@ -48,14 +46,12 @@
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef
 299-classes-are-looked-through-depth-first	10	Int	ArrayRef|Int
 299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
-303-a-sub-with-nothing-in-it-or-an-arm	9	False | Undef	Boolean|Undef
 312-a-method-that-came-back-proves-its-object	9	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
 313-a-dereference-that-came-back-proves-its-reference	8	ArrayRef	ArrayRef|Undef
 313-a-dereference-that-came-back-proves-its-reference	10	CodeRef	CodeRef|Undef
 316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	ArrayRef|Int
 317-is-bool-tells-a-boolean-from-a-number	8	True	Str
 318-while-tests-what-readline-gives-for-undef	5	Str	Str|Undef
-324-asking-whether-a-sub-is-there-proves-nothing	6	True | False	Scalar
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
 334-a-sub-without-a-body-and-no-autoload	7	Undef	Int|Undef
 335-super-follows-the-package-it-is-written-in	10	ArrayRef	ArrayRef|Int
@@ -78,14 +74,12 @@
 378-a-match-gives-what-its-groups-found	15	True | False	Scalar
 379-s-r-gives-a-copy-and-writes-nothing	5	Str	Scalar
 379-s-r-gives-a-copy-and-writes-nothing	8	Str	Scalar
-385-an-array-or-a-hash-may-be-a-field	14	HashRef | Undef	HashRef|Str|Undef
 394-a-builtin-without-an-operand-tests-the-topic	5	ArrayRef | Int	ArrayRef|Int|Undef
 397-an-empty-pattern-stands-for-the-last-one-that-matched	5	Str | Undef	Scalar
 399-tied-and-lock-make-the-element	6	Undef	ArrayRef
 399-tied-and-lock-make-the-element	10	Undef	ArrayRef
 404-an-empty-string-is-an-empty-pattern	5	Str | Undef	Scalar
 417-a-store-that-dies-ends-the-path	13	Int	ArrayRef
-422-a-list-after-one-that-may-end-early	6	List[ArrayRef | Str?, HashRef | Str...]	List
 424-a-class-may-have-a-number-for-a-name	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 425-a-bless-into-a-class-that-is-not-known	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 428-a-catch-has-what-the-variables-had-where-the-body-died	8	ArrayRef	ArrayRef|Str

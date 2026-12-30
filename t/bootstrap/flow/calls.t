@@ -124,6 +124,10 @@ gives( 'ArrayRef|Int', 'what such a sub writes',                overloading( '""
 gives( 'Blessed[Ref]|Inf|NaN|Num', 'an operator on what is not seen may run a sub of its own', "my \$x = Unseen::value() + 1;\n$see" );
 gives( 'Blessed[Ref]|Str', '... so may text of it',             "my \$n = Unseen::value();\nmy \$x = \"a\$n\";\n$see" );
 
+gives( 'Boolean',      'whether a sub is there',               "my \$f; my \$x = defined &\$f;\n$see" );
+gives( 'Scalar',       'a scalar is given one value of a file', "my \$n = do './no-such-file.pl'; my \@a = (\$n); my \$x = \$a[0];\n$see" );
+gives( 'False|Undef',  'the condition of a last if, or nothing', "sub f (\$n) { if (\$n > 0) { } } my \$x = f(\$ARGV[0]);\n$see" );
+
 # --- a method of a file handle: perl's own, by the names that IO::File has
 my $either = "package K { sub new { bless [] } sub fileno { [] } sub other { [] } } my \$h = \@ARGV ? K->new : \\*STDERR;";
 gives( 'GlobRef',      'a reference to a glob',                "my \$x = \\*STDERR;\n$see" );

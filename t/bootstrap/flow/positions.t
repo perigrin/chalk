@@ -126,6 +126,21 @@ gives( 'ArrayRef|Str|Undef', 'any, in a slice of what was shifted since', "my \@
 gives( 'ArrayRef',        'an empty list picked from has none',   "my \@e = ()[0]; my (\$x) = (\@e, []);\n$see" );
 gives( 'ArrayRef',        'an array repeated',                    "my \@a = (1, []); my (\$p, \$q, \$r, \$x) = (\@a) x 2;\n$see" );
 
+# --- how many there are says which way a test goes
+gives( 'ArrayRef',        'an array that has an item is true',    "sub f { return undef } my \$x = 1; if (my \@a = f()) { \$x = [] }\n$see" );
+gives( 'Int',             'one that has none is false',           "my \@a; my \$x = 1; if (\@a) { \$x = [] }\n$see" );
+gives( 'ArrayRef|Int',    'one that may have some is either',     "my \@a = \@ARGV; my \$x = 1; if (\@a) { \$x = [] }\n$see" );
+gives( 'ArrayRef|Int',    'and one that a loop empties',          "my \@a = (1); my \$x = 1; for my \$n (1, 2) { if (\@a) { \$x = 2 } else { \$x = [] } shift \@a }\n$see" );
+
+# --- a hash made of a list that has its positions
+gives( 'HashRef|Undef',   'of what a call gives',                 "sub f { return (a => {}) } my \%h = f(); my \$x = \$h{a};\n$see" );
+gives( 'HashRef|Undef',   '... beside another pair',             "sub f { return (a => {}) } my \%h = (b => 1, f()); my \$x = \$h{c};\n$see" );
+gives( 'ArrayRef|Undef',  '... and after half of one',            "sub f { return ([], 'k') } my \%h = ('b', f(), []); my \$x = \$h{c};\n$see" );
+gives( 'HashRef|Str|Undef', 'of a list that may be of any length', "sub f { return (a => {}) if \@ARGV; return 'a' } my \%h = (f(), 'b', 'c'); my \$x = \$h{a};\n$see" );
+gives( 'HashRef|Undef',   'a hash that is a field',               "use experimental 'class'; class Box { field \%named = (a => {}); method named { return \$named{a} } } my \$x = Box->new->named;\n$see" );
+
+gives( 'ArrayRef|Str',    'a field given by a choice of lists, or its default', "use experimental 'class'; class User { field \$name :param = []; method name { return \$name } } my \$x = User->new(\@ARGV ? (name => 'ann') : ())->name;\n$see" );
+
 # --- the items of a list that a loop takes where it stands
 gives( 'ArrayRef',        'a closure over a foreach variable',     "my \@c; for my \$y ([]) { push \@c, sub { return \$y } } my \$x = \$c[0]->();\n$see" );
 gives( 'ArrayRef',        'an item that map walks',                "my \@a = ([]); my \@b = map { my \$y = \$_; sub { \$y } } \@a; my \$x = \$b[0]->();\n$see" );

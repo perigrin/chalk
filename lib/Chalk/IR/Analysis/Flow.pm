@@ -198,6 +198,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # is_reached($node) -> does any run get to this node of control, or operation?
     method is_reached ($node) { return $self->_on($node) }
 
+    # listed($call) -> what its arguments are together, by position: a Flow::List.
+    method listed ($call) { return $self->_listed( $call->inputs, $call ) }
+
     # joined(@nodes) -> the type of a value of any of them.
     method joined (@of) {
         my $all = $NONE;
@@ -557,6 +560,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     method _names_its_class ($call) {
         return true if !$call->has_receiver;
+        # (a new with no arguments has not even the class among its operands; one of a list has it first)
+        return false if $call->inputs->@*;
         my $class = $self->_class( $call->class_name // return false ) // return false;
         return $class->constructor && $call->name eq 'new' ? true : false;
     }
@@ -804,7 +809,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $array = $self->_array($node) // return Chalk::IR::Analysis::Flow::List->none;
         my $sub   = $home[ $self->_number($of) ];
         my $m     = $node->mem_in // $of->mem_in;
-        return if !blessed($m);
+        # (what is read at no memory is as it was made)
+        if ( !blessed($m) ) { return $node->operation eq 'ArrayLiteral' && !$self->_is_loose($array) ? $self->_items_at_first( $array, $sub ) : undef }
         my $list = $self->_items( $array, $m, $sub );
         # (its elements were picked at the one, and are read at the other)
         if ( blessed( $of->mem_in ) && $of->mem_in != $m && $list->is_known ) {
@@ -1195,7 +1201,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my @in = $m->inputs->@*;
             if ( !defined $m->targets ) {
                 return () if $self->_is_whole_target( $in[0] ) || !$self->_is_place( $in[0] ) && $in[0]->operation ne 'Call';
-                return [ $in[0], $self->_ask_node( $in[1] ), $in[1] ];
+                # (a scalar takes one value of what gives a list)
+                my $is = $self->_ask_node( $in[1] );
+                return [ $in[0], $is->may_be('several') ? $SCALAR : $is, $in[1] ];
             }
             my @value = splice @in, $m->targets;
             my @each;
@@ -1850,7 +1858,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $self->_lay( $self->_args($sub), $laid, from => -$more, lends => true, both => true );
         for my $n ( sort keys( ( $pairs_from{$sub} // {} )->%* ) ) {
             my $c = $self->_named( $sub, $n );
-            $self->_gives_only( $c, $self->_pair( $c, $laid, $n - $more, undef ) );
+            my $keys = $self->_pair( $c, $laid, $n - $more, undef );
+            $self->_gives_only( $c, $keys ) if $keys;
         }
         # (`&f;` hands on the array itself, for the sub to change)
         if ( $call->shares_args ) {
@@ -2013,7 +2022,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $asks = $test->operation eq 'Wantarray';
             $self->_ask_node($test);
             my $arms = $asks ? $context eq 'list' ? 1 : 2 : $self->_arms($test);
-            for my $k ( 0, 1 ) { $is = $is->join( $self->_value_in( $arm[$k], $context, $seen ) ) if $arms & $k + 1 }
+            for my $k ( 0, 1 ) { $is = $is->join( $self->_in_arm( $node, $k, $self->_value_in( $arm[$k], $context, $seen ) ) ) if $arms & $k + 1 }
             return $is;
         }
         return $self->_given( $node, $context ) if $op eq 'Call' && $node->is_sub_call && $self->_is_as_called($node);
@@ -2149,7 +2158,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
 
     # _pair($hash, $laid, $first, $sub): the values of a list from an index on are its keys and their values.
-    # Gives { the keys it has for sure }.
+    # Gives { the keys it has for sure }, or undef while there is no answer.
     method _pair ( $c, $laid, $first, $sub ) {
         my @parts = $laid->{parts}->@*;
         my $even  = true;
@@ -2161,6 +2170,18 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             if ( $part->{many} ) {
                 # (a hash in a list gives its keys and values in pairs: the values are elements of the new one)
                 my @of = $even && !defined $key ? $self->_hashes_in( $part, $first ) : ();
+                my $known = @of || !$even ? undef : $self->_part_list($part);
+                return if $known && $known->is_none;
+                if ( $known && $known->is_exact ) {
+                    # (what a call gives has its positions, and names no key)
+                    for my $is ( $known->at->@* ) {
+                        if    ( !defined $key )        { $key = 'n'; next }
+                        elsif ( $key =~ /\Ak(.*)\z/s ) { $last{$1} = $is }
+                        else                           { $self->_put( $self->_element( $c, undef ), $is, $sub ) }
+                        $key = undef;
+                    }
+                    next;
+                }
                 if   (@of) { $self->_copy( Chalk::IR::Analysis::Flow::Type->container($_), [$c], $in, $sub ) for @of }
                 else       { $even = false; $self->_put( $self->_element( $c, undef ), $self->_each($in), $sub ) }
                 $key = undef;
@@ -2603,6 +2624,14 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $self->_on($test) ? 3 : 0 unless $test isa Chalk::IR::Value;
         my $type = $self->_ask_node($test);
         return $self->_arms_of_count($test) if $self->_counts_args($test);
+        if ( $test->operation eq 'Count' && !( $uncertain && $uncertain == $test ) ) {
+            my $of = $self->_ask_node( $test->inputs->[0] );
+            return 0 if $of->is_none;
+            return 3 if !$of->may_be('container');
+            my $list = $self->_listed( [ $test->inputs->[0] ], $test );
+            return 0 if $list->is_none;
+            return ( $list->has(0)->is_none ? 0 : 1 ) + ( $list->may_lack(0) ? 2 : 0 ) if $list->is_known;
+        }
         return 1 * !$type->if_true->is_none + 2 * !$type->if_false->is_none unless $test->operation eq 'Constant' && !( $uncertain && $uncertain == $test );
         return 0 if $type->is_none;
         return $test->value ? 1 : 2;
@@ -2719,12 +2748,15 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         # (of two arrays it is an array: either one)
         for my $k ( 0, 1 ) {
             next if !( $arms & $k + 1 );
-            my $is = $self->_ask_node( $arm[$k] );
-            # (the condition itself is true in the one, and false in the other)
-            $is = $k ? $is->if_false : $is->if_true if $arm[$k] == $if && !$ties && !$is->may_be( 'several', 'container' );
-            $all = $all->join($is);
+            $all = $all->join( $self->_in_arm( $node, $k, $self->_ask_node( $arm[$k] ) ) );
         }
         return $all;
+    }
+    # _in_arm($choice, $k, $type) -> what that arm is: the condition itself is true in the one, and false in the other.
+    method _in_arm ( $node, $k, $is ) {
+        my ( $if, @arm ) = $node->inputs->@*;
+        return $is if $arm[$k] != $if || $ties || $is->may_be( 'several', 'container' );
+        return $k ? $is->if_false : $is->if_true;
     }
 
     # The left side where it decides, and the right side where that is reached.
@@ -2904,7 +2936,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $self->_widest($node) if !$node->is_sub_call && !$node->is_builtin || $node->xs;
         return $self->_given( $node, $self->_contexts( $node, $home[ $self->_number($node) ] ) ) if $node->is_sub_call;
         return $self->_overloaded_op($node) if ( $node->builtin_kind // '' ) eq 'overloaded_op';
-        my $declared = $self->_declarations($node) // return $self->_widest($node);
+        my $declared = $self->_declarations($node);
+        if ( !$declared ) {
+            # (one that perl has as an operator, or part of one)
+            my $type = Chalk::Grammar::Perl::BuiltinTable::fact( $node->name, 'return_type' ) // return $self->_widest($node);
+            my $is   = Chalk::IR::Analysis::Flow::Type->named($type);
+            return Chalk::Grammar::Perl::BuiltinTable::fact( $node->name, 'may_be_undef' ) ? $is->join($UNDEF) : $is;
+        }
         my $is   = $self->_declared($declared);
         my $tied = $NONE;
         return $self->_input( $node, 0 )->as_object if $node->blesses;

@@ -130,7 +130,10 @@ class Chalk::IR::Analysis::Flow::List {
     method text () {
         return $kind if $kind ne 'known';
         my @all;
-        for my $n ( 0 .. $at->$#* ) { push @all, $at->[$n]->text . ( $n < $sure ? '' : '?' ) }
+        # (a position that may be absent, and is as those after the last, says no more than they do)
+        my $last = $at->$#*;
+        $last-- while $last >= $sure && $at->[$last] == $rest;
+        for my $n ( 0 .. $last ) { push @all, $at->[$n]->text . ( $n < $sure ? '' : '?' ) }
         push @all, $rest->text . '...' if !$rest->is_none;
         return 'List[' . join( ', ', @all ) . ']';
     }

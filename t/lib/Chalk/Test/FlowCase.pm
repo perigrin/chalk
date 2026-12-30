@@ -124,7 +124,8 @@ sub _copied ($node) {
 
 # probed($graphs, $flow) -> { N => [[node, ...], ...] }: what each call of the probe at mark N is given;
 # with a $flow, each that it says is reached.
-sub probed ( $graphs, $flow = undef ) {
+# (and in $lists, where it is given, the list that each call is given, as text)
+sub probed ( $graphs, $flow = undef, $lists = undef ) {
     my %at;
     for my $name ( sort keys %$graphs ) {
         my $g = $graphs->{$name} or next;
@@ -132,6 +133,7 @@ sub probed ( $graphs, $flow = undef ) {
             my ( $n, @given ) = $call->inputs->@*;
             my $here = $at{ $n->value } //= [];
             next if $flow && !$flow->is_reached($call);
+            $lists->{ $n->value } = $flow->listed($call)->without_first->text =~ s/ //gr if $lists;
             push @$here, [ map { _copied($_) } @given ];
         }
     }

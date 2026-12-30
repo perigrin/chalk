@@ -38,7 +38,8 @@ for my $case (@cases) {
     my @whole  = ( whole => !grep { /\bUnseen\b/ } $case->{lines}->@* );
     my $flow   = Chalk::IR::Analysis::Flow->run( $graphs, @whole );
     my @found  = ('Scalar') x $case->{marks}->@*;
-    my $probed = probed( $graphs, $flow );
+    my %list;
+    my $probed = probed( $graphs, $flow, \%list );
     my @nodes  = $flow->nodes;
 
     for my $n ( sort { $a <=> $b } keys %$probed ) {
@@ -49,6 +50,8 @@ for my $case (@cases) {
         my $was   = delete $listed{$at};
         $found[$n] = join '|', map { $_ eq 'List' ? ( 'Scalar', 'List[Scalar...]' ) : $_ } split /\|/, $found->text;
         if    ( !$found->holds( $want->{type} ) && !$mark->{wide} && !$differs{ $case->{name} } ) { push @narrow, "$at: marked $mark->{type}, found " . $found->text }
+        # (one that says a position is always there says more than its mark)
+        elsif ( $mark->{type} =~ /\AList\[/ && ( $list{$n} eq $mark->{type} =~ s/ //gr || $list{$n} eq $mark->{type} =~ s/[ ?]//gr ) ) { $right++; push @other, "$at is right now" if defined $was }
         elsif ( $want->{whole} && ( $found == $want->{type} || $mark->{wide} && $want->{type}->holds($found) ) ) { $right++; push @other, "$at is right now" if defined $was }
         elsif ( ( $was // '' ) ne $found->text ) { push @other, join "\t", $at, $mark->{type}, $found->text }
     }
