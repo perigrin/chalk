@@ -17,5 +17,3 @@ class Chalk::IR::Node::Pi :isa(Chalk::IR::Value) {
     method operation() { 'Pi' }
     method staleness_kind() { 'transparent' }
 }
-
-1;

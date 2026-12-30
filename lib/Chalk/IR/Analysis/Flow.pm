@@ -2973,7 +2973,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     method _defined ($node) {
         my $of = $self->_input( $node, 0 );
-        return ( $of->if_defined->is_none ? $NONE : $TRUE )->join( $of->if_undef->is_none ? $NONE : $FALSE );
+        my $is = $of->if_defined->is_none ? $NONE : $TRUE;
+        return $of->if_undef->is_none ? $is : $is->join($FALSE);
     }
     method _same ($node)     { return $self->_input( $node, 0 ) }
 

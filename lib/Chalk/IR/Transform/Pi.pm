@@ -36,24 +36,26 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
     }
 
     method _mark () {
-        my ( @proof, @choice );
         for my $n ( $nodes->@* ) {
             my $op = $n->operation;
             $is_here{ refaddr($n) } = true;
             $start = $n if $op eq 'Start';
             $first = $n if $op eq 'MemStart';
-            push @proof, $n if $self->_is_arm($n) || $self->_shown_by($n);
-            push @choice, $n if $n->_is_choice;
         }
         return if !$start;
         # (an outer test before those in its arms: they then test what it left)
-        for my $at ( sort { $self->depth($a) <=> $self->depth($b) } @proof ) {
+        my @proof = map { [ $self->depth($_), $_ ] } grep { $self->_is_arm($_) || $self->_shown_by($_) } $nodes->@*;
+        for my $by ( sort { $a->[0] <=> $b->[0] } @proof ) {
+            my $at = $by->[1];
             my $shown = $self->_shown_by($at);
             my $facts = $shown ? [$shown] : $self->_facts( $at->inputs->[0]->inputs->[1], $at->index == 0 );
             for my $fact ( $facts->@* ) { $self->_in_arm( $at, $fact ) }
         }
         my %seen;
-        for my $choice (@choice) { $self->_in_choice( $_, \%seen ) for $self->_choices_above($choice)->@* }
+        for my $choice ( grep { $_->_is_choice } $nodes->@* ) {
+            my $above = $self->_choices_above($choice);
+            for my $outer ( $above->@* ) { $self->_in_choice( $outer, \%seen ) }
+        }
         return;
     }
 
@@ -67,7 +69,7 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         return $self->_facts( $in[0], $holds )  if $op eq 'Coerce' && $test->to_repr eq 'Boolean';
         my @fact = { of => $test, test => 'true', holds => $holds, against => undef };
         if ( $op eq 'And' && $holds || $op eq 'Or' && !$holds ) {
-            push @fact, $self->_facts( $in[0], $holds )->@*, $self->_facts( $in[1], $holds )->@*;
+            push @fact, $self->_facts( $_, $holds )->@* for @in;
             return \@fact;
         }
         if ( $op eq 'Phi' && !$test->memory && $test->region->operation eq 'Region' ) {
@@ -116,7 +118,8 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         }
         return [] if @left != 1;
         my ( $value, $so ) = $left[0]->@*;
-        return [ $so->@*, $self->_facts( $value, $holds )->@* ];
+        push $so->@*, $self->_facts( $value, $holds )->@*;
+        return $so;
     }
     # _is_arm($proj) -> is it one of a branch that tests a value?
     method _is_arm ($n) { return $n->operation eq 'Proj' && $n->inputs->[0]->operation eq 'If' && $n->inputs->[0]->inputs->[1] isa Chalk::IR::Value }
@@ -260,12 +263,15 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         my ( $p, @up ) = ($arm);
         my $m;
         while ($p) {
-            $m = $at_point{ refaddr($p) } // ( $p->operation =~ /\A(?:Region|Loop)\z/ ? ( $p->memory_phis )[0] : $p->is_memory_version ? $p : undef );
+            $m = $at_point{ refaddr($p) };
+            if ( !$m && $p->operation =~ /\A(?:Region|Loop)\z/ ) { ($m) = $p->memory_phis }
+            elsif ( !$m && $p->is_memory_version ) { $m = $p }
             last if $m;
             push @up, $p;
             $p = $self->idom($p);
         }
-        $m //= $first // return $start;
+        $m //= $first;
+        return $start if !$m;
         $at_point{ refaddr($_) } = $m for @up;
         for my $by ( ( $newer{ refaddr($m) } // [] )->@* ) {
             my ( $its, $pi ) = $by->@*;
@@ -337,5 +343,3 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         return \%within;
     }
 }
-
-1;

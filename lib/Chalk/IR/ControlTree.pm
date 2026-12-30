@@ -47,5 +47,3 @@ class Chalk::IR::ControlTree {
 
     method dominates ( $p, $q ) { return refaddr( $self->_meet( $p, $q ) ) == refaddr($p) ? 1 : 0 }
 }
-
-1;
