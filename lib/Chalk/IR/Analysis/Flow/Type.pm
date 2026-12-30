@@ -59,6 +59,9 @@ class Chalk::IR::Analysis::Flow::Type {
         };
     }
 
+    # (what stands among the classes for each that is called like a number)
+    my $NUMBER  = -1;
+    my $NUMBERS = _set($NUMBER);
     my %KEPT;
     my $LEADS = $BIT{Ref} | $BIT{container};
 
@@ -66,7 +69,7 @@ class Chalk::IR::Analysis::Flow::Type {
         # (all but False is all: Scalar's shorter name in a union)
         $set |= $BIT{False} if ( $set | $BIT{False} ) == $BIT{Scalar};
         $to    = $NOWHERE unless $set & $LEADS;
-        $names = $NOWHERE unless $set & ( $BIT{str} | $BIT{DualVar} );
+        $names = $set & ( $BIT{int} | $BIT{num} ) ? $NUMBERS : $NOWHERE unless $set & ( $BIT{str} | $BIT{DualVar} );
         return $KEPT{"$set $to $names"} //= __PACKAGE__->new( bits => $set, to => $to, names => $names );
     }
 
@@ -77,8 +80,11 @@ class Chalk::IR::Analysis::Flow::Type {
     # naming(@places) -> it with its text naming one of these classes, or none of the program's.
     method naming (@classes) { return of( $bits, $to, _set(@classes) ) }
     # classes -> the places of those it may name, none of them where it may name any.
-    method classes ()         { return $SET[$names]->@* }
+    method classes ()         { return grep { $_ != $NUMBER } $SET[$names]->@* }
     method names_any_class () { return $names == $ANYWHERE }
+    # names_a_number -> may it name a class that is called like a number? named_like($other) -> it with the names of that.
+    method names_a_number ()    { return $names == $ANYWHERE || !!grep { $_ == $NUMBER } $SET[$names]->@* }
+    method named_like ($other)  { return of( $bits, $to, $other->names ) }
 
     # places -> where it may lead, none of them where it leads anywhere.
     method places ()         { return $SET[$to]->@* }
@@ -168,6 +174,40 @@ class Chalk::IR::Analysis::Flow::Type {
     }
     method if_ref ()    { return $self->_keep( $BIT{Ref} ) }
     method if_no_ref () { return $self->_drop( $BIT{Ref} ) }
+
+    # proved($test, $holds, $odd_class) -> what is left of it where that test holds, or fails, by the names of TypeLibrary's
+    # proves. An object of a class named 0 is false for `ref` and `blessed`: is there one?
+    my $OBJECT = $BIT{'Blessed[Ref]'};
+    method proved ( $test, $holds, $odd_class ) {
+        return $holds ? $self->if_defined : $self->if_undef if $test eq 'defined';
+        return $holds ? $self->if_true    : $self->if_false if $test eq 'true';
+        return $holds ? $self->if_ref : $self->_drop( $odd_class ? $BIT{Ref} ^ $OBJECT : $BIT{Ref} ) if $test eq 'reference';
+        return $holds ? $self->_keep($OBJECT) : $self->_drop( $odd_class ? 0 : $OBJECT ) if $test eq 'blessed';
+        return $holds ? $self->_keep($OBJECT) : $self->_drop($OBJECT)                    if $test eq 'defined blessed';
+        return $holds ? $self->_keep( $BIT{Boolean} ) : $self->_drop( $bits & $BIT{int} ? $BIT{False} : $BIT{Boolean} ) if $test eq 'is_bool';
+        return $holds ? $self->_drop( $BIT{Undef} | $BIT{False} | $BIT{Glob} | $BIT{Ref} ^ $OBJECT ) : $self->_drop( $BIT{Num} | $BIT{Inf} | $BIT{NaN} )
+            if $test eq 'looks_like_number';
+        die "no test $test\n";
+    }
+    # proved_kind($kind, $under, $holds) -> the same of `ref $x eq 'ARRAY'`, and of `reftype` ($under), which looks under
+    # an object's class. A class may be named ARRAY: an object is not ruled out by `ref`.
+    method proved_kind ( $kind, $under, $holds ) {
+        my $its = $BIT{ $kind . 'Ref' };
+        my $may = $under ? $BIT{"Blessed[Ref[$kind]]"} | $BIT{blessed} : $OBJECT;
+        return $self->_keep( $its | $may ) if $holds;
+        return $self->_drop( $under ? $its | $BIT{"Blessed[Ref[$kind]]"} : $its );
+    }
+
+    # if_may_name -> its members that a method may be called on and that are no objects: text and handles. No class is
+    # named like a number.
+    method if_may_name () { return $self->_keep( $BIT{str} | $BIT{DualVar} | $BIT{Glob} | $BIT{GlobRef} ) }
+    # at_places(\@places, \%kind) -> its objects that are there: is one a `hash`, an `object` of a `class`, or something `other`?
+    method at_places ( $places, $kind ) {
+        my $may = $kind->{other} ? $OBJECT : ( $kind->{hash} ? $BIT{'Blessed[Ref[Hash]]'} : 0 ) | ( $kind->{object} ? $BIT{blessed} : 0 ) | $BIT{Regex};
+        $may = ( $may | $BIT{'Blessed[Ref[Hash]]'} ) ^ $BIT{'Blessed[Ref[Hash]]'} if !$kind->{hash};
+        my $gone = $OBJECT ^ ( $may & $OBJECT );
+        return of( ( $bits | $gone ) ^ $gone, _set( $places->@* ), $names );
+    }
 
     # as_number -> the number each member is read as: undef, false, a glob and a reference give an Int.
     method as_number () {

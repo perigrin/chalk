@@ -1,0 +1,90 @@
+# ABOUTME: Chalk::IR::Transform::Pi and Flow: in an arm of a test, what it tested has the type that the test leaves,
+# ABOUTME: whether that is a value of its own or is read again from a variable, an element or a field.
+use 5.42.0;
+use lib 'lib', 't/lib';
+use Test::Chalk;
+use Chalk::Test::FlowCase qw(wire_of graphs probed);
+use Chalk::IR::Analysis::Flow;
+
+my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
+plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
+
+# gives($type, $what, $source): the probe of $source is given that.
+my sub gives ( $type, $what, $source ) {
+    my $graphs = graphs( wire_of("use v5.42; no warnings; use feature 'class';\n$source\n") );
+    my $flow   = Chalk::IR::Analysis::Flow->run($graphs);
+    my $is     = $flow->joined( map { $_->[0] } probed( $graphs, $flow )->{0}->@* );
+    is( $is->text, $type, $what );
+    return;
+}
+
+# arms($test, $holds, $fails, $given): $x, that one of the values given is in, has the one type where the
+# test holds and the other where it does not.
+my sub arms ( $test, $holds, $fails, $given = 'undef, 0, 1.5, "a", [1], {}' ) {
+    my $sub = "sub f (\$x) { if ($test) {\nHERE\n} else {\nTHERE\n} return }\nf(\$_) for $given;";
+    gives( $holds, "$test holds", $sub =~ s/HERE/main::PROBE(0, \$x);/r =~ s/THERE//r );
+    gives( $fails, "$test fails", $sub =~ s/THERE/main::PROBE(0, \$x);/r =~ s/HERE//r );
+    return;
+}
+
+arms( 'defined $x',              'ArrayRef|HashRef|Str',           'Undef' );
+arms( '!defined $x',             'Undef',                          'ArrayRef|HashRef|Str' );
+arms( '$x',                      'ArrayRef|HashRef|Str',           'Str|Undef' );
+arms( 'ref $x',                  'ArrayRef|HashRef',               'Str|Undef' );
+arms( 'ref $x eq "ARRAY"',       'ArrayRef',                       'HashRef|Str|Undef' );
+arms( 'ref $x ne "ARRAY"',       'HashRef|Str|Undef',              'ArrayRef' );
+arms( 'builtin::reftype($x) eq "HASH"', 'HashRef',                 'ArrayRef|Str|Undef' );
+arms( 'defined $x && !ref $x',   'Str',                            'ArrayRef|HashRef|Str|Undef' );
+# (which side of an `or` held is not followed)
+arms( '!defined $x || ref $x',   'ArrayRef|HashRef|Str|Undef',     'Str' );
+arms( 'builtin::is_bool($x)',    'Boolean',                        'ArrayRef|Str', '!!0, !!1, "a", [1]' );
+arms( 'builtin::blessed($x)',    'Blessed[Ref[Array]]',            'ArrayRef|Str|Undef', 'undef, "a", [1], (bless [], "A")' );
+arms( 'defined builtin::blessed($x)', 'Blessed[Ref[Array]]',       'ArrayRef|Str|Undef', 'undef, "a", [1], (bless [], "A")' );
+arms( 'ref $x eq ""',            'Str|Undef',                      'ArrayRef|HashRef' );
+
+# the class of an object: B::SoN does not say that a package has two parents, so only a `class` surely has none
+my $classes = 'class P { method m { 1 } } class Q :isa(P) {} class R {} package H { sub m { 2 } }';
+my $objects = 'undef, "R", P->new, Q->new, R->new, (bless {}, "H")';
+my sub of_classes ( $test, $holds, $fails ) {
+    my $sub = "$classes sub kind (\$x) { ref \$x }\nsub f (\$x) { if ($test) {\nHERE\n} else {\nTHERE\n} return }\nf(\$_) for $objects;";
+    gives( $holds, "$test holds", $sub =~ s/HERE/main::PROBE(0, \$x);/r =~ s/THERE//r );
+    gives( $fails, "$test fails", $sub =~ s/THERE/main::PROBE(0, \$x);/r =~ s/HERE//r );
+    return;
+}
+of_classes( '$x isa P',         '(blessed)|Blessed[Ref[Hash]]', '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
+of_classes( 'ref $x eq "H"',    'Blessed[Ref[Hash]]',         '(blessed)|Str|Undef' );
+of_classes( 'ref $x eq "P"',    '(blessed)',                    '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
+# (either may be what failed)
+of_classes( '$x && $x->can("m")', '(blessed)|(str)|Blessed[Ref[Hash]]', '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
+
+# an object whose class is no package of the program, or is named 0
+my $odd = 'undef, (bless [], "Zed"), (bless {}, "0")';
+arms( '$x isa Zed',              'Blessed[Ref[Array]]|Blessed[Ref[Hash]]',    'Blessed[Ref[Hash]]|Undef', $odd );
+arms( 'ref $x eq "Zed"',         'Blessed[Ref[Array]]',                       'Blessed[Ref[Hash]]|Undef', $odd );
+arms( 'ref $x',                  'Blessed[Ref[Array]]|Blessed[Ref[Hash]]',    'Blessed[Ref[Array]]|Blessed[Ref[Hash]]|Undef', $odd );
+arms( 'builtin::blessed($x)',    'Blessed[Ref[Array]]|Blessed[Ref[Hash]]',    'Blessed[Ref[Array]]|Blessed[Ref[Hash]]|Undef', $odd );
+arms( 'defined builtin::blessed($x)', 'Blessed[Ref[Array]]|Blessed[Ref[Hash]]', 'Undef', $odd );
+# (Yet may have parents that B::SoN does not tell of)
+arms( '$x isa Zed',              'Blessed[Ref[Array]]|Blessed[Ref[Hash]]',    'Blessed[Ref[Hash]]', '(bless [], "Zed"), (bless {}, "Yet")' );
+arms( 'ref $x eq "Zed"',         'Blessed[Ref[Array]]',                       'Blessed[Ref[Hash]]', '(bless [], "Zed"), (bless {}, "Yet")' );
+
+# a value of its own, in the arms of a choice
+gives( 'Int', 'where a ?: tests it',   "sub f (\$x) { my \$y = defined \$x ? \$x : 3;\nmain::PROBE(0, \$y);\n} f(\$_) for undef, 1;" );
+gives( 'ArrayRef|Int', 'and an && in it', "sub f (\$x) { my \$y = ref \$x ? [\$x] : 3;\nmain::PROBE(0, \$y);\n} f(\$_) for {}, 1;" );
+gives( 'Int', 'what is made of it there', "sub f (\$x) { my \$y = ref \$x ? \$x->[0] // 4 : 3;\nmain::PROBE(0, \$y);\n} f(\$_) for [2], 1;" );
+
+# places: read again in the arm
+my $h = 'my %h; $h{a} = 1 if @ARGV; ';
+gives( 'Int', 'an element',            "$h if (defined \$h{a}) {\nmain::PROBE(0, \$h{a});\n}" );
+gives( 'Int', 'and after another statement', "$h if (defined \$h{a}) { print 1; my \$y = \$h{a};\nmain::PROBE(0, \$y);\n}" );
+gives( 'Int|Undef', 'not after a write to it', "$h if (defined \$h{a}) { \$h{a} = undef if \@ARGV > 2;\nmain::PROBE(0, \$h{a});\n}" );
+gives( 'Int|Undef', 'nor after the arm',     "$h if (defined \$h{a}) { print 1 }\nmain::PROBE(0, \$h{a});" );
+gives( 'Int', 'but where the other arm left', "sub f { $h return if !defined \$h{a};\nmain::PROBE(0, \$h{a});\n} f();" );
+gives( 'Int', 'or died',                     "$h defined \$h{a} or die;\nmain::PROBE(0, \$h{a});" );
+gives( 'Int', 'a variable that a closure has', "my \$x; my \$s = sub { \$x }; \$x = 1 if \@ARGV; if (defined \$x) {\nmain::PROBE(0, \$x);\n}" );
+gives( 'Int|Undef', 'and after a call that writes it', "my \$x; my \$s = sub { \$x = undef }; \$x = 1 if \@ARGV; if (defined \$x) { \$s->();\nmain::PROBE(0, \$x);\n}" );
+gives( 'Int', 'what an if declares',         "sub g { return \@ARGV ? 1 : undef } if (my \$v = g()) {\nmain::PROBE(0, \$v);\n}" );
+gives( 'Str', 'the line a while reads',      "while (my \$l = <STDIN>) {\nmain::PROBE(0, \$l);\n}" );
+gives( 'Int', 'on one turn of a loop',       "my \%h = (a => 1, b => undef); for my \$k (sort keys \%h) { next unless defined \$h{\$k};\nmain::PROBE(0, \$h{\$k});\n}" );
+
+done_testing;

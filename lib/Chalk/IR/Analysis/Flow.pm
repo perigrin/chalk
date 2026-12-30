@@ -73,6 +73,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field %between;     # by number of a memory Phi: the memory operations on the ways to it
     field @above;       # by number of a memory: the one that every way to it comes by last,
     field @depth;       # ... and how many are above
+    field %apart;       # "PATH PI" -> the item that is not None if the path has another value there than was tested
+    field %doubts;      # "PATH PI" -> that item, where the two are not known to be one yet
+    field @tested;      # by number of a Pi: how the places are written that may have the value
     field %version;     # "PATH PHI" -> the item that has what the path has there
     field $any_code;    # the item with each sub that a reference was taken to
     field %array;       # the source of an array -> it, whose elements are followed by position
@@ -154,6 +157,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         UnaryPlus    => '_same',
         ReadOnly     => '_same',
         Copy         => '_same',
+        Pi           => '_proved',
         Call         => '_call',
         ArrayLiteral => '_made',
         AliasList    => '_made',
@@ -667,7 +671,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _source ($node) {
         my $op = $node->operation;
         return 'k' . ( $node->value // '' ) if $op eq 'Constant' && !( $uncertain && $uncertain == $node );
-        return $self->_source( $node->inputs->[0] ) if $op eq 'Coerce' && !$overloads;
+        return $self->_source( $node->inputs->[0] ) if $op eq 'Pi' || $op eq 'Coerce' && !$overloads;
         if ( $op eq 'Phi' ) {
             my %in = map { ( refaddr($_) => $_ ) } grep { blessed($_) && $_ != $node } $node->inputs->@*;
             return $self->_source( values %in ) if keys %in == 1;
@@ -720,7 +724,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return unless @at;
             $id = @at == 1 ? "v$at[0]" : 'V' . $self->_variable($node);
         }
-        my $path = $path{$id} //= { id => scalar keys %path, at => $self->_new_item, key => $key, arg => $arg, base => $parts[0], parts => \@parts, 
+        my $path = $path{$id} //= { id => scalar keys %path, shape => _shape($node), at => $self->_new_item, key => $key, arg => $arg, base => $parts[0], parts => \@parts, 
             counted => $op eq 'Subscript' && $counted{ join ' ', map { $self->_number($_) } $node->inputs->@* },
         };
         # (an index that may be from the end is another element once the array has another length)
@@ -865,6 +869,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # methods, `is` for a new one, `any` where it is not known then, and `later` while there is no answer.
     method _done ( $array, $m ) {
         my $op = $m->operation;
+        return [] if $op eq 'Pi';
         my @did;
         for my $w ( $self->_written($m) ) {
             my ( $target, $has, undef, $maybe ) = $w->@*;
@@ -1044,6 +1049,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 my $has = $self->_ask( $version{"$path->{id} $i"} //= $self->_job( '_meet', $path, $m ) );
                 return [ $is->join($has), $from // "p$i $path->{id}" ];
             }
+            # (what was tested is what the path has: the value, and so what the test left of it)
+            if ( $m->operation eq 'Pi' ) {
+                my ( $has, $its ) = $self->_version( $path, $m->mem_in, $sub )->@*;
+                $has = $self->_left_by( $m, $has ) if $self->_was_tested( $path, $m, $its );
+                return [ $is->join($has), $from // $its ];
+            }
             my ( $what, $has, $value ) = $self->_effect( $path, $m )->@*;
             if ($what) {
                 $is = $is->join($has);
@@ -1054,6 +1065,42 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $m = $m->mem_in;
         }
         return [ $is->join( $self->_whole($path) ), $from // "s$sub $path->{id}" ];
+    }
+
+    # _was_tested($path, $pi, $source) -> is the value that a path has at a Pi the one that was tested?
+    # WHILE THE LOOP RUNS the two sources may differ for a moment only, and a type that was given is never taken back.
+    # So they are one until nothing else changes any more; those that differ then are two from there on, all at once.
+    method _was_tested ( $path, $pi, $source ) {
+        my $i = $self->_number($pi);
+        return false if !grep { _are_alike( $path->{shape}, $_ ) } ( $tested[$i] //= $self->_shapes_of($pi) )->@*;
+        my $name = "$path->{id} $i";
+        return false if $self->_is_so( $apart{$name} //= $self->_new_item );
+        if ( $source eq ( $self->_source( $pi->inputs->[0] ) // '' ) ) { delete $doubts{$name} }
+        else                                                          { $doubts{$name} = $apart{$name} }
+        return true;
+    }
+    # _shapes_of($pi) -> [ how each variable, element or field is written that has the value tested ].
+    method _shapes_of ($pi) {
+        my $of = $pi->inputs->[0];
+        $of = $of->inputs->[0] while $of->operation eq 'Pi';
+        my @node = $of->operation eq 'Assign' ? $of->inputs->[0] : $of;
+        for my $by ( grep { blessed($_) } $of->consumers->@* ) {
+            my $op = $by->operation;
+            if    ( $op eq 'Assign' || $op eq 'EntryWrite' || $op eq 'CellWrite' ) { push @node, $by->inputs->[0] }
+            elsif ( $op eq 'FieldInit' || $op eq 'MakeCell' )                      { push @node, $by }
+        }
+        return [ map { _shape($_) } @node ];
+    }
+    # _shape($node) -> what kind of place it names, and the key of an element where that is a constant.
+    sub _shape ($node) {
+        my $op = $node->operation;
+        return '[' . ( $node->inputs->[1]->operation eq 'Constant' ? $node->inputs->[1]->value : '' ) if $op eq 'Subscript';
+        return $op eq 'PostfixDeref' ? '$' : 'v';
+    }
+    # _are_alike($shape, $other) -> may they be one? (An element by a key that is no constant may be any.)
+    sub _are_alike ( $x, $y ) {
+        return true if $x eq $y;
+        return substr( $x, 0, 1 ) eq '[' && substr( $y, 0, 1 ) eq '[' && ( $x eq '[' || $y eq '[' );
     }
 
     # _whole($path, $moved) -> what any write gives the places it may be. An element may be absent, but for
@@ -1773,7 +1820,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         if ( $node->blesses ) {
             my $by = $node->inputs->$#* ? $self->_input( $node, 1 ) : $STR;
             # (a value that is no text names one as well: undef is main)
-            my $is = $STR->holds($by) && !$by->names_any_class ? $STR->naming( $by->classes ) : $STR;
+            my $is = $STR->holds($by) ? $STR->named_like($by) : $STR;
             if ( !$by->is_none ) { $self->_give( $_ + $BLESSED, $is ) for $self->_containers( $self->_input( $node, 0 ) ) }
         }
         return;
@@ -1995,7 +2042,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $n = 0;
         while ( $m->operation ne 'MemStart' ) {
             if ( $self->_shifts_args($m) ) { $n++ }
-            elsif ( $m->operation ne 'Assign' || grep { $_->operation ne 'LexicalAccess' || $_->shared } $m->inputs->@[ 0 .. ( $m->targets // 1 ) - 1 ] ) { $n = undef; last }
+            elsif ( $m->operation ne 'Pi' && ( $m->operation ne 'Assign' || grep { $_->operation ne 'LexicalAccess' || $_->shared } $m->inputs->@[ 0 .. ( $m->targets // 1 ) - 1 ] ) ) { $n = undef; last }
             $m = $m->mem_in;
             if ( !blessed($m) ) { $n = undef; last }
         }
@@ -2423,6 +2470,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         for my $i ( 0 .. $#nodes ) {
             my $node = $nodes[$i];
             my $op   = $node->operation;
+            # (an object's class need not be a package that the program has)
+            if ( $blesses && $op eq 'Constant' && ( $node->const_type // 'string' ) eq 'string' && $node->value =~ /\A(?!main::|::)[^-0-9]/ ) {
+                $class_at{ $self->_place( 'class ' . $node->value ) } = $node->value;
+            }
             if ( $op eq 'LexicalAccess' ) {
                 my $p = $self->_variable($node);
                 $located{ $node->sigil eq '$' ? "$home[$i] " . $node->name : $node->name } = $p if $node->sigil ne '$' ? $node->shared : $node->is_location;
@@ -2672,7 +2723,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _solve () {
         @todo          = ( 0 .. $#nodes, grep { $job[$_] } @nodes .. $#type );
         $waiting[$_]   = true for @todo;
-        while (@todo) {
+        while ( @todo || %doubts ) {
+            if ( !@todo ) {
+                my @two = map { $doubts{$_} } sort keys %doubts;
+                %doubts = ();
+                $self->_give( $_, $INT ) for @two;
+                next;
+            }
             my $i;
             if ($pick) {
                 my $k = $pick->( scalar @todo );
@@ -2830,7 +2887,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _constant ($node) { 
         my $is = Chalk::IR::Analysis::Flow::Type->literal( $node->const_type // 'string', $node->value );
         return $is if !$is->names_any_class;
-        return $is->naming( $self->_class_place( $node->value ) // () );
+        my $class = $self->_class_place( $node->value );
+        # (where something is blessed each text names a class: see _scan)
+        return defined $class ? $is->naming($class) : $blesses ? $is : $is->naming;
     }
     method _makes ($node) {
         return $LIST if $self->_is_list($node);
@@ -2873,6 +2932,82 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $self->_widest($node) == $LIST;
     }
     method _same ($node)     { return $self->_input( $node, 0 ) }
+
+    # _proved($pi) -> what a test left of the value it is of.
+    method _proved ($pi) { return $self->_left_by( $pi, $self->_ask_node( $pi->inputs->[0] ) ) }
+    # _left_by($pi, $type) -> it, without the members that the test rules out in that arm.
+    method _left_by ( $pi, $is ) {
+        # (a tied variable is read again after the test)
+        return $is if $ties || $is->may_be( 'several', 'container' );
+        my $name = $pi->against;
+        return $is if $uncertain && $name && $uncertain == $name;
+        my $asked = $pi->test;
+        if ( $asked =~ /class\z| eq\z|sub\z/ ) { return $self->_left_by_class( $pi, $is, $name->operation eq 'Constant' ? $name->value : undef ) }
+        # (an object is false for `ref` and `blessed` where its class is named 0)
+        return $is->proved( $asked, $pi->holds, $self->_may_be_odd($is) );
+    }
+    # _may_be_odd($type) -> may it be an object of a class named 0?
+    method _may_be_odd ($is) {
+        return true if $any_class || !$whole || $is->leads_anywhere || !$self->_ask( $unknown + $BLESSED )->is_none;
+        return !!grep { $self->_ask( $_ + $BLESSED )->names_a_number } $is->places;
+    }
+    # _left_by_class($pi, $type, $name) -> the same of a test that compares with a name, or asks for one.
+    method _left_by_class ( $pi, $is, $name ) {
+        return $is if !defined $name;
+        my ( $asked, $holds ) = ( $pi->test, $pi->holds );
+        if ( $asked eq 'reference eq' || $asked eq 'reftype eq' ) {
+            return $is->proved( 'reference', !$holds, $self->_may_be_odd($is) ) if $name eq '' && $asked eq 'reference eq';
+            my $kind = Chalk::Grammar::Perl::TypeLibrary::reference_named($name);
+            return $is->proved_kind( $kind, $asked eq 'reftype eq', $holds ) if $kind;
+            return $holds ? $is->proved( 'reference', true, false ) : $is if $asked eq 'reftype eq' || !defined $self->_class_place($name);
+        }
+        # (a class may be asked through a method that the program wrote for it)
+        my $own = Chalk::Grammar::Perl::TypeLibrary::its_method($asked);
+        return $is if defined $own && ( $graphs->{"UNIVERSAL::$own"} || $assigned{$own} );
+        my $objects = $self->_objects_that( $is->proved( 'defined blessed', true, false ), $asked, $name, $holds );
+        return $objects->join( $is->proved( 'defined blessed', false, false ) ) if !$holds;
+        # (a method may be called by the name of a class, and on a handle)
+        return $asked =~ /->/ ? $objects->join( $any_class || !$whole ? $is : $is->if_may_name ) : $objects;
+    }
+    # _objects_that($objects, $asked, $name, $holds) -> those of a class for which the test may hold, or may fail.
+    method _objects_that ( $is, $asked, $name, $holds ) {
+        return $is if $any_class || !$whole || $is->leads_anywhere || !$self->_ask( $unknown + $BLESSED )->is_none;
+        my @kept;
+        for my $p ( $is->places ) {
+            my $by    = $self->_ask( $p + $BLESSED );
+            my $rules = $holds ? 'no' : 'yes';
+            # (a class that is called like a number may be below any, but has not another's name)
+            my $odd = $by->names_a_number && ( !$holds || $asked ne 'reference eq' || $name =~ /\A[-0-9]/ );
+            push @kept, $p if $by->names_any_class || $odd || grep { $self->_is_so_of( $class_at{$_}, $asked, $name ) ne $rules } $by->classes;
+        }
+        # (what a `class` makes is neither an array nor a hash, and what is blessed is not always known to be one)
+        my %kind;
+        for my $p (@kept) {
+            my $by = $self->_ask( $p + $BLESSED );
+            for my $c ( $by->names_a_number ? undef : (), $by->classes ) {
+                my $class = defined $c ? $self->_class( $class_at{$c} ) : undef;
+                $kind{ $class && $class->is_class ? 'object' : $is_hash[$p] ? 'hash' : 'other' } = true;
+            }
+        }
+        return $is->at_places( [@kept], \%kind );
+    }
+    # _is_so_of($class, $asked, $name) -> does the test hold for its objects? yes, no or maybe.
+    method _is_so_of ( $class, $asked, $name ) {
+        $name =~ s/\A(?:main)?::(?=.)//;
+        return $class eq $name ? 'yes' : 'no' if $asked eq 'reference eq';
+        return 'maybe' if $self->_find( $class, Chalk::Grammar::Perl::TypeLibrary::its_method($asked) );
+        if ( $asked eq '->sub' ) {
+            my $sub = $self->_find( $class, $name );
+            return defined $sub && $sub ne $NOT_READ ? 'yes' : 'maybe';
+        }
+        return 'yes' if $class eq $name;
+        my $at = $self->_class($class) // return 'maybe';
+        while ( $at->name ne $name ) {
+            # (B::SoN does not say that a package has two parents, so one with none known may have some)
+            $at = $at->superclass // return $at->is_class && !defined $at->parent_name ? 'no' : 'maybe';
+        }
+        return 'yes';
+    }
 
     # What each way in brings that is reached: a memory Phi has no value.
     method _phi ($node) {

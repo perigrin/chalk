@@ -106,11 +106,12 @@ sub printing ($case) {
     return join "\n", q{sub main::PROBE { my $n = shift; print $n; for my $v (@_) { print ' ', !defined $v ? 'undef' : ref $v ? ref $v : '[' . $v =~ s/\(0x[0-9a-f]+\)/(ADDRESS)/gr . ']' } print "\n" }}, @line, '';
 }
 
-# graphs($wire) -> its graphs by name, but those of Unseen: code no analysis may read.
+# graphs($wire) -> its graphs by name, with the Pis of its tests, but those of Unseen: code no analysis may read.
 sub graphs ($wire) {
     require Chalk::IR::Loader;
+    require Chalk::IR::Transform::Pi;
     my $g = Chalk::IR::Loader->load($wire);
-    return { map { ( $_ => $g->{$_} ) } grep { !/\AUnseen::/ } keys %$g };
+    return Chalk::IR::Transform::Pi->run( { map { ( $_ => $g->{$_} ) } grep { !/\AUnseen::/ } keys %$g } );
 }
 
 # _copied($node) -> the store of a probe's copy, whose value it has, or the node where it is none

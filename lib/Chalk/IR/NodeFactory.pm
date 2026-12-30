@@ -113,6 +113,7 @@ use Chalk::IR::Node::Chomp;
 use Chalk::IR::Node::ChompValue;
 use Chalk::IR::Node::Copy;
 use Chalk::IR::Node::AliasList;
+use Chalk::IR::Node::Pi;
 use Chalk::IR::Node::ReadOnly;
 use Chalk::IR::Node::RegexSubstCount;
 
@@ -135,7 +136,7 @@ my %DATA_CLASSES = map { $_ => "Chalk::IR::Node::$_" } qw(
     Exists Delete ElemRestore ScopeDrop EntryWrite LocalAlias Lvalue PackageMark Leave Increment
     Transliterate TransliterateCount Wantarray Chomp ChompValue RegexSubstCount
     Start MemStart Return Unwind
-    Coerce Copy ReadOnly AliasList
+    Coerce Copy ReadOnly AliasList Pi
 );
 
 # CFG ops that are NEVER hash-consed via make_cfg (each call allocates fresh).

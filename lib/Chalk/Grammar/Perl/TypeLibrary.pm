@@ -332,6 +332,32 @@ class Chalk::Grammar::Perl::TypeLibrary {
     );
     sub of_a_handle ($method) { return $OF_A_HANDLE{$method} }
 
+    # WHAT A TEST ASKS of its first operand, by its node or by what it calls: the name that Chalk::IR::Analysis::Flow::Type's
+    # proved has for it, and how such a call is made. One that gives a name (`ref`) is a test of its own, that some
+    # reference gives true, and with a name that it is compared with another: "reference eq".
+    my %PROVES = (
+        Defined                         => { test => 'defined' },
+        RefType                         => { test => 'reference' },
+        IsaOp                           => { test => 'class' },
+        blessed                         => { test => 'blessed', by => 'builtin' },
+        reftype                         => { test => 'reftype', by => 'builtin' },
+        is_bool                         => { test => 'is_bool', by => 'builtin' },
+        looks_like_number               => { test => 'looks_like_number', by => 'builtin' },
+        'Scalar::Util::blessed'           => { test => 'blessed', by => 'direct' },
+        'Scalar::Util::reftype'           => { test => 'reftype', by => 'direct' },
+        'Scalar::Util::looks_like_number' => { test => 'looks_like_number', by => 'direct' },
+        isa                             => { test => '->class', by => 'method' },
+        can                             => { test => '->sub', by => 'method' },
+    );
+    sub proves ($name) { return $PROVES{$name} }
+    # its_method($test) -> the method that a class of the program may have to answer that test itself, or undef.
+    my %ITS_METHOD = ( class => 'isa', '->class' => 'isa', '->sub' => 'can' );
+    sub its_method ($test) { return $ITS_METHOD{$test} }
+
+    # reference_named($text) -> the kind of reference that `ref` and `reftype` give that name, or undef: `ref \my @a` is ARRAY.
+    my %REFERENCE = ( ARRAY => 'Array', HASH => 'Hash', CODE => 'Code', GLOB => 'Glob' );
+    sub reference_named ($text) { return $REFERENCE{$text} }
+
     # WHAT PERL FILLS a variable of its own with, by its name; undef for one that a program names.
     my %FILLED = (
         '@ARGV' => ['Str'], '%ENV' => ['Str'], '%SIG' => ['Str'], '%+' => ['Str'], '$@' => ['Str'], '$0' => ['Str'], '$!' => ['DualVar'],

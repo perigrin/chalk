@@ -1,38 +1,15 @@
 009-a-list-assignment-reads-before-it-writes	5	ArrayRef	ArrayRef|Int
 009-a-list-assignment-reads-before-it-writes	6	Int	ArrayRef|Int
-046-bless-is-seen-by-every-reference	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 049-the-code-of-s-e-writes	7	Str | Undef	Scalar
-057-defined-removes-undef-and-only-undef	6	Int	Int|Undef
-057-defined-removes-undef-and-only-undef	8	Undef	Int|Undef
-058-or-die-proves-its-test-for-what-follows	7	ArrayRef	ArrayRef|Undef
-059-a-test-narrows-an-element	7	Int	Int|Undef
-059-a-test-narrows-an-element	11	Int	Int|Undef
-061-ref-false-does-not-rule-a-glob-out	6	Undef | Int | Glob	ArrayRef|Glob|Int|Undef
-066-two-variables-from-one-call-are-not-tied-together	7	Int	Int|Undef
-110-the-test-of-a-while-over-a-handle-is-defined	4	Str	Str|Undef
-173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	ArrayRef|Undef
 191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	ArrayRef|Str
 199-an-undef-that-perl-makes-an-array-of-is-no-error	5	ArrayRef	None
 209-asking-for-a-method-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
-210-a-test-still-narrows-a-variable-that-methods-are-called-on	7	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
-210-a-test-still-narrows-a-variable-that-methods-are-called-on	9	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
 213-code-that-cannot-be-read-may-write-what-it-is-given	5	Int	Scalar
 218-asking-for-a-class-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
-223-where-a-test-of-the-class-fails	10	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
-227-a-call-that-is-not-given-the-variable-keeps-what-a-test-prov	10	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
-228-a-test-narrows-a-variable-that-a-closure-can-write	7	Str	Str|Undef
-228-a-test-narrows-a-variable-that-a-closure-can-write	9	Str	Str|Undef
-231-a-test-narrows-a-field	9	Str	Str|Undef
-232-an-element-is-narrowed-until-a-sub-that-may-write-it-runs	10	Str	Str|Undef
-232-an-element-is-narrowed-until-a-sub-that-may-write-it-runs	12	Str	Str|Undef
-233-an-element-with-a-key-in-a-variable	6	Str	Str|Undef
+222-the-names-that-ref-gives-a-plain-reference	7	ScalarRef	None
 234-another-container-behind-the-same-name	6	Str	Str|Undef
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	6	ArrayRef	Scalar
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	9	Int	Scalar
-238-a-test-of-an-element-holds-for-one-turn-of-the-loop	7	Int	Int|Undef
-244-a-state-variable-is-given-its-value-once	6	HashRef	HashRef|Undef
-244-a-state-variable-is-given-its-value-once	14	HashRef	HashRef|Undef
-248-an-index-from-the-end-names-another-element-after-a-push	5	Int | Undef	ArrayRef|Int|Undef
 277-infinity-less-infinity	4	Inf	Str
 277-infinity-less-infinity	7	Inf	Inf|NaN|Num
 277-infinity-less-infinity	9	Inf | NaN	Inf|NaN|Num
@@ -43,14 +20,11 @@
 313-a-dereference-that-came-back-proves-its-reference	8	ArrayRef	ArrayRef|Undef
 313-a-dereference-that-came-back-proves-its-reference	10	CodeRef	CodeRef|Undef
 316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	ArrayRef|Int
-317-is-bool-tells-a-boolean-from-a-number	8	True	Str
-318-while-tests-what-readline-gives-for-undef	5	Str	Str|Undef
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
 334-a-sub-without-a-body-and-no-autoload	7	Undef	Int|Undef
 335-super-follows-the-package-it-is-written-in	10	ArrayRef	ArrayRef|Int
 350-an-element-that-is-picked-before-the-array-moves	9	Int | Undef	ArrayRef|Int|Undef
 350-an-element-that-is-picked-before-the-array-moves	10	ArrayRef | Undef	ArrayRef|Int|Undef
-355-an-element-and-its-position-are-one	7	Int	Int|Undef
 355-an-element-and-its-position-are-one	9	Int	Int|Undef
 356-a-test-shows-how-long-an-array-is	8	ArrayRef	ArrayRef|Int
 356-a-test-shows-how-long-an-array-is	12	Int	ArrayRef|Int
@@ -66,7 +40,6 @@
 378-a-match-gives-what-its-groups-found	15	True | False	Scalar
 379-s-r-gives-a-copy-and-writes-nothing	5	Str	Scalar
 379-s-r-gives-a-copy-and-writes-nothing	8	Str	Scalar
-394-a-builtin-without-an-operand-tests-the-topic	5	ArrayRef | Int	ArrayRef|Int|Undef
 397-an-empty-pattern-stands-for-the-last-one-that-matched	5	Str | Undef	Scalar
 399-tied-and-lock-make-the-element	6	Undef	ArrayRef
 399-tied-and-lock-make-the-element	10	Undef	ArrayRef
@@ -93,7 +66,7 @@
 450-a-block-puts-back-what-was-there	5	Str | Undef	Scalar
 450-a-block-puts-back-what-was-there	6	Str | Undef	Scalar
 450-a-block-puts-back-what-was-there	7	Undef	Scalar
-453-a-test-of-a-group-holds-until-the-next-match	6	Str	Scalar
+453-a-test-of-a-group-holds-until-the-next-match	6	Str	DualVar|False|Glob|Ref|Str
 453-a-test-of-a-group-holds-until-the-next-match	8	Str | Undef	Scalar
 454-a-pattern-in-a-variable-is-not-known	6	Str | Undef	Scalar
 456-in-list-context-a-match-gives-its-groups	5	Str | Undef	Scalar

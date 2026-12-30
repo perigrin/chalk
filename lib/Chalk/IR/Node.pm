@@ -293,6 +293,15 @@ class Chalk::IR::Node {
         return;
     }
 
+    # rewire_input($i, $to): its input $i is $to from now on. (Its id stays the one it was made with.)
+    method rewire_input ( $i, $to ) {
+        my $old = $inputs->[$i];
+        $inputs->[$i] = $to;
+        $to->add_consumer($self);
+        $self->_let_go($old);
+        return;
+    }
+
     # _let_go($node) -- one link to $node is gone: this is no consumer of it,
     # unless another link is left (a print of a call's value that stood on it).
     method _let_go($node) {

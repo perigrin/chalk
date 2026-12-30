@@ -24,8 +24,7 @@ gives( 'ArrayRef|Int', 'of every call',                         "sub f (\$x) {\n
 gives( 'ArrayRef',     'each its own',                          "sub f (\$y, \$x) {\n$see\n} f(1, []);" );
 gives( 'ArrayRef|Int', 'or its default, if it may be missing',  "sub f (\$x = []) {\n$see\n} f(1); f();" );
 gives( 'Int',          'which every call gives it here',        "sub f (\$x = []) {\n$see\n} f(1); f(2);" );
-# (that the test leaves no undef is what a Pi node says)
-gives( 'ArrayRef|Int|Undef', 'and a //= one if it may be undef', "sub f (\$x //= []) {\n$see\n} f(1); f(undef);" );
+gives( 'ArrayRef|Int', 'and a //= one if it may be undef', "sub f (\$x //= []) {\n$see\n} f(1); f(undef);" );
 gives( 'Int',          'by an array in the list',               "sub f (\$x) {\n$see\n} my \@a = (1); f(\@a);" );
 gives( 'ArrayRef',     'before an array in the list',           "sub f (\$x, \@r) {\n$see\n} my \@a = (1); f([], \@a);" );
 gives( 'Int|Undef',    'copied out of \@_',                     "sub f { my (\$x) = \@_;\n$see\n} f(1); f();" );

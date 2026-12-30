@@ -257,7 +257,7 @@ class Chalk::Target::LLVM::Choices {
 
     method _go_through ( $n, $from, $to ) {
         return $n->set_control_in($to) unless $n->operation =~ /\A(?:Region|Loop)\z/;
-        $self->_store_input( $n, $_, $to ) for grep { blessed( $n->inputs->[$_] ) && refaddr( $n->inputs->[$_] ) == refaddr($from) } 0 .. $n->inputs->$#*;
+        $n->rewire_input( $_, $to ) for grep { blessed( $n->inputs->[$_] ) && refaddr( $n->inputs->[$_] ) == refaddr($from) } 0 .. $n->inputs->$#*;
     }
 
     # _arm_of($point) -> the arm it ends: the Proj it is under, past the
@@ -272,17 +272,10 @@ class Chalk::Target::LLVM::Choices {
     method _phi ( $c, $region, @in ) {
         my $phi = $factory->make( 'Phi', region => $region, values => [@in], predecessors => [ map { $self->_arm_of($_) } $region->inputs->@* ] );
         $phi->set_stamp( $c->operation eq 'DefinedOr' && _is_list($c) ? Chalk::MOP::Type->named('List') : $c->stamp // Chalk::MOP::Type->named('Scalar') );
-        $self->_store_input( $_->[0], $_->[1], $phi ) for $s->uses($c);
+        $_->[0]->rewire_input( $_->[1], $phi ) for $s->uses($c);
         my @in_c = grep { blessed($_) } $c->inputs->@*;
         $_->remove_consumer($c) for @in_c;
         if ( $c->is_pinned ) { $self->_evals_after( $c, $c->control_in ); $self->_unpin($c) }
         return $phi;
-    }
-
-    method _store_input ( $n, $i, $to ) {
-        my $old = $n->inputs->[$i];
-        $n->inputs->[$i] = $to;
-        $to->add_consumer($n);
-        $old->remove_consumer($n) unless grep { blessed($_) && refaddr($_) == refaddr($old) } $n->inputs->@*;
     }
 }
