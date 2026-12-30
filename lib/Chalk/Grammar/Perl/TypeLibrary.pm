@@ -133,7 +133,7 @@ class Chalk::Grammar::Perl::TypeLibrary {
             elsif ( !defined $p->{default} && !( ref $first && $first->[0] eq 'Optional' ) ) { $min++ }
         }
         my %signature = ( min_arity => $min, arg_types => [ map { _wants( $_->{type} ) } @params ],
-            return_type => Chalk::Grammar::TypedPerl::returns($declared) );
+            return_type => Chalk::Grammar::TypedPerl::returned_type($declared) );
         # (a named unary operator takes one operand, never a list, so
         # `defined $a, $b` is (defined $a), $b: a reading with more is rejected)
         $signature{max_arity} = scalar @params if !$slurpy && @params < 2;
@@ -231,7 +231,7 @@ class Chalk::Grammar::Perl::TypeLibrary {
     for my $op ( keys %BINARY_OP_SIGNATURES ) {
         my $declared = Chalk::Grammar::Perl::CoreTable::declared( $op, 'infix' );
         my ( $left, $right ) = map { _wants( $_->{type} ) } $declared->[0]{params}->@*;
-        $BINARY_OP_SIGNATURES{$op} = { left => $left, right => $right, result => Chalk::Grammar::TypedPerl::returns($declared),
+        $BINARY_OP_SIGNATURES{$op} = { left => $left, right => $right, result => Chalk::Grammar::TypedPerl::returned_type($declared),
             ( $BINARY_DIFFERS{$op} // {} )->%* };
     }
 
@@ -250,7 +250,7 @@ class Chalk::Grammar::Perl::TypeLibrary {
     );
     for my $op ( keys %UNARY_OP_SIGNATURES ) {
         my $declared = Chalk::Grammar::Perl::CoreTable::declared( $op, 'prefix' );
-        $UNARY_OP_SIGNATURES{$op} = { operand => _wants( $declared->[0]{params}[0]{type} ), result => Chalk::Grammar::TypedPerl::returns($declared),
+        $UNARY_OP_SIGNATURES{$op} = { operand => _wants( $declared->[0]{params}[0]{type} ), result => Chalk::Grammar::TypedPerl::returned_type($declared),
             ( $UNARY_DIFFERS{$op} // {} )->%* };
     }
 

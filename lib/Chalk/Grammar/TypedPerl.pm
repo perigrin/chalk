@@ -79,9 +79,9 @@ class Chalk::Grammar::TypedPerl {
         return $all;
     }
 
-    # returns(\@declarations) -> the name of the type that a sub of these declarations
+    # returned_type(\@declarations) -> the name of the type that a sub of these declarations
     # returns: a List where one of them does (the one for list context), else the first's.
-    sub returns ($declared) {
+    sub returned_type ($declared) {
         my @types = map { type( $_->{returns} )->name } $declared->@*;
         return ( grep { $_ eq 'List' } @types ) ? 'List' : $types[0];
     }

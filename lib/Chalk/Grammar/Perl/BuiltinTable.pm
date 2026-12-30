@@ -102,7 +102,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # list context; each is a scalar of its own in scalar context.
         # index's is a position, -1 for none.
         return_type => {
-            ( map { ( $_ => Chalk::Grammar::TypedPerl::returns( Chalk::Grammar::Perl::CoreTable::declared($_) ) ) } qw(lc uc lcfirst ucfirst quotemeta
+            ( map { ( $_ => Chalk::Grammar::TypedPerl::returned_type( Chalk::Grammar::Perl::CoreTable::declared($_) ) ) } qw(lc uc lcfirst ucfirst quotemeta
                 reverse caller readline unpack glob localtime abs rand hex oct index mkdir chdir) ),
             # CORE.tpm says Int. A backend takes an Int for an IV, and
             # int(1e20) is an NV: a Num until Flow's Int is what it reads.
