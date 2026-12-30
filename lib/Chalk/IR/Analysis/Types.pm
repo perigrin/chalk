@@ -2331,7 +2331,7 @@ sub _type_field_defaults ($mop) {
     for my $f (map { $_->fields } $mop->classes) {
         next unless defined $f->type;
         my $default = $f->default_value;
-        $default->set_stamp( _type($f->type) ) if $default isa Chalk::IR::Value && !_is_narrowed($default->stamp);
+        $default->set_stamp( _type($f->type) ) if $default isa Chalk::IR::Node && !_is_narrowed($default->stamp);
     }
     return;
 }
