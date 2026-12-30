@@ -58,6 +58,19 @@ gives( 'ArrayRef|Int|Undef', 'but not after a shift',           "my \@a = (1, []
 gives( 'ArrayRef|Int|Undef', 'nor where one was written',       "my \@a; \$a[0] = 1; \$a[1] = []; shift \@a; my \$x = \$a[0];\n$see" );
 gives( 'ArrayRef|Undef', 'of an array in an array',             "my \$r = [1, []]; my \$x = \$r->[1];\n$see" );
 
+# --- the list that a builtin or an operator gives
+gives( 'Int|Undef',    'a sorted list has what was sorted',     "my \@a = (3, 1); my (\$x) = sort { \$a <=> \$b } \@a;\n$see" );
+gives( 'ArrayRef|Int|Undef', 'so has one reversed',             "my \@a = (3, []); my (\$x) = reverse \@a;\n$see" );
+gives( 'Str|Undef',    'the keys of a hash are text',           "my \%h = (n => []); my (\$x) = keys \%h;\n$see" );
+gives( 'ArrayRef|Undef', 'its values are its own',              "my \%h = (n => []); my (\$x) = values \%h;\n$see" );
+gives( 'ArrayRef|Int|Undef', 'splice gives elements',           "my \@a = (1, []); my (\$x) = splice \@a, 0, 1;\n$see" );
+gives( 'Int|Undef',    'and what is declared of its values',    "my (\$x) = localtime;\n$see" );
+gives( 'ArrayRef',     'a list picked from',                    "my \$x = (7, [], 9)[1];\n$see" );
+gives( 'ArrayRef|Int|Undef', 'an array picked from',            "my \@a = (1, []); my (\$y, \$x) = \@a[1, 0];\n$see" );
+gives( 'ArrayRef|Undef', 'a hash picked from',                  "my \%h = (n => []); my (\$y, \$x) = \@h{'n', 'o'};\n$see" );
+gives( 'Int',          'a list repeated',                       "my (\$y, \$z, \$x) = (1, []) x 2;\n$see" );
+gives( 'ArrayRef|Int|Undef', 'any number of times',             "my (\$y, \$z, \$x) = (1, []) x \@ARGV;\n$see" );
+
 # --- a method, by the class of the object
 my $two = "package A { sub new (\$c) { return bless {}, \$c } sub m (\$s) { return 1 } } package B { sub new (\$c) { return bless [], \$c } sub m (\$s) { return [] } }\n";
 gives( 'Int',          'a method of its class',                 "$two my \$x = A->new->m;\n$see" );

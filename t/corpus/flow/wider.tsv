@@ -11,7 +11,7 @@
 058-or-die-proves-its-test-for-what-follows	7	ArrayRef	ArrayRef|Undef
 059-a-test-narrows-an-element	7	Int	Int|Undef
 059-a-test-narrows-an-element	11	Int	Int|Undef
-061-ref-false-does-not-rule-a-glob-out	6	Undef | Int | Glob	Scalar
+061-ref-false-does-not-rule-a-glob-out	6	Undef | Int | Glob	ArrayRef|Glob|Int|Undef
 066-two-variables-from-one-call-are-not-tied-together	7	Int	Scalar
 066-two-variables-from-one-call-are-not-tied-together	9	Int | Undef	Scalar
 069-two-references-to-one-array-see-each-other-write	8	Int | HashRef	HashRef|Int|Undef
@@ -132,15 +132,12 @@
 360-an-element-that-is-wanted-as-a-variable-is-made	14	ArrayRef	ArrayRef|Undef
 365-a-list-is-not-known-until-it-is-put-there-again	11	Int	ArrayRef|Str|Undef
 366-a-foreach-sees-what-is-pushed-while-it-runs	6	ArrayRef | Int	ArrayRef|Int|Undef
-369-a-sorted-list-has-the-types-of-what-was-sorted	5	Int	Scalar
-369-a-sorted-list-has-the-types-of-what-was-sorted	7	Int	Scalar
+369-a-sorted-list-has-the-types-of-what-was-sorted	5	Int	Int|Undef
+369-a-sorted-list-has-the-types-of-what-was-sorted	7	Int	Int|Undef
 372-the-word-inf-is-text	8	Inf	Str
-375-lists-that-builtins-give	5	ArrayRef	Scalar
-375-lists-that-builtins-give	6	Int	Scalar
-375-lists-that-builtins-give	8	ArrayRef	Scalar
-375-lists-that-builtins-give	11	ArrayRef	Scalar
-375-lists-that-builtins-give	13	ArrayRef	Scalar
-375-lists-that-builtins-give	14	Int	Scalar
+375-lists-that-builtins-give	5	ArrayRef	ArrayRef|Str|Undef
+375-lists-that-builtins-give	6	Int	ArrayRef|Str|Undef
+375-lists-that-builtins-give	11	ArrayRef	ArrayRef|Undef
 377-looking-inside-an-element-makes-it	6	Undef	Str
 377-looking-inside-an-element-makes-it	7	HashRef	Undef
 377-looking-inside-an-element-makes-it	8	Str	Undef
@@ -158,9 +155,7 @@
 399-tied-and-lock-make-the-element	6	Undef	ArrayRef
 399-tied-and-lock-make-the-element	10	Undef	ArrayRef
 404-an-empty-string-is-an-empty-pattern	5	Str | Undef	Scalar
-408-a-list-may-be-repeated-a-number-of-times-that-is-not-known	7	Int | Undef	Scalar
-408-a-list-may-be-repeated-a-number-of-times-that-is-not-known	10	Int | ArrayRef | Undef	Scalar
-408-a-list-may-be-repeated-a-number-of-times-that-is-not-known	13	Str	Scalar
+408-a-list-may-be-repeated-a-number-of-times-that-is-not-known	13	Str	Str|Undef
 415-a-tied-hash-gives-what-fetch-gives	11	Int | ArrayRef | Undef	Scalar
 417-a-store-that-dies-ends-the-path	13	Int	ArrayRef
 422-a-list-after-one-that-may-end-early	6	List[ArrayRef | Str?, HashRef | Str...]	List

@@ -918,7 +918,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # first value has at least; exact: it has that one; gone: how many arguments were shifted off @_, undef: any }.
     method _laid ( $operands, $of ) {
         my ( $least, $exact, @parts ) = ( 0, true );
-        for my $node ( $operands->@* ) {
+        for my $node ( map { $self->_spread($_)->@* } $operands->@* ) {
             my $is = $self->_ask_node($node);
             return if $is->is_none;
             my $many = $is->may_be( 'several', 'container' );
@@ -932,6 +932,25 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             else { $least++ }
         }
         return { least => $least, parts => \@parts };
+    }
+    # _spread($node) -> [ the values that an operand of a list stands for ]: itself, but for one that repeats a list,
+    # or picks from it, by a number that the program names.
+    method _spread ($node) {
+        my $op = $node->operation;
+        return [$node] if $op ne 'Repeat' && $op ne 'Slice' || $uncertain && $uncertain == $node;
+        my @by = $op eq 'Repeat' ? $node->inputs->[1] : $node->inputs->@[ 0 .. ( $node->index_count // return [$node] ) - 1 ];
+        return [$node] if grep { $_->operation ne 'Constant' || $uncertain && $uncertain == $_ || ( $_->value // '' ) !~ /\A[0-9]{1,2}\z/ } @by;
+        my @of = $op eq 'Repeat' ? $self->_repeated($node) : $node->inputs->@[ @by .. $node->inputs->$#* ];
+        return [$node] if !@of || grep { $_ == $node || $self->_ask_node($_)->may_be( 'several', 'container' ) } @of;
+        if ( $op eq 'Repeat' ) { return @of * $by[0]->value > 64 ? [$node] : [ map { @of } 1 .. $by[0]->value ] }
+        return [$node] if grep { $_->value > $#of } @by;
+        return [ map { $of[ $_->value ] } @by ];
+    }
+    # _repeated($node) -> the operands of the list that an `x` repeats; none, where it repeats a string.
+    method _repeated ($node) {
+        my $list = $node->inputs->[0];
+        $list = $list->inputs->[0] while $list->operation eq 'Coerce';
+        return $list->operation eq 'ArrayLiteral' && !defined $list->symbol ? $list->inputs->@* : ();
     }
     # _fewest($type) -> how many values a list of that type has at least.
     method _fewest ($is) {
@@ -1057,7 +1076,39 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _each($node) -> what each value is that an operand of a list gives.
     method _each ($node) {
         if ( $node->operation eq 'Call' && $node->lists_a_hash ) { return $self->_lends($node) ? $self->_contents( $self->_container( $node->inputs->[0] ) ) : $STR }
-        return $self->_each_in( $self->_ask_node($node) );
+        my $is = $self->_ask_node($node);
+        return $is->may_be('several') ? $self->_each_listed($node) // $SCALAR : $self->_each_in($is);
+    }
+    # _each_listed($node) -> what each value is of the list that an operation gives; undef where nothing says.
+    method _each_listed ($node) {
+        return if $ties || $uncertain && $uncertain == $node;
+        my @in = $node->inputs->@*;
+        my $is = $NONE;
+        if ( $node->operation eq 'Repeat' ) {
+            $is = $is->join( $self->_each($_) ) for $self->_repeated($node);
+            return $is->is_none ? undef : $is;
+        }
+        if ( $node->operation eq 'Slice' ) {
+            if ( defined $node->index_count ) { $is = $is->join( $self->_each($_) ) for @in[ $node->index_count .. $#in ] }
+            else                              { $is = $self->_contents( $self->_container( $in[-1] ) ) }
+            return $is->join($UNDEF);
+        }
+        return if $node->operation ne 'Call' || !$node->is_builtin;
+        for my $one ( ( Chalk::Grammar::Perl::CoreTable::declared( $node->name ) // [] )->@* ) {
+            my $of = $one->{attributes}{elements};
+            if ( !defined $of ) {
+                my ($list) = grep { ref && $_->[0] eq 'List' } ( $one->{returns} // [] )->@*;
+                return Chalk::IR::Analysis::Flow::Type->declared( $list->[1] ) if $list;
+                next;
+            }
+            return $self->_contents( $self->_container( $in[0] ) ) if $of eq 'container';
+            next if $of eq 'result';
+            # (the names of a hash, else)
+            return $STR if $of ne 'list';
+            $is = $is->join( $self->_each($_) ) for @in;
+            return $is;
+        }
+        return;
     }
     # _each_in($type) -> what each value of a list of that type is.
     method _each_in ($is) {
@@ -2077,6 +2128,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $of->as_number                         if $to eq 'Num';
         return $of->as_string                         if $to eq 'Str';
         return $INT                                   if $to eq 'Int';
+        # (one value of a list picked from is the last)
+        if ( $to eq 'Scalar' && $node->inputs->[0]->operation eq 'Slice' ) {
+            my $last = $self->_spread( $node->inputs->[0] )->[-1];
+            return $last == $node->inputs->[0] ? $self->_each_listed($last) // $SCALAR : $self->_ask_node($last);
+        }
         return $self->_widest($node);
     }
 
