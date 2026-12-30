@@ -102,7 +102,7 @@ my @UNARYOP_FAMILY = qw(
 my @STRUCTURAL_ONLY = qw(
     Slice Interpolate
     Print TryCatch BacktickExpr
-    StructRef StructFieldAccess TernaryExpr ExpressionList
+    TernaryExpr ExpressionList
     Start MemStart Unwind Subscript
 );
 

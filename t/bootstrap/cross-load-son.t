@@ -305,7 +305,7 @@ sub _load_named_methods {
         Call HashRef ArrayRef Interpolate AnonSub
         RegexMatch RegexSubst TryCatch
         PostfixDeref CompoundAssign BacktickExpr Stringify VarDecl
-        TernaryExpr StructRef StructFieldAccess
+        TernaryExpr
         MemStart
     );
 

@@ -174,7 +174,7 @@ punctuation.
 |---|---|
 | `Constant` (loop control) | bare keyword (`next;`, `last;`, `redo;`) |
 | `Constant` (other) | `_emit_constant` (single-quoted string) |
-| `BinOp`, `UnaryOp`, `Call`, `Subscript`, `PostfixDeref`, `HashRef`, `ArrayRef`, `AnonSub`, `RegexMatch`, `RegexSubst`, `BacktickExpr`, `Interpolate`, `TernaryExpr`, `StructRef`, `StructFieldAccess` | `_emit_expr($node) . ";"` |
+| `BinOp`, `UnaryOp`, `Call`, `Subscript`, `PostfixDeref`, `HashRef`, `ArrayRef`, `AnonSub`, `RegexMatch`, `RegexSubst`, `BacktickExpr`, `Interpolate`, `TernaryExpr` | `_emit_expr($node) . ";"` |
 | `VarDecl` | `_emit_var_decl` |
 | `CompoundAssign` | `_emit_compound_assign($node) . ";"` |
 | `UseInfo` | `_emit_use_decl` (uses `keyword()` field to emit `use` or `no`) |
@@ -244,16 +244,6 @@ rather than a brace-delimited hash constructor `{ k, v, ... }`. Similarly, `@arr
 initialized with an `ArrayRef` node emits `(elems)` rather than `[elems]`. This ensures
 `my %h = (...)` and `my @a = (...)` are emitted instead of `my %h = {...}` and
 `my @a = [...]`.
-
-### StructRef and StructFieldAccess
-
-`StructRef` and `StructFieldAccess` are high-level IR nodes that represent struct
-construction and field access patterns. The Perl target lowers them back to their
-hash-based representations:
-
-- `_emit_struct_ref_expr`: Emits `{ 'field1' => val1, 'field2' => val2, ... }` using
-  a schema registered via `set_struct_schemas`. If the schema is not found, emits `{}`.
-- `_emit_field_access_expr`: Emits `$target->{'field_name'}`.
 
 ---
 

@@ -41,7 +41,7 @@ my @CONTROL = qw(
 # CompoundAssign is a read-modify-write carrying its operator as a field.
 my @VALUE = qw(
     Constant Phi TernaryExpr Coerce Call ExpressionList PostfixDeref
-    StructFieldAccess StructRef RegexCapture EnvRead BacktickExpr AnonSub
+    RegexCapture EnvRead BacktickExpr AnonSub
     Assign CompoundAssign
     Add Subtract Multiply Divide Concat NumLt StrEq DefinedOr
     Not Length Negate Defined

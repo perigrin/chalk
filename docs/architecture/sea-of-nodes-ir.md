@@ -158,15 +158,6 @@ During the MOP migration, an earlier `Chalk::IR::Shim` translation layer mapped 
 | `Stringify` | Explicit string coercion. |
 | `BacktickExpr` | Backtick command execution. `inputs->[0]` is the command expression. |
 
-#### Struct Promotion Nodes
-
-These nodes were produced by the StructPromotion optimizer of the old C/XS backend, which has been deleted; nothing produces them now, and `Target::Perl` still lowers them back to hashes.
-
-| Node | Description |
-|------|-------------|
-| `StructRef` | Promoted hash reference with a named schema. `inputs->[0]` is the schema name, `inputs->[1]` is the field values. |
-| `StructFieldAccess` | Field access on a promoted struct, distinct from class `FieldAccess`. |
-
 ### Aggregate Nodes
 
 Aggregate nodes construct compound values from a list of sub-expressions. They extend the intermediate base class `Chalk::IR::Node::Aggregate`.
@@ -569,7 +560,7 @@ Chalk's Sea of Nodes IR and the `perl5-son` B::SoN backend have been aligned to 
 
 ### Node Count Parity
 
-As of the most recent alignment milestone, perl5-son defines 70 operation types and Chalk defines 74 concrete operation types plus 5 intermediate base classes (`BinOp`, `UnaryOp`, `Access`, `Aggregate`, `Regex`) for 79 total `.pm` files under `lib/Chalk/IR/Node/`. The gap against perl5-son consists primarily of Chalk-specific optimization nodes (`StructRef`, `StructFieldAccess`) and the intermediate base classes, which perl5-son folds into broader categories.
+As of the most recent alignment milestone, perl5-son defines 70 operation types and Chalk defines 74 concrete operation types plus 5 intermediate base classes (`BinOp`, `UnaryOp`, `Access`, `Aggregate`, `Regex`) for 79 total `.pm` files under `lib/Chalk/IR/Node/`. The gap against perl5-son consists primarily of the intermediate base classes, which perl5-son folds into broader categories.
 
 ### Cross-Load Validation
 

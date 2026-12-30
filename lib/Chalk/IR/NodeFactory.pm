@@ -80,8 +80,6 @@ use Chalk::IR::Node::BacktickExpr;
 use Chalk::IR::Node::VarDecl;
 use Chalk::IR::Node::ListAssign;
 use Chalk::IR::Node::TernaryExpr;
-use Chalk::IR::Node::StructRef;
-use Chalk::IR::Node::StructFieldAccess;
 use Chalk::IR::Node::Start;
 use Chalk::IR::Node::MemStart;
 use Chalk::IR::Node::Return;
@@ -131,7 +129,7 @@ my %DATA_CLASSES = map { $_ => "Chalk::IR::Node::$_" } qw(
     Interpolate AnonSub
     RegexMatch RegexSubst RegexCapture Print EnvRead SubDefined TryCatch
     PostfixDeref CompoundAssign BacktickExpr VarDecl ListAssign
-    TernaryExpr StructRef StructFieldAccess
+    TernaryExpr
     ExpressionList ListAppend
     MakeCell CellRead CellWrite CellParam
     Exists Delete ElemRestore ScopeDrop EntryWrite LocalAlias Lvalue PackageMark Leave Increment

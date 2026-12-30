@@ -185,8 +185,6 @@ my @test_cases = (
     ['lib/Chalk/IR/Node/Unwind.pm',         'Chalk::IR::Node::Unwind'],
     ['lib/Chalk/IR/Node/BacktickExpr.pm',   'Chalk::IR::Node::BacktickExpr'],
     ['lib/Chalk/IR/Node/Access.pm',         'Chalk::IR::Node::Access'],
-    ['lib/Chalk/IR/Node/StructFieldAccess.pm', 'Chalk::IR::Node::StructFieldAccess'],
-    ['lib/Chalk/IR/Node/StructRef.pm',      'Chalk::IR::Node::StructRef'],
     ['lib/Chalk/IR/Node/Length.pm',         'Chalk::IR::Node::Length'],
     ['lib/Chalk/IR/Node/Slice.pm',          'Chalk::IR::Node::Slice'],
     ['lib/Chalk/IR/Node/Yada.pm',           'Chalk::IR::Node::Yada'],
