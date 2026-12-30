@@ -1867,12 +1867,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $was = $type[$i];
         return $added if !$was || !$r;
         $self->_write($node) if $WRITES{ $node->operation };
-        return $self->_grow( $i, sub { $self->_rule($node) } ) || $added;
+        return $self->_grow( $i, sub () { $self->_rule($node) } ) || $added;
     }
     # _work($i) -> the same of an item that is no node.
     method _work ($i) {
         my ( $rule, @of ) = $job[$i]->@*;
-        return $self->_grow( $i, sub { $self->$rule(@of) } );
+        return $self->_grow( $i, sub () { $self->$rule(@of) } );
     }
     # _grow($i, $rule) -> true where the rule adds to its type, or its value is found to come from somewhere else.
     method _grow ( $i, $rule ) {
