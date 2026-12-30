@@ -405,7 +405,6 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $self->_cells($node) if $op eq 'MakeCell' || $op eq 'CellParam';
         if ( $op eq 'Subscript' ) {
             my ( $base, $key ) = $node->inputs->@*;
-            return $self->_places_of($base) if $self->_is_of_slice($node);
             my $of = $self->_container($base);
             return $unknown if $of->leads_anywhere;
             my $name = $self->_key( $node, $key );
@@ -437,16 +436,20 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _container($node) -> the arrays and hashes that an operand is, or leads to.
     method _container ($node) {
         return Chalk::IR::Analysis::Flow::Type->container( $self->_place('our %main::ENV') ) if $self->_is_env($node);
-        return $self->_ask_node($node)->as_container;
+        my $is = $self->_ask_node($node);
+        return $is->as_container if !$is->may_be('several');
+        # (a list that only its elements are read of is an array of its values)
+        my $c = $self->_variable($node);
+        $list[$c] = true;
+        my $laid = $self->_laid( [$node], $node ) // return $NONE;
+        $self->_lay( $c, $laid, lends => true );
+        return Chalk::IR::Analysis::Flow::Type->container($c);
     }
     # _is_env($node) -> is it how B::SoN names %ENV where an element of it may be written?
     method _is_env ($node) { return $node->operation eq 'Constant' && ( $node->value // '' ) eq 'main::ENV' }
 
     # _env($node) -> what a variable of the environment has, if it is there.
     method _env ($) { return Chalk::IR::Analysis::Flow::Type->named( Chalk::Grammar::Perl::TypeLibrary::filled('%ENV')->@*, 'Undef' ) }
-
-    # _is_of_slice($element) -> is it one of a slice of an array or a hash, as a loop over one reads them?
-    method _is_of_slice ($node) { return $node->inputs->[0]->operation eq 'Slice' && !defined $node->inputs->[0]->index_count }
 
     # _by_text($deref) -> the variables that it may name where text is no error: each of the program's, and those it does not mention.
     # shortcut: an element of an array or a hash named so stops T2 with a message, and is None here; add it when T2 runs it
@@ -713,7 +716,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $id = @at == 1 ? "v$at[0]" : 'V' . $self->_variable($node);
         }
         my $path = $path{$id} //= { id => scalar keys %path, at => $self->_new_item, key => $key, arg => $arg, base => $parts[0], parts => \@parts, 
-            counted => $op eq 'Subscript' && !$self->_is_of_slice($node) && $counted{ join ' ', map { $self->_number($_) } $node->inputs->@* },
+            counted => $op eq 'Subscript' && $counted{ join ' ', map { $self->_number($_) } $node->inputs->@* },
         };
         # (an index that may be from the end is another element once the array has another length)
         $path->{from_end} = !defined $key && !$path->{counted} if ( $op eq 'Subscript' || $op eq 'Slice' ) && ( $node->kind // '' ) eq 'array';
@@ -1542,6 +1545,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                     $self->_stand( $rest, $each );
                 }
                 $self->_put( $rest, $self->_each($node), $how{sub} ) if !@of || $how{both};
+                # (an element that is not there is undef)
+                $self->_put( $rest, $UNDEF, $how{sub} ) if @of && $node->operation eq 'Slice';
                 next;
             }
             $at -= $part->{gone};
@@ -2183,7 +2188,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         for my $q ( $self->_places_of($node) ) { $is = $is->join( $self->_has($q) )->join( $self->_any_time($q) ) }
         return $is;
     }
-    method _element_read ($node) { return $self->_read($node) }
+    method _element_read ($node) {
+        my $of = $self->_ask_node( $node->inputs->[0] );
+        return $self->_read($node) if $of->leads_anywhere || !$of->may_be( 'Glob', 'GlobRef' );
+        # (a glob's slots are what its name has: a sub of any name, too)
+        $self->_code($_) for grep { $_ ne $PERLS } $self->_named_subs->@*;
+        return $SCALAR;
+    }
     method _dereferenced ($node) {
         my $sigil = $node->sigil;
         return $self->_read($node) if $sigil eq '$';
@@ -2417,6 +2428,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 my $p = $self->_variable($node);
                 $is_hash[$p] = true if $node->sigil eq '%';
                 push $packaged{ $node->sigil }->@*, $p if !defined $own[$p];
+                # (a package's symbol table is its globs)
+                $self->_put( $self->_element( $p, undef ), $SCALAR, undef ) if $node->symbol =~ /::\z/;
                 push $assigned{ $node->symbol =~ s/.*:://sr }->@*, $p if $node->sigil eq '&' && !defined $own[$p];
                 # (a name that is no word is perl's; `$_`, `$a` and `$b` are a program's)
                 $own[$p] = $node->is_perls_own || $node->symbol =~ /\A[^A-Za-z_]/;

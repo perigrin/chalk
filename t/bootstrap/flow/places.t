@@ -113,4 +113,10 @@ gives( 'None',         'with strict refs that dies',              "use strict 'r
 gives( 'Str|Undef',    'an element of %ENV',                      "my \$x = \$ENV{HOME};\n$see" );
 gives( 'Str|Undef',    '... that a sub is given',                 "sub f { return \$_[0] }\nmy \$x = f( \$ENV{HOME} );\n$see" );
 
+# --- a glob's slots and a package's symbol table are not a hash that nothing fills
+gives( 'Scalar',   'a slot of a glob',               "sub f { return [1] }\nmy \$x = *f{CODE};\n$see" );
+gives( 'Scalar',   'a glob in the symbol table',     "sub f { return [1] }\nmy \$x = \$main::{f};\n$see" );
+gives( 'Int',      '... or by that of a glob in a variable', "sub f (\$x) {\n$see\nreturn [1] }\nmy \$g = \\*f; my \$y = *{\$g}{CODE}->(1);" );
+gives( 'Int',      'a call by such a slot runs the sub', "sub f (\$x) {\n$see\nreturn [1] }\nmy \$y = *f{CODE}->(1);" );
+
 done_testing;

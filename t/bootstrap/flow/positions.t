@@ -183,4 +183,14 @@ gives( 'Scalar',          'a scalar is given what a file gives', "my \$x = do '.
 has_all( 'ArrayRef|Int',  'and one over a list that has an array in it', "my \@a = (1); my \$y = 2; \$_ = [] for \@a, \$y;\nmain::PROBE(0, \$a[0]);" );
 has_all( 'ArrayRef|Int',  '... or a choice of variables',      "my (\$p, \$q) = (1, 2); \$_ = [] for (\@ARGV ? \$p : \$q);\nmain::PROBE(0, \$q);" );
 
+# --- a list that is only read is an array of its values
+gives( 'Str|Undef', 'an element of what split gives',  "my \@w = split /,/, 'a,b'; my \$x = \$w[0];\n$see" );
+gives( 'Int|Undef', '... of what sort gives, by a number that is not known', "my \@w = sort { \$a <=> \$b } 3, 1; my \$x = \$w[\@ARGV];\n$see" );
+gives( 'Int',       '... by its place',                "my \@w = sort { \$a <=> \$b } 3, 1; my \$x = \$w[1];\n$see" );
+gives( 'ArrayRef|Int', '... of what reverse gives',  "my \@w = reverse 1, []; my \$x = \$w[0];\n$see" );
+gives( 'Str',       '... of what a sub gives',         "sub f { return ( 1, 'a' ) }\nmy \@w = f(); my \$x = \$w[1];\n$see" );
+gives( 'Undef',     '... past its end',                "sub f { return ( 1, 'a' ) }\nmy \@w = f(); my \$x = \$w[2];\n$see" );
+has_all( 'ArrayRef', 'what a loop over it writes',     "for my \$x ( split /,/, 'a,b' ) { \$x = [];\n$see }" );
+has_all( 'ArrayRef', '... by a sub',                   "sub f { \$_[0] = []; return }\nfor my \$x ( split /,/, 'a,b' ) { f(\$x);\n$see }" );
+
 done_testing;
