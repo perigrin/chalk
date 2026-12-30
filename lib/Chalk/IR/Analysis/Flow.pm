@@ -1068,7 +1068,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _items_tested($array, $pi, $sub) -> its list in an arm of a test of one of its elements: there, or absent, or what is left.
     method _items_tested ( $array, $pi, $sub ) {
         my $is   = $self->_items( $array, $pi->mem_in, $sub );
-        my $of   = $self->_tests_element( $array, $pi );
+        # (it was taken for one of this array before its own was known)
+        my $of   = $self->_tests_element( $array, $pi ) // return $is;
         my $path = $self->_path($of) // return Chalk::IR::Analysis::Flow::List->none;
         return $is if !$is->is_known || !$self->_was_tested( $path, $pi, $self->_version( $path, $pi->mem_in, $sub )->[1] );
         return $is->tested( $path->{key}, $self->_left_by( $pi, $is->has( $path->{key} ) ), !$self->_left_by( $pi, $UNDEF )->is_none );

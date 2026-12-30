@@ -187,6 +187,8 @@ gives( 'Scalar',          'a scalar is given what a file gives', "my \$x = do '.
 has_all( 'ArrayRef|Int',  'and one over a list that has an array in it', "my \@a = (1); my \$y = 2; \$_ = [] for \@a, \$y;\nmain::PROBE(0, \$a[0]);" );
 has_all( 'ArrayRef|Int',  '... or a choice of variables',      "my (\$p, \$q) = (1, 2); \$_ = [] for (\@ARGV ? \$p : \$q);\nmain::PROBE(0, \$q);" );
 
+gives( 'Int', 'a test of an element of an array that is known late', "sub g { my (\$n) = \@_; my \@w = ( 1, 2 ); my \$k = \$n->[0];\nif ( \$k->[0] ) { my \$x = \$w[1];\n$see\ng(\$k) } return } g( [ [1] ] );" );
+
 # --- a list that is only read is an array of its values
 gives( 'Str|Undef', 'an element of what split gives',  "my \@w = split /,/, 'a,b'; my \$x = \$w[0];\n$see" );
 gives( 'Int|Undef', '... of what sort gives, by a number that is not known', "my \@w = sort { \$a <=> \$b } 3, 1; my \$x = \$w[\@ARGV];\n$see" );
