@@ -69,8 +69,8 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         return $self->_facts( $in[0], $holds )  if $op eq 'Coerce' && $test->to_repr eq 'Boolean';
         my @fact = { of => $test, test => 'true', holds => $holds, against => undef };
         # (a list assignment in a test counts the list: that of a match has values if it matched)
-        if ( $op eq 'TernaryExpr' && !grep { $_->operation ne 'Constant' } @in[ 1, 2 ] ) {
-            my ( $then, $else ) = map { $_->value ? true : false } @in[ 1, 2 ];
+        if ( $op eq 'TernaryExpr' && !grep { $_->operation ne 'Constant' } $in[1], $in[2] ) {
+            my ( $then, $else ) = map { $_->value ? true : false } $in[1], $in[2];
             push @fact, $self->_facts( $in[0], $then ? $holds : !$holds )->@* if $then != $else;
             return \@fact;
         }
