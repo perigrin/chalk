@@ -858,7 +858,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         };
         # (an index that may be from the end is another element once the array has another length)
         $path->{from_end} = !defined $key && !$path->{counted} if ( $op eq 'Subscript' || $op eq 'Slice' ) && ( $node->kind // '' ) eq 'array';
-        $self->_give( $path->{at}, $_ == $unknown ? $SCALAR->as_container : Chalk::IR::Analysis::Flow::Type->container($_) ) for $self->_places_of($node);
+        my @at = $self->_places_of($node);
+        $self->_give( $path->{at}, ( grep { $_ == $unknown } @at ) ? $SCALAR->as_container : Chalk::IR::Analysis::Flow::Type->container(@at) );
         return $path;
     }
 
@@ -1774,7 +1775,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 my $p = $self->_nth_place( $c, $at < 0 ? 0 : $at, $exact );
                 my $named = $how{lends} ? _untested($node) : $node;
                 if ( $how{lends} && $self->_is_place($named) ) {
-                    $self->_stand( $p, $_ ) for $self->_places_of($named);
+                    $self->_stand( $p, Chalk::IR::Analysis::Flow::Type->container( $self->_places_of($named) ) );
                     # (an element that is not there is undef; and T1 does not mark one in an arm of a list)
                     if ( !$how{both} && $node->can('place') && $node->place ) {
                         $self->_put( $p, $UNDEF, $how{sub} ) if $is->may_be('Undef');
@@ -1805,7 +1806,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 my @of = $how{lends} && $self->_lends($node) ? $self->_containers( $self->_container( $node->inputs->[ $node->operation eq 'Slice' ? -1 : 0 ] ) ) : $how{lends} ? $self->_containers( $is->as_list ) : ();
                 for my $of (@of) {
                     my $each = $of == $unknown ? $unknown : $self->_element( $of, undef );
-                    $self->_stand( $rest, $each );
+                    $self->_stand( $rest, Chalk::IR::Analysis::Flow::Type->container($each) );
                 }
                 $self->_put( $rest, $self->_each($node), $how{sub} ) if !@of || $how{both};
                 # (an element that is not there is undef)
@@ -1816,7 +1817,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             for my $from ( $is->places ) {
                 $self->_ask($from);
                 if ( $is_hash[$from] || $self->_is_shifted($from) && $node->operation ne 'ArgsSource' ) {
-                    if ( $how{lends} ) { $self->_stand( $rest, $self->_element( $from, undef ) ) }
+                    if ( $how{lends} ) { $self->_stand( $rest, Chalk::IR::Analysis::Flow::Type->container( $self->_element( $from, undef ) ) ) }
                     $self->_put( $rest, $self->_each_of($from), $how{sub} ) if !$how{lends} || $how{both} || $is_hash[$from];
                     next;
                 }
@@ -1827,11 +1828,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                     my $p = $self->_nth_place( $c, $n < 0 ? 0 : $n, $exact && !$some[$e] );
                     $self->_put( $p, $self->_ask($e), $how{sub} );
                     next if !$how{lends};
-                    for my $of ( $self->_ask( $e + $STANDS )->places ) {
-                        $self->_stand( $p, $of );
-                        $self->_put( $p, $self->_has($of), $how{sub} ) if $how{both};
-                    }
-                    $self->_stand( $p, $e ) if !$list[$from];
+                    my $others = $self->_ask( $e + $STANDS );
+                    $self->_stand( $p, $others );
+                    if ( $how{both} ) { $self->_put( $p, $self->_has($_), $how{sub} ) for $others->places }
+                    $self->_stand( $p, Chalk::IR::Analysis::Flow::Type->container($e) ) if !$list[$from];
                 }
             }
         }
@@ -1842,9 +1842,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $node = $node->inputs->[0] while $node->operation eq 'Pi';
         return $node;
     }
-    # _stand($element, $place): in a list, it is that variable.
-    method _stand ( $p, $of ) {
-        my $is = Chalk::IR::Analysis::Flow::Type->container($of);
+    # _stand($element, $is): in a list, it is one of the variables at those places.
+    method _stand ( $p, $is ) {
+        return if $is->is_none || $is->leads_anywhere;
         $self->_give( $p + $STANDS, $is );
         $self->_give( $in[$p] + $STANDS, $is );
         return;
@@ -1908,7 +1908,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         for my $k ( 1, 2 ) {
             my $arm = _untested( $choice->inputs->[$k] );
             if    ( $arm->operation eq 'TernaryExpr' ) { $self->_stand_for_arms( $p, $arm ) }
-            elsif ( $self->_is_place($arm) )           { $self->_stand( $p, $_ ) for $self->_places_of($arm) }
+            elsif ( $self->_is_place($arm) )           { $self->_stand( $p, Chalk::IR::Analysis::Flow::Type->container( $self->_places_of($arm) ) ) }
         }
         return;
     }
@@ -1924,13 +1924,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _stand_for_each ( $p, $node ) {
         $node = _untested($node);
         if    ( $node->operation eq 'TernaryExpr' ) { $self->_stand_for_arms( $p, $node ) }
-        elsif ( $self->_is_place($node) )           { $self->_stand( $p, $_ ) for $self->_places_of($node) }
+        elsif ( $self->_is_place($node) )           { $self->_stand( $p, Chalk::IR::Analysis::Flow::Type->container( $self->_places_of($node) ) ) }
         elsif ( $self->_passes_on($node) )          { $self->_stand_for_each( $p, $_ ) for grep { defined } $node->inputs->@* }
         elsif ( $self->_ask_node($node)->may_be('container') || $self->_lends($node) ) {
             # (its elements may stand for others in turn)
             for my $c ( $self->_containers( $self->_container($node) ) ) {
-                if ( $c == $unknown ) { $self->_stand( $p, $c ); next }
-                $self->_stand( $p, $_ ) for $self->_element_places( $c, undef );
+                if ( $c == $unknown ) { $self->_stand( $p, Chalk::IR::Analysis::Flow::Type->container($c) ); next }
+                $self->_stand( $p, Chalk::IR::Analysis::Flow::Type->container( $self->_element_places( $c, undef ) ) );
             }
         }
         return;
@@ -2017,7 +2017,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             # (the name is the variable that it stands for, to a sub that writes it)
             my $of = $self->_ask_node( $in[0] );
             if ( $of->leads_anywhere ) { $self->_give( $p + $STANDS, Chalk::IR::Analysis::Flow::Type->container($unknown) ) }
-            else                       { $self->_give( $p + $STANDS, Chalk::IR::Analysis::Flow::Type->container($_) ) for $of->places }
+            else                       { $self->_give( $p + $STANDS, Chalk::IR::Analysis::Flow::Type->container( $of->places ) ) }
         }
         elsif ( $op eq 'Assign' && defined $node->targets ) {
             my @value = splice @in, $node->targets;
@@ -2591,7 +2591,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $self->_shorter( $empty, 0 );
             $is = $is->join( Chalk::IR::Analysis::Flow::Type->container($empty) );
         }
-        $is = $is->join( Chalk::IR::Analysis::Flow::Type->container($_) ) for $self->_by_text($node);
+        $is = $is->join( Chalk::IR::Analysis::Flow::Type->container( $self->_by_text($node) ) );
         return $is;
     }
 

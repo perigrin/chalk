@@ -89,9 +89,14 @@ class Chalk::IR::Analysis::Flow::Type {
         return $KEPT{"$set $to $names"} //= __PACKAGE__->new( bits => $set, to => $to, names => $names );
     }
 
-    # ref_to($kind, $place) -> a reference of that kind to that place; container($place) -> the array or hash itself.
+    # ref_to($kind, $place) -> a reference of that kind to that place; container(@places) -> the array or hash itself.
     sub ref_to ( $class, $kind, $place ) { return of( $BIT{ $ALSO{$kind} // $kind }, _set($place), $NOWHERE ) }
-    sub container ( $class, $place ) { return of( $BIT{container}, _set($place), $NOWHERE ) }
+    sub container ( $class, @places ) {
+        return of( $BIT{container}, _set(@places), $NOWHERE ) if @places == 1;
+        # (all at once: each set there ever was is kept, and one more place at a time makes as many of them)
+        my %all = map { ( $_ => 1 ) } @places;
+        return of( @places ? $BIT{container} : 0, _set( sort { $a <=> $b } keys %all ), $NOWHERE );
+    }
 
     # naming(@places) -> it with its text naming one of these classes, or none of the program's.
     method naming (@classes) { return of( $bits, $to, _set(@classes) ) }
