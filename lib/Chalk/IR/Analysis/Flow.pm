@@ -228,7 +228,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         # (what is written anywhere concerns all: _give looks at every item again when that grows)
         return $type[$item] if $now < 0 || $item >= $unknown && $item <= $unknown + $TIED;
         my $to = $askers[$item] //= [];
-        push @$to, $now if !@$to || $to->[-1] != $now;
+        push $to->@*, $now if !$to->@* || $to->[-1] != $now;
         return $type[$item];
     }
     # _is_so($item) -> is it more than None? That it is stays so.
@@ -249,7 +249,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $self->_wake_all( $readers[$item]->@* ) if $readers[$item];
         my $to = $askers[$item] // return;
         $askers[$item] = undef;    # (each asks again as it runs)
-        $self->_wake_all(@$to);
+        $self->_wake_all($to->@*);
         return;
     }
     method _wake_all (@items) {
@@ -643,7 +643,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $is = $NONE;
         my $may = 0;
         for my $w ( $self->_written($m) ) {
-            my ( $target, $has, $value ) = @$w;
+            my ( $target, $has, $value ) = $w->@*;
             my $by = $self->_path($target) // next;
             return [ $SAME, $has, $value ] if $by == $path && !$w->[3];
             return [ $GONE, $is ] if $path->{from_end} && defined $by->{base} && $self->_is_in( $path, $self->_container( $target->inputs->[0] ) );
@@ -764,12 +764,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
 
     # _nth(\@list, $k) -> [ what the value at a position of a list is, its node ], or any of those that may be there.
     method _nth ( $list, $k ) {
-        for my $at ( 0 .. $#$list ) {
+        for my $at ( 0 .. $list->$#* ) {
             my $node = $list->[$at];
             my $is   = $self->_ask_node($node);
             if ( $is->may_be('several') || $is->may_be('container') ) {
                 my $all = $UNDEF;
-                $all = $all->join( $self->_each($_) ) for $list->@[ $at .. $#$list ];
+                $all = $all->join( $self->_each($_) ) for $list->@[ $at .. $list->$#* ];
                 return [$all];
             }
             return [ $is, $node ] if $at == $k;
@@ -1126,7 +1126,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _handlers: what %SIG has may run at any time.
     method _handlers () {
         my $any = $self->_contents( Chalk::IR::Analysis::Flow::Type->container( $place{'our %main::SIG'} ) );
-        my @run = $any->leads_anywhere ? keys %$graphs : map { $code_at{$_} // () } $any->places;
+        my @run = $any->leads_anywhere ? keys $graphs->%* : map { $code_at{$_} // () } $any->places;
         $self->_give( $self->_sub_item($_), $INT ) for @run;
         return $NONE;
     }
@@ -1364,7 +1364,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return $NONE->join( $of->may_be( split /\|/, $these->text ) ? $give : $NONE )->join( $these->holds($of) ? $NONE : $one );
         }
         my $takes = $declared->[0]{params} // [];
-        return $one unless @$takes && !grep { $_->{type} && $_->{type}[0] !~ /\A(?:Num|Int)\z/ && !$gives->%* } @$takes;
+        return $one unless $takes->@* && !grep { $_->{type} && $_->{type}[0] !~ /\A(?:Num|Int)\z/ && !$gives->%* } $takes->@*;
         return $one unless $gives->%* || $one->may_be('Num') && !$one->may_be('False');
         return $INT if $node->can('integer') && $node->integer && !$gives->{step};
         return $self->_arithmetic( $gives, $one, \@operands );
