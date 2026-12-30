@@ -142,6 +142,9 @@ class Chalk::IR::Analysis::Flow::Type {
         return of( $bits | $other->bits, _union( $to, $other->to ), _union( $names, $other->names ) );
     }
 
+    # without_nan -> it with no NaN of its own (text may still be one).
+    method without_nan () { return $self->_drop( $BIT{NaN} ) }
+
     # holds($other) -> every value of $other is of a kind in this.
     method holds ($other) { return ( $other->bits | $bits ) == $bits }
 

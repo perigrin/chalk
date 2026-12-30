@@ -287,7 +287,7 @@ class Chalk::Grammar::Perl::TypeLibrary {
 
     # WHAT A BUILTIN DOES TO THE ARRAY IT IS GIVEN FIRST: `takes` an element, which it gives; `adds` its operands
     # from that one on; and `grows` where the elements there stay where they are, as they do under push alone;
-    # `holes`: an element may be there then and undef.
+    # `holes`: an element may be there then and undef; and `empties`, an array or a hash, where it is given one.
     my %MOVES = (
         push       => { adds  => 1, grows => true },
         unshift    => { adds  => 1 },
@@ -295,6 +295,7 @@ class Chalk::Grammar::Perl::TypeLibrary {
         shift      => { takes => true },
         pop        => { takes => true },
         set_arylen => { holes => true },
+        undef      => { empties => true },
     );
     sub moves ($name) { return $MOVES{$name} }
 

@@ -23,6 +23,7 @@ gives( 'Int|Undef',        'two arms meet',              "$some my \$x; if (\$c)
 gives( 'ArrayRef|Int',     'and keep both',              "$some my \$x = 1; if (\$c) { \$x = [] } main::PROBE(0, \$x);" );
 gives( 'ArrayRef|Int',     'a loop goes round again',    "my \$x = 1;\nfor my \$t (1, 2) {\nmain::PROBE(0, \$x);\n\$x = [];\n}" );
 gives( 'Inf|Int',          'a counter may reach Inf',    "$some my \$n = 0; while (\$c > \$n) { \$n = \$n + 1 } main::PROBE(0, \$n);" );
+gives( 'Inf|Int',          'so may one that ++ makes',   "$some my \$n = \$c ? 1 : 2; \$n++; main::PROBE(0, \$n);" );
 gives( 'Inf|Num',          'Int and Num',                "$some my \$n = \$c ? 1 : 2; main::PROBE(0, \$n + 1.5);" );
 gives( 'Inf|NaN|Num',      'a sum of text',              "$some my \$n = \$c ? 1 : 'abc'; main::PROBE(0, \$n + 1);" );
 gives( 'Inf|Int',          'undef is read as 0',         "$some my \$n = \$c ? 1 : undef; main::PROBE(0, \$n + 1);" );

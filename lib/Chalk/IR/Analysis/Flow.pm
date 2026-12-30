@@ -79,6 +79,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field %items;       # "ARRAY MEMORY" -> the item that has its list there
     field %private;     # place of a `my` array of one sub: it has no element before the first write
     field %recorded;    # place of a `my` variable that a list assignment which stands at no memory fills => its node
+    field %whole_field; # "CLASS INDEX" of each field that is an array or a hash
     field %targeted;    # by number of an element: how many stores name it
     field %writes;      # sub -> { place => it may write it }
     field %write_asked; # "SUB PLACE" -> the items that saw it does not, so far
@@ -407,6 +408,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $name = $self->_key( $node, $key );
             return map { $self->_element_places( $_, $name ) } $of->places;
         }
+        if ( $op eq 'Slice' ) {
+            my $of = $self->_container( $node->inputs->[-1] );
+            return $unknown if $of->leads_anywhere;
+            return map { $self->_element_places( $_, undef ) } $of->places;
+        }
         # (a sub that is a variable gives the variable)
         return $unknown if $op eq 'Call';
         if ( $op eq 'PostfixDeref' ) {
@@ -669,6 +675,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $arg = defined $key && $base->operation eq 'ArgsSource';
             $id  = "$parts[0]\[a$key" if $arg;
         }
+        elsif ( $op eq 'Slice' ) {
+            @parts = ( $self->_base( $node->inputs->[-1] ) );
+            return if !defined $parts[0];
+            $id = "$parts[0]\[/" . $self->_number($node);
+        }
         elsif ( $op eq 'PostfixDeref' ) {
             @parts = ( $self->_source( $node->inputs->[0] ) );
             return if !defined $parts[0];
@@ -683,7 +694,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             counted => $op eq 'Subscript' && $counted{ join ' ', map { $self->_number($_) } $node->inputs->@* },
         };
         # (an index that may be from the end is another element once the array has another length)
-        $path->{from_end} = !defined $key && !$path->{counted} if $op eq 'Subscript' && ( $node->kind // '' ) eq 'array';
+        $path->{from_end} = !defined $key && !$path->{counted} if ( $op eq 'Subscript' || $op eq 'Slice' ) && ( $node->kind // '' ) eq 'array';
         $self->_give( $path->{at}, $_ == $unknown ? $SCALAR->as_container : Chalk::IR::Analysis::Flow::Type->container($_) ) for $self->_places_of($node);
         return $path;
     }
@@ -829,6 +840,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my ( $target, $has, undef, $maybe ) = $w->@*;
             if ( $target->operation eq 'Subscript' && ( $target->kind // '' ) eq 'array' ) {
                 my $base = $self->_base( $target->inputs->[0] ) // return [ ['later'] ];
+                next if $self->_are_two( $base, $array->{base} );
                 if ( $base eq $array->{base} ) {
                     my $n = $self->_key( $target, $target->inputs->[1] );
                     if ( !defined $n ) {
@@ -856,8 +868,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 return [ [$is] ] if $is eq 'later' || $is eq 'any';
                 last if $is eq 'no';
                 return [ ['any'] ] if $op eq 'EntryWrite' && $m->binds;
+                my $slot = $self->_slot( \@in, $k ) // return [ ['any'] ];
                 my $list = $self->_listed( \@value, $m );
-                $list = $list->without_first for 1 .. $k;
+                $list = $list->without_first for 1 .. $slot;
                 push @did, [ 'is', $list ];
                 last;
             }
@@ -869,10 +882,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return $is eq 'no' ? [] : [ [ $is eq 'yes' ? 'any' : $is ] ];
         }
         return \@did if $op ne 'Call';
-        if ( $m->is_builtin && $m->inputs->@* && ( Chalk::Grammar::Perl::TypeLibrary::moves( $m->name ) || $m->writes_first_argument && !$self->_is_place( $m->inputs->[0] ) ) ) {
+        if ( $m->is_builtin && $m->inputs->@* && ( $self->_moves($m) || $m->writes_first_argument && !$self->_is_place( $m->inputs->[0] ) ) ) {
             my $is = $self->_is_it( $array, $m->inputs->[0] );
             return [ [$is] ] if $is eq 'later' || $is eq 'any';
             if ( $is eq 'yes' ) {
+                return [ [ 'is', Chalk::IR::Analysis::Flow::List->of( 0, [], $NONE ) ] ] if ( $self->_moves($m) // {} )->{empties};
                 my $how = $m->builtin_kind // '';
                 return [ ['without_first'] ] if $how eq 'takes_first';
                 return [ ['without_last'] ]  if $how eq 'takes_last';
@@ -1125,7 +1139,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $by = $self->_path($target) // next;
             return [ $SAME, $has, $value ] if $by == $path && !$w->[3];
             return [ $GONE, $is ] if $path->{from_end} && defined $by->{base} && $self->_is_in( $path, $self->_container( $target->inputs->[0] ) );
-            next unless $self->_may_be_one( $path, $by );
+            next if defined $path->{base} && defined $by->{base} && $self->_are_two( $path->{base}, $by->{base} ) || !$self->_may_be_one( $path, $by );
             # (what may be anywhere is not where an array of its own is kept)
             next if $has->may_be('container') && $self->_ask( $path->{at} )->leads_anywhere;
             $is  = $is->join($has);
@@ -1186,6 +1200,16 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return false;
     }
     # _is_in($path, $containers) -> may the path be an element of one of them?
+    # _are_two($base, $other) -> are they two arrays or hashes, each known by its own literal? (B::SoN writes one that
+    # no reference leads to, where it is filled anew, as another literal: it has the places of the first.)
+    method _are_two ( $base, $other ) {
+        return false if $base eq $other;
+        for my $of ( $base, $other ) {
+            my ($i) = $of =~ /\An([0-9]+)\z/ or return false;
+            return false if $nodes[$i]->operation !~ /\A(?:Array|Hash)Literal\z/;
+        }
+        return true;
+    }
     method _is_in ( $path, $containers ) {
         my $at = $self->_ask( $path->{at} );
         return false if $at->is_none || $containers->is_none;
@@ -1209,7 +1233,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my @each;
             for my $k ( 0 .. $#in ) {
                 last if $self->_is_whole_target( $in[$k] );
-                push @each, [ $in[$k], $self->_nth( \@value, $k, $m )->@* ] if $self->_is_place( $in[$k] );
+                if ( $in[$k]->operation eq 'Slice' ) { push @each, [ $in[$k], $self->_one_of( \@value ), undef, true ] }
+                elsif ( $self->_is_place( $in[$k] ) ) {
+                    my $slot = $self->_slot( \@in, $k );
+                    push @each, defined $slot ? [ $in[$k], $self->_nth( \@value, $slot, $m )->@* ] : [ $in[$k], $self->_one_of( \@value ) ];
+                }
             }
             return @each;
         }
@@ -1264,10 +1292,39 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     method _is_place ($node) {
         my $op = $node->operation;
+        return !$self->_is_whole_field($node) if $op eq 'FieldAccess';
         return $op eq 'PostfixDeref' || $op eq 'LexicalAccess' || $op eq 'EntryDef' ? $node->sigil eq '$' : $PLACE{$op} // false;
+    }
+
+    # _is_whole_field($node) -> is the field an array or a hash? (Its class says so, the node does not.)
+    method _is_whole_field ($node) { return $whole_field{ $node->field_stash . ' ' . $node->field_index } // false }
+
+    # _slot(\@targets, $k) -> how many values of a list the targets before that one take: a slice as many as it has
+    # keys, and undef where a key is a list itself.
+    method _slot ( $to, $k ) {
+        my $slot = 0;
+        for my $j ( 0 .. $k - 1 ) {
+            my $target = $to->[$j];
+            if ( $target->operation ne 'Slice' ) { $slot++; next }
+            my @keys = $target->inputs->@*;
+            pop @keys;
+            return if grep { $self->_is_aggregate($_) || $self->_is_list($_) } @keys;
+            $slot += @keys;
+        }
+        return $slot;
+    }
+
+    # _one_of(\@values) -> what one of them may be, or undef past their end.
+    method _one_of ($values) {
+        my $is = $UNDEF;
+        $is = $is->join( $self->_each($_) ) for $values->@*;
+        return $is;
     }
     method _is_whole_target ($node) {
         my $op = $node->operation;
+        # (an array is its literal where B::SoN knows which one it is)
+        return true if $op eq 'ArrayLiteral' || $op eq 'HashLiteral' || $op eq 'ArgsSource';
+        return $self->_is_whole_field($node) if $op eq 'FieldAccess';
         return ( $op eq 'PostfixDeref' || $op eq 'LexicalAccess' || $op eq 'EntryDef' ) && ( $node->sigil eq '@' || $node->sigil eq '%' );
     }
 
@@ -1575,8 +1632,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         return $self->_container( $m->inputs->[0] ) if $op eq 'EntryWrite' && $m->inputs->[0]->sigil =~ /\A[\@%]\z/ || $op eq 'Delete' || $op eq 'ElemRestore';
         return () if $op ne 'Call' || !$m->is_builtin;
-        my $does = Chalk::Grammar::Perl::TypeLibrary::moves( $m->name ) // return ();
+        my $does = $self->_moves($m) // return ();
         return ( $self->_container( $m->inputs->[0] ), $does->{grows} );
+    }
+    # _moves($builtin) -> what TypeLibrary says it does to the array it is given; undef of a scalar moves nothing.
+    method _moves ($call) {
+        my $does = Chalk::Grammar::Perl::TypeLibrary::moves( $call->name ) // return;
+        return $does->{empties} && !( $call->inputs->@* && $self->_is_whole_target( $call->inputs->[0] ) ) ? undef : $does;
     }
     # _added($call, $does) -> the operands that it puts into its array.
     method _added ( $call, $does ) { return defined $does->{adds} ? $call->inputs->@[ $does->{adds} .. $call->inputs->$#* ] : () }
@@ -1589,6 +1651,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         for my $w ( $self->_written($node) ) {
             my $target = $w->[0];
             $self->_store( $target, $w->[1] );
+            if ( $target->operation eq 'Slice' ) {
+                $self->_holes( $self->_container( $target->inputs->[-1] ), $sub ) if ( $target->kind // '' ) eq 'array';
+                next;
+            }
             # (an array may have holes before an element that is written)
             next if !$self->_is_of_array($target) || ( $self->_key( $target, $target->inputs->[1] ) // 1 ) eq '0';
             my $path = $self->_path($target);
@@ -1608,12 +1674,16 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my @value = splice @in, $node->targets;
             my $k     = 0;
             $k++ while $k < @in && !$self->_is_whole_target( $in[$k] );
+            my $slot = $self->_slot( \@in, $k );
             my $laid = $k < @in ? $self->_laid( \@value, $node ) : undef;
             if ($laid) {
                 for my $to ( $self->_containers( $self->_container( $in[$k] ) ) ) {
-                    if    ( $to == $unknown )  { $self->_fill( [$to], $self->_each($_), $sub ) for @value }
-                    elsif ( !$is_hash[$to] )   { $self->_lay( $to, $laid, from => $k, sub => $sub ) }
-                    else                       { $self->_pair( $to, $laid, $k, $sub ) }
+                    if ( $to == $unknown || !defined $slot ) {
+                        $self->_shorter( $to, 0 ) if $list[$to];
+                        $self->_fill( [$to], $self->_each($_), $sub ) for @value;
+                    }
+                    elsif ( !$is_hash[$to] )   { $self->_lay( $to, $laid, from => $slot, sub => $sub ) }
+                    else                       { $self->_pair( $to, $laid, $slot, $sub ) }
                 }
             }
         }
@@ -1644,7 +1714,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $self->_put( $self->_place("our \$${package}::a"), $all, $sub );
             $self->_put( $self->_place("our \$${package}::b"), $all, $sub );
         }
-        my $does = Chalk::Grammar::Perl::TypeLibrary::moves( $node->name );
+        my $does = $self->_moves($node);
         if ($does) {
             my $of = $self->_container($what);
             my @to = $self->_containers($of);
@@ -2285,6 +2355,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $class_at{ $self->_place("class $name") } = $name;
             $any_class = true if $name =~ /\A[-0-9]/;
         }
+        my ($program) = values $graphs->%*;
+        for my $class ( $program && $program->mop ? $program->mop->classes : () ) {
+            for my $field ( $class->fields ) { $whole_field{ $class->name . ' ' . $field->fieldix } = true if $field->sigil ne '$' }
+        }
         $any_class = true if grep { $_->operation eq 'EntryDef' && $_->sigil eq '@' && $_->symbol =~ /(?:\A|::)ISA\z/ } @nodes;
         for my $i ( 0 .. $#nodes ) {
             my $node = $nodes[$i];
@@ -2362,7 +2436,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             if ( $op eq 'Assign' ) {
                 my @to = splice @in, 0, $node->targets;
                 $first++ while $first < @to && !$self->_is_whole_target( $to[$first] );
-                next if $first == @to || $to[$first]->sigil ne '%' || @in != 1;
+                next if $first == @to || !$to[$first]->can('sigil') || ( $to[$first]->sigil // '' ) ne '%' || @in != 1 || grep { $_->operation eq 'Slice' } @to;
             }
             next unless grep { $_->operation eq 'ArgsSource' } @in;
             my $gone = $self->_gone_at($node) // next;
@@ -2917,6 +2991,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         $some = $some->join( Chalk::IR::Analysis::Flow::Type->named( $gives->{infs}->@* ) ) if $gives->{infs} && $infinite == @read;
         if ( $finite || !$gives->%* ) {
+            # (what gives Inf for Inf gives no NaN for what is finite, though ++ is declared for NaN as well)
+            $one = $one->without_nan if $gives->{inf};
             # (a Num that is no Int gives a Num; and Ints alone an Int)
             my $fraction = grep { $_->holds($NUM) } @read;
             $some = $some->join($one) if $fraction || !$gives->{whole};

@@ -12,7 +12,6 @@
 110-the-test-of-a-while-over-a-handle-is-defined	4	Str	Str|Undef
 112-a-builtin-makes-a-new-value	5	Str	Str|Undef
 117-a-reference-to-an-element-makes-the-element	6	Int | Undef	Scalar
-131-counting-up-from-undef-gives-a-number	6	Int | Inf	Inf|Int|NaN
 169-what-comes-from-outside-is-a-string	10	Str | Undef	Scalar
 173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	ArrayRef|Undef
 191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	ArrayRef|Str
@@ -37,12 +36,9 @@
 244-a-state-variable-is-given-its-value-once	6	HashRef	HashRef|Undef
 244-a-state-variable-is-given-its-value-once	14	HashRef	HashRef|Undef
 248-an-index-from-the-end-names-another-element-after-a-push	5	Int | Undef	ArrayRef|Int|Undef
-268-a-counter-that-is-reset-if-it-is-tested	5	Undef | Int | Inf	Inf|Int|NaN|Undef
-269-two-counts-of-which-neither-runs	7	Undef | Int | Inf	Inf|Int|NaN|Undef
 277-infinity-less-infinity	4	Inf	Str
 277-infinity-less-infinity	7	Inf	Inf|NaN|Num
 277-infinity-less-infinity	9	Inf | NaN	Inf|NaN|Num
-286-the-variable-that-a-change-hands-on-has-that-change	7	Undef | Int | Inf	Inf|Int|NaN|Undef
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef
 299-classes-are-looked-through-depth-first	10	Int	ArrayRef|Int
 299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
@@ -61,7 +57,6 @@
 355-an-element-and-its-position-are-one	9	Int	Int|Undef
 356-a-test-shows-how-long-an-array-is	8	ArrayRef	ArrayRef|Int
 356-a-test-shows-how-long-an-array-is	12	Int	ArrayRef|Int
-365-a-list-is-not-known-until-it-is-put-there-again	11	Int	ArrayRef|Str|Undef
 366-a-foreach-sees-what-is-pushed-while-it-runs	6	ArrayRef | Int	ArrayRef|Int|Undef
 372-the-word-inf-is-text	8	Inf	Str
 377-looking-inside-an-element-makes-it	6	Undef	Str

@@ -48,6 +48,13 @@ my sub gives ( $type, $name, $source ) {
     my $at     = probed( $graphs, $flow )->{0} // die "$name: no probe\n";
     is( $flow->joined( map { $_->@* } @$at )->text, $type, $name );
 }
+# has_all(TYPE, NAME, SOURCE): ... of that type, or of a wider one.
+my sub has_all ( $type, $name, $source ) {
+    my $graphs = graphs( wire_of("use v5.42; no warnings; use feature 'class';\n$source\n") );
+    my $flow   = Chalk::IR::Analysis::Flow->run($graphs);
+    my $is     = $flow->joined( map { $_->@* } probed( $graphs, $flow )->{0}->@* );
+    ok( $is->holds( type($type) ), $name ) or diag( $is->text );
+}
 my $see = 'main::PROBE(0, $x);';
 
 # --- what each operation leaves
@@ -151,5 +158,21 @@ gives( 'Str',             'the first item of either',              "my \@a = (1,
 gives( 'ArrayRef|Undef',  'the second',                            "my \@a = (1, []); if (\@ARGV) { \@a = ('abc') } my \$x = \$a[1];\n$see" );
 gives( 'ArrayRef|HashRef', 'one pushed to either',                 "my \@a = (1, []); if (\@ARGV) { \@a = ('abc') } push \@a, {}; my \$x = \$a[1];\n$see" );
 gives( 'ArrayRef|Str',    'all of either, in a list',             "my \@a = (1, []); if (\@ARGV) { \@a = ('abc') } my \$x; for my \$y (\@a) { \$x = \$y;\n$see\n}" );
+
+# --- an array or a hash that is filled anew: its elements are what it was filled with, whatever they were
+gives( 'Int', 'a refill of an array that has a reference to it', "my \@a = (1); my \$r = \\\@a; \$a[0] = []; \@a = (1);\nmain::PROBE(0, \$a[0]);" );
+gives( 'Int', '... of one that has none', "my \@a = (1); \$a[0] = []; \@a = (1);\nmain::PROBE(0, \$a[0]);" );
+gives( 'Undef', '... with nothing', "my \@a = (1); my \$r = \\\@a; \$a[0] = []; \@a = ();\nmain::PROBE(0, \$a[0]);" );
+gives( 'Undef', '... by undef', "my \@a = (1); my \$r = \\\@a; \$a[0] = []; undef \@a;\nmain::PROBE(0, \$a[0]);" );
+has_all( 'ArrayRef', '... of a field', "use experimental 'class'; class K { field \@a = (1); field \%h = (k => 1); method m {\n\@a = ([]);\nmain::PROBE(0, \$a[0]);\n} }\nK->new->m;" );
+# (what is read by a key may be absent, and an analysis need not know that it is not)
+has_all( 'Int', 'a refill of a hash that has a reference to it', "my \%h = (k => 1); my \$r = \\\%h; \$h{k} = []; \%h = (k => 1);\nmain::PROBE(0, \$h{k});" );
+has_all( 'ArrayRef', '... of a field', "use experimental 'class'; class K { field \@a = (1); field \%h = (k => 1); method m {\n\%h = (k => []);\nmain::PROBE(0, \$h{k});\n} }\nK->new->m;" );
+has_all( 'Undef', '... by undef', "my \%h = (k => 1); my \$r = \\\%h; \$h{k} = []; undef \%h;\nmain::PROBE(0, \$h{k});" );
+has_all( 'ArrayRef', 'a slice of an array that is assigned to', "my \@a = (1, 2); \@a[0, 1] = ([], []);\nmain::PROBE(0, \$a[0]);" );
+has_all( 'ArrayRef', '... behind a reference', "my \$r = [1, 2]; \@\$r[0, 1] = ([], []);\nmain::PROBE(0, \$r->[0]);" );
+has_all( 'ArrayRef', '... of a hash', "my \%h = (k => 1); \@h{qw(k l)} = ([], []);\nmain::PROBE(0, \$h{k});" );
+has_all( 'ArrayRef', 'a refill of the arguments', "sub f { \@_ = ([]); return \$_[0] }\nmy \$x = f(1);\nmain::PROBE(0, \$x);" );
+has_all( 'Str', 'what comes after a slice', "my \@a = (1, 2); (\@a[0, 1], my \$x) = ([], [], 'abc');\nmain::PROBE(0, \$x);" );
 
 done_testing;
