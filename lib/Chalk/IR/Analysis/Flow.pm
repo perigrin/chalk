@@ -984,7 +984,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _list_of($operand, $node) -> the list of an array among the operands of a node; undef where it is not known,
     # and one that is none while there is no answer.
     method _list_of ( $node, $of ) {
-        return if $uncertain && $uncertain == $node || !$NAMES_ARRAY{ $node->operation } || $self->_container($node)->is_none;
+        return if $uncertain && $uncertain == $node || !$NAMES_ARRAY{ $node->operation };
+        # (_container asks for the list of what is only known to be one)
+        my $is = $self->_ask_node($node);
+        return if $is->may_be('several');
+        return if $self->_container($node)->is_none;
         return if ( $node->can('sigil') ? $node->sigil : '@' ) ne '@' || $node->operation eq 'ArrayLiteral' && !defined $node->symbol;
         my $array = $self->_array($node) // return Chalk::IR::Analysis::Flow::List->none;
         my $sub   = $home[ $self->_number($of) ];
@@ -2280,15 +2284,30 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _is_as_called($call) -> has it the context that its own sub was called in?
     method _is_as_called ($call) { return !defined $call->want || $call->want !~ /\A(?:list|scalar|void)\z/ }
 
+    # _lists_its_object($kind, $first) -> does a call of that kind, with that first operand, give a method its object in a
+    # list, whose other values are arguments?
+    method _lists_its_object ( $kind, $first ) {
+        return $kind ne 'method' && $kind ne 'dynamic_method' && $self->_ask_node($first)->may_be( 'several', 'container' );
+    }
+
     # _pass($call, $sub): its arguments join those of the sub.
     method _pass ( $call, $sub ) {
         my @in   = $call->inputs->@*;
         my $kind = $call->dispatch_kind;
+        my $more = 0;
         shift @in if $kind eq 'indirect';
         splice @in, 1, 1 if $kind eq 'dynamic_method';
         if ( $takes_self{$sub} && @in ) {
-            my $self_is = $self->_ask_node( shift @in );
-            $self->_put( $self->_place("my $sub \$self"), $self_is, undef ) if !$self_is->is_none;
+            my $listed = $self->_lists_its_object( $kind, $in[0] );
+            # (a list may be empty: then the next operand has it)
+            for my $node (@in) {
+                my $is = $self->_each($node);
+                $self->_put( $self->_place("my $sub \$self"), $is, undef ) if !$is->is_none;
+                last if !$listed || !$self->_ask_node($node)->may_be( 'several', 'container' );
+            }
+            # (each argument is one place before its value)
+            if   ($listed) { $more = -1 }
+            else           { shift @in }
         }
         # (a class's new that B::SoN knows has the names beside the values)
         if ( $call->param_names->@* ) {
@@ -2310,8 +2329,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         my $laid = $self->_laid( \@in, $call ) // return;
         # (the class of such a new is its first argument)
-        my $more = $kind eq 'method' && $self->_names_its_class($call) ? 1 : 0;
-        $self->_put( $self->_element( $self->_args($sub), 0 ), $self->_receiver($call), undef ) if $more;
+        if ( $kind eq 'method' && $self->_names_its_class($call) ) {
+            $more = 1;
+            $self->_put( $self->_element( $self->_args($sub), 0 ), $self->_receiver($call), undef );
+        }
         $self->_lay( $self->_args($sub), $laid, from => -$more, lends => true, both => true );
         for my $n ( sort keys( ( $pairs_from{$sub} // {} )->%* ) ) {
             my $c = $self->_named( $sub, $n );

@@ -212,6 +212,14 @@ gives( 'ArrayRef|Undef', 'what delete takes out',               "my \%h = (n => 
     is( join( ', ', sort keys %got ), 'Str', 'a method of a file handle may write what it is given' );
 }
 
+# --- a method called through a reference, its object in a list: that is the first value, and the others its arguments
+my $method = "class P { field \$n :param; method j (\$o) {\nmain::PROBE(0, \$o); main::PROBE(1, \$self);\n return 1 } } sub two { return (P->new( n => 1 ), 2) } my \$m = \\&P::j;";
+gives( 'Int',    'the argument after an object of an array',   "$method my \@a = (P->new( n => 1 ), 2); \$m->(\@a);" );
+gives( 'Int',    '... of a list that a sub gives',             "$method \$m->(two());" );
+gives( 'Str',    '... after an array of the object alone',     "$method my \@a = (P->new( n => 1 )); \$m->(\@a, 'x');" );
+gives( 'Int',    '... after the object by itself',             "$method \$m->(P->new( n => 1 ), 2);" );
+gives( 'Int',    'a list of that object and more, by position', "class P { field \$n :param; method j (\$o) { my \@l = (\$self, \$o);\nmain::PROBE(0, \$l[1]);\n return 1 } } sub two { return (P->new( n => 1 ), 2) } my \$m = \\&P::j; \$m->(two());" );
+
 # --- a list among the values that a class's new is given by name: any name may have any of them
 gives( 'Str|Undef', 'a field that a list may give', "class S { field \$a :param; field \$c :param = 'd'; method t {\nmain::PROBE(0, \$c);\n} } sub two { return (1, c => 2) } S->new( a => two() )->t;" );
 
