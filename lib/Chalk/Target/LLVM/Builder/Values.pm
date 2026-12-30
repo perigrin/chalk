@@ -127,15 +127,27 @@ sub value ($b, $v) {
 # that a value of each type may be. A whole number may be a Num's double; true
 # and false are 1 and "" here, which a string and a number may be too.
 my %KINDS = (
-    Undef => 1, Boolean => 48, Int => 34, Num => 38, Str => 62, VString => 24, DualVar => 62,
+    None => 0, Undef => 1, Boolean => 48, Int => 34, Num => 38, Str => 62, VString => 24, DualVar => 62,
     ArrayRef => 64, HashRef => 128, CodeRef => 256, ScalarRef => 512, LValueRef => 512, GlobRef => 1024,
     BlessedRef => 6144, Object => 2048, Regex => 4096, Ref => 8128,
 );
 
+# _gives_what_its_caller_wants($node) -> is it a call in the context that this sub is called in, or a merge with one?
+sub _gives_what_its_caller_wants ( $v, $seen = {} ) {
+    return 0 if !blessed($v) || $seen->{ refaddr($v) }++;
+    return 1 if $v->operation eq 'Call' && ( $v->want // '' ) eq 'caller';
+    return $v->operation eq 'Phi' && scalar grep { _gives_what_its_caller_wants( $_, $seen ) } $v->inputs->@*;
+}
+
 # check_type($node, $value) -> the program stops here, by name, if $value is
 # not of $node's type: once in each block that reads it.
 sub check_type ( $b, $v, $is ) {
-    return unless $is->type eq '%Slot' && $v->stamp;
+    # (a call's list is one, though its type is that of the one value it has)
+    return if $is->type ne '%Slot' || !$v->stamp || _is_list($v);
+    # (nor is what a sub returns of a call made in its own context, alone or as a way of a merge)
+    return if $b->{unread}{ refaddr($v) } || _gives_what_its_caller_wants($v);
+    # (nor one that ends in `last` out of a block of ours: it gives nothing, and T2's comes back to say so)
+    return if $v->operation eq 'Call' && grep { $_->operation eq 'Leave' } $v->consumers->@*;
     return if $b->{fn}{type_checked}{ $b->{fn}{cur}{label} }{ refaddr($v) }++;
     my $kinds = 0;
     for my $member ( $v->stamp->plain->members->@* ) {
@@ -395,7 +407,7 @@ sub _value ($b, $v) {
         return $b->emit(op => 'Undef', type => '%Slot') unless $b->{fn}{in_func};
         my ( $want, $void ) = ( $b->{fn}{fn_ctx} // out('wantarray with no context read') )->@*;
         my $ls = $b->emit(op => 'Select', type => '%Slot', inputs => [ $want,
-            $b->as( $b->const_str('1'), '%Slot' ), $b->as( $b->const_str(''), '%Slot' ) ]);
+            $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => 1 }), '%Slot' ), $b->as( $b->const_str(''), '%Slot' ) ]);
         return $b->emit(op => 'Select', type => '%Slot', inputs => [ $void, $b->emit(op => 'Undef', type => '%Slot'), $ls ]);
     }
     # A push B::SoN left off the chain, a body's last statement (an ADJUST's):
@@ -592,7 +604,7 @@ sub _value ($b, $v) {
     if ($op eq 'Coerce') {
         # TO Undef IS NOT A CONVERSION: undef has no value to convert into, and
         # boxing the value would keep it.
-        out('a coercion to Undef') if $v->stamp_is('Undef'); # static type
+        out('a coercion to Undef') if ( $v->to_repr // '' ) eq 'Undef';
         return $b->emit(op => 'Numify', type => '%Slot', inputs => [ $b->as($b->value($v->inputs->[0]), '%Slot') ])
             if $ty eq '%Slot' && $v->stamp_is('Num'); # static type
         # A GLOB READ AS A STRING is its name: *main::x.
@@ -635,16 +647,15 @@ sub _value ($b, $v) {
         # PERL'S % IS OF INTEGERS, its sign the right side's, and dies on zero.
         # Of what a %Slot holds -- a UV, an NV past what an i64 holds -- on UVs
         # or by fmod, as pp_modulo, at run time.
-        out('a % not typed Int') unless $ty eq 'i64' || $ty eq '%Slot';
         my $msg = "Illegal modulus zero at " . ( $v->can('file') && $v->file // '-' )
                  . " line " . ( $v->can('line') && $v->line // 0 ) . ".\n";
         $b->{strs}{$msg} //= scalar keys $b->{strs}->%*;
-        if ( $ty eq '%Slot' ) {
+        if ( $ty ne 'i64' ) {
             my $r = $b->emit(op => 'SlotMod', type => '%Slot',
                 inputs => [ map { $b->as($b->value($_), '%Slot') } $b->num_operands($v) ],
                 attr => { msg => $msg, id => $b->{strs}{$msg} });
             $b->after_call;
-            return $r;
+            return $b->as( $r, $ty );
         }
         my $r = $b->emit(op => 'Mod', type => 'i64',
             inputs => [ map { $b->as($b->value($_), 'i64') } $b->num_operands($v) ],

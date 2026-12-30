@@ -1,26 +1,17 @@
-# ABOUTME: A Scalar field type is un-narrowed, so constructor inference must refine it.
-# ABOUTME: `defined` is the wrong guard once the producer sends Scalar instead of nothing.
+# ABOUTME: A `:param` field has the type of what its one constructor call gives it,
+# ABOUTME: and so has a call of its :reader.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
 
 use Chalk::IR::Loader;
+use Chalk::Test::FlowCase qw(wire_of);
 
-# WHY: `_infer_param_field_types` skipped any field with `defined $f->{type}`.
-# The producer used to send NO type for an untyped :param field; it now sends
-# `Scalar` -- the honest un-narrowed top. `Scalar` is defined, so the guard
-# stopped the inference that used to run, and every `:reader` return stayed
-# Scalar. That reaches the backend as Coerce[Scalar -> Num], which has no arm.
-#
-# `_is_narrowed` already states the rule (Scalar and Unknown are NOT narrowed).
-# The guard has to use it.
-
-my $wire = do {
-    open my $fh, '<', 't/bootstrap/ir/data/scalar-field-ctor.srl' or die "fixture missing: $!", "\n";
-    local $/; <$fh>;
-};
-
-my $graphs = Chalk::IR::Loader->load($wire);
+my $graphs = Chalk::IR::Loader->load( wire_of(<<'P') );
+use experimental 'class'; no warnings;
+class Pair { field $left :param :reader; field $right :param :reader }
+my $p = Pair->new( left => 3, right => 4 ); print $p->left + $p->right, "\n";
+P
 
 subtest 'a Scalar :param field narrows to its constructor argument' => sub {
     my $g = $graphs->{'main::__PROGRAM__'} or die 'no driver graph';
@@ -40,7 +31,7 @@ subtest 'no Coerce from an un-narrowed Scalar survives' => sub {
     for my $name (sort keys $graphs->%*) {
         my $g = $graphs->{$name};
         next unless ref $g && $g->can('nodes');
-        next unless $name =~ /^(main|Pair)::/;   # user code only
+        next unless $name =~ /\A(?:main::|Pair::(?:left|right)\z)/;   # (the constructor makes its arguments' names text)
         for my $n ($g->nodes->@*) {
             next unless $n->operation eq 'Coerce';
             push @bad, "$name: Coerce[" . ($n->from_repr // '?') . ' -> '

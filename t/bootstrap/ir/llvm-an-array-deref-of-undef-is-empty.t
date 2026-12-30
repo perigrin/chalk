@@ -1,5 +1,5 @@
 # ABOUTME: @{ $h{missing} } of an element read known undef is an empty list, as perl's
-# ABOUTME: rvalue @{ undef } is; COUNTED it is undef, so a count is refused by name.
+# ABOUTME: rvalue @{ undef } is; COUNTED it is undef.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -35,25 +35,18 @@ sub through_llvm ($src) {
     return $out;
 }
 
-# A read stamped Undef (its key known missing) was bitcast as an i8* -- an
-# i1 where a ptr was wanted, invalid IR. Its program is T2's named refusal now,
-# below.
-
-# perl's scalar(@{ undef }) is undef ("" printed), not the 0 an empty array
-# counts: refused, not answered.
-{
-    my $src = q{my %h = (n => [1]); print scalar(@{ $h{z} }), "\n";};
-    my $got = eval { through_llvm($src) };
-    like($@, qr/GAP: T2: out of its slices \(\Qa count of \E\@\Q{} over an element known undef\E\)/, "a count of \@{ undef } is refused by name");
-}
-
-# T2 REFUSES THESE, each by its reason (only the retired fallback lowered
-# them): refused by name, never a wrong answer.
-{
-    my $src = q{my %h = (n => [1]); my @l = @{ $h{z} }; print scalar(@l), "|", join(",", @{ $h{z} }), "|", scalar(@{ $h{n} }), "|", join(",", @{ $h{n} }), "\n";};
-    my $got = eval { through_llvm($src) };
-    ok(!defined $got, "T2 lowers no module for it: $src");
-    like($@, qr/\Alower: GAP: T2: out of its slices \(\Qa count of \E\@\Q{} over an element known undef\E\)/, "refused by T2's reason: $src");
+# `@{ undef }` read is an empty list; counted it is undef, not the 0 of an
+# empty array: both are printed as perl prints them.
+for my $src (
+    q{my %h = (n => [1]); print scalar(@{ $h{z} }), "|\n";},
+    q{my %h = (n => [1]); my $n = @{ $h{z} }; print defined $n ? "a count" : "undef", "\n";},
+    q{my %h = (n => [1]); my @l = @{ $h{z} }; print scalar(@l), "|", join(",", @{ $h{z} }), "|", scalar(@{ $h{n} }), "|", join(",", @{ $h{n} }), "\n";},
+) {
+    my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
+    print $fh $src;
+    close $fh;
+    my $want = qx($^X $pl 2>/dev/null);
+    is(eval { through_llvm($src) }, $want, "as perl: $src") or diag $@;
 }
 
 done_testing;

@@ -101,7 +101,7 @@ sub _list_rule ($n) {
     return 1 if $n->operation eq 'DefinedOr' && blessed( $n->inputs->[1] ) && _is_list( $n->inputs->[1] );
     # (or built as a branch: `my @i = $c->op ? $r->m->@* : $s`)
     return 1 if $n->operation eq 'Phi' && !$n->memory && blessed( $n->region ) && $n->region->operation eq 'Region'
-        && grep { blessed($_) && !( $_->operation eq 'Call' && $_->is_sub_call ) && _is_list($_) } $n->inputs->@*;
+        && grep { blessed($_) && !( $_->operation eq 'Call' && $_->is_sub_call && ( $_->want // '' ) ne 'list' ) && _is_list($_) } $n->inputs->@*;
     return 0;
 }
 
@@ -287,6 +287,7 @@ sub _type_rule ($b, $v) {
     return '%Slot' if $op eq 'ArrayLiteral' && $v->stamp_is('ArrayRef'); # static type
     return '%Slot' if $op eq 'Ref';
     return '%Slot' if $op eq 'Constant' && ( $v->const_type // '' ) eq 'ref';   # `\1`: a reference (const_ref)
+    return 'double' if $op eq 'Constant' && ( $v->const_type // '' ) eq 'number' && $v->stamp_is(qw(Int Num));   # static type: 1e15, whole as it is, is an NV: perl prints 1e+15
     return '%Slot' if $op eq 'PostfixDeref' && ( $v->sigil // '' ) =~ /\A[\$*]\z/;
     return $v->copy ? '%Slot' : '%Array*' if $op eq 'PostfixDeref' && ( $v->sigil // '' ) eq '%';   # (a copy: its own hash; else its pairs)
     return '%Array*' if $op eq 'ArrayLiteral' || $v->is_array_deref || $v->is_my_array || $op eq 'ArgsSource' || $op eq 'ListAppend';
@@ -406,7 +407,9 @@ sub _type_rule ($b, $v) {
         && !grep { blessed($_) && $_->operation eq 'Return' && grep { blessed($_) && refaddr($_) == refaddr($v) } $_->inputs->@* } ( $v->consumers // [] )->@*;
     my $st = $v->stamp_name; # static type
     return '%Slot' if $st =~ /\AMaybe\[/;
-    return '%Slot' if $st =~ /\A(?:Glob|Array|Hash|Code|Scalar)Ref\z/;   # a reference (a handle: of tag 11)
+    # (an Int is a whole number, of any size)
+    return 'double' if $op eq 'Constant' && $st eq 'Int' && !Chalk::IR::Analysis::Ranges::decimal_is_iv( $v->value );
+    return '%Slot' if _is_boxed_scalar($v);   # a reference (a handle: of tag 11), or one of several kinds
     # (A STRING READ BACK from where one is kept may be tagged utf8: a %Slot)
     return '%Slot' if $st eq 'Str' && $op =~ /\A(?:LexicalAccess|Assign|DefinedOr)\z/;
     return $SCALAR{$st} // out("a value stamped $st ($op)");
@@ -449,6 +452,12 @@ sub num_operands ($b, $v) {
 sub _list_slice_scalar ($n) {
     my @u = grep { my $u = $_; blessed($u) && grep { blessed($_) && refaddr($_) == refaddr($n) } $u->inputs->@* } ( $n->consumers // [] )->@*;
     return @u && !grep { $_->operation ne 'Coerce' || ( $_->from_repr // '' ) ne 'List' || ( $_->to_repr // '' ) ne 'Scalar' } @u;
+}
+
+# _is_boxed_scalar($node) -> is it one value, of a type that no machine type is for?
+sub _is_boxed_scalar ($v) {
+    my $type = $v->stamp // return false;   # static type
+    return !exists $SCALAR{ $type->name } && $type->is_subtype( Chalk::MOP::Type->named('Scalar') );   # static type
 }
 
 # phi_type($Phi) -> a merge's T2 type: its stamp's, except a Str (a Num may
@@ -532,10 +541,9 @@ sub phi_type ($b, $phi) {
         out("a phi stamped $st");
     }
     return $b->number_phi_type( $phi, $st ) if $st eq 'Int' || $st eq 'Num';
-    # A MERGE OF REFERENCES (`return [0, 0] if $x; return [$a, $b]`): each way
-    # in one value, a reference (a merge among them typed by this rule itself).
-    return '%Slot' if $st =~ /\A(?:Array|Hash|Code)?Ref\z/   # static type
-        && !grep { !blessed($_) || _is_list($_) || $_->operation ne 'Phi' && $b->type_of($_) ne '%Slot' } $phi->inputs->@*;
+    # A MERGE OF REFERENCES (`return [0, 0] if $x; return [$a, $b]`), or of one
+    # value and another: each way in one value.
+    return '%Slot' if _is_boxed_scalar($phi) && !grep { !blessed($_) || _is_list($_) } $phi->inputs->@*;
     return $SCALAR{$st} // out("a phi stamped $st");
 }
 
@@ -554,17 +562,26 @@ sub _way_into_returned_list ($phi, $seen) {
 # number_phi_type($Phi, $stamp) -> a merge of numbers' T2 type. Of Ints: an
 # i64 where T1's intervals prove it an IV, or where every way in is an i64
 # (or a truth) -- else a %Slot: a way in may be a UV or an NV (an i64 wrapped
-# it). Of Nums: a %Slot where a way in is one (an integer perl keeps -- 1e15
-# * 10 -- a double printed as a number), else a double. (settle_types found which.)
+# it). Of Nums: an i64 where the intervals prove it an IV; a %Slot where a way
+# in is one (an integer perl keeps -- 1e15 * 10 -- a double printed as a
+# number) or an integer that a double may not hold; else a double.
+# (settle_types found which.)
 sub number_phi_type ($b, $phi, $st) {
+    return 'i64' if Chalk::IR::Analysis::Ranges::int_is_iv($phi);
     my $wide = $phi->shape('wide') // ( $b->{guessed} ? 0 : out('a merge of numbers of a graph not settled') );
     return $wide ? '%Slot' : $SCALAR{$st};
 }
 
+# _in_a_double($n) -> a double holds the integer that $n is, exactly.
+sub _in_a_double ($n) {
+    return Chalk::IR::Analysis::Ranges::int_within( $n, -9007199254740992, 9007199254740992 );
+}
+
 sub _wide_way_in ($b, $phi) {
     my @in = grep { blessed($_) } $phi->inputs->@*;
-    return scalar grep { $b->type_of($_) =~ /\A%(?:Slot|Str)\z/ } @in if $phi->stamp_is('Num');
-    return !Chalk::IR::Analysis::Ranges::int_is_iv($phi) && scalar grep { $b->type_of($_) !~ /\A(?:i64|i1)\z/ } @in;
+    return 0 if Chalk::IR::Analysis::Ranges::int_is_iv($phi);
+    return scalar grep { my $ty = $b->type_of($_); $ty =~ /\A%(?:Slot|Str)\z/ || $ty eq 'i64' && !_in_a_double($_) } @in if $phi->stamp_is('Num');
+    return scalar grep { $b->type_of($_) !~ /\A(?:i64|i1)\z/ } @in;
 }
 
 # _eval_want_of($Phi) -> the context of the eval whose value $Phi is (B::SoN's

@@ -12,7 +12,10 @@ use Chalk::IR::Graph;
 use Chalk::IR::NodeFactory;
 use Chalk::IR::Analysis::Calls;
 use Chalk::IR::Analysis::Ranges;
-use Chalk::IR::Analysis::Types;   # load still runs it; see the note at its call
+use Chalk::IR::Transform::Coercions;
+use Chalk::IR::Transform::Pi;
+use Chalk::IR::Transform::UnreadPhis;
+use Chalk::IR::Analysis::Flow;
 use Chalk::IR::Node::Coerce;   # _insert_str_coercions builds these directly
 use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 use Chalk::IR::Loader::WireReads;   # L12-L14, what a node reads
@@ -1270,7 +1273,7 @@ sub _wire_nodes ($m) {
     return ref $ns eq 'HASH' ? values %$ns : @$ns;
 }
 
-sub load ($class, $wire) {
+sub untyped ($class, $wire) {
     # THE WIRE IS SEREAL (-MO=SoN,sereal): its magic says so, and Chalk's own
     # decoder reads it. JSON is not read: chalk lib loads no outside module.
     # A WIRE ALREADY DECODED (a hash: a caller that decoded it) is taken as it is.
@@ -1499,52 +1502,35 @@ sub load ($class, $wire) {
         }
     }
 
-    # THE ANALYSES, each its own module: the MOP and what each call runs, then
-    # the types, then the integer ranges those types allow.
-    #
-    # STILL TO DO, and this is the actual boundary: load should not call
-    # this at all. The loader's job is to reproduce the graph the frontend
-    # serialized -- typing it is T1's. The call stays only so the ~40 existing
-    # callers keep working during the transition; measured by
-    # t/bootstrap/ir/loader-reproduces-the-wire.t, it adds 16 stamps the wire
-    # never sent. That number reaching zero is what finishing the split means.
+    # (the MOP, and what each call runs)
     Chalk::IR::Analysis::Calls->run( \%graphs, $data->{classes} );
-    my $analysed = Chalk::IR::Analysis::Types->run( \%graphs );
-    Chalk::IR::Analysis::Ranges->run($analysed);
-    @PHASE_GRAPHS = map { [ $_->[0], $analysed->{ $_->[1] } ] } @PHASE_BLOCKS;
+    Chalk::IR::Transform::UnreadPhis->new->run($_) for grep { defined } values %graphs;
+    @PHASE_GRAPHS = map { [ $_->[0], $graphs{ $_->[1] } ] } @PHASE_BLOCKS;
     # REGEX CODE BLOCK BODIES, by the name a match carries (code_bodies): the
     # lowering makes each a function the matcher calls.
-    %CODE_GRAPHS = map { ( $_ => $analysed->{$_} ) } grep { /::__(?:REGEXCODE|SUBSTREPL)__:/ } keys %$analysed;
-    # A LIST-CONTEXT COPY'S EVAL VALUE IS A LIST: typed after the passes, which
-    # join its arms (a value and undef) to Scalar.
+    %CODE_GRAPHS = map { ( $_ => $graphs{$_} ) } grep { /::__(?:REGEXCODE|SUBSTREPL)__:/ } keys %graphs;
+    # A LIST-CONTEXT COPY'S EVAL VALUE IS A LIST.
     for my $key (map { $_->{list} // () } values %CONTEXT_COPY) {
         for my $r (grep { $_->operation eq 'Region' && ( $_->eval_want // '' ) eq 'list' }
-                   Chalk::IR::Analysis::Calls::_all_graph_nodes($analysed->{$key})) {
+                   Chalk::IR::Analysis::Calls::_all_graph_nodes($graphs{$key})) {
             $_->set_stamp( Chalk::MOP::Type->named('List') ) for grep {
                 $_->operation eq 'Phi' && blessed($_->region) && $_->region == $r
             } ($r->consumers // [])->@*;
         }
     }
-    return $analysed;
+    return \%graphs;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-1;
+# load($wire) -> the graphs of a wire, each value with its type: what a test proves is made a node of
+# its own (Pi) for as long as the types are worked out, and then the integer ranges they allow.
+# %with is what the flow analysis is told (whole => false: others may call its subs).
+# shortcut: a frontend that makes its own T1 should call the analyses itself, when Chalk has one.
+sub load ( $class, $wire, %with ) {
+    my $graphs = $class->untyped($wire);
+    Chalk::IR::Transform::Pi->run($graphs);
+    Chalk::IR::Analysis::Flow->run( $graphs, numerals => false, %with )->stamp_all;
+    Chalk::IR::Transform::Pi->finish($graphs);
+    Chalk::IR::Transform::Coercions->run($graphs);
+    Chalk::IR::Analysis::Ranges->run($graphs);
+    return $graphs;
+}

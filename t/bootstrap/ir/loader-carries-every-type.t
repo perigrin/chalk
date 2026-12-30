@@ -1,5 +1,5 @@
 # ABOUTME: The loader gives a node the very type its wire holds, whichever of the lattice's it is
-# ABOUTME: (Unknown too), and refuses a wire that holds a name in its place.
+# ABOUTME: (Unknown too; load then types it anew), and refuses a wire that holds a name in its place.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -8,7 +8,7 @@ use Chalk::Test::Types;
 use Chalk::IR::Loader;
 
 sub loads_as ($stamp) {
-    my ($graphs) = Chalk::IR::Loader->load( {
+    my ($graphs) = Chalk::IR::Loader->untyped( {
         version => 2, writer => 'chalk',
         methods => { 'main::probe' => {
             name  => 'main::probe', start => 0, returns => [2],

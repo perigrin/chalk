@@ -19,7 +19,7 @@ sub run ( $class, $graphs ) {
 # ============================================================================
 # INTEGER INTERVALS -- range analysis over the program's integer values.
 #
-# WHAT IT ANSWERS. For each value T1 stamps Int, an interval [lo, hi] that
+# WHAT IT ANSWERS. For each value that is a whole number (_iv_whole), an interval [lo, hi] that
 # holds perl's value of it, or none (nothing proven). A target holding an
 # integer in a machine word asks here before it uses a plain word op: perl's
 # integers do not wrap -- past IV_MAX an integer + - * is a UV, past UV_MAX an
@@ -103,9 +103,10 @@ sub integer_intervals (@returns) {
     }
     $_->mark_intervals_analysed for grep { $_->operation eq 'Return' } @nodes;
     # (inputs before their users, roughly: program_nodes walks back from the Return)
-    my @vals = reverse grep { _iv_modelled($_) } @nodes;
+    my $whole = _iv_whole(@nodes);
+    my @vals = reverse grep { _iv_modelled( $_, $whole ) } @nodes;
     my %modelled = map { ( refaddr($_) => 1 ) } @vals;
-    my $st = { iv => {}, modelled => \%modelled, guard => {}, body => {} };
+    my $st = { iv => {}, modelled => \%modelled, whole => $whole, guard => {}, body => {} };
     my %moved;
     my $done = 0;
     for my $round ( 1 .. 100 ) {
@@ -140,19 +141,52 @@ sub integer_intervals (@returns) {
     return;
 }
 
-# _iv_modelled($n) -> the analysis has a rule for $n: an integer constant,
+# _iv_whole(@nodes) -> the refaddr of each whose value is a whole number, or what the arithmetic of whole numbers
+# gives past the largest of them (Inf, or NaN of two): what T1 stamps Int, and -- though T1 stamps it Num, since it
+# may be Inf -- a + - * % unary minus ++ -- a merge or a coercion of such values. (Each is taken as one until a value
+# it is made from is found not to be: a loop's counter is made from itself.)
+sub _iv_whole (@nodes) {
+    my ( %whole, @maybe );
+    for my $n ( grep { blessed($_) && $_->isa('Chalk::IR::Node') } @nodes ) {
+        if ( defined _iv_const($n) || $n->stamp_is('Int') ) { $whole{ refaddr($n) } = 1 }    # static type
+        elsif ( $n->stamp_is('Num') && $n->operation =~ /\A(?:Add|Subtract|Multiply|Modulo|Negate|Increment|Decrement|Phi|Coerce)\z/ ) {    # static type
+            $whole{ refaddr($n) } = 1;
+            push @maybe, $n;
+        }
+    }
+    my $more = 1;
+    while ($more) {
+        $more = 0;
+        for my $n (@maybe) {
+            next if !$whole{ refaddr($n) } || !grep { !$whole{ refaddr($_) } } _iv_made_from($n);
+            delete $whole{ refaddr($n) };
+            $more = 1;
+        }
+    }
+    return \%whole;
+}
+
+# _iv_made_from($n) -> the values an arithmetic op, a merge or a coercion is made from.
+sub _iv_made_from ($n) {
+    my @in = grep { blessed($_) } $n->inputs->@*;
+    return @in if $n->operation eq 'Phi';
+    my $two = $n->operation =~ /\A(?:Add|Subtract|Multiply|Modulo)\z/;
+    return $two ? ( $in[0], $in[1] ) : $in[0];
+}
+
+# _iv_modelled($n, $whole) -> the analysis has a rule for $n: an integer constant,
 # and + - * unary minus ++ -- % a merge a coercion & length count over
-# values T1 stamps Int.
+# whole numbers.
 my %IV_OPS = map { ( $_ => 1 ) } qw(Add Subtract Multiply Negate Increment Decrement Modulo Phi Coerce BitAnd Length Count);
 # _under_integer($n) -> $n is arithmetic under `use integer`.
 sub _under_integer ($n) { return $n->can('integer') && $n->integer ? 1 : 0 }
 
-sub _iv_modelled ($n) {
+sub _iv_modelled ( $n, $whole ) {
     return 0 unless blessed($n) && $n->isa('Chalk::IR::Node');
     return 0 if _under_integer($n);    # (it wraps)
     my $op = $n->operation;
     return defined _iv_const($n) ? 1 : 0 if $op eq 'Constant';
-    return 0 unless $IV_OPS{$op} && $n->stamp_is('Int');    # static type
+    return 0 unless $IV_OPS{$op} && $whole->{ refaddr($n) };
     return 0 if $op eq 'Phi' && ( $n->memory || $n->inputs->@* < 1 );
     return 1;
 }
@@ -266,6 +300,8 @@ sub _iv_transfer ( $n, $st ) {
     my @x = map { _iv_operand( $n, $_, $st ) } grep { blessed($_) } $n->inputs->@[ 0 .. ( $op =~ /\A(?:Add|Subtract|Multiply|Modulo|BitAnd)\z/ ? 1 : 0 ) ];
     if ( $op =~ /\A(?:Add|Subtract|Multiply)\z/ ) {
         return undef if grep { !defined } ( $x[0], $x[1] );
+        # (Inf times 0 is NaN: a side that may be Inf bounds no product)
+        return [ undef, undef ] if $op eq 'Multiply' && grep { !( defined $x[$_][0] && defined $x[$_][1] ) && !$n->inputs->[$_]->stamp_is('Int') } 0, 1;    # static type
         return _iv_arith( $op, $x[0], $x[1] );
     }
     if ( $op eq 'Negate' || $op eq 'Increment' || $op eq 'Decrement' ) {
@@ -275,13 +311,16 @@ sub _iv_transfer ( $n, $st ) {
     }
     if ( $op eq 'Coerce' ) {
         my $in = $n->inputs->[0];
-        return [ undef, undef ] unless blessed($in) && $in->stamp_is('Int');    # static type
+        return [ undef, undef ] unless blessed($in) && $st->{whole}{ refaddr($in) };
         return $x[0];
     }
     if ( $op eq 'Modulo' ) {
         # (pp_modulo: the result's size below the right side's, its sign the right side's)
         my $r = $x[1] // return undef;
         return [ undef, undef ] unless defined $r->[0] && defined $r->[1];
+        # (Inf % 3 is NaN)
+        return undef if !defined $x[0];
+        return [ undef, undef ] unless $n->inputs->[0]->stamp_is('Int') || defined $x[0][0] && defined $x[0][1];    # static type
         return [ 0, $r->[1] - 1 ] if $r->[0] > 0;
         return [ $r->[0] + 1, 0 ] if $r->[1] < 0;
         # (lo <= 0 <= hi: the larger size less one, each side's taken without overflow)
@@ -420,7 +459,7 @@ sub _iv_guard ( $L, $p, $st ) {
     my $o = _iv_uncoerce($other);
     return undef unless blessed($o);
     my $known = defined _iv_const($o);
-    return undef unless $o->stamp_is('Int') || $known;    # static type
+    return undef unless $st->{whole}{ refaddr($o) } || $known;
     my $ov = _iv_of( $o, $st ) // return undef;
     # phi < o: phi <= hi(o) - 1; phi <= o: hi(o); phi > o: lo(o) + 1; phi >= o: lo(o)
     return [ undef, _iv_sub( $ov->[1], 1 ) ] if $c eq 'lt';

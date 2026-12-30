@@ -38,12 +38,19 @@ sub kept_groups ($b, $m) {
     return map { $b->emit(op => 'GAddr', type => '%Slot*', attr => { global => $b->global_named("$_ of $of") }) } 'groups', 'subject';
 }
 
+# matched_text($node) -> the %Slot that a matcher reads as its text: that of an undef is empty.
+sub matched_text ( $b, $n ) {
+    my $is = $b->as( $b->value($n), '%Slot' );
+    return $is if $n->stamp && $n->stamp->is_subtype( Chalk::MOP::Type->named('Str') );   # static type
+    return $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->emit(op => 'Defined', type => 'i1', inputs => [$is]), $is, $b->as( $b->const_str(''), '%Slot' ) ]);
+}
+
 # _run_match($match, $key) -> what its matcher returns, kept in the memo as $key.
 sub _run_match ($b, $m, $k) {
     my @code = $b->code_bodies($m);
     # A MATCH WHOSE BLOCKS RUN STORES what they store: every read of an earlier
     # version is made before it (a read between two such matches saw the second).
-    my $subj = $b->as( $b->value( $m->inputs->[0] ), '%Slot' );
+    my $subj = $b->matched_text( $m->inputs->[0] );
     my ( $pat, $flags ) = ( $m->can('pattern') ? $m->pattern : undef, $m->flags // '' );
     my $rlits;
     if ( $m->operation eq 'Match' ) {
@@ -204,7 +211,7 @@ sub regex_list ($b, $m) {
     out('an m//gc in list context (pos() kept at its last match)') if $pos && $flags =~ /c/;
     my @from = $pos ? map { $b->emit(op => 'Load', type => '%Slot', inputs => [$_]) } $b->pos_cells($sn) : ();
     my $fn = $b->regex_fn( $pat // '', $flags, $flags =~ /g/ ? 'all' : 'list', @lit ? ( rlits => scalar @lit ) : (), $pos ? ( from => 1 ) : () );
-    my $subj = $b->as( $b->value($sn), '%Slot' );
+    my $subj = $b->matched_text($sn);
     my $r = $b->{fn}{memo}{$k} = $b->emit(op => 'Call', type => '%Slot', inputs => [ $subj, @from, @lit ], attr => { fn => $fn->{name} });
     $b->emit(op => 'Store', type => 'void', inputs => [ $b->emit(op => 'Undef', type => '%Slot'), $_ ]) for $pos ? $b->pos_cells($sn) : ();
     return $r;
@@ -231,7 +238,7 @@ sub regex_split ($b, $c) {
         $fn = $b->regex_fn( $cp, '', 'split', @lit ? ( rlits => scalar @lit ) : () );
     }
     out('a split by a pattern built at run time') unless $fn;
-    my @args = ( $b->as( $b->value($subj), '%Slot' ), blessed($limit) ? $b->as( $b->value($limit), '%Slot' ) : $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }), '%Slot' ), @lit );
+    my @args = ( $b->matched_text($subj), blessed($limit) ? $b->as( $b->value($limit), '%Slot' ) : $b->as( $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }), '%Slot' ), @lit );
     return $b->{fn}{memo}{$k} = $b->emit(op => 'Call', type => '%Slot', inputs => \@args, attr => { fn => $fn->{name} });
 }
 
@@ -252,7 +259,7 @@ sub regex_subst ($b, $s) {
         my $sub = $b->{rxcode}{$body} //= Chalk::MOP::Sub->new( name => $body, class => undef, graph => $g, params => ['@_'], uses_args => 1 );
         my $code = $b->emit(op => 'CodeOfFn', type => '%Slot', attr => { fn => $b->func( $sub, 'rxrepl_' . scalar keys $b->{rxcode}->%* )->{name} });
         ( my $flags = $s->flags // '' ) =~ s/[er]//g;
-        my $subj = $b->as( $b->value( $s->inputs->[0] ), '%Slot' );
+        my $subj = $b->matched_text( $s->inputs->[0] );
         # (this s/// is a reader of a version passed too: not made again from inside itself)
         local $b->{fn}{building}{ refaddr($s) } = 1;
         return $b->{fn}{memo}{$k} = $b->subst_call( $s, $flags, { percall => 1 }, $subj, $code );
@@ -349,7 +356,7 @@ sub translit ($b, $t) {
         Chalk::MOP::Sub->new( name => 'tr', class => undef, graph => $b->_branch_graph( Chalk::IR::Loader::_deserialize_graph($w) ), params => ['@_'], uses_args => 1 );
     };
     my $fn = $b->func( $sub, 'tr_' . scalar keys $b->{rxsub}->%* );
-    return $b->{fn}{memo}{$k} = $b->emit(op => 'Call', type => '%Slot', inputs => [ $b->as( $b->value( $t->inputs->[0] ), '%Slot' ) ], attr => { fn => $fn->{name} });
+    return $b->{fn}{memo}{$k} = $b->emit(op => 'Call', type => '%Slot', inputs => [ $b->matched_text( $t->inputs->[0] ) ], attr => { fn => $fn->{name} });
 }
 
 # regex_subst_part($RegexSubst, $i) -> element i of what it gives (0 the new string)

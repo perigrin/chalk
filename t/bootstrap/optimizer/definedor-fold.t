@@ -33,7 +33,8 @@ use Chalk::Bootstrap::Optimizer::DefinedOrFold;
 # (3) is the cheapest and is available whenever the index is a literal over a
 # literal aggregate, which is every such case in the corpus today.
 
-sub build_case ($index_value, @elements) {
+# (what the read is, is the flow analysis's to say: the type it left is given here)
+sub build_case ($index_value, $read_is, @elements) {
     my $f = Chalk::IR::NodeFactory->new;
     my @elems = map {
         my $n = $f->make('Constant', value => $_, const_type => 'integer');
@@ -48,6 +49,7 @@ sub build_case ($index_value, @elements) {
     $idx->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $sub = $f->make('Subscript', inputs => [$arr, $idx]);
+    $sub->set_stamp( Chalk::MOP::Type->named($read_is) );
 
     my $rhs = $f->make('Constant', value => '42', const_type => 'integer');
     $rhs->set_stamp( Chalk::MOP::Type->named('Int') );
@@ -61,7 +63,7 @@ sub build_case ($index_value, @elements) {
 
 subtest 'a provable MISS folds to the RHS' => sub {
     # $a[9] on three elements: the read misses, so the value is the RHS.
-    my ($g, $f, $dor, $sub, $rhs) = build_case('9', 1, 2, 3);
+    my ($g, $f, $dor, $sub, $rhs) = build_case('9', 'Undef', 1, 2, 3);
     Chalk::Bootstrap::Optimizer::DefinedOrFold->new->run($g, $f);
 
     my ($ret) = $g->returns->@*;
@@ -71,16 +73,16 @@ subtest 'a provable MISS folds to the RHS' => sub {
         'the merge is gone, not merely retyped';
 };
 
-subtest 'a provable HIT folds to the element' => sub {
+subtest 'a provable HIT folds to the read' => sub {
     # $a[1] on three elements: the read succeeds, so the RHS is dead. The
     # OTHER polarity -- a fold that only handled misses would silently leave
     # this one to the backend, which is where the unsound unboxing lives.
-    my ($g, $f, $dor, $sub, $rhs, @elems) = build_case('1', 1, 2, 3);
+    my ($g, $f, $dor, $sub, $rhs, @elems) = build_case('1', 'Int', 1, 2, 3);
     Chalk::Bootstrap::Optimizer::DefinedOrFold->new->run($g, $f);
 
     my ($ret) = $g->returns->@*;
-    is $ret->inputs->[0]->id, $elems[1]->id,
-        'the Return reads element 1 directly';
+    is $ret->inputs->[0]->id, $sub->id,
+        'the Return reads the element, with no other way';
 };
 
 subtest 'a DYNAMIC index is left alone' => sub {
@@ -99,6 +101,7 @@ subtest 'a DYNAMIC index is left alone' => sub {
     $idx->set_stamp( Chalk::MOP::Type->named('Int') );
 
     my $sub = $f->make('Subscript', inputs => [$arr, $idx]);
+    $sub->set_stamp( Chalk::MOP::Type->named('Maybe[Int]') );
     my $rhs = $f->make('Constant', value => '42', const_type => 'integer');
     $rhs->set_stamp( Chalk::MOP::Type->named('Int') );
     my $dor = $f->make('DefinedOr', inputs => [$sub, $rhs]);

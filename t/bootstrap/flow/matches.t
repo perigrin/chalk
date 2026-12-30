@@ -73,4 +73,8 @@ gives( 'Str|Undef', '... after the same sub',           "$sub f('b', 0) if \$dee
 gives( 'Str|Undef', '... after one that runs it',       "sub other { f('b', 0); return 1 } $sub other() if \$deep;\nHAS \$1;\nreturn 1 } f('a', 1);" );
 gives( 'Str',       '... a sure one is still text',     "sub f (\$s, \$deep) { \$s =~ /(a|b)/ or return 1; f('b', 0) if \$deep;\nHAS \$1;\nreturn 1 } f('a', 1);" );
 gives( 'Str',       '... and a copy is what it was',    "$sub my \$x = \$1; f('b', 0) if \$deep;\nHAS \$x;\nreturn 1 } f('a', 1);" );
+# --- a block of code in a pattern runs where it is matched
+gives( 'Str', 'a variable that it writes', "my \$x = 1; 'ab' =~ /a(?{ \$x .= 'b' })/;\nmain::PROBE(0, \$x);" );
+gives( 'Str', '... or may have', "my \$x = 1; my \$n = 'ab' =~ /a(?{ \$x = 'b' })b/;\nmain::PROBE(0, \$x);" );
+
 done_testing;

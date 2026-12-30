@@ -47,6 +47,7 @@ gives( 'Int',              'an undef() comes back',      "$some my \$y = 2;\nund
 gives( 'Int',              'and so does a lock',         "$some my \$y = 2;\nlock \$y;\nmain::PROBE(0, 1);" );
 
 my $see = 'main::PROBE(0, $x);';
+gives( 'Str',              'integer negation keeps text', "use integer; $some my \$x = -(\$c ? 1 : 'abc');\n$see" );
 # --- chop and chomp write the text that is left
 gives( 'Str',      'chop leaves text',                "my \$x = 1; chop \$x;\n$see" );
 gives( 'Undef',    '... but undef as it is',          "my \$x; chop \$x;\n$see" );

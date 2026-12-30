@@ -1,5 +1,5 @@
 # ABOUTME: Pins that a :reader accessor's synthesized body carries the field's type.
-# ABOUTME: Box::v reads $v through a LexicalAccess; the type is in the MOP either way.
+# ABOUTME: Box::v and an explicit method read the same field, so both have its type.
 
 use 5.42.0;
 use lib 't/lib';
@@ -22,8 +22,7 @@ use Chalk::IR::Value;   # for `isa Chalk::IR::Value`
 # every Value node carries a stamp. Measured over eight programs, LexicalAccess was
 # 3 of 3 untyped -- not a sample of a large population, the whole of it.
 #
-# The type is not in doubt at any point: the MOP records `field $v type=Int`
-# before either graph is walked. Nothing had to be inferred here, only carried.
+# The type is what its one constructor call gives the field (Chalk::IR::Analysis::Flow).
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
 my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";   # (the producer under test, as the other tests find it)
@@ -55,13 +54,6 @@ print Box->new(v => 7)->get, "\n";
 PROG
 
 die 'producer did not emit JSON for the class program', "\n" unless $graphs;
-
-subtest 'the field type is known before either graph is walked' => sub {
-    my ($box) = grep { $_->name eq 'Box' } $mop->classes;
-    ok $box, 'the MOP has class Box';
-    my ($f) = $box->fields;
-    is $f->type, 'Int', 'field $v is Int in the MOP -- nothing to infer';
-};
 
 subtest 'the explicit method body is typed (it always was)' => sub {
     my ($fa) = grep { $_->operation eq 'FieldAccess' }

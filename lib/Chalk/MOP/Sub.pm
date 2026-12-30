@@ -34,10 +34,8 @@ class Chalk::MOP::Sub {
     field $graph       :param :reader = undef;
     field $body        :param :reader = [];
 
-    # set_return_type($type): the return type the compiler settled on. Which
-    # answer wins -- the wire's or a narrower one whole-program analysis
-    # derives -- is analysis's to decide (Chalk::IR::Analysis::Types::
-    # narrow_return_type: a return type only narrows); the metaobject holds it.
+    # set_return_type($type): the return type the compiler settled on. It
+    # is what was declared: what a call gives is on the call (Chalk::IR::Analysis::Flow).
     method set_return_type($type) {
         die "MOP: return type must be defined\n" unless defined $type;
         $return_type = $type;

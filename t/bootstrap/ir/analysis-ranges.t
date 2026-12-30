@@ -8,7 +8,7 @@ use Chalk::IR::NodeFactory;
 use Chalk::MOP::Type;
 
 ok( Chalk::IR::Analysis::Ranges->isa('Chalk::IR::Analysis'), 'an analysis' );
-ok( !$INC{'Chalk/IR/Analysis/Types.pm'}, 'it loads no type inference' );
+ok( !$INC{'Chalk/IR/Analysis/Flow.pm'}, 'it loads no type inference' );
 is_deeply( Chalk::IR::Analysis::Ranges->run( {} ), {}, 'it runs on no graphs' );
 
 my $f    = Chalk::IR::NodeFactory->new;
@@ -25,9 +25,5 @@ ok( Chalk::IR::Analysis::Ranges::int_is_iv($sum), '... which an IV holds' );
 ok( !Chalk::IR::Analysis::Ranges::int_is_iv($big), 'one past the largest IV is not proven one' );
 ok( Chalk::IR::Analysis::Ranges::decimal_is_iv('-9223372036854775808'), 'the smallest IV, by its digits' );
 ok( !Chalk::IR::Analysis::Ranges::decimal_is_iv('9223372036854775808'),  'and one past the largest' );
-
-require Chalk::IR::Analysis::Types;
-is( join( ' ', grep { Chalk::IR::Analysis::Types->can($_) } qw(integer_intervals int_interval int_is_iv int_within decimal_is_iv) ),
-    '', 'type inference has none of it' );
 
 done_testing;

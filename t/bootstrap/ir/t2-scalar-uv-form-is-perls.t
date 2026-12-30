@@ -76,6 +76,11 @@ print abs($min), " ", abs($u), " ", abs(-$v), " ", abs(-5), " ", abs(-2.5), " ",
 print int($u), " ", int($v), " ", int($min), " ", int(1e15), " ", int(-1e15), " ", int(1e20), " ", int(-2.5), " ", int(2**63), " ", int(1.8e19), " ", int(-9.3e18), "\n";
 PL
 
+# a literal that is whole and written as a fraction: perl holds an NV, and prints it as one
+$prog{'whole-nv'} = <<'PL';
+my $x = 1e15; my @v = (1e16, 2.0, 1e15); my $n = @ARGV ? 1e15 : 3; my %h = (k => 1e15);
+print $x, " ", 1e15, " @v ", $x . "", " $n $h{k} ", -1e15, "\n"; for my $i (1e15) { print "$i\n" }
+PL
 # COMPARISONS between IV, UV and NV, as perl's (do_ncmp): two integers exactly, past 2**53 too; else as numbers
 $prog{'p-cmp'} = <<'PL';
 my $i = $ENV{CHALK_NO_SUCH} // 9223372036854775807;

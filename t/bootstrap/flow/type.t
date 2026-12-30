@@ -49,7 +49,7 @@ for ( [ if_true  => 'Int|Undef'   => 'Int' ],    [ if_true => 'Boolean' => 'True
 # The finished type, as every node carries it.
 for ( [ 'True|False' => 'Boolean' ], [ True => 'Boolean' ], [ 'Int|Inf' => 'Num' ], [ NaN => 'Num' ], [ 'Int|Undef' => 'Maybe[Int]' ],
     [ 'Int|ArrayRef' => 'Scalar' ], [ 'False|Int' => 'Scalar' ], [ None => 'None' ], [ Scalar => 'Scalar' ], [ List => 'List' ],
-    [ HashRef => 'HashRef' ], [ 'Blessed[Ref]' => 'BlessedRef' ], [ 'Blessed[Ref[Hash]]|Blessed[Ref[Array]]' => 'BlessedRef' ], [ 'HashRef|ArrayRef' => 'Ref' ], [ Undef => 'Undef' ], [ Glob => 'Glob' ], [ 'Str|Undef' => 'Maybe[Str]' ] )
+    [ HashRef => 'HashRef' ], [ 'Blessed[Ref]' => 'BlessedRef' ], [ 'Blessed[Ref[Hash]]|Blessed[Ref[Array]]' => 'BlessedRef' ], [ 'HashRef|ArrayRef' => 'Ref' ], [ Undef => 'Undef' ], [ Glob => 'Scalar' ], [ 'Str|Undef' => 'Maybe[Str]' ] )
 {
     is( t( $_->[0] )->to_stamp->name, $_->[1], "$_->[0] is written as $_->[1]" );
 }

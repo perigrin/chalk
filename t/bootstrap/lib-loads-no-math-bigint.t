@@ -26,7 +26,7 @@ is( scalar @hits, 0, 'no module under lib/ names Math::BigInt' ) or diag join "\
 
 # LOADED AND RUN: the analysis and T2, over a program with a UV constant, a
 # product past IV_MAX and a counted loop.
-use Chalk::IR::Analysis::Types ();
+use Chalk::IR::Analysis::Flow ();
 use Chalk::Target::LLVM ();
 use Chalk::Target::LLVM::Builder ();
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";

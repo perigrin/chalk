@@ -60,8 +60,8 @@ subtest 'the disagreement this exercises is real' => sub {
             && ($_->can('dispatch_kind') ? ($_->dispatch_kind // '') : '') eq 'method'
             && ($_->name // '') eq 'val'
     } $driver->nodes->@*;
-    is +($call ? $call->stamp_name : undef), 'Int',
-        'the call site node was narrowed to Int';
+    is +($call ? $call->stamp_name : undef), 'Num',
+        'the call site node was narrowed to Num (a whole number plus one may be Inf)';
 };
 
 my $ll = eval { Chalk::Target::LLVM->lower($ret, program_mode => 1, mop => $mop) };

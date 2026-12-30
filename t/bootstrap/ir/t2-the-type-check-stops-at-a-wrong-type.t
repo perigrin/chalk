@@ -37,6 +37,7 @@ my %value = (
 );
 # (its values run as one program; what is none, one each: the first stops it. A string and a number may be a boolean's)
 for my $case (
+    [ None           => [],                                          [qw(Undef Int ArrayRef)] ],
     [ Undef          => [qw(Undef)],                                 [qw(Int Str)] ],
     [ Boolean        => [qw(Boolean)],                               [qw(Undef Int Str)] ],
     [ Int            => [qw(Int)],                                   [qw(Num Str Undef)] ],

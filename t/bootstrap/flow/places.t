@@ -109,6 +109,66 @@ gives( 'Str',          '... written by it',                       "$named \$\$n 
 gives( 'ArrayRef|Str', '... and so may be any other',             "$named \$\$n = 'abc'; my \$x = \$s;\n$see" );
 gives( 'ArrayRef',     '... but no `my` variable is',             "$named my \$x = []; \$\$n = 'abc';\n$see" );
 gives( 'None',         'with strict refs that dies',              "use strict 'refs'; our \$t = 1; my \$x = \${ \@ARGV ? 's' : 't' };\n$see" );
+# --- a list that is in another order, or a part of one, has the variables themselves
+my $two = 'sub f { $_[0] = [] } my @a = (2); push @a, 1;';
+gives( 'Str|Undef',          'an element written through a sort',     "$two \$_ = 'a' for sort { \$a <=> \$b } \@a;\nmain::PROBE(0, \$a[0]);" );
+gives( 'ArrayRef|Int|Undef', '... by a sub that is given it',         "$two f( sort { \$a <=> \$b } \@a );\nmain::PROBE(0, \$a[0]);" );
+gives( 'ArrayRef|Int|Undef', '... through a reverse',                 "$two f( reverse \@a );\nmain::PROBE(0, \$a[0]);" );
+gives( 'ArrayRef|Int|Undef', '... of a sort',                         "$two f( reverse sort \@a );\nmain::PROBE(0, \$a[0]);" );
+gives( 'ArrayRef|Int|Undef', '... through a grep',                    "$two f( grep { \$_ > 1 } \@a );\nmain::PROBE(0, \$a[0]);" );
+gives( 'Int',                '... but a map gives values of its own', "$two f( map { \$_ + 1 } \@a );\nmain::PROBE(0, \$a[0]);" );
+gives( 'ArrayRef|Int|Undef', '... and through both, for values',     "sub f { \$_[0] = [] } my %h = (a => 3); f( sort grep { \$_ } values %h );\nmain::PROBE(0, \$h{a});" );
+gives( 'Str|Undef',          '... in a loop',                         "my %h = (a => 3); \$_ .= 'w' for sort grep { \$_ } values %h;\nmain::PROBE(0, \$h{a});" );
+gives( 'Str|Undef',          'an item of a hash in a list may be a key', "my %h = (a => 1); my \$x; \$x = \$_ for grep { \$_ } %h;\n$see" );
+
+# --- a part of a string, and an array's last index, may be written through another name
+gives( 'Str',                'a variable whose substr a loop writes',  "my \$x = 1; \$_ .= 'b' for substr(\$x, 0, 1);\n$see" );
+gives( 'Str',                '... in another sub',                     "sub f { \$_[0] = 'b' } my \$x = 1; f(\$_) for substr(\$x, 0, 1);\n$see" );
+gives( 'ArrayRef|Str|Undef', 'an array whose last index a loop sets',  "my \@a = (1, 'a'); \$_ = 0 for \$#a; push \@a, [];\nmain::PROBE(0, \$a[1]);" );
+gives( 'Int|Undef',          '... and one it keeps',                   "my \@a = (1); \$_ = 5 for \$#a;\nmain::PROBE(0, \$a[0]);" );gives( 'Str|Undef',          'an element in an arm of a list',         "my %h = (a => 1); \$_ .= 'y' for 1, \$h{a} // ();\nmain::PROBE(0, \$h{a});" );
+gives( 'ArrayRef|Int',       'a tested variable that a sub is given',  "sub f { \$_[0] = [] } my \$x = \@ARGV ? 1 : undef; if (defined \$x) { f(\$x);\n$see\n}" );
+gives( 'Str',                '... and a variable',                     "my \$x = 1; \$_ .= 'y' for 2, \@ARGV ? (\$x, 2) : ();\n$see" );
+gives( 'Int|Undef',          'an element that is not there, in a loop', "our \@a = (1); for my \$x (\$a[0], \$a[2]) {\n$see\n}" );
+gives( 'Str',                'a variable of a closure in a closure, with a hash of the outermost',
+    "my %h = (n => 0); my \$f = sub { my \$v = \$h{n}; my \$x = 1; my \$g = sub { \$h{k} = \$v;\n$see\n\$x = 'a' }; \$g->(); \$g->() }; \$f->();" );
+
+# --- what perl does itself to a variable
+gives( 'DualVar|Int',        'a variable of perl gives what perl has',  "\$! = 2; my \$x = \$!;\n$see" );
+gives( 'Str',                'utf8::encode writes text',               "my \$x = 1; utf8::encode(\$x);\n$see" );
+gives( 'Str|Undef',          '... or leaves an undef',                 "my \$x = \@ARGV ? 1 : undef; utf8::upgrade(\$x);\n$see" );
+gives( 'Str|Undef',          'an element that is $_, written by a sub', "sub f { \$_ .= '!' } my \@a = (1, 2); for (\@a) { f();\nmain::PROBE(0, \$a[0]);\n}" );
+gives( 'Str|Undef',          '... of a sorted list',                   "sub f { \$_ .= '!' } my \@a = (2, 1); f() for sort \@a;\nmain::PROBE(0, \$a[0]);" );
+
+# --- a variable that nothing is stored in where it is declared
+gives( 'Undef',     'a variable that only a reference is made to',  "my \$r = \\my \$x;\nmain::PROBE(0, \$\$r);" );
+gives( 'Undef',     '... read by its name',                         "my \$r = \\my \$x;\nmain::PROBE(0, \$x);" );
+gives( 'Int|Undef', '... that is stored in later',                  "my \$r = \\my \$x; my \$f = sub {\nmain::PROBE(0, \$\$r);\n}; \$f->(); \$x = 5; \$f->();" );
+gives( 'Undef',     '... of a list of them',                        "my \@r = \\my (\$x, \$y);\nmain::PROBE(0, \${\$r[1]});" );
+gives( 'Int|Undef', 'one that is handed to a sub',                  "sub f { \$_[0] = 3 if \@ARGV } f(my \$x);\nmain::PROBE(0, \$x);" );
+gives( 'Int',       'one that has its value first',                 "my \$x = 1; my \$r = \\\$x; for my \$i (1 .. 3) { \$x = 2 } if (\@ARGV) { \$x = 4 }\nmain::PROBE(0, \$\$r);" );
+
+# --- an array takes the rest of a list: what is after it gets nothing
+gives( 'Undef', 'a scalar after it',             "my (\$x, \@r, \$z) = f(); sub f { return (1, 2) }\nmain::PROBE(0, \$z);" );
+gives( 'Undef', '... that had a value',          "my \@r; my \$z = 1; (\@r, \$z) = f(); sub f { return (1, 2) }\nmain::PROBE(0, \$z);" );
+gives( 'Undef', 'an element after it',           "my \@r; my \@z = (1); (\@r, \$z[0]) = f(); sub f { return (1, 2) }\nmain::PROBE(0, \$z[0]);" );
+gives( 'Undef', 'an element of an array after it', "my \@r; my \@z = (1); (\@r, \@z) = f(); sub f { return (1, 2) }\nmain::PROBE(0, \$z[0]);" );
+gives( 'Undef', 'an element of what is undef',   "sub f { return \$_[0]{name} } my \$u;\nmain::PROBE(0, f(\$u));" );
+
+# --- what undef leads to is empty, without strict refs
+gives( 'Undef', 'a scalar',                  "no strict 'refs'; my \$u; my \$x = \$\$u;\nmain::PROBE(0, \$x);" );
+gives( 'Str',   'an empty list joined',      "no strict 'refs'; my \$u;\nmain::PROBE(0, join('-', \@\$u));" );
+gives( 'Undef', 'an element of it',          "no strict 'refs'; my \$u; my (\$x) = \@\$u;\nmain::PROBE(0, \$x);" );
+
+# --- a handle on a scalar: what is printed to it is text there, whenever that is
+gives( 'Str|Undef', 'a variable that a handle writes into',     "open(my \$out, '>', \\my \$buf); print \$out 'x';\nmain::PROBE(0, \$buf);" );
+gives( 'Str',       '... that has a value',                     "my \$buf = 1; open(my \$out, \@ARGV ? '>' : '>>', \\\$buf); print \$out 'x';\nmain::PROBE(0, \$buf);" );
+gives( 'Int',       'one that a handle only reads',             "my \$buf = 1; open(my \$in, '<', \\\$buf);\nmain::PROBE(0, \$buf);" );
+
+# --- a reference to a written list is one to each item
+gives( 'Scalar',             'a reference to a choice of lists',       "my \$s = 5; my \@r = \\(\@ARGV ? (\$s, \$s) : ());\nmain::PROBE(0, \$r[1]);" );
+gives( 'ArrayRef|Int',       '... may write their items',              "my \$s = 5; my \@r = \\(\@ARGV ? (\$s, \$s) : ()); \${\$r[1]} = [] if \@ARGV;\n" . 'main::PROBE(0, $s);' );
+gives( 'ArrayRef',           '... but a choice of arrays gives those', "my \@a = (1); my \@b = (2); my \@r = \\(\@ARGV ? \@a : \@b);\nmain::PROBE(0, \$r[0]);" );
+
 # --- the environment gives text, wherever an element of it stands
 gives( 'Str|Undef',    'an element of %ENV',                      "my \$x = \$ENV{HOME};\n$see" );
 gives( 'Str|Undef',    '... that a sub is given',                 "sub f { return \$_[0] }\nmy \$x = f( \$ENV{HOME} );\n$see" );

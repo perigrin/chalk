@@ -18,8 +18,7 @@ sub perl_says ($src) {
     return scalar qx($^X $pl 2>/dev/null);
 }
 
-# The loaded Length keeps the wire's Maybe[Int]: a later pass that re-stamps
-# it Int claims length(undef) is a number.
+# (an Int here would claim that length(undef) is a number)
 sub length_stamps ($src) {
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
@@ -34,7 +33,9 @@ sub length_stamps ($src) {
              map  { ref eq 'ARRAY' ? @$_ : $_ } $graphs->{'main::__PROGRAM__'}->nodes ];
 }
 is_deeply( length_stamps(q{my $u; my $l = length($u); print defined $l ? "D" : "U";}),
-    ['Maybe[Int]'], 'a Length of what may be undef keeps its Maybe[Int] stamp through T1' );
+    ['Undef'], 'a Length of what is always undef is an Undef' );
+is_deeply( length_stamps(q{my $l = length($ENV{X}); print defined $l ? "D" : "U";}),
+    ['Maybe[Int]'], '... of what may be undef a Maybe[Int]' );
 # ...and of what cannot be undef is an Int: undef comes only from an undef operand.
 is_deeply( length_stamps(q{my $s = "foo"; print(($s =~ /(o+)/ ? length($1) : 0), "\n");}),
     ['Int'], 'a Length of a Str is an Int' );

@@ -110,7 +110,7 @@ sub printing ($case) {
 sub graphs ($wire) {
     require Chalk::IR::Loader;
     require Chalk::IR::Transform::Pi;
-    my $g = Chalk::IR::Loader->load($wire);
+    my $g = Chalk::IR::Loader->untyped($wire);
     return Chalk::IR::Transform::Pi->run( { map { ( $_ => $g->{$_} ) } grep { !/\AUnseen::/ } keys %$g } );
 }
 

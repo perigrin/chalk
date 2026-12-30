@@ -17,7 +17,7 @@ use Chalk::IR::Loader;
 # Round-tripping IS that definition, not a proxy for it. Decode the wire,
 # re-encode the result, compare. A difference means the loader did something
 # other than reproduce -- and today it does: it runs 17 inference passes
-# (Chalk::IR::Analysis::Types, invoked from load at Loader.pm:900), so
+# (Chalk::IR::Analysis::Flow and its transforms, which load runs), so
 # the re-encoded graph carries stamps the wire never sent.
 #
 # NOTE THE DIRECTION. t/bootstrap/ir-node-unify-roundtrip.t already tests

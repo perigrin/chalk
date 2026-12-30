@@ -129,10 +129,10 @@ sub walk ($b, $ctl) {
             # array_of. Read as a list it stays refused there.)
             local $b->{fn}{whole_stop} = $op eq 'PostfixDeref' && $s->is_array_deref
                 && blessed( $s->inputs->[0] ) && $s->inputs->[0]->operation eq 'Subscript' && _only_counted($s);
-            # (one of an element B::SoN knows is not there -- a missing key --
-            # would only stop: perl's count is undef, or its die)
+            # (one of an element known not to be there would only stop where B::SoN
+            # names no site: perl's count is undef, or its die)
             out('a count of @{} over an element known undef')
-                if $b->{fn}{whole_stop} && $s->inputs->[0]->stamp_is('Undef');   # static type
+                if $b->{fn}{whole_stop} && !defined $s->line && $s->inputs->[0]->stamp_is('Undef');   # static type
             # (A WHOLE AGGREGATE THROUGH A REFERENCE B::SoN pinned only to order
             # it, whose value nothing takes -- `my %p = %$h` reads B::SoN's copy
             # beside it -- is not made: its place is passed, what reads at it

@@ -4430,7 +4430,7 @@ num:
   %nk = select i1 %isint, i32 2, i32 4
   ret i32 %nk
 str:
-  %s = call %Str @t2_slot_str(%Slot %x)
+  %s = call %Str @t2_slot_ustr(%Slot %x)
   %n = extractvalue %Str %s, 1
   %empty = icmp eq i64 %n, 0
   %sk = select i1 %empty, i32 16, i32 8

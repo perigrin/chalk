@@ -5,13 +5,13 @@ use experimental 'class';
 use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::IR::Analysis;
-use Chalk::IR::Analysis::Types;
+use Chalk::IR::Analysis::Flow;
 
 class Chalk::Test::NoRun :isa(Chalk::IR::Analysis) { }
 
 ok( !eval { Chalk::Test::NoRun->run( {} ); 1 }, 'an analysis with no run of its own dies' );
 like( $@, qr/\AChalk::Test::NoRun defines no run/, '...by its name' );
-ok( Chalk::IR::Analysis::Types->isa('Chalk::IR::Analysis'), 'type inference is one' );
-is_deeply( Chalk::IR::Analysis::Types->run( {} ), {}, '...and runs' );
+ok( Chalk::IR::Analysis::Flow->isa('Chalk::IR::Analysis'), 'type inference is one' );
+ok( Chalk::IR::Analysis::Flow->run( {} ), '...and runs' );
 
 done_testing;

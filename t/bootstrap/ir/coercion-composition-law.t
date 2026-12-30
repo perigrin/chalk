@@ -145,13 +145,13 @@ sub emit_route {
 # in lli. The integer literals below avoid that -- it is a probe artifact, not
 # a backend finding.
 my %PROBE_VALUES = (
-    Int     => [ ['0',      0,                'number'],
-                 ['1',      1,                'number'],
-                 ['-1',     -1,               'number'],
-                 ['2^31',   2147483648,       'number'],
-                 ['2^53',   9007199254740992, 'number'],
-                 ['2^53+1', 9007199254740993, 'number'],
-                 ['big15',  123456789012345,  'number'] ],
+    Int     => [ ['0',      0,                'integer'],
+                 ['1',      1,                'integer'],
+                 ['-1',     -1,               'integer'],
+                 ['2^31',   2147483648,       'integer'],
+                 ['2^53',   9007199254740992, 'integer'],
+                 ['2^53+1', 9007199254740993, 'integer'],
+                 ['big15',  123456789012345,  'integer'] ],
     Num     => [ ['0.0',    0,    'number'],
                  ['1.5',    1.5,  'number'],
                  ['-1.5',   -1.5, 'number'] ],

@@ -216,6 +216,9 @@ class Chalk::Target::LLVM::Choices {
         my ( $yes, $no ) = $self->_values($c);
         my $test = $c->inputs->[0];
         my @new;
+        # (a read in an arm that the branch goes before, `ref $x ? ( $x // [] )->@* : $x`: its type there is the arm's)
+        my $early = ( grep { !$s->dominates( $_, $at ) } $self->_made_in($test) ) ? true : false;
+        if ($early) { $_->set_stamp( Chalk::MOP::Type->named('Scalar') ) for grep { !_is_list($_) } $test, $c }
         if ( $c->operation eq 'DefinedOr' ) {
             push @new, $test = $factory->make( 'Defined', inputs => [$test] );
             $test->set_stamp( Chalk::MOP::Type->named('Boolean') );

@@ -32,6 +32,9 @@ gives( 'Int',          'every call gives one',                  "sub f { my (\$y
 gives( 'ArrayRef',     'shifted off',                           "sub f { my \$x = shift; my (\$y) = \@_;\n$see\n} f([], 2);" );
 gives( 'Int',          'and what is left',                      "sub f { my \$y = shift; my (\$x) = \@_;\n$see\n} f([], 2);" );
 gives( 'ArrayRef|Int', 'written through \@_, by the sub',       "sub f { \$_[0] = [] } my \$x = 1; f(\$x);\n$see" );
+gives( 'ArrayRef|Int',  'a sub that calls itself by __SUB__',    "use v5.42; sub f (\$n) { return \$n ? __SUB__->(0) : [] } my \$x = \@ARGV ? 1 : f(1);\n$see" );
+gives( 'Str',          '... gives it other arguments',           "use v5.42; my \$f = sub (\$x) {\n$see\n__SUB__->('a') if \@ARGV }; \$f->(1);" );
+gives( '(blessed)',    'a method\'s object, that a closure has', "use experimental 'class'; class T { method up () { my \$f = sub { return ref \$self }; \$f->(); my \$x = \$self;\n$see\n} } T->new->up;" );
 gives( 'Int',          'a closure\'s parameter',                "my \$f = sub (\$x) {\n$see\n}; \$f->(1);" );
 gives( 'ArrayRef|Int', 'and of &f, what the caller was given',  "sub f { my (\$x) = \@_;\n$see\n} sub g { &f } g(1); g([]);" );
 
@@ -43,6 +46,9 @@ gives( 'Undef',        'nothing, where one is asked for',       "sub f { return 
 gives( 'ArrayRef',     'the last of a list, in scalar context', "sub f { return (1, []) } my \$x = f();\n$see" );
 gives( 'Int',          'the count of an array',                 "sub f { my \@a = ([]); return \@a } my \$x = f();\n$see" );
 gives( 'Int',          'wantarray says which',                  "sub f { return wantarray ? [] : 1 } my \$x = f();\n$see" );
+gives( 'Str|Undef',    'an element that a later argument writes', "my \%h = (a => 1); sub f { my (\$x, \$y) = \@_;\n$see\nreturn } my \%f = (go => sub { \$h{a} .= 'b'; 7 }); my \$f = \$f{go}; f(\$h{a}, \$f->());" );
+gives( 'Str',          'after a block that a sub leaves',      "sub skip { last SKIP } SKIP: { skip(); } my \$x = 'a';\n$see" );
+gives( 'Undef',        'and that a program has no caller',      "my \$x = wantarray;\n$see" );
 gives( 'ArrayRef',     'in a list too',                         "sub f { return wantarray ? [] : 1 } my (\$x) = f();\n$see" );
 gives( 'Int',          'a call in a return has its context',    "sub g { return wantarray ? [] : 1 } sub f { return g() } my \$x = f();\n$see" );
 gives( 'Int',          'one that never comes back',             "sub f { die 'x' } my \$x = 1; if (rand > 2) { f(); \$x = [] }\n$see" );
@@ -202,5 +208,8 @@ gives( 'ArrayRef|Undef', 'what delete takes out',               "my \%h = (n => 
     }
     is( join( ', ', sort keys %got ), 'Str', 'a method of a file handle may write what it is given' );
 }
+
+# --- a list among the values that a class's new is given by name: any name may have any of them
+gives( 'Str|Undef', 'a field that a list may give', "class S { field \$a :param; field \$c :param = 'd'; method t {\nmain::PROBE(0, \$c);\n} } sub two { return (1, c => 2) } S->new( a => two() )->t;" );
 
 done_testing;

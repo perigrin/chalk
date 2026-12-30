@@ -99,8 +99,8 @@ subtest 'a Subscript over an ArrayRef of ArrayRefs reads an ArrayRef element' =>
                       fields => { value => 3, const_type => 'integer' } },
                     { id => 4, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                       fields => { value => 4, const_type => 'integer' } },
-                    { id => 5, op => 'ArrayLiteral', inputs => [1, 2], stamp => Chalk::MOP::Type->named('Array') },   # [1,2]
-                    { id => 6, op => 'ArrayLiteral', inputs => [3, 4], stamp => Chalk::MOP::Type->named('Array') },   # [3,4]
+                    { id => 5, op => 'ArrayLiteral', inputs => [1, 2], stamp => Chalk::MOP::Type->named('ArrayRef') },   # [1,2]
+                    { id => 6, op => 'ArrayLiteral', inputs => [3, 4], stamp => Chalk::MOP::Type->named('ArrayRef') },   # [3,4]
                     { id => 7, op => 'ArrayLiteral', inputs => [5, 6], stamp => Chalk::MOP::Type->named('Array') },   # [[1,2],[3,4]]
                     { id => 8, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                       fields => { value => 1, const_type => 'integer' } },
@@ -112,8 +112,8 @@ subtest 'a Subscript over an ArrayRef of ArrayRefs reads an ArrayRef element' =>
     my $ng = Chalk::IR::Loader->load($nested)->{'main::f'};
     my ($sub) = grep { $_->operation eq 'Subscript' } $ng->nodes->@*;
     ok(defined $sub, 'has a Subscript');
-    is($sub->stamp_name, 'Array',
-        'Subscript(Array of Arrays, idx) reads an Array element');
+    is($sub->stamp_name, 'ArrayRef',
+        'Subscript(Array of ArrayRefs, idx) reads an ArrayRef element');
 };
 
 # An OUT-OF-BOUNDS inner index in a nested deref ($r->[1][5]) must load a Slot
@@ -137,8 +137,8 @@ subtest 'an OOB inner index in a nested deref reads a Slot (not the element type
                       fields => { value => 3, const_type => 'integer' } },
                     { id => 4, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                       fields => { value => 4, const_type => 'integer' } },
-                    { id => 5, op => 'ArrayLiteral', inputs => [1, 2], stamp => Chalk::MOP::Type->named('Array') },   # [1,2]
-                    { id => 6, op => 'ArrayLiteral', inputs => [3, 4], stamp => Chalk::MOP::Type->named('Array') },   # [3,4]
+                    { id => 5, op => 'ArrayLiteral', inputs => [1, 2], stamp => Chalk::MOP::Type->named('ArrayRef') },   # [1,2]
+                    { id => 6, op => 'ArrayLiteral', inputs => [3, 4], stamp => Chalk::MOP::Type->named('ArrayRef') },   # [3,4]
                     { id => 7, op => 'ArrayLiteral', inputs => [5, 6], stamp => Chalk::MOP::Type->named('Array') },   # [[1,2],[3,4]]
                     { id => 8, op => 'Constant', inputs => [], stamp => Chalk::MOP::Type->named('Int'),
                       fields => { value => 1, const_type => 'integer' } },

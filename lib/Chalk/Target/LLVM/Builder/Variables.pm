@@ -46,6 +46,8 @@ sub make_due ($b, $point, $safe = 0) {
     # (one that dies takes the way out of the statement it is read for: the next)
     my ($next) = $point->operation eq 'If' ? $point : $point->successors;
     local $b->{fn}{stmt} = $next // $b->{fn}{stmt};
+    # (a read that one arm makes has its type there only: it is checked where that arm uses it)
+    local $b->{check_types} = $b->{check_types} && $point->operation ne 'If';
 
     $b->settle_read($_) for grep { !$b->{fn}{memo}{ refaddr($_) } } map { ( $_->{ refaddr($point) } // [] )->@* } $b->{fn}{due}->@[ 0 .. ( $safe ? 0 : 1 ) ];
     return;

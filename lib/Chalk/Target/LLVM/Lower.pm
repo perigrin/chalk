@@ -27,7 +27,14 @@ sub _own ($bld) {
 # pipeline puts it on its unit; Chalk::Target::LLVM::lower dies with the reason).
 our $PATH;
 sub lower_program ($class, $ret, %opt) {
-    my $b = bless { fn => { blocks => [], memo => {} }, strs => {}, mop => $opt{mop}, check_types => $ENV{CHALK_T2_CHECK_TYPES} }, 'Chalk::Target::LLVM::Builder';
+    my $b = bless { fn => { blocks => [], memo => {} }, strs => {}, mop => $opt{mop} }, 'Chalk::Target::LLVM::Builder';
+    if ( $ENV{CHALK_T2_CHECK_TYPES} ) {
+        # (T1 has no type for a node that no value of the program is made from: T2 may make one, and nothing reads it)
+        my %unread = map { ( refaddr($_) => 1 ) } Chalk::IR::Graph::own_nodes($ret);
+        delete $unread{ refaddr($_) } for Chalk::IR::Graph->new( returns => [$ret] )->component;
+        $b->{unread}      = \%unread;
+        $b->{check_types} = 1;
+    }
     # AN EVAL OR A TRY anywhere in the program (the whole program: a sub's own
     # nodes do not show its caller's try)
     $b->{has_eval} = scalar grep { $_->can('eval_id') && defined $_->eval_id || $_->operation eq 'TryCatch' }

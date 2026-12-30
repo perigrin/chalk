@@ -611,7 +611,7 @@ sub method_call ($b, $c) {
             my @in = $c->inputs->@*;
             my @names = +( $c->can('param_names') ? $c->param_names // [] : [] )->@*;
             my $arr;
-            if (@names) {
+            if ( @names || !@in ) {   # (one with a list has the class name in it)
                 out('a new whose arguments are not name => value') if @names != @in;
                 $arr = $b->emit(op => 'NewArgs', type => '%Array*');
                 $b->emit(op => 'APush', type => 'void', inputs => [ $arr, $b->as( $b->const_str( $cls->name ), '%Slot' ) ]);
@@ -2278,7 +2278,7 @@ sub ret_way ($b, $want, $w) {
 # is not T2's.
 sub fh_cell ($b, $fh) {
     out('a filehandle that is not a `my $fh` (or DATA)')
-        unless blessed($fh) && $fh->operation eq 'LexicalAccess' && $fh->stamp_is('GlobRef') && ( $fh->sigil // '' ) eq '$';   # static type
+        unless $b->opened_fh($fh);
     # (THE VARIABLE'S OWN STORAGE where any read of it here names one: a call
     # it is handed to, or a closure over it, reads it there)
     my ($at) = grep { $_->operation eq 'LexicalAccess' && $_->is_location && $_->symbol eq $fh->symbol && ( $_->targ // '' ) eq ( $fh->targ // '' ) }
@@ -2296,7 +2296,7 @@ sub _opens_it ($pad) {
 
 # opened_fh($v) -> $v is a read of a `my $fh` an open in this function fills.
 sub opened_fh ($b, $v) {
-    return 0 unless blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->sigil // '' ) eq '$' && $v->stamp_is('GlobRef');   # static type
+    return 0 unless blessed($v) && $v->operation eq 'LexicalAccess' && ( $v->sigil // '' ) eq '$';
     my $key = ( $v->symbol // '' ) . '#' . ( $v->can('targ') ? $v->targ // '' : '' );
     return scalar grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'opens' }
         grep { blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq q{LexicalAccess} && ( $_->inputs->[0]->symbol // '' ) . '#' . ( $_->inputs->[0]->can('targ') ? $_->inputs->[0]->targ // '' : '' ) eq $key }
@@ -2420,7 +2420,7 @@ sub io_value ($b, $v) {
         out('a select of undef (a `my $fh` never opened)') if $x->operation eq 'Constant' && !defined $x->value;
         my $used = $b->_value_read($v);
         return $b->emit(op => 'FhSelect', type => '%Slot', inputs => [ $b->fh_handle($x) ], attr => { used => $used })
-            if $x->operation eq 'LexicalAccess' && $x->stamp_is('GlobRef');   # static type
+            if $b->opened_fh($x);
         return $b->emit(op => 'SelectName', type => '%Slot', inputs => [ $b->as( $b->value($x), '%Slot' ) ], attr => { used => $used });
     }
     if ($kind eq 'waits_for_handles') {

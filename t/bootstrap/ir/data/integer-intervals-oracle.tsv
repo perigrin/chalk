@@ -130,6 +130,7 @@ node	adjacency-03_context:1	main::__PROGRAM__|Phi#49#0	iv
 node	adjacency-03_context:1	main::__PROGRAM__|Phi#57#0	iv
 case	adjacency-04_operators:1	bda35a1eea48ae03f8e943cae274588c	OK
 node	adjacency-04_operators:1	main::__PROGRAM__|BitAnd|Complement|Coerce|from=Scalar|to=Int|DefinedOr|Subscript|EntryDef|package=main|sigil=@|symbol=ARGV|Constant|const_type=integer|value=2|Call#5|Constant|const_type=integer|value=6|Constant|const_type=integer|value=255#0	iv,e53
+node	adjacency-04_operators:1	main::__PROGRAM__|Coerce|from=Int|to=Num|Constant|const_type=integer|value=3#0	iv,e53
 node	adjacency-04_operators:1	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	adjacency-04_operators:1	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	adjacency-04_operators:1	main::__PROGRAM__|Constant|const_type=integer|value=10#0	iv,e53
@@ -148,7 +149,6 @@ node	adjacency-04_operators:1	main::__PROGRAM__|Constant|const_type=integer|valu
 node	adjacency-04_operators:1	main::__PROGRAM__|Count|ArrayLiteral#16|Call#5#0	iv
 node	adjacency-04_operators:1	main::__PROGRAM__|Count|ArrayLiteral#17|Call#5#0	iv
 node	adjacency-04_operators:1	main::__PROGRAM__|Count|ArrayLiteral#9|MemStart#0	iv
-node	adjacency-04_operators:1	main::__PROGRAM__|Modulo|Coerce|from=Scalar|to=Num|DefinedOr|Subscript|EntryDef|package=main|sigil=@|symbol=ARGV|Constant|const_type=integer|value=0|MemStart|Count|ArrayLiteral#9|MemStart|Constant|const_type=integer|value=2#0	iv,e53
 case	adjacency-05_scoping:1	8d2cc795061cdcb3f71952b5683639d4	OK
 node	adjacency-05_scoping:1	main::__PROGRAM__|Add|Constant|const_type=integer|value=3|Constant|const_type=integer|value=100#0	iv,e53
 node	adjacency-05_scoping:1	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
@@ -161,6 +161,7 @@ case	adjacency-06_control:1	945442ec2dd2ca5b3dae4f81208747a8	OK
 node	adjacency-06_control:1	main::__PROGRAM__|Add|Constant|const_type=integer|value=0|Constant|const_type=integer|value=1#0	iv,e53
 node	adjacency-06_control:1	main::__PROGRAM__|Add|Phi#58|Constant|const_type=integer|value=1#0	iv,e53
 node	adjacency-06_control:1	main::__PROGRAM__|Add|Phi#64|Constant|const_type=integer|value=1#0	iv
+node	adjacency-06_control:1	main::__PROGRAM__|Coerce|from=Int|to=Num|Constant|const_type=integer|value=10#0	iv,e53
 node	adjacency-06_control:1	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	adjacency-06_control:1	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	adjacency-06_control:1	main::__PROGRAM__|Constant|const_type=integer|value=10#0	iv,e53
@@ -413,6 +414,7 @@ case	blocks-and-terminations:1	ebc112bb9eda4a9196751d88f68e98ad	OK
 node	blocks-and-terminations:1	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	blocks-and-terminations:1	main::__PROGRAM__|Constant|const_type=integer|value=7#0	iv,e53
 case	blocks-and-terminations:2	9dc4f6a9a838fd817d0cf799c9a93025	OK
+node	blocks-and-terminations:2	main::__PROGRAM__|Coerce|from=Int|to=Num|Constant|const_type=integer|value=10#0	iv,e53
 node	blocks-and-terminations:2	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	blocks-and-terminations:2	main::__PROGRAM__|Constant|const_type=integer|value=10#0	iv,e53
 case	blocks-and-terminations:3	06c9c7c8b9da50de6d914d6572ef6919	OK
@@ -622,6 +624,7 @@ node	chalk-found-gaps:30	main::__PROGRAM__|Add|Phi#4|Constant|const_type=integer
 node	chalk-found-gaps:30	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	chalk-found-gaps:30	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:30	main::__PROGRAM__|Count|ArgsSource|MemStart#0	iv
+node	chalk-found-gaps:30	main::__PROGRAM__|Length|Subscript|ArgsSource|Phi#4|MemStart#0	iv
 node	chalk-found-gaps:30	main::__PROGRAM__|Phi#4#0	iv
 case	chalk-found-gaps:31	3cc1df5bfcd716b70b59ec62ac96ffcd	OK
 node	chalk-found-gaps:31	main::__PROGRAM__|Add|Phi#4|Constant|const_type=integer|value=1#0	iv
@@ -743,6 +746,7 @@ case	chalk-found-gaps:48	1e424afb57b50de1ca8b567ca170d5f2	OK
 node	chalk-found-gaps:48	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	chalk-found-gaps:48	main::__PROGRAM__|Constant|const_type=integer|value=3#0	iv,e53
 node	chalk-found-gaps:48	main::__PROGRAM__|Constant|const_type=integer|value=7#0	iv,e53
+node	chalk-found-gaps:48	main::__PROGRAM__|Phi#12#0	iv,e53
 case	chalk-found-gaps:49	9c0264db32e3b30fd32a73030972a58e	OK
 node	chalk-found-gaps:49	main::__PROGRAM__|Add|Phi#4|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:49	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
@@ -1084,6 +1088,7 @@ node	chalk-found-gaps:89	main::__PROGRAM__|Constant|const_type=integer|value=0#0
 node	chalk-found-gaps:89	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:89	main::__PROGRAM__|Constant|const_type=integer|value=1#1	iv,e53
 node	chalk-found-gaps:89	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53
+node	chalk-found-gaps:89	main::__PROGRAM__|Length|LexicalAccess|name=$in|Phi#6#0	iv
 case	chalk-found-gaps:90	819c288aa589d092142f2ab7cbec71ed	OK
 node	chalk-found-gaps:90	main::__PROGRAM__|Add|Phi#27|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:90	main::__PROGRAM__|Add|Phi#5|Constant|const_type=integer|value=1#0	iv
@@ -1696,6 +1701,7 @@ case	chalk-found-gaps:148	24156270e2fe099e6f0797ed1e686062	OK
 node	chalk-found-gaps:148	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	chalk-found-gaps:148	main::__PROGRAM__|Constant|const_type=integer|value=0#1	iv,e53
 node	chalk-found-gaps:148	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
+node	chalk-found-gaps:148	main::__PROGRAM__|Length|Subscript|ArgsSource|Constant|const_type=integer|value=0|MemStart#0	iv
 case	chalk-found-gaps:149	54a0c27a4a7a9a24a972be07687b36a4	OK
 node	chalk-found-gaps:149	main::__PROGRAM__|Add|Phi#8|Constant|const_type=integer|value=1#0	iv
 node	chalk-found-gaps:149	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
@@ -1764,18 +1770,14 @@ node	chalk-found-gaps:154	main::__PROGRAM__|Constant|const_type=integer|value=1#
 node	chalk-found-gaps:154	main::__PROGRAM__|Constant|const_type=integer|value=1#1	iv,e53
 node	chalk-found-gaps:154	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53
 node	chalk-found-gaps:154	main::__PROGRAM__|Constant|const_type=integer|value=2#1	iv,e53
-node	chalk-found-gaps:154	main::__PROGRAM__|Count|PostfixDeref|sigil=@|copy|site||/p.pl|2||Call#4|Call#4|PostfixDeref|sigil=@|site||/p.pl|2||Call#4|Call#4#0	iv
 node	chalk-found-gaps:154	main::__PROGRAM__|Count|Range|Constant|const_type=integer|value=0|Subtract|Count|PostfixDeref|sigil=@|copy|site||/p.pl|2||Call#4|Call#4|PostfixDeref|sigil=@|site||/p.pl|2||Call#4|Call#4|Constant|const_type=integer|value=1|PostfixDeref|sigil=@|site||/p.pl|2||Call#4|Call#4#0	iv
-node	chalk-found-gaps:154	main::__PROGRAM__|Modulo|Coerce|from=Scalar|to=Num|Subscript|Range|Constant|const_type=integer|value=0|Subtract|Count|PostfixDeref|sigil=@|copy|site||/p.pl|2||Call#4|Call#4|PostfixDeref|sigil=@|site||/p.pl|2||Call#4|Call#4|Constant|const_type=integer|value=1|Phi#14|PostfixDeref|sigil=@|site||/p.pl|2||Call#4|Call#4|Constant|const_type=integer|value=2#0	iv,e53
 node	chalk-found-gaps:154	main::__PROGRAM__|Phi#14#0	iv
-node	chalk-found-gaps:154	main::__PROGRAM__|Subtract|Count|PostfixDeref|sigil=@|copy|site||/p.pl|2||Call#4|Call#4|PostfixDeref|sigil=@|site||/p.pl|2||Call#4|Call#4|Constant|const_type=integer|value=1#0	iv
 case	chalk-found-gaps:155	ddc17021477bb195f795902d483a07e0	OK
 node	chalk-found-gaps:155	main::__PROGRAM__|Add|Phi#4|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:155	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	chalk-found-gaps:155	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	chalk-found-gaps:155	main::__PROGRAM__|Constant|const_type=integer|value=1#1	iv,e53
 node	chalk-found-gaps:155	main::__PROGRAM__|Constant|const_type=integer|value=5#0	iv,e53
-node	chalk-found-gaps:155	main::__PROGRAM__|Count|PostfixDeref|sigil=@|site||/p.pl|2||Subscript|Phi#3|Constant|const_type=string|value=a|Subscript|Phi#3|Constant|const_type=string|value=n|MemStart|Subscript|Phi#3|Constant|const_type=string|value=a|Subscript|Phi#3|Constant|const_type=string|value=n|MemStart|PostfixDeref|sigil=@|site||/p.pl|2||Subscript|Phi#3|Constant|const_type=string|value=a|Subscript|Phi#3|Constant|const_type=string|value=n|MemStart|Subscript|Phi#3|Constant|const_type=string|value=a|Subscript|Phi#3|Constant|const_type=string|value=n|MemStart#0	iv
 node	chalk-found-gaps:155	main::__PROGRAM__|Phi#4#0	iv,e53
 case	chalk-found-gaps:156	e5a600a2fc2ef6bab7f878076add5467	OK
 node	chalk-found-gaps:156	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
@@ -1829,10 +1831,10 @@ node	chalk-found-gaps:162	main::__PROGRAM__|Count|ArrayLiteral#8|Phi#7#0	iv
 node	chalk-found-gaps:162	main::__PROGRAM__|Phi#24#0	iv
 node	chalk-found-gaps:162	main::__PROGRAM__|Phi#9#0	iv
 case	chalk-found-gaps:163	835eb1d691b33fd4f3e654f38dd2b46e	OK
+node	chalk-found-gaps:163	main::__PROGRAM__|Length|LexicalAccess|name=$s|Call#3#0	iv
 case	chalk-found-gaps:164	1c4a248148da281c6a4b2047e24ca240	OK
 node	chalk-found-gaps:164	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	chalk-found-gaps:164	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
-node	chalk-found-gaps:164	main::__PROGRAM__|Count|PostfixDeref|sigil=@|site||/p.pl|1||Subscript|Subscript|ArgsSource|Constant|const_type=integer|value=0|MemStart|Constant|const_type=string|value=s|MemStart|Subscript|Subscript|ArgsSource|Constant|const_type=integer|value=0|MemStart|Constant|const_type=string|value=s|MemStart|PostfixDeref|sigil=@|site||/p.pl|1||Subscript|Subscript|ArgsSource|Constant|const_type=integer|value=0|MemStart|Constant|const_type=string|value=s|MemStart|Subscript|Subscript|ArgsSource|Constant|const_type=integer|value=0|MemStart|Constant|const_type=string|value=s|MemStart#0	iv
 case	chalk-found-gaps:165	0dcf0be17646010e31f63c16108a99c0	OK
 node	chalk-found-gaps:165	K::__INITFIELDS|Constant|const_type=integer|value=0#0	iv,e53
 node	chalk-found-gaps:165	K::__INITFIELDS|Constant|const_type=integer|value=1#0	iv,e53
@@ -2037,6 +2039,7 @@ case	compile-phase:3	1511ecd81758dc29bc2635c3461e68ce	OK
 case	compile-phase:4	a9e9778806a6d2ee9e6a75c313c8d69d	OK
 node	compile-phase:4	main::__PROGRAM__|Constant|const_type=integer|value=4#0	iv,e53
 case	compound-assignment:1	03f2135ecf453866157e7ca01571e02f	OK
+node	compound-assignment:1	main::__PROGRAM__|Coerce|from=Int|to=Num|Constant|const_type=integer|value=2#0	iv,e53
 node	compound-assignment:1	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53
 node	compound-assignment:1	main::__PROGRAM__|Constant|const_type=integer|value=5#0	iv,e53
 node	compound-assignment:1	main::__PROGRAM__|Constant|const_type=integer|value=6#0	iv,e53
@@ -2322,7 +2325,6 @@ node	named-operators:4	main::__PROGRAM__|Constant|const_type=integer|value=1#0	i
 case	named-operators:5	21ad9827f06511c6d480c01ec0945ce6	OK
 node	named-operators:5	main::__PROGRAM__|Constant|const_type=integer|value=3#0	iv,e53
 node	named-operators:5	main::__PROGRAM__|Constant|const_type=integer|value=5#0	iv,e53
-node	named-operators:5	main::__PROGRAM__|Modulo|Coerce|from=Str|to=Num|DefinedOr|EnvRead|key=X|MemStart|Constant|const_type=integer|value=5|Constant|const_type=integer|value=3#0	iv,e53
 case	named-operators:6	592695fe248a90f02448346bfb8e4fb1	OK
 node	named-operators:6	main::__PROGRAM__|Constant|const_type=integer|value=-5#0	iv,e53
 node	named-operators:6	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53
@@ -2426,7 +2428,6 @@ case	regex-matching:6	aae5dac89f4282bffeafc43e1f5e714e	OK
 node	regex-matching:6	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53
 node	regex-matching:6	main::__PROGRAM__|Constant|const_type=integer|value=1#0	iv,e53
 node	regex-matching:6	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53
-node	regex-matching:6	main::__PROGRAM__|Length|RegexCapture|n=1|Match#8#0	iv
 case	regex-matching:7	ca08871062c6e40ddbcb1c207ad396a6	OK
 case	regex-pattern-positions:1	c8f97c508050c46601fae034e927d129	OK
 node	regex-pattern-positions:1	main::__PROGRAM__|Constant|const_type=integer|value=0#0	iv,e53

@@ -1,0 +1,63 @@
+# ABOUTME: Loader->load gives T2 a graph whose types are the flow analysis's, with each conversion its operators need,
+# ABOUTME: and without what only the analysis needed: no Pi node is left, and no node reads one.
+use 5.42.0;
+use utf8;
+use Test::More;
+use lib 't/lib';
+use Chalk::Test::FlowCase qw(wire_of);
+use Chalk::IR::Loader;
+
+sub loaded ( $program, %with ) { return Chalk::IR::Loader->load( wire_of($program), %with ) }
+
+# printed($graphs, $sub) -> the operands of its prints, but for the newline and the handle.
+sub printed ( $graphs, $sub = '__PROGRAM__' ) {
+    return map { $_->inputs->[0] } grep { $_->operation eq 'Print' } $graphs->{"main::$sub"}->nodes->@*;
+}
+
+subtest 'a type is the analysis\'s' => sub {
+    my ($p) = printed( loaded('my $x = @ARGV ? 1 : "a"; my @a = ($x); push @a, 2; my ($y) = @a; print "$y";') );
+    ok $p, 'found the print' or return;
+    my ($sum) = printed( loaded('my @a = (1, 2); push @a, 3; my $n = 0; $n += $_ for @a; print $n;') );
+    is $sum->operation, 'Coerce', 'what is printed is made text';
+    is $sum->from_repr, 'Num', '...from the number it is';
+    is $sum->inputs->[0]->stamp_name, 'Num', '...of the type found';
+};
+
+subtest 'text that is written as a number is text here' => sub {
+    my ($text) = printed( loaded('my $s = "12"; print $s;') );
+    isnt $text->operation, 'Coerce', '"12" is no number to convert';
+    is $text->stamp_name, 'Str', '...for it and 12 are not the same under & and |';
+    my ($number) = printed( loaded('my $s = 12; print $s;') );
+    is $number->operation, 'Coerce', 'a number is converted';
+    is $number->from_repr, 'Int', '...from a whole number';
+    is $number->stamp_name, 'Str', '...to text';
+    my ($masked) = printed( loaded('my $s = "12"; my $n = ($s . "0") & 255; print $n;') );
+    is $masked->from_repr, 'Int', 'text & a number is a number';
+    ($masked) = printed( loaded('no feature "bitwise"; my $s = "12"; my $n = ($s . "0") & 255; print $n;') );
+    is $masked->from_repr, 'Int', '...also where perl looks at the operands';
+    my ($both) = printed( loaded('no feature "bitwise"; my $s = "12"; my $n = ($s . "0") & ($s . "1"); print $n;') );
+    is $both->stamp_name, 'Str', 'text & text may be text';
+};
+
+subtest 'text that is text is not converted' => sub {
+    my ($p) = printed( loaded('my $s = "a"; $s .= "b" if @ARGV; print $s;') );
+    isnt $p->operation, 'Coerce', 'there is nothing to do';
+    is $p->stamp_name, 'Str', '...for a text';
+};
+
+subtest 'a sub that others may call takes anything' => sub {
+    my $program = 'sub f { my $x = shift; $x = 1 if !@_; print $x; return } f(1);';
+    my ($known) = printed( loaded($program), 'f' );
+    is $known->from_repr, 'Int', 'all of its calls are here: a whole number';
+    my ($any) = printed( loaded( $program, whole => false ), 'f' );
+    is $any->from_repr, 'Scalar', 'others may call it: any value';
+};
+
+subtest 'nothing of a test\'s proof is left in the graph' => sub {
+    my $graphs = loaded('sub f { my $x = shift; if (defined $x) { return $x + 1 } return ref $x ? 2 : 3 } print f(1), f(undef);');
+    my @all  = map { $_->nodes->@* } values %$graphs;
+    is scalar( grep { $_->operation eq 'Pi' } @all ), 0, 'no Pi node';
+    is scalar( grep { my $n = $_; grep { blessed($_) && $_->operation eq 'Pi' } ( $n->inputs // [] )->@*, ( $n->consumers // [] )->@* } @all ), 0, '...and none is read or reads';
+};
+
+done_testing;

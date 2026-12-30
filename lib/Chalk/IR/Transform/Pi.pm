@@ -35,6 +35,33 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         return $graphs;
     }
 
+    # finish(\%graphs) -> them, with no Pi: what reads one reads its value, and the memory that it stood for. (Each
+    # value has its type by then, and a Pi is no more than its value to a target.)
+    sub finish ( $class, $graphs ) {
+        for my $graph ( grep { defined } values $graphs->%* ) {
+            my @nodes = $graph->component;
+            for my $pi ( grep { $_->operation eq 'Pi' } @nodes ) {
+                my $value  = _tested($pi);
+                my $memory = $pi->mem_in;
+                $memory = $memory->mem_in while blessed($memory) && $memory->operation eq 'Pi';
+                my %seen;
+                for my $user ( grep { blessed($_) && !$seen{ refaddr($_) }++ && $_->operation ne 'Pi' } [ $pi->consumers->@* ]->@* ) {
+                    if ( blessed( $user->mem_in ) && refaddr( $user->mem_in ) == refaddr($pi) ) { $user->set_mem_in($memory) }
+                    my $in     = $user->inputs;
+                    my $merges = $user->operation eq 'Phi' && $user->memory;
+                    for my $i ( grep { blessed( $in->[$_] ) && refaddr( $in->[$_] ) == refaddr($pi) } 0 .. $in->$#* ) {
+                        $user->rewire_input( $i, $merges ? $memory : $value );
+                    }
+                }
+            }
+            for my $node ( grep { $_->operation ne 'Pi' } @nodes ) {
+                my @gone = grep { blessed($_) && $_->operation eq 'Pi' } $node->consumers->@*;
+                $node->remove_consumer($_) for @gone;
+            }
+        }
+        return $graphs;
+    }
+
     method _mark () {
         for my $n ( $nodes->@* ) {
             my $op = $n->operation;
@@ -69,8 +96,8 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         return $self->_facts( $in[0], $holds )  if $op eq 'Coerce' && $test->to_repr eq 'Boolean';
         my @fact = { of => $test, test => 'true', holds => $holds, against => undef };
         # (a list assignment in a test counts the list: that of a match has values if it matched)
-        if ( $op eq 'TernaryExpr' && !grep { $_->operation ne 'Constant' } @in[ 1, 2 ] ) {
-            my ( $then, $else ) = map { $_->value ? true : false } @in[ 1, 2 ];
+        if ( $op eq 'TernaryExpr' && !grep { $_->operation ne 'Constant' } $in[1], $in[2] ) {
+            my ( $then, $else ) = map { $_->value ? true : false } $in[1], $in[2];
             push @fact, $self->_facts( $in[0], $then ? $holds : !$holds )->@* if $then != $else;
             return \@fact;
         }

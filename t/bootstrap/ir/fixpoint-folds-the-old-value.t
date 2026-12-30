@@ -29,20 +29,4 @@ subtest 'a join that folds the old value is MONOTONE -- it only ascends' => sub 
        'and a later Int does NOT drag it back down -- the chain is monotone');
 };
 
-subtest 'the main loop folds the old value into its join' => sub {
-    # The structural check. _propagate_computed_reprs computed
-    # `_join_repr(@reprs)` over INPUTS ONLY, so a store could move sideways
-    # between incomparable elements; the change guard cannot stop that, and
-    # today's termination was luck-of-reachable-moves rather than a proof.
-    my $src = do {
-        open my $fh, '<', 'lib/Chalk/IR/Analysis/Types.pm' or die "Analysis.pm: $!";
-        local $/; <$fh>;
-    };
-    my ($body) = $src =~ /\nsub _propagate_computed_reprs \(\$graphs\) \{(.*?)\n\}\n/s
-        or die 'could not find _propagate_computed_reprs';
-
-    like($body, qr/_join_repr\(\s*\$node->stamp\s*,/,
-         'the join folds the node\'s existing stamp in as an operand');
-};
-
 done_testing;

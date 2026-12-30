@@ -66,7 +66,8 @@ subtest 'an unstamped node emits no stamp key' => sub {
 
 subtest 'the round trip preserves types' => sub {
     # THE POINT. Serialize a typed graph, load it back, and the types survive.
-    my $reloaded = Chalk::IR::Loader->load(Chalk::IR::Loader->to_wire({ 'main::t' => typed_graph() }));
+    # (untyped: load would type it anew, and an Add of two Ints is a Num, for it may pass what an integer holds)
+    my $reloaded = Chalk::IR::Loader->untyped(Chalk::IR::Loader->to_wire({ 'main::t' => typed_graph() }));
     my ($add) = grep { $_->operation eq 'Add' }
         $reloaded->{'main::t'}->nodes->@*;
     ok $add, 'the Add survived the round trip';

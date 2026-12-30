@@ -248,7 +248,8 @@ class Chalk::IR::Analysis::Flow::Type {
     }
 
     # to_stamp -> the Chalk::MOP::Type a finished one is written as: what that lattice cannot say becomes wider.
-    my %STAMP = ( True => 'Boolean', False => 'Boolean', Inf => 'Num', NaN => 'Num', 'Blessed[Ref]' => 'BlessedRef' );
+    # (a variable that has a glob is a scalar)
+    my %STAMP = ( Glob => 'Scalar', True => 'Boolean', False => 'Boolean', Inf => 'Num', NaN => 'Num', 'Blessed[Ref]' => 'BlessedRef' );
     method to_stamp () {
         my $stamp = Chalk::MOP::Type->named('None');
         for my $name ( split /\|/, $self->text ) {

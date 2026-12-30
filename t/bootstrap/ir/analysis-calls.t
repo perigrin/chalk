@@ -1,5 +1,5 @@
 # ABOUTME: Chalk::IR::Analysis::Calls builds the MOP from the wire's classes and connects each call to what
-# ABOUTME: it runs, on its own: it loads no type inference, and type inference reads the MOP, not the wire.
+# ABOUTME: it runs, on its own: it loads no type inference.
 use 5.42.0;
 use lib 'lib', 't/lib';
 use Test::Chalk;
@@ -15,7 +15,7 @@ plan skip_all => "perl 5.44 not found"         unless -x $PERL;
 
 ok( Chalk::IR::Analysis::Calls->isa('Chalk::IR::Analysis'), 'an analysis' );
 unlike( do { local $/; open my $h, '<', $INC{'Chalk/IR/Analysis/Calls.pm'} or die; <$h> },
-    qr/^use Chalk::IR::Analysis::Types/m, 'it needs no type inference' );
+    qr/^use Chalk::IR::Analysis::Flow/m, 'it needs no type inference' );
 is_deeply( Chalk::IR::Analysis::Calls->run( {} ), {}, 'it runs on no graphs' );
 
 my ( $fh, $tmp ) = Chalk::Test::Temp->file('.pl');
@@ -43,12 +43,5 @@ my %runs = map { ( $_->name => $_->target ) } grep { $_->operation eq 'Call' && 
 is( $runs{'main::twice'} && $runs{'main::twice'}->name, 'twice', 'a call of a sub runs that sub' );
 is( $runs{inc} && $runs{inc}->class->name, 'Counter', 'a method call runs its class\'s method' );
 is( $runs{'Lazy::missing'} && $runs{'Lazy::missing'}->name, 'AUTOLOAD', 'a call of a sub no one defines runs AUTOLOAD' );
-
-require Chalk::IR::Analysis::Types;
-is( join( ' ', grep { Chalk::IR::Analysis::Types->can($_) } qw(hydrate _replay_classes _attach_call_targets _attach_autoload
-        _attach_formats _attach_glob_bound_subs _rewrite_tied_scalars _answer_sub_defined return_reading_for_want) ),
-    '', 'type inference has none of it' );
-Chalk::IR::Analysis::Types->run( \%graphs );
-is( $n->type, 'Int', 'type inference types a field from the MOP alone' );
 
 done_testing;
