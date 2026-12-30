@@ -105,6 +105,44 @@ gives( 'Int',          'of the class above',                    "class P { metho
 gives( 'CodeRef|False|Undef', 'can',                            "$two my \$x = A->can('m');\n$see" );
 gives( 'Boolean',      'and isa',                               "$two my \$x = A->new->isa('B');\n$see" );
 
+# --- a call of a value that is no reference to a sub, and yet runs one
+gives( 'ArrayRef|Undef', 'a call of a glob in a variable',       "sub f { [] } my \$g = \@ARGV ? *f : *f2; my \$x = \$g->();\n$see" );
+
+# --- a method of a file handle: perl's own, by the names that IO::File has
+my $either = "package K { sub new { bless [] } sub fileno { [] } sub other { [] } } my \$h = \@ARGV ? K->new : \\*STDERR;";
+gives( 'GlobRef',      'a reference to a glob',                "my \$x = \\*STDERR;\n$see" );
+gives( 'GlobRef|ScalarRef', '... to a variable that may hold one', "my \$h = 1; my \$x = \\\$h; \$h = *STDERR;\n$see" );
+gives( 'Int|Undef',    'fileno of a handle',                   "my \$h = \\*STDERR; my \$x = \$h->fileno;\n$see" );
+gives( 'Int|Undef',    '... by its name',                      "my \$x = STDERR->fileno;\n$see" );
+gives( 'Int|Undef',    '... by its name in a variable',        "my \$h = 'STDERR'; my \$x = \$h->fileno;\n$see" );
+gives( 'ArrayRef|Int|Undef', '... of that or an object',       "$either my \$x = \$h->fileno;\n$see" );
+gives( 'ArrayRef',     'a method that no handle has',          "$either my \$x = \$h->other;\n$see" );
+gives( 'Scalar',       'one that no table has a type of',      "my \$x = STDERR->autoflush(1);\n$see" );
+gives( 'Str',          'what read fills',                      "open my \$h, '<', 'f'; my \$x = 1; \$h->read(\$x, 5);\n$see" );
+gives( 'Int',          'what print is given',                  "my \$x = 1; STDERR->print(\$x);\n$see" );
+
+# --- an element of what a list assignment to new variables gave, by a key that it gave
+gives( 'Int|Undef',    'an element of a record\'s hash',        "my (\$h, \$k) = ({a => 1}, 'a'); my \$x = \$h->{\$k};\n$see" );
+gives( 'Int|Undef',    '... by a key that is not known',        "my (\$h, \$k) = ({a => 1}, \$ARGV[0]); my \$x = \$h->{\$k};\n$see" );
+gives( 'Int|Undef',    '... in a sub, from its arguments',      "sub f { my (\$h, \$k) = \@_; my \$x = \$h->{\$k};\n$see\nreturn } f({a => 1}, \$ARGV[0]);" );
+gives( 'ArrayRef|HashRef|Str|Undef', '... that is another one each turn', "my %h = (a => 'x', b => 'x'); for my \$i (0, 1) { my (\$u, \$k) = (1, \$ARGV[\$i]); my \$x = \$h{\$k};\n$see\n\$h{a} = {}; \$h{\$k} = [] }" );
+
+# --- ... that method's own result, where the program has one, and it is given what perl gives it
+my $tied = "package T { sub TIESCALAR { bless [\$_[1]] } sub FETCH { [] } sub TIEARRAY { bless {} } sub SHIFT { {} } sub TIEHANDLE { bless [] } sub READLINE { [] } }\n";
+gives( 'ArrayRef',     'a tied variable',                     "$tied tie my \$t, 'T'; my \$x = \$t;\n$see" );
+gives( 'ArrayRef|Int', 'one that had a value',                  "$tied sub ties { tie \${ \$_[0] }, 'T'; return } my \$t = 1; ties(\\\$t); my \$x = \$t;\n$see" );
+gives( 'Int',          'not one beside it',                     "$tied tie my \$t, 'T'; my \$u = 1; my \$x = \$u; print \$t;\n$see" );
+gives( 'ArrayRef|HashRef|Undef', 'what is shifted off a tied array, by SHIFT or FETCH',   "$tied tie my \@a, 'T'; my \$x = shift \@a;\n$see" );
+gives( 'ArrayRef|Str|Undef', 'a line of a tied handle, by READLINE', "use feature 'bareword_filehandles'; $tied tie *IN, 'T'; my \$x = <IN>;\n$see" );
+gives( 'ArrayRef|Str', 'what tie is given, class first',        "package T { sub TIESCALAR { my \$x = \@ARGV ? \$_[1] : \$_[0];\n$see\nbless [] } sub FETCH { 1 } } tie my \$t, 'T', []; print \$t;" );
+gives( 'Blessed[Ref[Array]]', 'the object that it gave',        "package T { sub TIESCALAR { bless [] } sub FETCH { my \$x = \$_[0];\n$see\n1 } } tie my \$t, 'T'; print \$t;" );
+gives( 'Blessed[Ref[Hash]]|Undef', 'what tied gives',      "package T { sub TIEARRAY { bless {} } } tie my \@a, 'T'; my \$x = tied \@a;\n$see" );
+gives( 'HashRef',      'what is printed to a tied handle',      "use feature 'bareword_filehandles'; package T { sub TIEHANDLE { bless [] } sub PRINT { my \$x = \$_[1];\n$see\n1 } } tie *IN, 'T'; print {*IN} {};" );
+gives( 'HashRef|Str',  'what a warn handler is given',          "\$SIG{__WARN__} = sub (\$x) {\n$see\n}; warn {};" );
+gives( 'Str',          '... one of a signal',                   "\$SIG{INT} = sub (\$x) {\n$see\n}; warn {};" );
+gives( 'Scalar',       '... of what nobody knows',              "\$SIG{\$ARGV[0]} = sub (\$x) {\n$see\n}; warn {};" );
+gives( 'Scalar',       '... of what dies',                      "\$SIG{__DIE__} = sub (\$x) {\n$see\n}; die {};" );
+
 # --- a call of what may be any sub: all of the program is read, so it is one of the program's
 my $kept = "my \@a = (1);";
 gives( 'Int',          'leaves alone what no sub of it writes', "$kept sub one { return 1 } my \$g = \\&one; my \$m = \$ARGV[0]; my \$f = main->\$m; print \$g; \$f->(); my \$x = \$a[0];\n$see" );
@@ -143,7 +181,7 @@ gives( 'ArrayRef|Undef', 'what delete takes out',               "my \%h = (n => 
         my $flow = Chalk::IR::Analysis::Flow->run( $graphs, pick => sub ($n) { $s = ( $s * 1103515245 + 12345 ) % 2147483648; int( $s / 65536 ) % $n } );
         $got{ $flow->joined( map { $_->@* } probed( $graphs, $flow )->{0}->@* )->text } = true;
     }
-    is( join( ', ', sort keys %got ), 'Scalar', 'a method of a file handle may write what it is given' );
+    is( join( ', ', sort keys %got ), 'Str', 'a method of a file handle may write what it is given' );
 }
 
 done_testing;

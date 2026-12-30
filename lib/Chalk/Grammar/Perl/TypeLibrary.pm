@@ -303,6 +303,26 @@ class Chalk::Grammar::Perl::TypeLibrary {
     sub universal ($name)       { return $UNIVERSAL{$name} }
     sub finds_a_method ($name)  { return $name eq 'can' }
 
+    # THE METHODS OF A FILE HANDLE, which are IO::File's (perl 5.44): `as` the builtin that it calls with what it is
+    # given, or what it `gives`, where that is one value; and which of its arguments it `fills`, the first is 1.
+    my %OF_A_HANDLE = (
+        ( map { ( $_ => {} ) } qw(
+            autoflush blocking clearerr constant error fcntl fdopen flush format_formfeed format_line_break_characters
+            format_lines_left format_lines_per_page format_name format_page_number format_top_name format_write formline
+            getlines getpos input_line_number input_record_separator ioctl new_tmpfile open output_field_separator
+            output_record_separator printflush setbuf setpos setvbuf stat sync ungetc untaint
+        ) ),
+        ( map { ( $_ => { as => $_ } ) } qw(binmode close eof fileno getc print printf say seek sysseek syswrite tell truncate) ),
+        ( map { ( $_ => { as => $_, fills => 1 } ) } qw(read sysread) ),
+        ( map { ( $_ => { fills => 2 } ) } qw(fcntl ioctl) ),
+        ( map { ( $_ => { gives => ['Blessed[Ref[Glob]]', 'Undef'] } ) } qw(new new_from_fd) ),
+        getline => { gives => [qw(Str Undef)] },
+        gets    => { gives => [qw(Str Undef)] },
+        opened  => { gives => ['Boolean'] },
+        write   => { as    => 'print' },
+    );
+    sub of_a_handle ($method) { return $OF_A_HANDLE{$method} }
+
     # WHAT PERL FILLS a variable of its own with, by its name; undef for one that a program names.
     my %FILLED = (
         '@ARGV' => ['Str'], '%ENV' => ['Str'], '%SIG' => ['Str'], '%+' => ['Str'], '$@' => ['Str'], '$0' => ['Str'], '$!' => ['DualVar'],

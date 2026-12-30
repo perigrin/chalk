@@ -18,7 +18,6 @@
 350-an-element-that-is-picked-before-the-array-moves	silent: `$b[0] //= shift @b` stores into the element picked before the shift
 377-looking-inside-an-element-makes-it	silent: `$a[2]{k}` read makes the element $a[2]
 387-an-element-is-made-through-a-choice	silent: a foreach over `$t ? $a[2] : 0` or `do { $c[2] }` makes the element
-395-wantarray-in-an-eval-asks-of-the-eval	silent: wantarray in an eval block asks of the eval
 397-an-empty-pattern-stands-for-the-last-one-that-matched	silent: an empty pattern is the last one that matched
 399-tied-and-lock-make-the-element	silent: `tied $a[1]` and `lock $b[1]` make the element
 404-an-empty-string-is-an-empty-pattern	silent: an empty string as a pattern is an empty pattern

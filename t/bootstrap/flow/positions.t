@@ -114,4 +114,15 @@ for my $case (
     is( join( ', ', sort keys %got ), $type, "one answer: $source" );
 }
 
+# --- the items of a list that a loop takes where it stands
+gives( 'ArrayRef',        'a closure over a foreach variable',     "my \@c; for my \$y ([]) { push \@c, sub { return \$y } } my \$x = \$c[0]->();\n$see" );
+gives( 'ArrayRef',        'an item that map walks',                "my \@a = ([]); my \@b = map { my \$y = \$_; sub { \$y } } \@a; my \$x = \$b[0]->();\n$see" );
+gives( 'HashRef|Int|Undef', '... and that is written through it',    "my \@a = (1); my \@c; for my \$y (\@a, 2) { \$y = {}; push \@c, sub { \$y } } my \$x = \$a[0];\n$see" );
+
+# --- an array that is another one on another path
+gives( 'Str',             'the first item of either',              "my \@a = (1, []); if (\@ARGV) { \@a = ('abc') } my \$x = \$a[0];\n$see" );
+gives( 'ArrayRef|Undef',  'the second',                            "my \@a = (1, []); if (\@ARGV) { \@a = ('abc') } my \$x = \$a[1];\n$see" );
+gives( 'ArrayRef|HashRef', 'one pushed to either',                 "my \@a = (1, []); if (\@ARGV) { \@a = ('abc') } push \@a, {}; my \$x = \$a[1];\n$see" );
+gives( 'ArrayRef|Str',    'all of either, in a list',             "my \@a = (1, []); if (\@ARGV) { \@a = ('abc') } my \$x; for my \$y (\@a) { \$x = \$y;\n$see\n}" );
+
 done_testing;
