@@ -370,9 +370,9 @@ What the compiled programs print, against perl: 26 print something else or stop,
 - **A type that is too narrow is a silent wrong answer.** Check 5 is there for that,
   and it must exist before stage 9.
 - **Cost.** 209,538 nodes, and each read of a place walks back through memory. A long
-  walk is kept and used again. Today's analysis is the limit: no more than 25% above
-  its time and memory, at each stage where only one of the two runs. From stage 4 to
-  8 both run only in tests.
+  walk is kept and used again. **[decided]** (2026-12-30) There is no limit on the time
+  or the memory: each stage reports what it costs. From stage 4 to 8 both run only in
+  tests.
 - **A wider type than today's.** `Types` guesses in places where Flow will not. T2 may
   then refuse something it takes now. Each one is reported and decided before stage 9.
 - **Programs in parts.** Some tests load one sub without its callers. They need the

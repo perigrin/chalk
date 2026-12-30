@@ -399,13 +399,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # an index from the end is another element after a push.
     method _key ( $element, $by ) {
         $by = $by->inputs->[0] while $by->operation eq 'Coerce';
-        return undef if $by->operation ne 'Constant' || $uncertain && $uncertain == $by;
+        return if $by->operation ne 'Constant' || $uncertain && $uncertain == $by;
         my $name = $by->value // '';
         return $name if ( $element->kind // '' ) ne 'array';
-        return undef unless $name =~ /\A([0-9]+)(?:\.[0-9]*)?\z/;
+        return unless $name =~ /\A([0-9]+)(?:\.[0-9]*)?\z/;
         my $n = 0 + $1;
         return $n if $element->operation ne 'Subscript' || $element->inputs->[0]->operation ne 'ArgsSource';
-        my $gone = $self->_gone_at($element) // return undef;
+        my $gone = $self->_gone_at($element) // return;
         return $n + $gone;
     }
 
@@ -498,11 +498,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     # _classes($type) -> [ the classes, by their places, that a value may be of or name ], undef where it may be any.
     method _classes ($is) {
-        return undef if $any_class || !$whole || $is->names_any_class || $is->leads_anywhere || !$self->_ask( $unknown + $BLESSED )->is_none;
+        return if $any_class || !$whole || $is->names_any_class || $is->leads_anywhere || !$self->_ask( $unknown + $BLESSED )->is_none;
         my %of = map { ( $_ => true ) } $is->classes;
         for my $p ( $is->places ) {
             my $by = $self->_ask( $p + $BLESSED );
-            return undef if $by->names_any_class;
+            return if $by->names_any_class;
             $of{$_} = true for $by->classes;
         }
         return [ sort { $a <=> $b } keys %of ];
@@ -525,18 +525,18 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return [] if $on->is_none;
         my ( $from, $method ) = $name =~ /\A(.*)::([^:]+)\z/s ? ( $1, $2 ) : ( undef, $name );
         # (one in UNIVERSAL is every class's, also of those that no name here is of)
-        return undef if $graphs->{"UNIVERSAL::$method"} || $assigned{$method} || $methods{AUTOLOAD} || defined $from && $from ne 'SUPER';
+        return if $graphs->{"UNIVERSAL::$method"} || $assigned{$method} || $methods{AUTOLOAD} || defined $from && $from ne 'SUPER';
         my @class;
         if ( defined $from ) {
-            my $class = $self->_class( $call->site_package ) // return undef;
-            my $above = $class->superclass // return undef;
+            my $class = $self->_class( $call->site_package ) // return;
+            my $above = $class->superclass // return;
             @class = ( $above->name );
         }
-        else { @class = map { $class_at{$_} } ( $self->_classes($on) // return undef )->@* }
+        else { @class = map { $class_at{$_} } ( $self->_classes($on) // return )->@* }
         my %run;
         for my $class (@class) {
             my $sub = $self->_find( $class, $method );
-            return undef if !defined $sub && !$self->_is_universal($method);
+            return if !defined $sub && !$self->_is_universal($method);
             $run{$sub} = true if defined $sub;
         }
         return [ sort keys %run ];
@@ -555,7 +555,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return $NOT_READ if $class->knows_symbols && $class->has_symbol($method);
             $class = $class->superclass;
         }
-        return undef;
+        return;
     }
     # _class_place($name) -> the place that stands for a class of the program, by its name; undef for another name.
     method _class_place ($name) {
@@ -606,7 +606,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         if ( $op eq 'Subscript' ) {
             my ( $base, $by ) = $node->inputs->@*;
             @parts = ( $self->_base($base), $self->_source($by) );
-            return undef if !defined $parts[0] || !defined $parts[1];
+            return if !defined $parts[0] || !defined $parts[1];
             $id  = "$parts[0]\[$parts[1]";
             $key = $self->_key( $node, $by );
             # (an argument is named by its place in the call, whatever was shifted off since)
@@ -615,12 +615,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         elsif ( $op eq 'PostfixDeref' ) {
             @parts = ( $self->_source( $node->inputs->[0] ) );
-            return undef if !defined $parts[0];
+            return if !defined $parts[0];
             $id = "\$$parts[0]";
         }
         else {
             my @at = $self->_places_of($node);
-            return undef unless @at;
+            return unless @at;
             $id = @at == 1 ? "v$at[0]" : 'V' . $self->_variable($node);
         }
         my $path = $path{$id} //= { id => scalar keys %path, at => $self->_new_item, key => $key, arg => $arg, base => $parts[0], parts => \@parts, 
@@ -915,7 +915,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my ( $least, $exact, @parts ) = ( 0, true );
         for my $node ( $operands->@* ) {
             my $is = $self->_ask_node($node);
-            return undef if $is->is_none;
+            return if $is->is_none;
             my $many = $is->may_be( 'several', 'container' );
             my $gone = $many && $node->operation eq 'ArgsSource' ? $self->_gone_at($of) : 0;
             push @parts, { node => $node, is => $is, many => $many, at => $least, exact => $exact, gone => $gone };
@@ -966,7 +966,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $is = $part->{is};
         return $self->_each( $part->{node} ) if $is->may_be('several') || $is->leads_anywhere;
         my $all = $n ? $NONE : $is->single;
-        for my $c ( $is->places ) { $all = $all->join( $part->{node}->operation eq 'ArgsSource' ? $self->_argument( $c, $n + $part->{gone} ) : $self->_held( $c, $n ) ) }
+        for my $c ( $is->places ) {
+            my $of = $part->{node}->operation eq 'ArgsSource' ? $self->_argument( $c, $n + $part->{gone} ) : $self->_held( $c, $n );
+            $all = $all->join($of);
+        }
         return $all;
     }
     # _held($c, $n) -> what the element of an array at that index may be, that is there.
@@ -1009,7 +1012,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $self->_put( $rest, $single, $how{sub} ) if !$single->is_none && !$is->may_be('several');
             if ( $is->may_be('several') || $is->leads_anywhere || !defined $part->{gone} ) {
                 my @of = $how{lends} && $self->_lends($node) ? $self->_containers( $self->_container( $node->inputs->[0] ) ) : $how{lends} ? $self->_containers( $is->as_list ) : ();
-                $self->_stand( $rest, $_ == $unknown ? $_ : $self->_element( $_, undef ) ) for @of;
+                for my $of (@of) {
+                    my $each = $of == $unknown ? $unknown : $self->_element( $of, undef );
+                    $self->_stand( $rest, $each );
+                }
                 $self->_put( $rest, $self->_each($node), $how{sub} ) if !@of || $how{both};
                 next;
             }
@@ -1038,7 +1044,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _stand($element, $place): in a list, it is that variable.
     method _stand ( $p, $of ) {
         my $is = Chalk::IR::Analysis::Flow::Type->container($of);
-        $self->_give( $_ + $STANDS, $is ) for $p, $in[$p];
+        $self->_give( $p + $STANDS, $is );
+        $self->_give( $in[$p] + $STANDS, $is );
         return;
     }
 
@@ -1217,8 +1224,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my %seen;
         while (@look) {
             my $at = pop @look;
-            my $m  = $at->operation eq 'Phi' ? undef : $at->mem_in;
-            for my $from ( $m // ( $at->operation eq 'Phi' ? $at->inputs->@* : () ) ) {
+            my @before;
+            if ( $at->operation eq 'Phi' ) { @before = $at->inputs->@* }
+            else                           { push @before, $at->mem_in }
+            for my $from (@before) {
                 next if !blessed($from) || $seen{ $self->_number($from) }++;
                 if ( $from->operation eq 'MemStart' ) {
                     my $sub = $home[ $self->_number($from) ];
@@ -1312,7 +1321,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _shifted_off($memory) -> how many arguments were shifted off @_ there, where nothing but that and stores to
     # the sub's own variables come before; else undef.
     method _shifted_off ($m) {
-        return undef if !blessed($m);
+        return if !blessed($m);
         my $i = $self->_number($m);
         return $taken{$i} if exists $taken{$i};
         my $n = 0;
@@ -1562,7 +1571,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 next;
             }
             if ( $even && !defined $key ) {
-                $key = $in->operation eq 'Constant' && !( $uncertain && $uncertain == $in ) ? 'k' . $in->value : 'n';
+                $key = $in->operation eq 'Constant' && !( $uncertain && $uncertain == $in ) ? 'k' . ( $in->value // '' ) : 'n';
                 next;
             }
             $self->_put( $self->_element( $c, $even && $key =~ /\Ak(.*)\z/s ? $1 : undef ), $is, $sub );

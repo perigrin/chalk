@@ -141,7 +141,7 @@ class Chalk::Bootstrap::TypedPerl::Actions :isa(Chalk::Bootstrap::Perl::Actions)
     method CircumfixDeref ($ctx) {
         my ($sigil)  = _text($ctx) =~ /\A([\$\@%])/;
         my ($target) = grep { $_ isa Chalk::IR::Node } map { $_->extract } $ctx->leaves;
-        return undef unless defined $target;
+        return unless defined $target;
         my $sigil_node = $ctx->factory->make( 'Constant', const_type => 'string', value => $sigil );
         return $ctx->factory->make( 'PostfixDeref', sigil => $sigil, inputs => [ $target, $sigil_node ] );
     }
