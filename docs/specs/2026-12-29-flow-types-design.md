@@ -86,7 +86,8 @@ sides. So the wire does not change. What it cannot say becomes wider:
 | `Undef` and one type T | `Maybe[T]` |
 | members with no common type | their join, often `Scalar` |
 | a list | `List` or `Array` |
-| nothing ever arrives | `None` |
+| nothing ever arrives, at a call that never comes back | `None` |
+| nothing ever arrives, elsewhere (a sub nobody calls) | T1's own, or `Scalar` or `List` |
 
 `Int` means a whole number, not one that fits 64 bits **[decided]**. Whether it fits
 is a question for T2 and the integer ranges, as today.

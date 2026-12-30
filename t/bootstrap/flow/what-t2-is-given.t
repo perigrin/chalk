@@ -60,4 +60,19 @@ subtest 'nothing of a test\'s proof is left in the graph' => sub {
     is scalar( grep { my $n = $_; grep { blessed($_) && $_->operation eq 'Pi' } ( $n->inputs // [] )->@*, ( $n->consumers // [] )->@* } @all ), 0, '...and none is read or reads';
 };
 
+subtest 'None is only for a call that never comes back' => sub {
+    my $graphs = loaded(<<~'EOP');
+        use v5.42;
+        sub unused ($n) { my %h = (a => $n); return { of => \%h, sum => $n + 1 } }
+        sub gone { die "no\n" }
+        print "x" if @ARGV; my $v = gone(); print $v;
+        EOP
+    my @unused = grep { $_ isa Chalk::IR::Value } $graphs->{'main::unused'}->nodes->@*;
+    is join( ' ', map { $_->operation } grep { $_->stamp_name eq 'None' } @unused ), '', 'what no value came to is not None: nothing calls the sub';
+    is join( ' ', map { $_->stamp_name } grep { $_->operation eq 'Ref' } @unused ), 'HashRef', '...it is what T1 said, where T1 knew';
+    is join( ' ', map { $_->stamp_name } grep { $_->operation eq 'Parameter' } @unused ), 'Scalar', '...and any value where it did not';
+    my ($call) = grep { $_->operation eq 'Call' && ( $_->name // '' ) =~ /gone\z/ } $graphs->{'main::__PROGRAM__'}->nodes->@*;
+    is $call->stamp_name, 'None', 'a call that always dies has none';
+};
+
 done_testing;

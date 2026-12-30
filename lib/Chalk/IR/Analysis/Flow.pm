@@ -233,6 +233,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             # (an eval called for a list gives one, of no value where it died)
             next if $stamp && $stamp->is('List') && $node->operation eq 'Phi' && blessed( $node->region ) && $node->region->operation eq 'Region' && defined $node->region->eval_want;
             my $is = $type[$i] // $NONE;
+            # (None is for a call that never comes back. What else no value came to is what T1 said, or any: nothing calls
+            # its sub, and what is known of it is true there still)
+            if ( $is->is_none && !( $node->operation eq 'Call' && $reached[$i] ) ) {
+                next if $stamp && !$stamp->is(qw(Unknown None));
+                $is = $self->_widest($node);
+            }
             # (B::SoN says Unknown where it does not know if there are several)
             next if $stamp && ( $is->may_be('several') || $is->may_be('container') );
             $node->set_stamp( $is->may_be('several') || $is->may_be('container') ? Chalk::MOP::Type->named('List') : $is->to_stamp );
