@@ -16,10 +16,12 @@ my sub rows ($file) {
     return map { [ split /\t/ ] } @line;
 }
 my %listed = map { ( "$_->[0]\t$_->[1]" => $_->[3] ) } rows('wider.tsv');
-# What B::SoN's graph has wrong, no analysis of it has right; nor code that the graph does not show, a
-# format's and that of a pattern made at run time. T2 refuses these two by name.
+# What B::SoN's graph has wrong, no analysis of it has right; nor what the graph does not show: that a match
+# writes %+, that a write to an argument may die and a STORE too, the code of a format and of a pattern made
+# at run time. T2 refuses these five by name.
 my %differs = map { ( $_->[0] => 1 ) } rows('differs.tsv');
-$differs{$_} = 1 for qw(439-the-code-in-a-format-may-write 441-a-pattern-made-at-run-time-may-run-code);
+$differs{$_} = 1 for qw(278-a-copy-of-a-named-capture-is-a-key-of-its-own 296-a-write-to-an-argument-may-die
+    417-a-store-that-dies-ends-the-path 439-the-code-in-a-format-may-write 441-a-pattern-made-at-run-time-may-run-code);
 
 # (the same shuffles every time)
 my $seed = 42;
@@ -41,7 +43,7 @@ for my $case (@cases) {
 
     for my $n ( sort { $a <=> $b } keys %$probed ) {
         my $mark  = $case->{marks}[$n];
-        my $found = $flow->joined( map { $_->@* } $probed->{$n}->@* );
+        my $found = $flow->joined( map { $_->@* } $probed->{$n}->@* )->kinds;
         my $want  = marked( $mark->{type} );
         my $at    = "$case->{name}\t$mark->{line}";
         my $was   = delete $listed{$at};
@@ -59,7 +61,7 @@ for my $case (@cases) {
 
     # in another order
     my $again = Chalk::IR::Analysis::Flow->run( $graphs, @whole, pick => \&any_of );
-    push @order, $case->{name} if grep { $flow->type_of($_) != $again->type_of($_) } @nodes;
+    push @order, $case->{name} if grep { $flow->type_of($_)->kinds != $again->type_of($_)->kinds } @nodes;
 
     # one thing at a time less certain: a constant that may be anything, a test that may go either way
     my @blur = $flow->can_be_less_certain;

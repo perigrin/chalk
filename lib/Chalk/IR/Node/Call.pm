@@ -340,6 +340,9 @@ class Chalk::IR::Node::Call :isa(Chalk::IR::Value) {
     # loads_a_file -> true for require: a file compiled in, entered in %INC.
     method loads_a_file() { return $self->_fact('loads_file') }
 
+    # runs_a_file -> true for `do FILE` too: code that is in no graph runs there.
+    method runs_a_file() { return $self->_fact('runs_file') }
+
     # advances_iterator -> true for each: a hash's next pair, its iterator moved on.
     method advances_iterator() { return $self->_fact('advances_iterator') }
 

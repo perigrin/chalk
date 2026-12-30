@@ -16,8 +16,8 @@ my sub named ($source) {
 
 open my $in, '<:utf8', 'lib/Chalk/IR/Analysis/Flow.pm' or die "Flow.pm: $!\n";
 my $source = do { local $/; <$in> };
-# ('|' joins and splits the names of types, and '0' is no operator)
-is( join( ' ', grep { $_ ne '|' } named($source) ), '', 'it names none' );
+# ('|' joins and splits the names of types, and '%' and '&' are sigils)
+is( join( ' ', grep { !/^[|%&]$/ } named($source) ), '', 'it names none' );
 is( join( ' ', named(q{return $INT if $name eq 'push' || $op eq "+"; for (qw(shift pop)) { }}) ), 'push + shift pop', 'the test sees one' );
 
 done_testing;

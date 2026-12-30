@@ -285,6 +285,26 @@ class Chalk::Grammar::Perl::TypeLibrary {
     # gives($op, $fixity) -> those facts of it, {} where CORE.tpm says it all.
     sub gives ( $op, $fixity ) { return $GIVES{"$fixity $op"} // {} }
 
+    # WHAT A BUILTIN DOES TO THE ARRAY IT IS GIVEN FIRST: `takes` an element, which it gives; `adds` its operands
+    # from that one on; and `grows` where the elements there stay where they are, as they do under push alone;
+    # `holes`: an element may be there then and undef.
+    my %MOVES = (
+        push       => { adds  => 1, grows => true },
+        unshift    => { adds  => 1 },
+        splice     => { adds  => 3 },
+        shift      => { takes => true },
+        pop        => { takes => true },
+        set_arylen => { holes => true },
+    );
+    sub moves ($name) { return $MOVES{$name} }
+
+    # WHAT PERL FILLS a variable of its own with, by its name; undef for one that a program names.
+    my %FILLED = (
+        '@ARGV' => ['Str'], '%ENV' => ['Str'], '%SIG' => ['Str'], '%+' => ['Str'], '$@' => ['Str'], '$0' => ['Str'], '$!' => ['DualVar'],
+        ( map { ( "\$$_" => [qw(Str Undef)] ) } 1 .. 9, '&', '+' ),
+    );
+    sub filled ($name) { return $FILLED{$name} }
+
     # Every operator each table describes. For the agreement test with
     # B::SoN's table (t/bootstrap/operator-table-agrees-with-b-son.t).
     sub binary_ops() { return sort keys %BINARY_OP_SIGNATURES }

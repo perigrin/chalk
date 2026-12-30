@@ -286,6 +286,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # A FILE COMPILED IN (perlfunc's require), entered in %INC: its
         # name's file, of a module's name.
         loads_file => { require => 1 },
+        runs_file => { require => 1, dofile => 1 },
 
         # A HASH'S NEXT PAIR, BY ITS ITERATOR (perlfunc's each), which it
         # moves on: keys and values start it over (resets_iterator).
