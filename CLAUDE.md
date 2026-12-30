@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This is the mainline Chalk worktree. Chalk is a self-hosted optimizing compiler for Perl, written in Perl. It began as a clean-room reimplementation ("Chalk::Bootstrap") undertaken to resolve architectural constraints in an earlier implementation; that reimplementation has since replaced the earlier version and is now the only Chalk. Many code paths still carry the `Bootstrap` name (`lib/Chalk/Bootstrap/`, `t/bootstrap/`, `docs/chalk-bootstrap.bnf`) — those are historical and do not indicate a separate project.
 
-**Goal**: A self-hosted optimizing compiler for Perl. Chalk parses a restricted Perl subset into a Sea-of-Nodes IR and lowers it to Perl, XS/C, and (planned) LLVM IR backends. The BNF-meta-grammar self-hosting validation gate (generating a recognizer equivalent to the hand-written version) has been passed; self-hosted compilation of the full Perl subset is ongoing.
+**Goal**: A self-hosted optimizing compiler for Perl. Chalk parses a restricted Perl subset into a Sea-of-Nodes IR and lowers it to Perl and LLVM IR (T2, the native backend). The BNF-meta-grammar self-hosting validation gate (generating a recognizer equivalent to the hand-written version) has been passed; self-hosted compilation of the full Perl subset is ongoing.
 
 **Origin doc**: The original clean-room PRD lives at https://gist.githubusercontent.com/perigrin/eb2b536c312b6fee3584bb0f7d97cde0/raw/af1e52bd340ce7b588a6c2fca4b0de141c74f8f9/cleanroom.md — useful as history, not as current spec.
 
@@ -22,13 +22,12 @@ different types of fixes belong.
 
 **CRITICAL**: Always use these skills when working on this project:
 
-1. **writing-perl-5.42.0** - For all Perl code
-   ```
-   /skill writing-perl-5.42.0
-   ```
+1. **chalk-development** (in this repository) - What does what now, how to run it, and the traps
+
+2. **perl-development:writing-perl-5-42** - For all Perl code. `.claude/settings.json` enables the plugin
    Ensures proper use of modern Perl 5.42.0 features including `feature class`, auto-exported builtins, and correct idioms.
 
-2. **test-driven-development** - For all new code implementation
+3. **test-driven-development** - For all new code implementation
    ```
    /skill test-driven-development
    ```
@@ -127,7 +126,7 @@ skill for automated multi-agent review.
 
 Follow TDD (test-driven-development skill). Write failing test, implement
 minimal code to pass, refactor, commit. Use the required skills
-(`writing-perl-5.42.0`, `test-driven-development`). Commit frequently.
+(`perl-development:writing-perl-5-42`, `test-driven-development`). Commit frequently.
 
 **Bilateral coverage rule for precedence levels:** When adding spec tests
 for a new precedence level (or any new comparable numeric ranking among
@@ -311,7 +310,7 @@ Reference files in main Chalk (read-only):
 
 ## Common Pitfalls
 
-1. **Not using required skills**: This project REQUIRES both `writing-perl-5.42.0` and `test-driven-development` skills
+1. **Not using required skills**: This project REQUIRES both `perl-development:writing-perl-5-42` and `test-driven-development` skills
 2. **Writing code before tests**: Always write the failing test first (TDD), never implementation code first
 3. **Missing `use utf8`**: Always include after `use 5.42.0;` (5.42 defaults to ASCII source encoding)
 3. **Old-style dereferencing**: Use `$ref->@*` not `@$ref`
@@ -328,7 +327,7 @@ Reference files in main Chalk (read-only):
 
 ## Working with This Codebase
 
-1. **Invoke required skills**: Always start by invoking `writing-perl-5.42.0` and `test-driven-development` skills
+1. **Invoke required skills**: Always start by invoking `perl-development:writing-perl-5-42` and `test-driven-development` skills
 2. **Read the architecture docs first**: Especially comonad-specification.md and ir-node-types.md before implementing parser/IR
 3. **Follow strict TDD**: Write failing test → implement minimal code → verify pass (use test-driven-development skill)
 4. **Test progressively**: Each layer independently before integration
