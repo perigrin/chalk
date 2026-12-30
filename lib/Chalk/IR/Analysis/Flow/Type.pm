@@ -22,7 +22,7 @@ class Chalk::IR::Analysis::Flow::Type {
         $BIT{$kind} = $bit;
         $bit *= 2;
     }
-    my $all = sub (@kinds) { my $b = 0; $b |= $BIT{$_} for @kinds; return $b };
+    my $all = sub (@kinds) { my $set = 0; $set |= $BIT{$_} for @kinds; return $set };
     $BIT{Int}            = $all->(qw(True int));
     $BIT{Num}            = $all->(qw(Int num));
     $BIT{Str}            = $all->(qw(Num Inf NaN str));
@@ -61,11 +61,11 @@ class Chalk::IR::Analysis::Flow::Type {
     my %KEPT;
     my $LEADS = $BIT{Ref} | $BIT{container};
 
-    my sub of ( $b, $to ) {
+    my sub of ( $set, $to ) {
         # (all but False is all: Scalar's shorter name in a union)
-        $b |= $BIT{False} if ( $b | $BIT{False} ) == $BIT{Scalar};
-        $to = $NOWHERE unless $b & $LEADS;
-        return $KEPT{"$b $to"} //= __PACKAGE__->new( bits => $b, to => $to );
+        $set |= $BIT{False} if ( $set | $BIT{False} ) == $BIT{Scalar};
+        $to = $NOWHERE unless $set & $LEADS;
+        return $KEPT{"$set $to"} //= __PACKAGE__->new( bits => $set, to => $to );
     }
 
     # ref_to($kind, $place) -> a reference of that kind to that place; container($place) -> the array or hash itself.
@@ -82,9 +82,9 @@ class Chalk::IR::Analysis::Flow::Type {
     # as_object -> what bless gives of it: objects, in the same places.
     my @BLESSED = map { [ $BIT{ $_->[0] }, $BIT{ $_->[1] } ] } ( map { [ $_ . 'Ref', "Blessed[Ref[$_]]" ] } qw(Array Hash Code Scalar Glob) ), [ 'ref', 'blessed' ];
     method as_object () {
-        my $b = $bits & $BIT{'Blessed[Ref]'};
-        for my $pair (@BLESSED) { $b |= $pair->[1] if $bits & $pair->[0] }
-        return of( $b, $to );
+        my $set = $bits & $BIT{'Blessed[Ref]'};
+        for my $pair (@BLESSED) { $set |= $pair->[1] if $bits & $pair->[0] }
+        return of( $set, $to );
     }
 
     # as_container -> the arrays and hashes its references lead to.
@@ -93,12 +93,12 @@ class Chalk::IR::Analysis::Flow::Type {
     # named(@names) -> the set of the types of those names; None is the empty one.
     # A reference that only its kind is known of leads anywhere.
     sub named ( $class, @names ) {
-        my $b = 0;
+        my $set = 0;
         for my $name (@names) {
             next if $name eq 'None';
-            $b |= $BIT{ $ALSO{$name} // $name } // die "no type $name\n";
+            $set |= $BIT{ $ALSO{$name} // $name } // die "no type $name\n";
         }
-        return of( $b, $ANYWHERE );
+        return of( $set, $ANYWHERE );
     }
 
     # declared($type) -> the set a type of CORE.tpm's is (Chalk::Grammar::TypedPerl's form of one).
@@ -138,8 +138,8 @@ class Chalk::IR::Analysis::Flow::Type {
 
     method is_none () { return $bits == 0 }
 
-    method _keep ($b) { return of( $bits & $b, $to ) }
-    method _drop ($b) { return of( ( $bits | $b ) ^ $b, $to ) }
+    method _keep ($set) { return of( $bits & $set, $to ) }
+    method _drop ($set) { return of( ( $bits | $set ) ^ $set, $to ) }
 
     # WHAT A TEST LEAVES of it, each member by itself. One that only partly fits stays whole:
     # an Int that is false is an Int still, though True is not in it.
@@ -173,10 +173,10 @@ class Chalk::IR::Analysis::Flow::Type {
     method text () {
         my ( $left, @in ) = ( $bits, () );
         for my $name (@NAMES) {
-            my $b = $BIT{$name};
-            next if ( $left & $b ) != $b;
+            my $set = $BIT{$name};
+            next if ( $left & $set ) != $set;
             push @in, $name;
-            $left = ( $left | $b ) ^ $b;
+            $left = ( $left | $set ) ^ $set;
         }
         for my $part (qw(int num str ref blessed several container)) { push @in, "($part)" if $left & $BIT{$part} }
         return @in ? join( '|', sort @in ) : 'None';

@@ -69,13 +69,13 @@ ok( !eval { Chalk::IR::Analysis::Flow::Type->literal( 'frob', 1 ); 1 }, 'a const
 # WHERE A REFERENCE LEADS is part of a type: numbers of places, or anywhere.
 {
     my $T = 'Chalk::IR::Analysis::Flow::Type';
-    my ( $a, $h ) = ( $T->ref_to( 'ArrayRef', 7 ), $T->ref_to( 'HashRef', 3 ) );
-    my $both = $a->join($h);
+    my ( $array, $hash ) = ( $T->ref_to( 'ArrayRef', 7 ), $T->ref_to( 'HashRef', 3 ) );
+    my $both = $array->join($hash);
     is( join( ',', $both->places ), '3,7', 'both places' );
     is( $both->text, 'ArrayRef|HashRef', 'its kinds do not say where' );
-    ok( $both == $h->join($a), 'in either order it is one type' );
-    ok( $a != $T->ref_to( 'ArrayRef', 8 ), 'another place is another type' );
-    ok( $a->kinds == $T->ref_to( 'ArrayRef', 8 )->kinds, '... of the same kind' );
+    ok( $both == $hash->join($array), 'in either order it is one type' );
+    ok( $array != $T->ref_to( 'ArrayRef', 8 ), 'another place is another type' );
+    ok( $array->kinds == $T->ref_to( 'ArrayRef', 8 )->kinds, '... of the same kind' );
     ok( !$both->leads_anywhere, 'it leads to those alone' );
     ok( $both->join( $T->named('CodeRef') )->leads_anywhere, 'a reference that nothing is known of leads anywhere' );
     is( join( ',', $both->join( $T->named('Undef') )->if_no_ref->places ), '', 'what is no reference leads nowhere' );
