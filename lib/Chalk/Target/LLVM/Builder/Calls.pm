@@ -1827,9 +1827,11 @@ sub func ($b, $sub, $name, %o) {
         && ( grep { defined _caller_way($_) } $ret->inputs->[0]->inputs->@* ) ? $ret->inputs->[0] : undef;
     if ($rphi) {
         # (a merge of scalars within -- `return 1 if ...; return 0` beside a
-        # `return g()`, Test::Chalk's isa_ok -- is one value: ret_way makes it so)
+        # `return g()`, Test::Chalk's isa_ok -- is one value: ret_way makes it so.
+        # A variable that a loop wrote is one too, and its merge is among its own ways)
         my $scalars; $scalars = sub ($p, $seen) {
-            return 0 if $p->memory || !blessed( $p->region ) || $p->region->operation ne 'Region' || $seen->{ refaddr($p) }++;
+            return 1 if $seen->{ refaddr($p) }++;
+            return 0 if $p->memory || !blessed( $p->region ) || $p->region->operation !~ /\A(?:Region|Loop)\z/;
             return !grep { !blessed($_) || _is_list($_) || $_->operation eq 'Phi' && !$scalars->($_, $seen) } $p->inputs->@*;
         };
         for my $w ($rphi->inputs->@*) {
