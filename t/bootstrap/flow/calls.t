@@ -105,6 +105,19 @@ gives( 'Int',          'of the class above',                    "class P { metho
 gives( 'CodeRef|False|Undef', 'can',                            "$two my \$x = A->can('m');\n$see" );
 gives( 'Boolean',      'and isa',                               "$two my \$x = A->new->isa('B');\n$see" );
 
+# --- a call of what may be any sub: all of the program is read, so it is one of the program's
+my $kept = "my \@a = (1);";
+gives( 'Int',          'leaves alone what no sub of it writes', "$kept sub one { return 1 } my \$g = \\&one; my \$m = \$ARGV[0]; my \$f = main->\$m; print \$g; \$f->(); my \$x = \$a[0];\n$see" );
+gives( 'ArrayRef|Int|Undef', '... and not what one writes', "$kept sub w { \$a[0] = [] } my \$g = \\&w; my \$m = \$ARGV[0]; my \$f = main->\$m; print \$g; \$f->(); my \$x = \$a[0];\n$see" );
+gives( 'Int',          'gives what those give that a reference is taken to', "sub h { return [] } sub one { return 1 } my \$g = \\&one; my \$m = \$ARGV[0]; my \$f = main->\$m; print \$g; my \$x = \$f->();\n$see" );
+gives( 'ArrayRef|Int', '... of a named one as well',            "sub h { return [] } sub one { return 1 } my \$g = \\&one; my \$h = \\&h; print \$h; my \$m = \$ARGV[0]; my \$f = main->\$m; print \$g; my \$x = \$f->();\n$see" );
+gives( 'ArrayRef|Int', 'and hands them what it is given',       "my \$g = sub (\$x) {\n$see\n}; my \$m = \$ARGV[0]; my \$f = main->\$m; print \$g; \$f->([]); \$g->(1);" );
+gives( 'Scalar',       'an element of what may be anything is one value, whatever arrays there are',
+    "sub g { return {} } sub f (\$o) {\nmy \@a = (1); my \$c = sub { push \@a, 2 };\nmy \$x = \$o->{k};\n$see\nreturn \$c }\nmy \$m = \$ARGV[0]; my \$o = main->\$m;\nf(\$o)->();" );
+gives( 'Int',          'a method by a name that is not known',  "$two$kept my \$m = \$ARGV[0]; A->\$m; my \$x = \$a[0];\n$see" );
+gives( 'ArrayRef',     '... is given what the call gives',      "package A { sub n (\$c, \$x) {\n$see\n} } my \$m = \$ARGV[0]; A->\$m([]);" );
+gives( 'Scalar',       'one that can finds by such a name',     "package A { sub m (\$s) { return 1 } sub k (\$s) { return {} } } my \$f = A->can(\$ARGV[0]); my \$x = \$f->('A');\n$see" );
+
 # --- the fields that a class's new sets
 sub class ( $fields, $new, $method = 'x' ) { return "class P { $fields }\nmy \$x = $new->$method;\n$see" }
 gives( 'Int',          'a field has what new is given',         class( 'field $x :param :reader', 'P->new(x => 1)' ) );

@@ -52,7 +52,6 @@
 248-an-index-from-the-end-names-another-element-after-a-push	5	Int | Undef	ArrayRef|Int|Undef
 253-a-read-before-the-tie	9	Int | ArrayRef	Scalar
 253-a-read-before-the-tie	10	Int | ArrayRef	Scalar
-257-a-method-named-at-run-time	9	Int | Undef	Scalar
 268-a-counter-that-is-reset-if-it-is-tested	5	Undef | Int | Inf	Inf|Int|NaN|Undef
 269-two-counts-of-which-neither-runs	7	Undef | Int | Inf	Inf|Int|NaN|Undef
 277-infinity-less-infinity	4	Inf	Str
@@ -65,7 +64,6 @@
 299-classes-are-looked-through-depth-first	10	Int	None
 299-classes-are-looked-through-depth-first	12	ArrayRef	None
 303-a-sub-with-nothing-in-it-or-an-arm	9	False | Undef	Boolean|Undef
-305-a-sub-that-calls-itself-by-sub	5	ArrayRef	Scalar
 310-a-method-of-a-scalar-where-all-code-is-read	9	Int | ArrayRef	Scalar
 312-a-method-that-came-back-proves-its-object	9	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
 313-a-dereference-that-came-back-proves-its-reference	8	ArrayRef	ArrayRef|Undef
@@ -73,7 +71,6 @@
 316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	None
 317-is-bool-tells-a-boolean-from-a-number	8	True	Str
 318-while-tests-what-readline-gives-for-undef	5	Str	Str|Undef
-323-a-sub-called-as-a-method-takes-anything	7	Int	Scalar
 324-asking-whether-a-sub-is-there-proves-nothing	6	True | False	Scalar
 330-a-method-of-a-scalar-that-is-a-handle	8	ArrayRef | Int | Undef	Scalar
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
