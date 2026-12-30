@@ -27,7 +27,7 @@ sub _own ($bld) {
 # pipeline puts it on its unit; Chalk::Target::LLVM::lower dies with the reason).
 our $PATH;
 sub lower_program ($class, $ret, %opt) {
-    my $b = bless { fn => { blocks => [], memo => {} }, strs => {}, mop => $opt{mop} }, 'Chalk::Target::LLVM::Builder';
+    my $b = bless { fn => { blocks => [], memo => {} }, strs => {}, mop => $opt{mop}, check_types => $ENV{CHALK_T2_CHECK_TYPES} }, 'Chalk::Target::LLVM::Builder';
     # AN EVAL OR A TRY anywhere in the program (the whole program: a sub's own
     # nodes do not show its caller's try)
     $b->{has_eval} = scalar grep { $_->can('eval_id') && defined $_->eval_id || $_->operation eq 'TryCatch' }

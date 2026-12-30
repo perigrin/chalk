@@ -4389,6 +4389,94 @@ no:
 yes:
   ret void
 }
+; THE TYPE CHECK (CHALK_T2_CHECK_TYPES=1 at lowering; no other program has it):
+; t2_check_type(x, kinds, m) stops where x is of none of the kinds, bits that
+; Builder/Values.pm gives each type: 1 undef, 2 a whole number, 4 another
+; number, 8 a string, 16 the empty one, 32 the numbers 0 and 1; a reference of
+; no class to 64 an array, 128 a hash, 256 code, 512 a scalar, 1024 a handle;
+; 2048 one with a class, 4096 a qr. What has no kind here is let through.
+@fmt_check_type = private unnamed_addr constant [42 x i8] c"T2: type check: %.*s: a value of kind %d\0A\00"
+define internal i32 @t2_kind(%Slot %x) {
+entry:
+  %t = extractvalue %Slot %x, 0
+  %v = extractvalue %Slot %x, 1
+  switch i8 %t, label %none [
+    i8 0, label %undef
+    i8 1, label %int
+    i8 2, label %num
+    i8 3, label %str
+    i8 4, label %uv
+    i8 5, label %ref
+    i8 6, label %ref
+    i8 8, label %ref
+    i8 9, label %ref
+    i8 11, label %handle
+  ]
+undef:
+  ret i32 1
+int:
+  %truth = icmp ult i64 %v, 2
+  %ik = select i1 %truth, i32 32, i32 2
+  ret i32 %ik
+uv:
+  ret i32 2
+num:
+  %d = bitcast i64 %v to double
+  %fl = call double @llvm.floor.f64(double %d)
+  %whole = fcmp oeq double %fl, %d
+  %less = fsub double %d, %d
+  %finite = fcmp oeq double %less, 0.0
+  %isint = and i1 %whole, %finite
+  %nk = select i1 %isint, i32 2, i32 4
+  ret i32 %nk
+str:
+  %s = call %Str @t2_slot_str(%Slot %x)
+  %n = extractvalue %Str %s, 1
+  %empty = icmp eq i64 %n, 0
+  %sk = select i1 %empty, i32 16, i32 8
+  ret i32 %sk
+handle:
+  ret i32 1024
+ref:
+  %c = call %Slot @t2_class_of(%Slot %x)
+  %ct = extractvalue %Slot %c, 0
+  %blessed = icmp eq i8 %ct, 3
+  br i1 %blessed, label %object, label %plain
+object:
+  %qr = call i1 @t2_is_qr(%Slot %x)
+  %ok = select i1 %qr, i32 4096, i32 2048
+  ret i32 %ok
+plain:
+  %t32 = zext i8 %t to i32
+  ; (tags 6, 5, 8, 9 are bits 6, 7, 8, 9)
+  %is5 = icmp eq i32 %t32, 5
+  %bit = select i1 %is5, i32 7, i32 %t32
+  %pk = shl i32 1, %bit
+  ret i32 %pk
+none:
+  ret i32 0
+}
+define internal void @t2_check_type(%Slot %x, i32 %kinds, i8* %m, i64 %n) {
+entry:
+  %k = call i32 @t2_kind(%Slot %x)
+  %in = and i32 %k, %kinds
+  %is = icmp ne i32 %in, 0
+  %no = icmp eq i32 %k, 0
+  %ok = or i1 %is, %no
+  br i1 %ok, label %fine, label %bad
+bad:
+  %b = alloca [512 x i8]
+  %bp = getelementptr [512 x i8], [512 x i8]* %b, i64 0, i64 0
+  %n32 = trunc i64 %n to i32
+  %w = call i32 (i8*, i64, i8*, ...) @snprintf(i8* %bp, i64 512, i8* getelementptr ([42 x i8], [42 x i8]* @fmt_check_type, i64 0, i64 0), i32 %n32, i8* %m, i32 %k)
+  %big = icmp sgt i32 %w, 511
+  %fit = select i1 %big, i32 511, i32 %w
+  %nl = sext i32 %fit to i64
+  call void @t2_stop(i8* %bp, i64 %nl)
+  unreachable
+fine:
+  ret void
+}
 define internal void @t2_refscalar() {
   call void @t2_stop(i8* getelementptr ([62 x i8], [62 x i8]* @msg_refstr, i64 0, i64 0), i64 61)
   unreachable

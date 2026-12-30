@@ -118,7 +118,33 @@ sub value ($b, $v) {
     # no memory version: which aggregate it holds is the one there where the
     # read is made, each time, never the first read's -- fifth final audit, Q7)
     return $b->_value($v) if $b->swapped_place($v);
-    return $b->{fn}{memo}{ refaddr($v) } //= $b->_value($v);
+    my $is = $b->{fn}{memo}{ refaddr($v) } //= $b->_value($v);
+    $b->check_type( $v, $is ) if $b->{check_types};
+    return $is;
+}
+
+# THE TYPE CHECK (CHALK_T2_CHECK_TYPES): the kinds of value (t2_kind's bits)
+# that a value of each type may be. A whole number may be a Num's double; true
+# and false are 1 and "" here, which a string and a number may be too.
+my %KINDS = (
+    Undef => 1, Boolean => 48, Int => 34, Num => 38, Str => 62, VString => 24, DualVar => 62,
+    ArrayRef => 64, HashRef => 128, CodeRef => 256, ScalarRef => 512, LValueRef => 512, GlobRef => 1024,
+    BlessedRef => 6144, Object => 2048, Regex => 4096, Ref => 8128,
+);
+
+# check_type($node, $value) -> the program stops here, by name, if $value is
+# not of $node's type: once in each block that reads it.
+sub check_type ( $b, $v, $is ) {
+    return unless $is->type eq '%Slot' && $v->stamp;
+    return if $b->{fn}{type_checked}{ $b->{fn}{cur}{label} }{ refaddr($v) }++;
+    my $kinds = 0;
+    for my $member ( $v->stamp->plain->members->@* ) {
+        $kinds |= $KINDS{ $member->text } // return;   # (any scalar, or none that is known: nothing to ask)
+    }
+    my $msg = $v->operation . ' at ' . ( $v->can('file') && $v->file || '-' ) . ' line ' . ( $v->can('line') && $v->line || 0 ) . ' is no ' . $v->stamp_name;
+    $b->{strs}{$msg} //= scalar keys $b->{strs}->%*;
+    $b->emit(op => 'CheckType', type => 'void', inputs => [$is], attr => { kinds => $kinds, msg => $msg, id => $b->{strs}{$msg} });
+    return;
 }
 
 # integer_value($v) -> arithmetic, negation or a comparison under `use integer`

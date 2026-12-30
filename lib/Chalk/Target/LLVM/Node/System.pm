@@ -47,6 +47,13 @@ class Chalk::Target::LLVM::Node::AtExit :isa(Chalk::Target::LLVM::Node) {
 # A STOP AT RUN TIME (exit 255, the message to STDERR) where a condition T2
 # cannot answer at build time fails: refused there, never answered wrong.
 class Chalk::Target::LLVM::Node::StopUnless :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_stop_unless') } }
+# (CHALK_T2_CHECK_TYPES: a value of a kind that its node's type does not have)
+class Chalk::Target::LLVM::Node::CheckType :isa(Chalk::Target::LLVM::Node) {
+    method to_ll () {
+        my %a = $self->attr->%*;
+        return 'call void @t2_check_type(' . $self->_args( $self->inputs->@* ) . ", i32 $a{kinds}, " . $self->_cstr( $a{msg}, $a{id} ) . ')';
+    }
+}
 class Chalk::Target::LLVM::Node::RunEnds :isa(Chalk::Target::LLVM::Node) { method to_ll () { 'call void @t2_finish()' } }
 # $?: read, and stored.
 class Chalk::Target::LLVM::Node::Status    :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Slot @t2_status_slot') } }
