@@ -59,15 +59,15 @@ gives( 'ArrayRef',     'and where one was written',       "my \@a; \$a[0] = 1; \
 gives( 'ArrayRef',     'of an array in an array',             "my \$r = [1, []]; my \$x = \$r->[1];\n$see" );
 
 # --- the list that a builtin or an operator gives
-gives( 'Int|Undef',    'a sorted list has what was sorted',     "my \@a = (3, 1); my (\$x) = sort { \$a <=> \$b } \@a;\n$see" );
-gives( 'ArrayRef|Int|Undef', 'so has one reversed',             "my \@a = (3, []); my (\$x) = reverse \@a;\n$see" );
+gives( 'Int',          'a sorted list has what was sorted',     "my \@a = (3, 1); my (\$x) = sort { \$a <=> \$b } \@a;\n$see" );
+gives( 'ArrayRef|Int', 'so has one reversed',             "my \@a = (3, []); my (\$x) = reverse \@a;\n$see" );
 gives( 'Str|Undef',    'the keys of a hash are text',           "my \%h = (n => []); my (\$x) = keys \%h;\n$see" );
 gives( 'ArrayRef|Undef', 'its values are its own',              "my \%h = (n => []); my (\$x) = values \%h;\n$see" );
 gives( 'ArrayRef|Int|Undef', 'splice gives elements',           "my \@a = (1, []); my (\$x) = splice \@a, 0, 1;\n$see" );
 gives( 'Int|Undef',    'and what is declared of its values',    "my (\$x) = localtime;\n$see" );
 gives( 'Str|Undef',    'as split has, with the groups',         "my (\$x) = split /(,)|(;)/, 'a,b';\n$see" );
 gives( 'ArrayRef',     'a list picked from',                    "my \$x = (7, [], 9)[1];\n$see" );
-gives( 'ArrayRef|Int|Undef', 'an array picked from',            "my \@a = (1, []); my (\$y, \$x) = \@a[1, 0];\n$see" );
+gives( 'Int',          'an array picked from',            "my \@a = (1, []); my (\$y, \$x) = \@a[1, 0];\n$see" );
 gives( 'ArrayRef|Undef', 'a hash picked from',                  "my \%h = (n => []); my (\$y, \$x) = \@h{'n', 'o'};\n$see" );
 gives( 'Int',          'a list repeated',                       "my (\$y, \$z, \$x) = (1, []) x 2;\n$see" );
 gives( 'ArrayRef|Int|Undef', 'any number of times',             "my (\$y, \$z, \$x) = (1, []) x \@ARGV;\n$see" );
@@ -107,6 +107,22 @@ gives( 'Boolean',      'and isa',                               "$two my \$x = A
 
 # --- a call of a value that is no reference to a sub, and yet runs one
 gives( 'ArrayRef|Undef', 'a call of a glob in a variable',       "sub f { [] } my \$g = \@ARGV ? *f : *f2; my \$x = \$g->();\n$see" );
+
+# --- the subs that a class overloads its operators with
+sub overloading ( $key, $body, $then ) { return "package K { use overload '$key' => 'does';\nsub new { bless [7], 'K' }\nsub does { my (\$me, \$other, \$swapped) = \@_;\n$body } }\nmy \$k = K->new;\n$then" }
+my $k_plus  = "my \$x = \$k + 5;\nmy \$y = 'a' + \$k;";
+gives( 'Blessed[Ref[Array]]', 'the sub of a conversion has the object', overloading( '""', "my \$x = \$me;\n$see\nreturn 'k';", 'my $t = "$k";' ) );
+gives( 'Undef',        '... and no other operand',              overloading( '""', "my \$x = \$other;\n$see\nreturn 'k';", 'my $t = "$k";' ) );
+gives( 'Blessed[Ref[Array]]', 'and one of an operator',         overloading( '+', "my \$x = \$me;\n$see\nreturn [];", $k_plus ) );
+gives( 'Str',          '... with the other operand',            overloading( '+', "my \$x = \$other;\n$see\nreturn [];", $k_plus ) );
+gives( 'Boolean|Undef', '... and whether they were swapped',    overloading( '+', "my \$x = \$swapped;\n$see\nreturn [];", $k_plus ) );
+gives( 'ArrayRef',     'an overloaded operator gives what its sub does', overloading( '+', 'return [];', "my \$x = \$k + 5;\n$see" ) );
+gives( 'ArrayRef|Inf|NaN|Num', '... or a number, for one that is no object', overloading( '+', 'return [];', "my \$n = \@ARGV ? \$k : 2;\nmy \$x = \$n + 5;\n$see" ) );
+gives( 'Str',          'a conversion gives text',               overloading( '""', "return 'k';", "my \$x = \"\$k\";\n$see" ) );
+gives( 'ArrayRef|Int', 'what such a sub writes',                overloading( '""', "\$main::n = [];\nreturn 'k';", "our \$n = 1;\nmy \$t = \"\$k\";\nmy \$x = \$n;\n$see" ) );
+
+gives( 'Blessed[Ref]|Inf|NaN|Num', 'an operator on what is not seen may run a sub of its own', "my \$x = Unseen::value() + 1;\n$see" );
+gives( 'Blessed[Ref]|Str', '... so may text of it',             "my \$n = Unseen::value();\nmy \$x = \"a\$n\";\n$see" );
 
 # --- a method of a file handle: perl's own, by the names that IO::File has
 my $either = "package K { sub new { bless [] } sub fileno { [] } sub other { [] } } my \$h = \@ARGV ? K->new : \\*STDERR;";

@@ -45,4 +45,12 @@ gives( 'Int',              'nor after an exit',          "$some my \$x = 1;\nif 
 gives( 'Int',              'an undef() comes back',      "$some my \$y = 2;\nundef \$y;\nmain::PROBE(0, 1);" );
 gives( 'Int',              'and so does a lock',         "$some my \$y = 2;\nlock \$y;\nmain::PROBE(0, 1);" );
 
+my $see = 'main::PROBE(0, $x);';
+# --- chop and chomp write the text that is left
+gives( 'Str',      'chop leaves text',                "my \$x = 1; chop \$x;\n$see" );
+gives( 'Undef',    '... but undef as it is',          "my \$x; chop \$x;\n$see" );
+gives( 'ArrayRef|Str', 'chomp leaves what has no end of line', "my \$x = []; chomp \$x;\n$see" );
+# --- a choice whose condition is one of its values
+gives( 'False|Int', 'the condition, where it is false', "my \$n = 0+\@ARGV; my \$c = \$n > 3; my \$x = \$c ? 1 : \$c;\n$see" );
+
 done_testing;

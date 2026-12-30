@@ -114,6 +114,18 @@ for my $case (
     is( join( ', ', sort keys %got ), $type, "one answer: $source" );
 }
 
+# --- the list that an operator gives
+gives( 'Int',             'the first of a sorted list',           "my \@l = (3, 1); my (\$x) = sort { \$a <=> \$b } \@l;\n$see" );
+gives( 'ArrayRef|Int',    '... which may be any of it',           "my \@l = (3, []); my (\$x) = reverse \@l;\n$see" );
+gives( 'Int|Undef',       '... and none is after the last',       "my \@l = (3, 1); my (\$p, \$q, \$x) = (sort \@l, \@ARGV ? 1 : ());\n$see" );
+gives( 'ArrayRef',        'an element of a slice',                "my \@a = (1, [], 'abc'); my (\$x, \$y) = \@a[1, 0];\n$see" );
+gives( 'Int',             'the other',                            "my \@a = (1, [], 'abc'); my (\$y, \$x) = \@a[1, 0];\n$see" );
+gives( 'Undef',           'a slice past the end has undef',       "my \@a = (1, []); my (\$x, \$y) = \@a[2, 0];\n$see" );
+gives( 'ArrayRef',        'what comes after a slice',             "my \@a = (1, 2); my (\$p, \$q, \$x) = (\@a[1, 7], []);\n$see" );
+gives( 'ArrayRef|Str|Undef', 'any, in a slice of what was shifted since', "my \@a = (1, [], 'abc'); my (\$x) = (\@a[0], scalar(shift \@a));\n$see" );
+gives( 'ArrayRef',        'an empty list picked from has none',   "my \@e = ()[0]; my (\$x) = (\@e, []);\n$see" );
+gives( 'ArrayRef',        'an array repeated',                    "my \@a = (1, []); my (\$p, \$q, \$r, \$x) = (\@a) x 2;\n$see" );
+
 # --- the items of a list that a loop takes where it stands
 gives( 'ArrayRef',        'a closure over a foreach variable',     "my \@c; for my \$y ([]) { push \@c, sub { return \$y } } my \$x = \$c[0]->();\n$see" );
 gives( 'ArrayRef',        'an item that map walks',                "my \@a = ([]); my \@b = map { my \$y = \$_; sub { \$y } } \@a; my \$x = \$b[0]->();\n$see" );

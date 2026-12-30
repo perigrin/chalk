@@ -303,6 +303,14 @@ class Chalk::Grammar::Perl::TypeLibrary {
     sub universal ($name)       { return $UNIVERSAL{$name} }
     sub finds_a_method ($name)  { return $name eq 'can' }
 
+    # WHAT ONLY CONVERTS AN OBJECT, of the keys of `use overload`: an operator without a sub of its own then does what it
+    # does to the text, the number or the truth that this gives.
+    my %CONVERTS = map { ( $_ => true ) } '""', '0+', 'bool';
+    sub converts ($key) { return $CONVERTS{$key} // false }
+
+    # leaves_text($name) -> does it write text whatever the variable had (chop), or leave what it does not cut (chomp)?
+    sub leaves_text ($name) { return $name eq 'chop' }
+
     # THE METHODS OF A FILE HANDLE, which are IO::File's (perl 5.44): `as` the builtin that it calls with what it is
     # given, or what it `gives`, where that is one value; and which of its arguments it `fills`, the first is 1.
     my %OF_A_HANDLE = (

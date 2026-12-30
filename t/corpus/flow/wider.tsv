@@ -3,7 +3,6 @@
 022-a-call-gives-a-list-by-position-and-a-scalar-by-its-own-rule	5	List[Int, Undef]	List
 046-bless-is-seen-by-every-reference	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 049-the-code-of-s-e-writes	7	Str | Undef	Scalar
-051-chop-writes	5	Str	Scalar
 057-defined-removes-undef-and-only-undef	6	Int	Int|Undef
 057-defined-removes-undef-and-only-undef	8	Undef	Int|Undef
 058-or-die-proves-its-test-for-what-follows	7	ArrayRef	ArrayRef|Undef
@@ -16,8 +15,6 @@
 117-a-reference-to-an-element-makes-the-element	6	Int | Undef	Scalar
 131-counting-up-from-undef-gives-a-number	6	Int | Inf	Inf|Int|NaN
 159-a-list-that-is-one-undef-is-true	6	ArrayRef	ArrayRef|Str
-164-adding-to-an-unseen-value-gives-a-number-or-an-object	7	Num | Inf | NaN | Blessed[Ref]	Scalar
-165-comparing-an-unseen-value-gives-a-truth-a-number-or-an-objec	7	True | False | Int | Blessed[Ref]	Scalar
 169-what-comes-from-outside-is-a-string	10	Str | Undef	Scalar
 173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	ArrayRef|Undef
 191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	ArrayRef|Str
@@ -70,12 +67,7 @@
 356-a-test-shows-how-long-an-array-is	12	Int	ArrayRef|Int
 365-a-list-is-not-known-until-it-is-put-there-again	11	Int	ArrayRef|Str|Undef
 366-a-foreach-sees-what-is-pushed-while-it-runs	6	ArrayRef | Int	ArrayRef|Int|Undef
-369-a-sorted-list-has-the-types-of-what-was-sorted	5	Int	Int|Undef
-369-a-sorted-list-has-the-types-of-what-was-sorted	7	Int	Int|Undef
 372-the-word-inf-is-text	8	Inf	Str
-375-lists-that-builtins-give	5	ArrayRef	ArrayRef|Str|Undef
-375-lists-that-builtins-give	6	Int	ArrayRef|Str|Undef
-375-lists-that-builtins-give	11	ArrayRef	ArrayRef|Undef
 377-looking-inside-an-element-makes-it	6	Undef	Str
 377-looking-inside-an-element-makes-it	7	HashRef	Undef
 377-looking-inside-an-element-makes-it	8	Str	Undef

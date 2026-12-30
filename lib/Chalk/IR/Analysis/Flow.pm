@@ -33,6 +33,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field @reached;     # by number: bits, for a node of control: 1 it is reached, an If's: 1 the arm where the test holds, 2 the other
     # What the program does somewhere, or code out of sight may:
     field $overloads = false;    # a class overloads an operator
+    field %overloading;          # key of `use overload` -> { class -> the name of its method }
     field $blesses   = false;    # a reference is blessed, after it was made
     field $ties      = false;    # a variable is tied: it need not give the same when it is read again
 
@@ -121,6 +122,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     my %WRITES     = map { ( $_ => true ) } qw(Assign EntryWrite CellWrite FieldInit MakeCell RegexSubst Transliterate Call Delete ElemRestore LocalAlias);
 
     my $UNDEF  = Chalk::IR::Analysis::Flow::Type->named('Undef');
+    my $OBJECT = Chalk::IR::Analysis::Flow::Type->named('Blessed[Ref]');
     my $GLOB   = Chalk::IR::Analysis::Flow::Type->named('Glob');
     my $NONE   = Chalk::IR::Analysis::Flow::Type->named('None');
     my $SCALAR = Chalk::IR::Analysis::Flow::Type->named('Scalar');
@@ -172,6 +174,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         Exists       => '_exists',
         Delete       => '_deleted',
         Count        => '_makes',
+        Chomp        => '_trimmed',
     );
     my %MAKES = ( Interpolate => 'Str', Defined => 'Boolean', Exists => 'Boolean', Count => 'Int' );
     $MAKES{$_} = Chalk::IR::Analysis::Flow::Type->named( $MAKES{$_} ) for keys %MAKES;
@@ -227,6 +230,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             for my $c ( $mop->classes ) {
                 my %of = $c->overloads;
                 $overloads = true if %of;
+                for my $key ( sort keys %of ) { $overloading{$key}{ $c->name } = $of{$key} }
             }
         }
         for my $call ( grep { $_->operation eq 'Call' } @nodes ) {
@@ -1269,7 +1273,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return if $is->is_none;
             my $many = $is->may_be( 'several', 'container' );
             my $gone = $many && $node->operation eq 'ArgsSource' ? $self->_gone_at($of) : 0;
-            my $list = $many ? $self->_list_of( $node, $of ) : undef;
+            my $list = $many ? $self->_list_of( $node, $of ) // $self->_list_given( $node, $of ) : undef;
             return if $list && $list->is_none;
             push @parts, { node => $node, is => $is, many => $many, at => $least, exact => $exact, gone => $gone, list => $list };
             if ($list) {
@@ -1285,6 +1289,46 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         return { least => $least, parts => \@parts };
     }
+    # _list_given($node, $of) -> the list that an operation on lists gives there, by its positions: one put in another
+    # order, repeated, or picked from by numbers that the program names. undef where it is not one of these.
+    method _list_given ( $node, $of ) {
+        return if $ties || $uncertain && $uncertain == $node;
+        my $op = $node->operation;
+        my $sorts = $op eq 'Call' && $node->is_builtin && Chalk::Grammar::Perl::BuiltinTable::fact( $node->name, 'reorders' );
+        return if !$sorts && $op ne 'Repeat' && $op ne 'Slice';
+        # (a slice of an array names it last; of a list, the numbers are counted)
+        my $of_array = $op eq 'Slice' && ( $node->kind // '' ) eq 'array';
+        return if $op eq 'Slice' && !$of_array && !defined $node->index_count;
+        my $from = $op eq 'Repeat' ? $self->_repeated($node) : $node->inputs;
+        my @in   = $from->@*;
+        return if !@in;
+        my @by;
+        if    ( $op eq 'Repeat' ) { push @by, $node->inputs->[1] }
+        elsif ( $op eq 'Slice' )  { @by = splice @in, 0, $of_array ? $#in : $node->index_count }
+        return if grep { $_->operation ne 'Constant' || $uncertain && $uncertain == $_ || ( $_->value // '' ) !~ /\A[0-9]{1,2}\z/ } @by;
+        my $list = $self->_listed( \@in, $node );
+        # (its elements were picked at the one, and are read at the other)
+        if ( blessed( $of->mem_in ) && blessed( $node->mem_in ) && $of->mem_in != $node->mem_in && $list->is_known ) { return if $self->_listed( \@in, $of ) != $list }
+        return $list if !$list->is_known;
+        my $none = Chalk::IR::Analysis::Flow::List->of( 0, [], $NONE );
+        if ($sorts) {
+            my $each  = $list->each;
+            my @there = map { $each } 1 .. $list->sure;
+            return Chalk::IR::Analysis::Flow::List->of( $list->sure, \@there, $list->is_exact ? $NONE : $each );
+        }
+        if ( $op eq 'Repeat' ) {
+            return if $by[0]->value > $POSITIONS;
+            my $all = $none;
+            $all = $all->then($list) for 1 .. $by[0]->value;
+            return $all;
+        }
+        # (picking from an empty list gives none; an array has its places)
+        my @one    = map { $list->value( $_->value ) } @by;
+        my $picked = Chalk::IR::Analysis::Flow::List->of( scalar(@by), \@one, $NONE );
+        return $picked if $list->sure || $of_array;
+        return $list->is_exact ? $none : $picked->join($none);
+    }
+
     # _spread($node) -> [ the values that an operand of a list stands for ]: itself, but for one that repeats a list,
     # or picks from it, by a number that the program names.
     method _spread ($node) {
@@ -2314,11 +2358,52 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $self->_job( '_tie_calls', $_ ) for $ties ? grep { my $name = $_; $name =~ /\A[A-Z][A-Z0-9_]+\z/ && !grep { $_ eq $name } @any } sort keys %methods : ();
         my %handles = map { ( $_ => true ) } grep { defined $place{'our %main::SIG'} && ( $graphs->{$_} || $graphs->{"main::$_"} ) } map { $_->value // '' } grep { $_->operation eq 'Constant' } @nodes;
         $self->_job('_handlers') if defined $place{'our %main::SIG'};
+        for my $key ( sort keys %overloading ) { $self->_job( '_overload_calls', $key ) }
         for my $name ( ( map { $graphs->{$_} ? $_ : "main::$_" } sort keys %handles ), map { ( $methods{$_} // [] )->@* } @any ) {
             $self->_give( $self->_sub_item($name), $INT );
             $self->_from_outside( $name, $SCALAR );
         }
         return;
+    }
+
+    # _overload_calls($key): the subs that classes overload that operator with, which perl calls with the object, the other
+    # operand, and whether they were swapped: undef and false for a conversion.
+    method _overload_calls ($key) {
+        my ( $object, $other ) = ( $NONE, $NONE );
+        for my $node (@nodes) {
+            my $op = $node->operation;
+            if ( $op eq 'NewObject' || $op eq 'Call' && $node->blesses ) { $object = $object->join( $self->_ask_node($node) ) }
+            next if $op ne 'Call' || ( $node->builtin_kind // '' ) ne 'overloaded_op' || $node->inputs->[0]->value ne $key;
+            my ( $left, $right ) = ( $self->_ask_node( $node->inputs->[1] ), $self->_ask_node( $node->inputs->[2] ) );
+            $other = $other->join($right) if $left->may_be('Blessed[Ref]');
+            $other = $other->join($left)  if $right->may_be('Blessed[Ref]');
+        }
+        my $converts = Chalk::Grammar::Perl::TypeLibrary::converts($key);
+        for my $sub ( $self->_overload_subs($key)->@* ) {
+            $self->_give( $self->_sub_item($sub), $INT );
+            if ( !$whole ) { $self->_from_outside( $sub, $SCALAR ); next }
+            next if $object->is_none;
+            $self->_give( $self->_context( $sub, 'scalar' ), $INT );
+            my $args = $self->_args($sub);
+            $self->_put( $self->_element( $args, 0 ), $object, undef );
+            $self->_put( $self->_place("my $sub \$self"), $object, undef ) if $takes_self{$sub};
+            # (perl makes -$x of 0 - $x, and $x++ of $x + 1)
+            $self->_put( $self->_element( $args, 1 ), $converts ? $UNDEF : $other->join($INT), undef );
+            $self->_put( $self->_element( $args, 2 ), $converts ? $FALSE : $UNDEF->join($FALSE)->join($TRUE), undef );
+            $self->_shorter( $args, 3 );
+        }
+        return $NONE;
+    }
+    method _overload_subs ($key) {
+        my %sub;
+        my ($any) = values $graphs->%*;
+        my $mop   = $any->mop // return [];
+        for my $class ( $mop->classes ) {
+            my $method = $self->_overloads( $class->name, $key ) // next;
+            my $sub    = $self->_find( $class->name, $method ) // next;
+            $sub{$sub} = true if $sub ne $NOT_READ;
+        }
+        return [ sort keys %sub ];
     }
 
     # _tie_calls($name): the methods of that name, which perl calls of a variable or a handle that is tied, at any time.
@@ -2628,11 +2713,17 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
 
     method _choice ($node) {
-        my $arms = $self->_arms( $node->inputs->[0] );
+        my ( $if, @arm ) = $node->inputs->@*;
+        my $arms = $self->_arms($if);
         my $all  = $NONE;
         # (of two arrays it is an array: either one)
-        $all = $all->join( $self->_ask_node( $node->inputs->[1] ) ) if $arms & 1;
-        $all = $all->join( $self->_ask_node( $node->inputs->[2] ) ) if $arms & 2;
+        for my $k ( 0, 1 ) {
+            next if !( $arms & $k + 1 );
+            my $is = $self->_ask_node( $arm[$k] );
+            # (the condition itself is true in the one, and false in the other)
+            $is = $k ? $is->if_false : $is->if_true if $arm[$k] == $if && !$ties && !$is->may_be( 'several', 'container' );
+            $all = $all->join($is);
+        }
         return $all;
     }
 
@@ -2654,13 +2745,23 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $left->if_undef->is_none ? $left : $left->if_defined->join( $self->_input( $node, 1 ) );
     }
 
+    # _trimmed($node) -> what chomp or chop leaves: undef as it is.
+    method _trimmed ($node) {
+        my $of = $self->_input( $node, 0 );
+        return $of if $of->is_none || $UNDEF->holds($of);
+        return Chalk::Grammar::Perl::TypeLibrary::leaves_text( $node->kind ) ? $of->if_defined->is_none || $of->if_undef->is_none ? $STR : $STR->join($UNDEF) : $of->join($STR);
+    }
+
     method _coerce ($node) {
         my $of = $self->_input( $node, 0 );
         my $to = $node->to_repr;
         return $NONE                                  if $of->is_none;
-        return $self->_widest($node)                  if $overloads && $of->may_be('Blessed[Ref]');
-        return $of->as_number                         if $to eq 'Num';
-        return $of->as_string                         if $to eq 'Str';
+        # (an object may convert itself to any text, or number; and one whose class overloads the operator that this is
+        # an operand of is given to that as it is)
+        my $itself = $self->_may_overload($of) ? $OBJECT : $NONE;
+        $of = $of->join($STR) if $overloads && $of->may_be('Blessed[Ref]');
+        return $of->as_number->join($itself)          if $to eq 'Num';
+        return $of->as_string->join($itself)          if $to eq 'Str';
         return $INT                                   if $to eq 'Int';
         # (one value of a list picked from is the last)
         if ( $to eq 'Scalar' && $node->inputs->[0]->operation eq 'Slice' ) {
@@ -2675,9 +2776,20 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _operator ( $node, $fixity, $op ) {
         my @operands = map { $self->_input( $node, $_ ) } 0 .. $node->inputs->$#*;
         for my $of (@operands) { return $NONE if $of->is_none }
-        if ($overloads) {
-            for my $of (@operands) { return $self->_widest($node) if $of->may_be('Blessed[Ref]') }
-        }
+        my $sub_runs = !!grep { $self->_may_overload($_) } @operands;
+        # (an object may convert itself to any text, or number)
+        if ($overloads) { @operands = map { $_->may_be('Blessed[Ref]') ? $_->join($STR) : $_ } @operands }
+        my $is = $self->_operator_itself( $node, $fixity, $op, \@operands );
+        return $is if !$sub_runs || $is->may_be('several');
+        return $self->_widest($node) if $whole;
+        # (an overload that is not seen is taken to give what the operator does, or an object; a comparison may give a count)
+        $is = $is->join($INT) if $is->may_be('False');
+        $is = $is->join($OBJECT);
+        $is = $is->join( $self->_result_of( $_, 'scalar' ) ) for map { $self->_overload_subs($_)->@* } sort keys %overloading;
+        return $is;
+    }
+    method _operator_itself ( $node, $fixity, $op, $of ) {
+        my @operands = $of->@*;
         my $declared = Chalk::Grammar::Perl::CoreTable::declared( $op, $fixity );
         if ( !$declared ) {    # (a builtin that is a node of its own, as length is)
             $fixity   = 'named';
@@ -2698,6 +2810,40 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $one unless $gives->%* || $one->may_be('Num') && !$one->may_be('False');
         return $INT if $node->can('integer') && $node->integer && !$gives->{step};
         return $self->_arithmetic( $gives, $one, \@operands );
+    }
+
+    # _overloaded_op($call) -> what an operator gives that a class overloads, by its key, and its two operands: what the
+    # sub does for an object, and a number for anything else, as for an object of a class that has no such sub.
+    method _overloaded_op ($node) {
+        my ( $key, @operands ) = map { $self->_input( $node, $_ ) } 0 .. 2;
+        $key = $node->inputs->[0]->value;
+        my @read   = map { $_->may_be('Blessed[Ref]') ? $_->join($STR) : $_ } @operands;
+        my $is     = $self->_arithmetic( Chalk::Grammar::Perl::TypeLibrary::gives( $key, 'infix' ), $self->_declared( Chalk::Grammar::Perl::CoreTable::declared( $key, 'infix' ) ), \@read );
+        my @object = grep { $_->may_be('Blessed[Ref]') } @operands;
+        return $is if !@object;
+        # (one operand that is always an object of a class with the sub is enough)
+        my $always = false;
+        for my $of (@object) {
+            my $classes = $self->_classes($of) // next;
+            $always = true if $classes->@* && $OBJECT->holds($of) && !grep { !defined $self->_overloads( $class_at{$_}, $key ) } $classes->@*;
+        }
+        $is = $NONE if $always;
+        $is = $is->join( $self->_result_of( $_, 'scalar' ) ) for $self->_overload_subs($key)->@*;
+        return $whole ? $is : $is->join($OBJECT);
+    }
+    # _overloads($class, $key) -> the name of the method that it, or a class above it, does that with; undef for none.
+    method _overloads ( $name, $key ) {
+        my $class = $self->_class($name);
+        while ($class) {
+            my $method = ( $overloading{$key} // {} )->{ $class->name };
+            return $method if defined $method;
+            $class = $class->superclass;
+        }
+        return;
+    }
+    # _may_overload($type) -> may it be an object whose class overloads an operator itself, and not a conversion alone?
+    method _may_overload ($is) {
+        return $overloads && $is->may_be('Blessed[Ref]') && ( !$whole || !!grep { !Chalk::Grammar::Perl::TypeLibrary::converts($_) } keys %overloading );
     }
 
     # _declared(\@declarations) -> what one value of it is: the declarations for a list are left out.
@@ -2757,6 +2903,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         for my $k ( 0 .. $node->inputs->$#* ) { return $NONE if $self->_input( $node, $k )->is_none }
         return $self->_widest($node) if !$node->is_sub_call && !$node->is_builtin || $node->xs;
         return $self->_given( $node, $self->_contexts( $node, $home[ $self->_number($node) ] ) ) if $node->is_sub_call;
+        return $self->_overloaded_op($node) if ( $node->builtin_kind // '' ) eq 'overloaded_op';
         my $declared = $self->_declarations($node) // return $self->_widest($node);
         my $is   = $self->_declared($declared);
         my $tied = $NONE;
