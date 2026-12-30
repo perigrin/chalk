@@ -48,13 +48,18 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field @in;          # by place: the array or hash it is an element of,
     field @key;         # ... and its key,
     field @some;        # ... or that this is not known
-    field @elements;    # by array or hash: its elements
+    field @elements;    # by array or hash: its elements,
+    field @rests;       # ... those of them whose key is not known,
+    field @from;        # ... and by such an element: the first index it may have
+    field @list;        # by place: a list of values, that no operation changes the length of
+    field @least;       # by list: the fewest values it was given, undef while there was none
     field @is_hash;     # by place: a hash, not an array
     field @variable;    # by number of a node: the place it names
     field %located;     # "SUB NAME" -> the place of a `my` that a closure captures; '@NAME' -> of a shared array
     field %makers;      # sub -> the nodes that make closures of it
     field %methods;     # last part of a name -> the subs with it
     field %assigned;    # last part of a name -> the places of the names a sub was given
+    field %graph_name;  # refaddr of a graph -> its name (%$graphs holds it)
     field %code_at;     # place -> the name of the sub it is
     field %stored;      # place -> some store names it
     field %counted;     # "ARRAY INDEX": a loop goes on while the index is below the array's count
@@ -70,12 +75,23 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field %runs_it;     # sub -> { the subs that may run it }
     field %sub_item;    # sub -> an item that is not None if it may run at any time
     field $unknown;     # the place that stands for any
+    field @ran;         # by number of a call: { the subs it may run }
+    field %ran_item;    # ... and an item to ask for them
+    field %result;      # "SUB CONTEXT" -> the item of what a call in that context gives
+    field %context;     # "SUB CONTEXT" -> an item that is not None where it is called in that context
+    field %takes_self;  # sub -> it has $self, which is no element of @_
+    field %pairs_from;  # sub -> { the positions from which it takes its arguments as a hash }
+    field %taken;       # by number of a memory: how many arguments were shifted off above it
+    field %sites;       # sub -> { the numbers of the calls that may run it }
+    field %site_item;   # ... and an item to ask for them
+    field $opened = false;    # code that is not read may call every sub
     field @own;         # by place: perl writes it, so two reads need not have the same
     field %made_in;     # "NODE LOOP" -> is it made in the loop?
     field %body;        # loop -> its control nodes
 
-    my ( $OTHERS, $ALWAYS, $STANDS, $BLESSED, $TIED ) = 1 .. 5;    # a place's other items, from its number
+    my ( $OTHERS, $ALWAYS, $STANDS, $BLESSED, $TIED, $SHIFTS ) = 1 .. 6;    # a place's other items, from its number
     my $MOVED    = 1;                                       # (in %writes: its elements move)
+    my $POSITIONS = 8;                                      # (from there on a list's values share one type)
     my $NOT_READ = '';                                      # a sub that is in no graph
     my ( $SAME, $MAY, $GONE ) = 1 .. 3;                     # _effect's answers
     my %AGGREGATE  = map { ( $_ => true ) } qw(ArrayLiteral HashLiteral);
@@ -87,6 +103,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     my $NONE   = Chalk::IR::Analysis::Flow::Type->named('None');
     my $SCALAR = Chalk::IR::Analysis::Flow::Type->named('Scalar');
     my $LIST   = Chalk::IR::Analysis::Flow::Type->named('List');
+    my $TRUE   = Chalk::IR::Analysis::Flow::Type->named('True');
+    my $FALSE  = Chalk::IR::Analysis::Flow::Type->named('False');
     my $INT    = Chalk::IR::Analysis::Flow::Type->named('Int');
     my $NUM    = Chalk::IR::Analysis::Flow::Type->named('Num');
     my $INF    = Chalk::IR::Analysis::Flow::Type->named('Inf');
@@ -114,6 +132,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         EntryDef     => '_name',
         FieldAccess  => '_name',
         CellRead     => '_element_read',
+        Parameter    => '_parameter',
+        ArgsSource   => '_arguments',
+        Wantarray    => '_wantarray',
+        NewObject    => '_new_object',
         Subscript    => '_element_read',
         PostfixDeref => '_dereferenced',
         Ref          => '_reference',
@@ -158,6 +180,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _number_nodes () {
         for my $name ( sort keys $graphs->%* ) {
             my $graph = $graphs->{$name} // next;
+            $graph_name{ refaddr($graph) } = $name;
             # (from its Return backwards: turned round, what a node reads comes before it)
             for my $node ( reverse $graph->component ) {
                 next if exists $number{ refaddr($node) };
@@ -205,23 +228,49 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _place ($name) {
         return $place{$name} //= do {
             my $p = $self->_new_item;
-            $self->_new_item for 1 .. 5;
+            $self->_new_item for 1 .. 6;
             $p;
         };
     }
 
     # _element($c, $key) -> the place of an element of array or hash $c; no key: of one that is not known.
     method _element ( $c, $key ) {
-        my $p = $self->_place( defined $key ? "in $c $key" : "in $c" );
+        return $self->_rest( $c, 0 ) if !defined $key;
+        my $p = $self->_place("in $c $key");
         if ( !defined $in[$p] ) {
-            $in[$p]   = $c;
-            $some[$p] = 1 if !defined $key;
-            $key[$p]  = $key;
+            $in[$p]  = $c;
+            $key[$p] = $key;
             push $elements[$c]->@*, $p;
             $self->_wake($c);
         }
         return $p;
     }
+    # _rest($c, $n) -> the place of any element from index $n on.
+    method _rest ( $c, $n ) {
+        my $p = $self->_place("in $c $n+");
+        if ( !defined $in[$p] ) {
+            $in[$p]   = $c;
+            $some[$p] = 1;
+            $from[$p] = $n;
+            push $rests[$c]->@*, $p;
+            push $elements[$c]->@*, $p;
+            $self->_wake($c);
+        }
+        return $p;
+    }
+
+    # _nth_place($c, $n, $exact) -> the place of the value at that index of a list, or of one at it or after it.
+    method _nth_place ( $c, $n, $exact ) {
+        return $exact && $n < $POSITIONS ? $self->_element( $c, $n ) : $self->_rest( $c, $n < $POSITIONS ? $n : $POSITIONS );
+    }
+    # _rests_of($place) -> the elements of no known key that may be this one, of a known one.
+    method _rests_of ($p) {
+        my $c = $in[$p];
+        $self->_ask($c);    # (it grows with each new element)
+        return grep { !$from[$_] || $from[$_] <= $key[$p] } ( $rests[$c] // [] )->@*;
+    }
+    # _is_shifted($c) -> may an element of the array have been at another index before?
+    method _is_shifted ($c) { return $self->_is_so( $c + $SHIFTS ) }
 
     # _ask($item) -> its type, for the rule that is running: it is looked at again when that grows.
     method _ask ($item) {
@@ -266,15 +315,18 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _has ( $p, $which = 0 ) {
         my $is = $self->_ask( $p + $which )->join( $self->_ask($unknown) );
         my $c  = $in[$p] // return $is;
-        return $is->join( $self->_ask($c) ) if $some[$p];
-        return $is->join( $self->_ask( $self->_element( $c, undef ) ) );
+        return $is->join( $self->_ask($c) ) if $some[$p] || $self->_is_shifted($c);
+        $is = $is->join( $self->_ask($_) ) for $self->_rests_of($p);
+        return $is;
     }
     # _any_time($place) -> what may be written there at any time, or a tie gives.
     method _any_time ($p) {
         return $SCALAR if $ties && grep { $self->_is_so( $_ + $TIED ) } $p, $unknown, $in[$p] // ();
         my $is = $self->_ask( $p + $ALWAYS )->join( $self->_ask( $unknown + $ALWAYS ) );
         my $c  = $in[$p] // return $is;
-        return $is->join( $self->_ask( ( $some[$p] ? $c : $self->_element( $c, undef ) ) + $ALWAYS ) );
+        return $is->join( $self->_ask( $c + $ALWAYS ) ) if $some[$p] || $self->_is_shifted($c);
+        $is = $is->join( $self->_ask( $_ + $ALWAYS ) ) for $self->_rests_of($p);
+        return $is;
     }
 
     # _variable($node) -> the place of the variable it names, by its own name: a `my` belongs to a sub, and
@@ -286,6 +338,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             if    ( $op eq 'LexicalAccess' ) { $self->_place( $node->shared ? 'my ' . $node->global_key( $node->sigil ) : "my $home[$i] " . $node->name ) }
             elsif ( $op eq 'EntryDef' )      { $self->_place( 'our ' . $node->sigil . $node->qualified_name ) }
             elsif ( $op eq 'FieldAccess' || $op eq 'FieldInit' ) { $self->_place( 'field ' . $node->field_stash . ' ' . $node->field_index ) }
+            elsif ( $op eq 'ArgsSource' )    { $self->_place("args $home[$i]") }
             elsif ( $op eq 'MakeCell' )      { $located{"$home[$i] " . $node->cell_name} // $self->_place( "my $home[$i] " . $node->cell_name ) }
             elsif ( $AGGREGATE{$op} && defined $node->symbol && $node->symbol !~ /::/ && $self->_is_aggregate($node) ) {
                 my $name = ( $op eq 'HashLiteral' ? '%' : '@' ) . $node->symbol;
@@ -317,7 +370,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $of = $self->_container($base);
             return $unknown if $of->leads_anywhere;
             my $name = $self->_key( $node, $key );
-            return map { ( $self->_element( $_, $name ), $self->_ask( $_ + $STANDS )->places ) } $of->places;
+            return map { $self->_element_places( $_, $name ) } $of->places;
         }
         # (a sub that is a variable gives the variable)
         return $unknown if $op eq 'Call';
@@ -330,6 +383,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return ( $p, $self->_ask( $p + $STANDS )->places );
     }
 
+    # _element_places($c, $key) -> the element, and the variables that it stands for in a list.
+    method _element_places ( $c, $key ) {
+        my $p = $self->_element( $c, $key );
+        return ( $p, $self->_ask( $c + $STANDS )->places ) if !defined $key || $self->_is_shifted($c);
+        return ( $p, map { $self->_ask( $_ + $STANDS )->places } $p, $self->_rests_of($p) );
+    }
+
     # _container($node) -> the arrays and hashes that an operand is, or leads to.
     method _container ($node) { return $self->_ask_node($node)->as_container }
 
@@ -340,7 +400,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return undef if $by->operation ne 'Constant' || $uncertain && $uncertain == $by;
         my $name = $by->value // '';
         return $name if ( $element->kind // '' ) ne 'array';
-        return $name =~ /\A([0-9]+)(?:\.[0-9]*)?\z/ ? 0 + $1 : undef;
+        return undef unless $name =~ /\A([0-9]+)(?:\.[0-9]*)?\z/;
+        my $n = 0 + $1;
+        return $n if $element->operation ne 'Subscript' || $element->inputs->[0]->operation ne 'ArgsSource';
+        my $gone = $self->_gone_at($element) // return undef;
+        return $n + $gone;
     }
 
     # --- WRITES ---------------------------------------------------------------
@@ -413,7 +477,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         elsif ( $kind eq 'direct' ) {
             my $given = $place{ 'our &' . $call->name };
             @of = $self->_code_of( $self->_ask($given) )->@* if defined $given;
-            push @of, $call->name if $graphs->{ $call->name };
+            my $own = $call->target && $call->target->can('graph') && $call->target->graph ? $graph_name{ refaddr( $call->target->graph ) } : undef;
+            push @of, $own // $call->name if defined $own || $graphs->{ $call->name };
             push @of, $NOT_READ   if !@of && !defined $given && !$call->xs;
         }
         elsif ( $kind eq 'method' ) {
@@ -466,13 +531,16 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _path($node) -> { id, at: the item that has its places, key: a constant one }, or undef while a part is not known.
     method _path ($node) {
         my $op = $node->operation;
-        my ( $id, $key, @parts );
+        my ( $id, $key, $arg, @parts );
         if ( $op eq 'Subscript' ) {
             my ( $base, $by ) = $node->inputs->@*;
             @parts = ( $self->_base($base), $self->_source($by) );
             return undef if !defined $parts[0] || !defined $parts[1];
             $id  = "$parts[0]\[$parts[1]";
             $key = $self->_key( $node, $by );
+            # (an argument is named by its place in the call, whatever was shifted off since)
+            $arg = defined $key && $base->operation eq 'ArgsSource';
+            $id  = "$parts[0]\[a$key" if $arg;
         }
         elsif ( $op eq 'PostfixDeref' ) {
             @parts = ( $self->_source( $node->inputs->[0] ) );
@@ -484,7 +552,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return undef unless @at;
             $id = @at == 1 ? "v$at[0]" : 'V' . $self->_variable($node);
         }
-        my $path = $path{$id} //= { id => scalar keys %path, at => $self->_new_item, key => $key, base => $parts[0], parts => \@parts, 
+        my $path = $path{$id} //= { id => scalar keys %path, at => $self->_new_item, key => $key, arg => $arg, base => $parts[0], parts => \@parts, 
             counted => $op eq 'Subscript' && $counted{ join ' ', map { $self->_number($_) } $node->inputs->@* },
         };
         # (an index that may be from the end is another element once the array has another length)
@@ -545,7 +613,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $is = $NONE;
         for my $p ( $at->places ) {
             $is = $is->join( $self->_has($p) );
-            $is = $is->join($UNDEF) if defined $path->{base} && defined $in[$p] && ( $moved || !$path->{counted} );
+            next if !defined $path->{base} || !defined $in[$p] || !$moved && $path->{counted};
+            # (an argument is there from the start, if every call gives one)
+            next if !$moved && $list[ $in[$p] ] && defined $key[$p] && !$self->_may_lack( $in[$p], $key[$p] );
+            $is = $is->join($UNDEF);
         }
         return $is;
     }
@@ -652,15 +723,14 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $may = $MAY;
         }
         my ( $moved, $grows ) = $self->_moved($m);
-        return [ $GONE, $is ] if $moved && ( !$grows || $path->{from_end} ) && $self->_is_in( $path, $moved );
-        if ( $op eq 'Call' && ( $m->is_sub_call || $self->_subs($m)->@* ) ) {
+        return [ $GONE, $is ] if $moved && ( !$grows || $path->{from_end} ) && !( $path->{arg} && $self->_shifts_args($m) ) && $self->_is_in( $path, $moved );
+        if ( $op eq 'Call' && $self->_ran($m)->@* ) {
             my @at = $self->_ask( $path->{at} )->places;
             # (what only the sub that declares it writes, by its name, no call writes)
             return [ $may, $is ] if @at && !grep { defined $in[$_] || !$self->_has( $_, $OTHERS )->is_none } @at;
             # (a call by a name may run the same subs wherever it is)
-            my $kind = $m->dispatch_kind;
-            my $of   = $kind eq 'direct' || $kind eq 'method' ? "$kind " . $m->name : $self->_number($m);
-            my $does = $self->_ask( $called{"$path->{id} $of"} //= $self->_job( '_called', $path, $m ) );
+            my $run  = $self->_ran($m);
+            my $does = $self->_ask( $called{ join "\n", $path->{id}, $run->@* } //= $self->_job( '_called', $path, $run ) );
             return [ $GONE, $is ] if $does == $STR;
             if ( !$does->is_none ) {
                 $is  = $is->join( $self->_has( $_, defined $in[$_] ? 0 : $OTHERS ) ) for @at;
@@ -670,21 +740,20 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return [ $may, $is ];
     }
 
-    # _called($path, $call) -> Int if a sub it runs may write the path, Str if one may write anything or move elements.
-    method _called ( $path, $call ) {
+    # _called($path, \@subs) -> Int if one of them may write the path, Str if one may write anything or move elements.
+    method _called ( $path, $run ) {
         my $at = $self->_ask( $path->{at} );
         return $NONE if $at->is_none;
         return $STR  if $at->leads_anywhere;
         my $does = $NONE;
-        my @run  = $self->_subs($call)->@*;
         my @at   = $at->places;
-        for my $sub (@run) {
+        for my $sub ( $run->@* ) {
             return $STR if $self->_may_write( $sub, $unknown );
             for my $p (@at) {
                 my $c    = $in[$p];
                 my $what = $some[$p] ? $c : $p;
                 return $STR if defined $c && $self->_may_write( $sub, $c + $MOVED );
-                $does = $INT if $self->_may_write( $sub, $what ) || defined $c && $self->_may_write( $sub, $self->_element( $c, undef ) );
+                $does = $INT if $self->_may_write( $sub, $what ) || defined $c && !$some[$p] && grep { $self->_may_write( $sub, $_ ) } $self->_rests_of($p);
             }
         }
         return $does;
@@ -692,8 +761,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
 
     # _may_be_one($path, $other) -> may two paths, that are not one, name one place?
     method _may_be_one ( $x, $y ) {
-        # (two elements of a list of arguments may be one variable: such a list is no container of ours)
-        return false if defined $x->{key} && defined $y->{key} && $x->{base} eq $y->{base} && $x->{key} ne $y->{key} && !$self->_ask( $x->{at} )->leads_anywhere;
+        # (two elements of a list of arguments may be one variable)
+        return false if defined $x->{key} && defined $y->{key} && $x->{base} eq $y->{base} && $x->{key} ne $y->{key} && !$self->_ask( $x->{at} )->leads_anywhere
+            && !grep { defined $in[$_] && $list[ $in[$_] ] } $self->_ask( $x->{at} )->places;
         my ( $at, $by ) = map { $self->_ask( $_->{at} ) } $x, $y;
         return false if $at->is_none || $by->is_none;
         return true if $at->leads_anywhere || $by->leads_anywhere;
@@ -701,8 +771,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         for my $p ( $at->places ) {
             return true if $there{$p};
             my $c = $in[$p] // next;
-            if ( $some[$p] ) { return true if grep { defined $in[$_] && $in[$_] == $c } $by->places }
-            else { return true if $there{ $self->_element( $c, undef ) } }
+            if ( $some[$p] ) { return true if grep { defined $in[$_] && $in[$_] == $c && ( $some[$_] || !$from[$p] || $key[$_] >= $from[$p] ) } $by->places }
+            else { return true if grep { $there{$_} } $self->_rests_of($p) }
         }
         return false;
     }
@@ -728,7 +798,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my @each;
             for my $k ( 0 .. $#in ) {
                 last if $self->_is_whole_target( $in[$k] );
-                push @each, [ $in[$k], $self->_nth( \@value, $k )->@* ] if $self->_is_place( $in[$k] );
+                push @each, [ $in[$k], $self->_nth( \@value, $k, $m )->@* ] if $self->_is_place( $in[$k] );
             }
             return @each;
         }
@@ -762,27 +832,158 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return ( $op eq 'PostfixDeref' || $op eq 'LexicalAccess' || $op eq 'EntryDef' ) && ( $node->sigil eq '@' || $node->sigil eq '%' );
     }
 
-    # _nth(\@list, $k) -> [ what the value at a position of a list is, its node ], or any of those that may be there.
-    method _nth ( $list, $k ) {
-        for my $at ( 0 .. $list->$#* ) {
-            my $node = $list->[$at];
-            my $is   = $self->_ask_node($node);
-            if ( $is->may_be('several') || $is->may_be('container') ) {
-                my $all = $UNDEF;
-                $all = $all->join( $self->_each($_) ) for $list->@[ $at .. $list->$#* ];
-                return [$all];
+    # WHAT IS WHERE IN A LIST: _laid(\@operands, $node) -> { least: how many values it has at least, parts }, or
+    # undef while an operand has none. A part is { node, is, many: an array, a hash or a list; at: the index its
+    # first value has at least; exact: it has that one; gone: how many arguments were shifted off @_, undef: any }.
+    method _laid ( $operands, $of ) {
+        my ( $least, $exact, @parts ) = ( 0, true );
+        for my $node ( $operands->@* ) {
+            my $is = $self->_ask_node($node);
+            return undef if $is->is_none;
+            my $many = $is->may_be( 'several', 'container' );
+            my $gone = $many && $node->operation eq 'ArgsSource' ? $self->_gone_at($of) : 0;
+            push @parts, { node => $node, is => $is, many => $many, at => $least, exact => $exact, gone => $gone };
+            if ($many) {
+                my $has = $self->_fewest($is) - ( $gone // $POSITIONS );
+                $least += $has if $has > 0;
+                $exact = false;
             }
-            return [ $is, $node ] if $at == $k;
+            else { $least++ }
         }
-        return [$UNDEF];
+        return { least => $least, parts => \@parts };
+    }
+    # _fewest($type) -> how many values a list of that type has at least.
+    method _fewest ($is) {
+        return 0 if $is->may_be('several') || $is->leads_anywhere;
+        my $least = $is->single->is_none ? $POSITIONS + 1 : 1;
+        for my $c ( $is->places ) {
+            return 0 if !$list[$c];
+            $self->_ask($c);
+            $least = $least[$c] if defined $least[$c] && $least[$c] < $least;
+        }
+        return $least;
+    }
+    # _shorter($list, $n): it may have only that many.
+    method _shorter ( $c, $n ) {
+        return if defined $least[$c] && $least[$c] <= $n;
+        $least[$c] = $n;
+        $self->_wake($c);
+        return;
+    }
+
+    # _nth(\@operands, $k, $node) -> [ what the value at a position of a list is, its node if it is one ].
+    method _nth ( $operands, $k, $of ) {
+        my $laid = $self->_laid( $operands, $of ) // return [$NONE];
+        my $all  = $NONE;
+        for my $part ( $laid->{parts}->@* ) {
+            last if $part->{at} > $k;
+            my $exact = $part->{exact};
+            if    ( !$part->{many} && !$exact )             { $all = $all->join( $part->{is} ) }
+            elsif ( !$part->{many} )                        { return [ $part->{is}, $part->{node} ] if $part->{at} == $k }
+            elsif ( !$exact || !defined $part->{gone} )     { $all = $all->join( $self->_each( $part->{node} ) ) }
+            else                                            { $all = $all->join( $self->_at( $part, $k - $part->{at} ) ) }
+        }
+        return [ $laid->{least} > $k ? $all : $all->join($UNDEF) ];
+    }
+    # _at($part, $n) -> what the value at an index of an array or a list is.
+    method _at ( $part, $n ) {
+        my $is = $part->{is};
+        return $self->_each( $part->{node} ) if $is->may_be('several') || $is->leads_anywhere;
+        my $all = $n ? $NONE : $is->single;
+        for my $c ( $is->places ) { $all = $all->join( $part->{node}->operation eq 'ArgsSource' ? $self->_argument( $c, $n + $part->{gone} ) : $self->_held( $c, $n ) ) }
+        return $all;
+    }
+    # _held($c, $n) -> what the element of an array at that index may be, that is there.
+    method _held ( $c, $n ) {
+        return $self->_each_of($c) if $is_hash[$c] || $self->_is_shifted($c);
+        my $all = $self->_ask($unknown);
+        for my $p ( $self->_at_index( $c, $n ) ) {
+            $all = $all->join( $self->_ask($p) );
+            $all = $all->join( $self->_has($_) ) for $self->_ask( $p + $STANDS )->places;
+        }
+        return $all;
+    }
+    # _at_index($c, $n) -> the places that may be the element at that index.
+    method _at_index ( $c, $n ) {
+        $self->_ask($c);
+        my $p = $place{"in $c $n"};
+        return ( defined $p ? $p : (), grep { $from[$_] <= $n } ( $rests[$c] // [] )->@* );
+    }
+
+    # _lay($c, $laid, %how): the values of a list become elements of an array, by their index. `from`: those from
+    # that index on; `sub` writes them; `lends`: an element is the variable itself, `both`: its value as well.
+    method _lay ( $c, $laid, %how ) {
+        my $first = $how{from} // 0;
+        $self->_shorter( $c, $laid->{least} > $first ? $laid->{least} - $first : 0 ) if $list[$c];
+        for my $part ( $laid->{parts}->@* ) {
+            my ( $node, $is, $exact ) = $part->@{qw(node is exact)};
+            my $at = $part->{at} - $first;
+            if ( !$part->{many} ) {
+                next if $at < 0 && $exact;
+                my $p = $self->_nth_place( $c, $at < 0 ? 0 : $at, $exact );
+                if ( $how{lends} && $self->_is_place($node) && ( $how{both} || $node->can('place') && $node->place ) ) {
+                    $self->_stand( $p, $_ ) for $self->_places_of($node);
+                    next if !$how{both};
+                }
+                $self->_put( $p, $is, $how{sub} );
+                next;
+            }
+            my $rest   = $self->_rest( $c, $at < 0 ? 0 : $at < $POSITIONS ? $at : $POSITIONS );
+            my $single = $is->single;
+            $self->_put( $rest, $single, $how{sub} ) if !$single->is_none && !$is->may_be('several');
+            if ( $is->may_be('several') || $is->leads_anywhere || !defined $part->{gone} ) {
+                my @of = $how{lends} && $self->_lends($node) ? $self->_containers( $self->_container( $node->inputs->[0] ) ) : $how{lends} ? $self->_containers( $is->as_list ) : ();
+                $self->_stand( $rest, $_ == $unknown ? $_ : $self->_element( $_, undef ) ) for @of;
+                $self->_put( $rest, $self->_each($node), $how{sub} ) if !@of || $how{both};
+                next;
+            }
+            $at -= $part->{gone};
+            for my $from ( $is->places ) {
+                $self->_ask($from);
+                if ( $is_hash[$from] || $self->_is_shifted($from) && $node->operation ne 'ArgsSource' ) {
+                    if ( $how{lends} ) { $self->_stand( $rest, $self->_element( $from, undef ) ) }
+                    $self->_put( $rest, $self->_each_of($from), $how{sub} ) if !$how{lends} || $how{both} || $is_hash[$from];
+                    next;
+                }
+                my @all = ( $elements[$from] // [] )->@*;
+                for my $e (@all) {
+                    my $n = $at + ( $some[$e] ? $from[$e] : $key[$e] );
+                    next if $n < 0 && $exact && !$some[$e];
+                    my $p = $self->_nth_place( $c, $n < 0 ? 0 : $n, $exact && !$some[$e] );
+                    $self->_put( $p, $self->_ask($e), $how{sub} );
+                    next if !$how{lends};
+                    $self->_stand( $p, $_ ) for $self->_ask( $e + $STANDS )->places;
+                    $self->_stand( $p, $e ) if !$list[$from];
+                }
+            }
+        }
+        return;
+    }
+    # _stand($element, $place): in a list, it is that variable.
+    method _stand ( $p, $of ) {
+        my $is = Chalk::IR::Analysis::Flow::Type->container($of);
+        $self->_give( $_ + $STANDS, $is ) for $p, $in[$p];
+        return;
     }
 
     # _each($node) -> what each value is that an operand of a list gives.
     method _each ($node) {
         if ( $node->operation eq 'Call' && $node->lists_a_hash ) { return $self->_lends($node) ? $self->_contents( $self->_container( $node->inputs->[0] ) ) : $STR }
-        my $is = $self->_ask_node($node);
-        return $self->_contents($is) if $is->may_be('container');
-        return $is->may_be('several') ? $SCALAR : $is;
+        return $self->_each_in( $self->_ask_node($node) );
+    }
+    # _each_in($type) -> what each value of a list of that type is.
+    method _each_in ($is) {
+        return $SCALAR if $is->may_be('several');
+        return $is     if !$is->may_be('container');
+        return $SCALAR if $is->leads_anywhere;
+        my $all = $is->single;
+        $all = $all->join( $self->_each_of($_) ) for $is->places;
+        return $all;
+    }
+    # _each_of($c) -> the same of an array or a hash, which has its keys too.
+    method _each_of ($c) {
+        my $is = $self->_contents( Chalk::IR::Analysis::Flow::Type->container($c) );
+        return $is_hash[$c] ? $is->join($STR) : $is;
     }
     # _lends($node) -> does the call give the elements of its array or hash themselves, not copies?
     method _lends ($node) {
@@ -843,10 +1044,15 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         elsif ( $op eq 'LocalAlias' ) { $self->_give( $self->_place( 'our $main::' . $node->name ), $SCALAR ) }
         elsif ( $op eq 'Assign' && defined $node->targets ) {
             my @value = splice @in, $node->targets;
-            for my $target (@in) {
-                next if !$self->_is_whole_target($target);
-                my @to = $self->_containers( $self->_container($target) );
-                for my $from (@value) { $self->_fill( \@to, $self->_each($from), $sub ) }
+            my $k     = 0;
+            $k++ while $k < @in && !$self->_is_whole_target( $in[$k] );
+            my $laid = $k < @in ? $self->_laid( \@value, $node ) : undef;
+            if ($laid) {
+                for my $to ( $self->_containers( $self->_container( $in[$k] ) ) ) {
+                    if    ( $to == $unknown )  { $self->_fill( [$to], $self->_each($_), $sub ) for @value }
+                    elsif ( !$is_hash[$to] )   { $self->_lay( $to, $laid, from => $k, sub => $sub ) }
+                    else                       { $self->_pair( $to, $laid, $k, $sub ) }
+                }
             }
         }
         elsif ( $op eq 'Assign' || $op eq 'EntryWrite' ) {
@@ -880,6 +1086,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         if ($does) {
             my $of = $self->_container($what);
             my @to = $self->_containers($of);
+            if ( ( $does->{takes} || $does->{adds} ) && !$does->{grows} && !( $self->_shifts_args($node) && defined $self->_shifted_off($node) ) ) { $self->_give( $_ + $SHIFTS, $INT ) for @to }
             for my $in ( $self->_added( $node, $does ) ) { $self->_fill( \@to, $self->_each($in), $sub ) }
             $self->_holes( $of, $sub ) if $does->{holes};
         }
@@ -898,15 +1105,250 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $self->_fill( \@of, $UNDEF, $sub );
         return;
     }
-    # _run($call, $sub): the subs that it may run, there. One that is not read may write what it can reach.
-    # shortcut: that is any place; stage 6 finds what it is given.
+    # --- CALLS --------------------------------------------------------------------
+
+    # _run($call, $sub): the subs that it may run, there, with its arguments and in its context.
+    # shortcut: one that is not read may write any place, and call any sub; what it is given would say less.
     method _run ( $call, $sub ) {
+        my $i    = $self->_number($call);
+        my $item = $ran_item{$i} //= $self->_new_item;
         for my $s ( $self->_subs($call)->@* ) {
+            if ( !$ran[$i]{$s}++ ) {
+                $self->_wake($item);
+                $sites{$s}{$i} = true;
+                $self->_wake( $site_item{$s} ) if $site_item{$s};
+            }
             $self->_runs( $sub, $s );
-            $self->_give( $unknown + $ALWAYS, $SCALAR ) if $s eq $NOT_READ;
+            if ( $s eq $NOT_READ ) {
+                $self->_give( $unknown + $ALWAYS, $SCALAR );
+                $self->_open;
+                next;
+            }
+            $self->_pass( $call, $s ) if $call->is_sub_call;
+            $self->_give( $self->_context( $s, $_ ), $INT ) for $self->_contexts( $call, $sub );
         }
         return;
     }
+    # _early($place, $store) -> Undef into a variable that a sub may read before the first write to it in the sub that
+    # declares it: a named sub is there from the start, and may be called above the `my`.
+    method _early ( $p, $store ) {
+        my @look = ($store);
+        my %seen;
+        while (@look) {
+            my $at = pop @look;
+            my $m  = $at->operation eq 'Phi' ? undef : $at->mem_in;
+            for my $from ( $m // ( $at->operation eq 'Phi' ? $at->inputs->@* : () ) ) {
+                next if !blessed($from) || $seen{ $self->_number($from) }++;
+                if ( $from->operation eq 'MemStart' ) {
+                    my $sub = $home[ $self->_number($from) ];
+                    $self->_ask( $site_item{$sub} //= $self->_new_item );
+                    push @look, map { $nodes[$_] } sort { $a <=> $b } keys( ( $sites{$sub} // {} )->%* );
+                    next;
+                }
+                next if grep { my $w = $_->[0]; $self->_is_place($w) && $w->operation eq 'LexicalAccess' && $self->_variable($w) == $p } $self->_written($from);
+                push @look, $from;
+                next if $from->operation ne 'Call';
+                my $i = $self->_number($from);
+                $self->_ask($i) if !$reached[$i];
+                next if !$reached[$i];
+                for my $sub ( $self->_ran($from)->@* ) { $self->_put( $p, $UNDEF, undef ) if $self->_may_write( $sub, $p + $STANDS ) }
+            }
+        }
+        return $NONE;
+    }
+    # _ran($call) -> [ the subs that it may run ], as far as is known.
+    method _ran ($call) {
+        my $i = $self->_number($call);
+        $self->_ask( $ran_item{$i} //= $self->_new_item );
+        return [ sort keys( ( $ran[$i] // {} )->%* ) ];
+    }
+    # _open: code that is not read may call every sub, with anything.
+    method _open () {
+        return if $opened;
+        $opened = true;
+        $self->_from_outside( $_, $SCALAR ) for sort keys $graphs->%*;
+        return;
+    }
+    # _from_outside($sub, $type): a call that is not in the program gives it values of that type.
+    method _from_outside ( $sub, $is ) {
+        my $c = $self->_args($sub);
+        $self->_put( $self->_rest( $c, 0 ), $is, undef );
+        $self->_shorter( $c, 0 );
+        $self->_put( $self->_element( $self->_named( $sub, $_ ), undef ), $is, undef ) for sort keys( ( $pairs_from{$sub} // {} )->%* );
+        $self->_put( $self->_place("my $sub \$self"), $is, undef ) if $takes_self{$sub};
+        $self->_give( $self->_context( $sub, $_ ), $INT ) for qw(list scalar void);
+        return;
+    }
+    # _args($sub) -> the list of what its calls pass it; _named($sub, $n) -> the hash of those from an index on.
+    method _args ($sub) {
+        my $c = $self->_place("args $sub");
+        $list[$c] = true;
+        return $c;
+    }
+    method _named ( $sub, $n ) {
+        my $c = $self->_place("args $sub from $n");
+        $is_hash[$c] = true;
+        return $c;
+    }
+    # _context($sub, $which) -> the item that says it is called in that context.
+    method _context ( $sub, $which ) { return $context{"$sub $which"} //= $self->_new_item }
+    # _contexts($call, $sub) -> those of a call: its own, or where it is returned those of the sub it is in.
+    method _contexts ( $call, $sub ) {
+        return $call->want if !$self->_is_as_called($call);
+        return 'scalar' if $call->is_builtin;
+        return grep { $self->_is_so( $self->_context( $sub, $_ ) ) } qw(list scalar void);
+    }
+
+    # _is_as_called($call) -> has it the context that its own sub was called in?
+    method _is_as_called ($call) { return !defined $call->want || $call->want !~ /\A(?:list|scalar|void)\z/ }
+
+    # _pass($call, $sub): its arguments join those of the sub.
+    method _pass ( $call, $sub ) {
+        my @in   = $call->inputs->@*;
+        my $kind = $call->dispatch_kind;
+        shift @in if $kind eq 'indirect';
+        splice @in, 1, 1 if $kind eq 'dynamic_method';
+        if ( $takes_self{$sub} && @in ) {
+            my $self_is = $self->_ask_node( shift @in );
+            $self->_put( $self->_place("my $sub \$self"), $self_is, undef ) if !$self_is->is_none;
+        }
+        my $laid = $self->_laid( \@in, $call ) // return;
+        $self->_lay( $self->_args($sub), $laid, lends => true, both => true );
+        $self->_pair( $self->_named( $sub, $_ ), $laid, $_, undef ) for sort keys( ( $pairs_from{$sub} // {} )->%* );
+        # (`&f;` hands on the array itself, for the sub to change)
+        if ( $call->shares_args ) {
+            my $own = $self->_args( $home[ $self->_number($call) ] );
+            $self->_put( $self->_rest( $own, 0 ), $self->_each_of( $self->_args($sub) ), $sub );
+        }
+        return;
+    }
+    # _gone_at($node) -> how many arguments were shifted off @_ where the node reads it, undef where that is not known.
+    # (a record, `my (...) = @_`, has no memory: B::SoN makes one only where nothing in the sub may change @_)
+    method _gone_at ($node) { return $node->operation eq 'Assign' && $node->record ? 0 : $self->_shifted_off( $node->mem_in ) }
+    # _shifted_off($memory) -> how many arguments were shifted off @_ there, where nothing but that and stores to
+    # the sub's own variables come before; else undef.
+    method _shifted_off ($m) {
+        return undef if !blessed($m);
+        my $i = $self->_number($m);
+        return $taken{$i} if exists $taken{$i};
+        my $n = 0;
+        while ( $m->operation ne 'MemStart' ) {
+            if ( $self->_shifts_args($m) ) { $n++ }
+            elsif ( $m->operation ne 'Assign' || grep { $_->operation ne 'LexicalAccess' || $_->shared } $m->inputs->@[ 0 .. ( $m->targets // 1 ) - 1 ] ) { $n = undef; last }
+            $m = $m->mem_in;
+            if ( !blessed($m) ) { $n = undef; last }
+        }
+        return $taken{$i} = $n;
+    }
+    method _shifts_args ($node) { return $node->operation eq 'Call' && ( $node->builtin_kind // '' ) eq 'takes_first' && $node->inputs->[0]->operation eq 'ArgsSource' }
+
+    # _argument($args, $n) -> what the calls pass there: its value then, whatever @_ has later.
+    method _argument ( $c, $n ) {
+        my $all = $NONE;
+        $all = $all->join( $self->_ask($_) ) for $self->_at_index( $c, $n );
+        return $all;
+    }
+    # _may_lack($args, $n) -> may a call pass none there?
+    method _may_lack ( $c, $n ) {
+        $self->_ask($c);
+        return defined $least[$c] && $least[$c] <= $n;
+    }
+
+    method _arguments ($node) { return Chalk::IR::Analysis::Flow::Type->container( $self->_args( $home[ $self->_number($node) ] ) ) }
+    method _parameter ($node) {
+        my $sub  = $home[ $self->_number($node) ];
+        my $n    = $node->index;
+        my $args = $self->_args($sub);
+        return Chalk::IR::Analysis::Flow::Type->container( $self->_named( $sub, $n ) ) if $node->sigil eq '%';
+        if ( $node->sigil eq '@' ) {
+            my $c    = $self->_variable($node);
+            my $part = { node => $node, is => Chalk::IR::Analysis::Flow::Type->container($args), many => true, at => 0, exact => true, gone => 0 };
+            $self->_lay( $c, { least => 0, parts => [$part] }, from => $n );
+            return Chalk::IR::Analysis::Flow::Type->container($c);
+        }
+        my $is   = $self->_argument( $args, $n );
+        my $when = $node->default_when // return $is;
+        my $lack = $self->_may_lack( $args, $n );
+        if    ( $when eq 'false' )  { $lack ||= !$is->if_false->is_none; $is = $is->if_true }
+        elsif ( $when ne 'absent' ) { $lack ||= !$is->if_undef->is_none; $is = $is->if_defined }
+        return $lack ? $is->join( $self->_input( $node, 0 ) ) : $is;
+    }
+    method _wantarray ($node) {
+        my $sub = $home[ $self->_number($node) ];
+        my $is  = $NONE;
+        for my $each ( [ list => $TRUE ], [ scalar => $FALSE ], [ void => $UNDEF ] ) { $is = $is->join( $each->[1] ) if $self->_is_so( $self->_context( $sub, $each->[0] ) ) }
+        return $is;
+    }
+
+    # _given($call, @contexts) -> what the subs it may run give in these.
+    method _given ( $call, @contexts ) {
+        my $is = $NONE;
+        # (a file handle has methods of perl's own)
+        if ( $call->dispatch_kind eq 'method' && $self->_input( $call, 0 )->may_be( 'Glob', 'GlobRef' ) ) { $is = $_ eq 'scalar' ? $is->join($SCALAR) : $LIST for @contexts }
+        for my $sub ( $self->_ran($call)->@* ) {
+            for my $context (@contexts) {
+                my $which = $context eq 'scalar' ? 'scalar' : 'list';
+                $is = $is->join( $sub eq $NOT_READ ? $which eq 'scalar' ? $SCALAR : $LIST : $self->_ask( $result{"$sub $which"} //= $self->_job( '_result', $sub, $which ) ) );
+            }
+        }
+        return $is;
+    }
+    # _result($sub, $context) -> what its returns give there.
+    method _result ( $sub, $context ) {
+        my $is = $NONE;
+        for my $return ( grep { $_->operation eq 'Return' } $graphs->{$sub}->returns->@* ) {
+            my $i = $self->_number($return);
+            $self->_ask($i) if !$reached[$i];
+            next if !$reached[$i];
+            my $value = $context eq 'scalar' ? $return->scalar_value // $return->value : $return->value;
+            $is = $is->join( $return->valueless && $context eq 'list' || !$value ? $self->_nothing($context) : $self->_value_in( $value, $context, {} ) );
+        }
+        return $is;
+    }
+    # _nothing($context) -> what a sub gives that returns nothing.
+    method _nothing ($context) {
+        return $UNDEF if $context eq 'scalar';
+        my $c = $self->_place('nothing');
+        $list[$c] = true;
+        $self->_shorter( $c, 0 );
+        return Chalk::IR::Analysis::Flow::Type->container($c);
+    }
+    # _value_in($node, $context, \%seen) -> what an operand of a return gives in it.
+    method _value_in ( $node, $context, $seen ) {
+        return $self->_ask_node($node) if !( $node isa Chalk::IR::Value ) || $seen->{ $self->_number($node) }++;
+        my $op = $node->operation;
+        my $is = $NONE;
+        if ( $op eq 'Phi' ) {
+            my @ways = $node->region->inputs->@*;
+            for my $k ( 0 .. $node->inputs->$#* ) {
+                my $way = $ways[$k];
+                $self->_ask( $self->_number($way) ) if blessed($way);
+                $is = $is->join( $self->_value_in( $node->inputs->[$k], $context, $seen ) ) if !blessed($way) || $self->_goes_on($way);
+            }
+            return $is;
+        }
+        if ( $op eq 'TernaryExpr' ) {
+            my ( $test, @arm ) = $node->inputs->@*;
+            my $asks = $test->operation eq 'Wantarray';
+            $self->_ask_node($test);
+            my $arms = $asks ? $context eq 'list' ? 1 : 2 : $self->_arms($test);
+            for my $k ( 0, 1 ) { $is = $is->join( $self->_value_in( $arm[$k], $context, $seen ) ) if $arms & $k + 1 }
+            return $is;
+        }
+        return $self->_given( $node, $context ) if $op eq 'Call' && $node->is_sub_call && $self->_is_as_called($node);
+        return $self->_value_in( $node->inputs->[0], $context, $seen ) if $op eq 'Coerce' && $context eq 'scalar' && $self->_ask_node( $node->inputs->[0] )->may_be( 'several', 'container' );
+        $is = $self->_ask_node($node);
+        return $is if $context eq 'list' || !$is->may_be( 'several', 'container' );
+        # (a list gives its last value, and an array its count)
+        if ( $op eq 'ArrayLiteral' && $self->_is_aggregate($node) && !defined $node->symbol ) {
+            my $last = $node->inputs->[-1] // return $UNDEF;
+            return $self->_value_in( $last, $context, $seen );
+        }
+        return $is->may_be('several') ? $SCALAR : $is->single->join($INT);
+    }
+
+    method _new_object ($node) { return Chalk::IR::Analysis::Flow::Type->ref_to( 'Object', $self->_variable($node) ) }
+
     # _copy($from, \@to, $value, $sub): the elements of an array or hash, by their keys, into others.
     method _copy ( $from, $to, $value, $sub ) {
         for my $t ( $to->@* ) {
@@ -917,7 +1359,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             for my $c ( $from->places ) {
                 $self->_ask($c);    # (it grows with each new element)
                 my @all = ( $elements[$c] // [] )->@*;
-                for my $e (@all) { $self->_put( $self->_element( $t, $key[$e] ), $self->_ask($e), $sub ) }
+                for my $e (@all) {
+                    my $p = !$some[$e] ? $self->_element( $t, $key[$e] ) : $self->_rest( $t, $self->_is_shifted($c) ? 0 : $from[$e] );
+                    $self->_put( $p, $self->_ask($e), $sub );
+                }
+                $self->_give( $t + $SHIFTS, $INT ) if $self->_is_shifted($c);
             }
         }
         return;
@@ -984,26 +1430,31 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $hash  = $node->operation eq 'HashLiteral';
         my $itself = $self->_is_aggregate($node);
         $is_hash[$c] = $hash;
-        # (the values of a list are the variables themselves, for a loop over it to write)
-        my $lends = $itself && !defined $node->symbol;
-        my $even  = $hash;
+        if ( !$hash ) {
+            # (the values of a list are the variables themselves, for a loop over it to write)
+            $list[$c] = true if $itself && !defined $node->symbol;
+            my $laid = $self->_laid( $node->inputs, $node ) // return $NONE;
+            $self->_lay( $c, $laid, lends => $list[$c] );
+            return $itself ? Chalk::IR::Analysis::Flow::Type->container($c) : $self->_to( $c, 'ArrayRef' );
+        }
+        my $laid = $self->_laid( $node->inputs, $node ) // return $NONE;
+        $self->_pair( $c, $laid, 0, undef );
+        return $itself ? Chalk::IR::Analysis::Flow::Type->container($c) : $self->_to( $c, 'HashRef' );
+    }
+    # _pair($hash, $laid, $first, $sub): the values of a list from an index on are its keys and their values.
+    method _pair ( $c, $laid, $first, $sub ) {
+        my @parts = $laid->{parts}->@*;
+        my $even  = true;
+        for ( 1 .. $first ) { $even = false if !@parts || shift(@parts)->{many} }
+        @parts = $laid->{parts}->@* if !$even;
         my $key;
-        for my $in ( $node->inputs->@* ) {
-            my $is = $self->_ask_node($in);
-            if ($lends) {
-                my @of = $self->_is_place($in) && $in->can('place') && $in->place ? $self->_places_of($in)
-                    : map { $_ == $unknown ? $_ : $self->_element( $_, undef ) }
-                    $is->may_be('container') ? $self->_containers($is)
-                    : $self->_lends($in) ? $self->_containers( $self->_container( $in->inputs->[0] ) )
-                    :                                                                       ();
-                $self->_give( $c + $STANDS, Chalk::IR::Analysis::Flow::Type->container($_) ) for @of;
-                next if @of;
-            }
-            if ( $is->may_be( 'several', 'container' ) ) {
+        for my $part (@parts) {
+            my ( $in, $is ) = $part->@{qw(node is)};
+            if ( $part->{many} ) {
                 # (a hash in a list gives its keys and values in pairs: the values are elements of the new one)
-                $even = false unless $is->may_be('container') && !$is->leads_anywhere && !grep { !$is_hash[$_] } $is->places;
-                if   ( $even && !defined $key ) { $self->_copy( $is, [$c], $in, undef ) }
-                else                            { $self->_put( $self->_element( $c, undef ), $self->_each($in), undef ) }
+                my @of = $even && !defined $key ? $self->_hashes_in( $part, $first ) : ();
+                if   (@of) { $self->_copy( Chalk::IR::Analysis::Flow::Type->container($_), [$c], $in, $sub ) for @of }
+                else       { $even = false; $self->_put( $self->_element( $c, undef ), $self->_each($in), $sub ) }
                 $key = undef;
                 next;
             }
@@ -1011,10 +1462,22 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 $key = $in->operation eq 'Constant' && !( $uncertain && $uncertain == $in ) ? 'k' . $in->value : 'n';
                 next;
             }
-            $self->_put( $self->_element( $c, $even && $key =~ /\Ak(.*)\z/s ? $1 : undef ), $is, undef );
+            $self->_put( $self->_element( $c, $even && $key =~ /\Ak(.*)\z/s ? $1 : undef ), $is, $sub );
             $key = undef;
         }
-        return $itself ? Chalk::IR::Analysis::Flow::Type->container($c) : $self->_to( $c, $hash ? 'HashRef' : 'ArrayRef' );
+        return;
+    }
+    # _hashes_in($part, $first) -> the hashes that it is, all of them, or none; @_ is one from where a sub takes it as that.
+    method _hashes_in ( $part, $first ) {
+        my $is = $part->{is};
+        return () if $is->may_be('several') || $is->leads_anywhere || !$is->single->is_none;
+        if ( $part->{node}->operation eq 'ArgsSource' ) {
+            my $sub = $home[ $self->_number( $part->{node} ) ];
+            my $n   = $part->{gone} // return ();
+            $n += $first if $part->{at} < $first;
+            return $pairs_from{$sub}{$n} ? $self->_named( $sub, $n ) : ();
+        }
+        return ( grep { !$is_hash[$_] } $is->places ) ? () : $is->places;
     }
     method _collected ($node) {
         my ( $list, @more ) = $node->inputs->@*;
@@ -1109,6 +1572,50 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 $stored{ $self->_variable($target) } = true if $target->operation eq 'LexicalAccess' || $target->operation eq 'EntryDef' || $target->operation eq 'FieldAccess';
             }
         }
+        # (a sub that reads a variable of another one is noted as if it wrote an item of it, that no write has)
+        my %outer;
+        for my $i ( 0 .. $#nodes ) {
+            my $node = $nodes[$i];
+            if ( $node->operation eq 'LexicalAccess' && $node->sigil eq '$' && $node->shared ) { $outer{ $self->_variable($node) }{ $home[$i] } = true }
+        }
+        for my $node ( grep { $_->operation eq 'Assign' } @nodes ) {
+            for my $target ( grep { $_->operation eq 'LexicalAccess' } $node->inputs->@[ 0 .. ( $node->targets // 1 ) - 1 ] ) {
+                my $p    = $self->_variable($target);
+                my $home = $home[ $self->_number($node) ];
+                next if !$outer{$p};
+                my @by = grep { $_ ne $home } sort keys $outer{$p}->%*;
+                $self->_writes( $_, $p + $STANDS ) for @by;
+                $self->_job( '_early', $p, $node ) if @by;
+            }
+        }
+        # (one that no store names, as `$self`, is what a method is called on)
+        for my $i ( grep { $nodes[$_]->operation eq 'LexicalAccess' && $nodes[$_]->name eq '$self' && !$nodes[$_]->shared } 0 .. $#nodes ) {
+            my $p = $self->_variable( $nodes[$i] );
+            next if $stored{$p};
+            $takes_self{ $home[$i] } = true;
+        }
+        for my $class ( map { $_->mop ? $_->mop->classes : () } ( values $graphs->%* )[0] // () ) {
+            next if !$class->is_class;
+            for my $method ( $class->methods ) { $takes_self{ $graph_name{ refaddr( $method->graph ) } // next } = true if $method->graph }
+        }
+        $stored{ $self->_place("my $_ \$self") } = true for sort keys %takes_self;
+        for my $i ( 0 .. $#nodes ) {
+            my $node = $nodes[$i];
+            my $op   = $node->operation;
+            if ( $op eq 'Parameter' && $node->sigil eq '%' ) { $pairs_from{ $home[$i] }{ $node->index } = true }
+            next unless $op eq 'HashLiteral' || $op eq 'Assign' && defined $node->targets;
+            my @in    = $node->inputs->@*;
+            my $first = 0;
+            if ( $op eq 'Assign' ) {
+                my @to = splice @in, 0, $node->targets;
+                $first++ while $first < @to && !$self->_is_whole_target( $to[$first] );
+                next if $first == @to || $to[$first]->sigil ne '%' || @in != 1;
+            }
+            next unless grep { $_->operation eq 'ArgsSource' } @in;
+            my $gone = $self->_gone_at($node) // next;
+            $pairs_from{ $home[$i] }{ $gone + $first } = true;
+        }
+        $self->_open if !$whole;
         # (the text of a string eval may do anything)
         $self->_give( $unknown + $ALWAYS, $SCALAR ) if grep { $_->operation eq 'Coerce' && $_->stamp && $_->stamp->is('Code') } @nodes;
         for my $node ( grep { $_->operation eq 'FieldInit' || $_->operation eq 'EntryDef' } @nodes ) { $stored{ $self->_variable($node) } = true }
@@ -1119,6 +1626,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $self->_job('_handlers') if defined $place{'our %main::SIG'};
         for my $name ( ( map { $graphs->{$_} ? $_ : "main::$_" } sort keys %handles ), map { ( $methods{$_} // [] )->@* } @any ) {
             $self->_give( $self->_sub_item($name), $INT );
+            $self->_from_outside( $name, $SCALAR );
         }
         return;
     }
@@ -1127,7 +1635,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _handlers () {
         my $any = $self->_contents( Chalk::IR::Analysis::Flow::Type->container( $place{'our %main::SIG'} ) );
         my @run = $any->leads_anywhere ? keys $graphs->%* : map { $code_at{$_} // () } $any->places;
-        $self->_give( $self->_sub_item($_), $INT ) for @run;
+        for my $sub ( sort @run ) {
+            $self->_give( $self->_sub_item($sub), $INT );
+            $self->_from_outside( $sub, $SCALAR ) if $sub ne $NOT_READ;
+        }
         return $NONE;
     }
 
@@ -1251,9 +1762,28 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         # (a test of an effect, as a list assign's: how many it assigned)
         return $self->_on($test) ? 3 : 0 unless $test isa Chalk::IR::Value;
         my $type = $self->type_of($test);
+        return $self->_arms_of_count($test) if $self->_counts_args($test);
         return 1 * !$type->if_true->is_none + 2 * !$type->if_false->is_none unless $test->operation eq 'Constant' && !( $uncertain && $uncertain == $test );
         return 0 if $type->is_none;
         return $test->value ? 1 : 2;
+    }
+
+    # _counts_args($test) -> is it `@_ > N`, which asks if a parameter was given?
+    method _counts_args ($test) {
+        return false if $test->operation ne 'NumGt';
+        my ( $count, $n ) = $test->inputs->@*;
+        return false if $uncertain && ( $uncertain == $n || $uncertain == $count || $uncertain == $test );
+        return $count->operation eq 'Count' && $count->inputs->[0]->operation eq 'ArgsSource' && $n->operation eq 'Constant' && $n->value =~ /\A[0-9]+\z/;
+    }
+    # _arms_of_count($test) -> its ways out, by how many arguments the calls pass.
+    method _arms_of_count ($test) {
+        my ( $count, $n ) = $test->inputs->@*;
+        my $gone = $self->_gone_at($count) // return 3;
+        my $at   = $n->value + $gone;
+        my $args = $self->_args( $home[ $self->_number($test) ] );
+        $self->_ask($args);
+        my $some = grep { $some[$_] || $key[$_] >= $at } ( $elements[$args] // [] )->@*;
+        return ( $some ? 1 : 0 ) + ( $self->_may_lack( $args, $at ) ? 2 : 0 );
     }
 
     # --- VALUES --------------------------------------------------------------
@@ -1413,13 +1943,20 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _as_whole ($type) { return $type->may_be('Num') ? $INT->join( $type->may_be('Inf') ? $INF : $NONE )->join( $type->may_be('NaN') ? $NAN : $NONE ) : $type }
 
     method _call ($node) {
-        return $self->_widest($node) if !$node->is_builtin;
-        my $declared = Chalk::Grammar::Perl::CoreTable::declared( $node->name ) // return $self->_widest($node);
         for my $k ( 0 .. $node->inputs->$#* ) { return $NONE if $self->_input( $node, $k )->is_none }
+        return $self->_widest($node) if !$node->is_sub_call && !$node->is_builtin || $node->xs;
+        return $self->_given( $node, $self->_contexts( $node, $home[ $self->_number($node) ] ) ) if $node->is_sub_call;
+        my $declared = Chalk::Grammar::Perl::CoreTable::declared( $node->name ) // return $self->_widest($node);
         my $is = $self->_declared($declared);
         return $self->_input( $node, 0 )->as_object if $node->blesses;
         my $does = Chalk::Grammar::Perl::TypeLibrary::moves( $node->name );
-        return $self->_contents( $self->_container( $node->inputs->[0] ) )->join($UNDEF) if $does && $does->{takes};
+        if ( $does && $does->{takes} ) {
+            my $gone = $self->_shifts_args($node) ? $self->_gone_at($node) : undef;
+            return $self->_contents( $self->_container( $node->inputs->[0] ) )->join($UNDEF) if !defined $gone;
+            my $args  = $self->_args( $home[ $self->_number($node) ] );
+            my $value = $self->_argument( $args, $gone );
+            return $self->_may_lack( $args, $gone ) ? $value->join($UNDEF) : $value;
+        }
         return $LIST if !$is->is_none && $self->_is_list($node);
         return Chalk::Grammar::Perl::BuiltinTable::fact( $node->name, 'may_be_undef' ) ? $is->join( Chalk::IR::Analysis::Flow::Type->named('Undef') ) : $is;
     }

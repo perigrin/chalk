@@ -69,7 +69,7 @@ class Chalk::IR::Analysis::Flow::Type {
     }
 
     # ref_to($kind, $place) -> a reference of that kind to that place; container($place) -> the array or hash itself.
-    sub ref_to ( $class, $kind, $place ) { return of( $BIT{$kind}, _set($place) ) }
+    sub ref_to ( $class, $kind, $place ) { return of( $BIT{ $ALSO{$kind} // $kind }, _set($place) ) }
     sub container ( $class, $place ) { return of( $BIT{container}, _set($place) ) }
 
     # places -> where it may lead, none of them where it leads anywhere.
@@ -89,6 +89,10 @@ class Chalk::IR::Analysis::Flow::Type {
 
     # as_container -> the arrays and hashes its references lead to.
     method as_container () { return of( $bits & $LEADS ? $BIT{container} : 0, $to ) }
+
+    # as_list -> the arrays and hashes that are values of a list in it; single -> what is one value.
+    method as_list () { return of( $bits & $BIT{container}, $to ) }
+    method single ()  { return $self->_drop( $BIT{several} | $BIT{container} ) }
 
     # named(@names) -> the set of the types of those names; None is the empty one.
     # A reference that only its kind is known of leads anywhere.

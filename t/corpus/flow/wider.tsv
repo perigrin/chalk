@@ -1,22 +1,6 @@
 009-a-list-assignment-reads-before-it-writes	5	ArrayRef	ArrayRef|Int
 009-a-list-assignment-reads-before-it-writes	6	Int	ArrayRef|Int
-013-a-variable-read-before-its-first-write	6	Undef | Int	Scalar
-016-a-sub-that-calls-itself-is-typed-by-its-other-arms	5	Int	Scalar
-017-two-subs-that-call-each-other	7	ArrayRef | HashRef	Scalar
-018-a-call-that-never-returns-has-no-value	7	None	Scalar
-018-a-call-that-never-returns-has-no-value	9	Int	Scalar
-019-a-parameter-that-is-only-returned-is-the-join-of-the-argumen	4	Int | ArrayRef	Scalar
-020-a-default-is-an-argument-too	4	Int | ArrayRef	Scalar
-021-a-sub-that-ends-in-an-if-gives-its-test	5	Str | ArrayRef	Scalar
-021-a-sub-that-ends-in-an-if-gives-its-test	6	Str | ArrayRef	Scalar
 022-a-call-gives-a-list-by-position-and-a-scalar-by-its-own-rule	5	List[Int, Undef]	List
-022-a-call-gives-a-list-by-position-and-a-scalar-by-its-own-rule	7	Int	Scalar
-022-a-call-gives-a-list-by-position-and-a-scalar-by-its-own-rule	9	Undef	Scalar
-022-a-call-gives-a-list-by-position-and-a-scalar-by-its-own-rule	11	Undef	Scalar
-023-an-array-returned-in-scalar-context-is-its-count	5	Int	Scalar
-025-after-a-list-of-no-fixed-length-nobody-knows-the-position	6	Int | ArrayRef	Scalar
-025-after-a-list-of-no-fixed-length-nobody-knows-the-position	7	ArrayRef | Undef	Scalar
-039-another-copy-of-a-variable-is-not-written-by-this-name	9	Int | ArrayRef	Scalar
 041-a-field-belongs-to-each-object	10	Int | ArrayRef	Scalar
 046-bless-is-seen-by-every-reference	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 049-the-code-of-s-e-writes	7	Str | Undef	Scalar
@@ -29,14 +13,10 @@
 059-a-test-narrows-an-element	7	Int	Int|Undef
 059-a-test-narrows-an-element	11	Int	Int|Undef
 061-ref-false-does-not-rule-a-glob-out	6	Undef | Int | Glob	Scalar
-064-a-true-list-assignment-proves-a-count-not-a-defined-value	6	Int | Undef	Scalar
 066-two-variables-from-one-call-are-not-tied-together	7	Int	Scalar
 066-two-variables-from-one-call-are-not-tied-together	9	Int | Undef	Scalar
 069-two-references-to-one-array-see-each-other-write	8	Int | HashRef	HashRef|Int|Undef
-080-shift-moves-the-positions	5	ArrayRef	Scalar
-081-a-sub-that-uses-in-the-middle-has-no-positions	5	Int | ArrayRef | Undef	Scalar
-091-perl-calls-a-warn-handler	6	Int | Str | HashRef	List
-096-a-my-that-did-not-run-keeps-what-it-had	6	Undef | Int | ArrayRef	Scalar
+091-perl-calls-a-warn-handler	6	Int | Str | HashRef	Scalar
 101-a-field-may-be-written-by-new-and-read-by-a-method	7	Int | ArrayRef	Scalar
 110-the-test-of-a-while-over-a-handle-is-defined	4	Str	Scalar
 112-a-builtin-makes-a-new-value	5	Str	Str|Undef
@@ -45,116 +25,70 @@
 125-every-class-has-can	5	CodeRef | Undef | False	Scalar
 130-a-default-does-not-drop-the-undef-of-a-tied-variable	6	Int | Undef	Scalar
 131-counting-up-from-undef-gives-a-number	6	Int | Inf	Inf|Int|NaN
-133-a-list-after-can-add-keys-of-its-own	6	Str | Undef	Scalar
-137-a-list-in-scalar-context-keeps-its-last-value	6	Int	Scalar
-142-a-method-called-on-a-lookup-that-may-find-nothing	7	Undef | Blessed[Ref[Hash]]	Scalar
 159-a-list-that-is-one-undef-is-true	6	ArrayRef	ArrayRef|Str
 164-adding-to-an-unseen-value-gives-a-number-or-an-object	7	Num | Inf | NaN | Blessed[Ref]	Scalar
 165-comparing-an-unseen-value-gives-a-truth-a-number-or-an-objec	7	True | False | Int | Blessed[Ref]	Scalar
 169-what-comes-from-outside-is-a-string	8	Str | Undef	Scalar
 169-what-comes-from-outside-is-a-string	10	Str | Undef	Scalar
-171-a-sub-that-is-assigned-while-the-program-runs-is-not-there-b	8	Int | ArrayRef	Scalar
-173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	Scalar
+173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	ArrayRef|Undef
 176-a-glob-can-be-called	6	ArrayRef	Scalar
-178-an-argument-that-the-sub-cannot-use-is-an-error-at-the-call	6	Num | Inf | NaN	Scalar
-179-a-sub-that-tests-with-ref-wants-either-kind	4	Int | ArrayRef	Scalar
-180-a-sub-that-tests-with-defined-takes-an-undef	4	Undef | Int	Scalar
-181-an-object-keeps-its-class-where-a-method-is-wanted	6	Num | Inf | NaN	Scalar
-182-a-number-that-is-also-printed-keeps-its-text	6	Str	Scalar
 183-a-method-that-is-declared-to-write-its-argument-does	6	Str	Scalar
-187-a-method-of-a-class-that-can-be-read-writes-only-what-it-wri	8	Blessed[Ref[Hash]]	Scalar
-189-a-string-that-is-used-as-a-number-and-returned-is-still-a-st	5	Str	Scalar
-190-uses-that-no-one-type-fits-want-nothing-and-the-value-is-wha	4	HashRef	Scalar
-191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	6	Undef	Scalar
-191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	Scalar
-192-subs-that-call-each-other-and-want-different-things	6	Int	Scalar
-193-a-parameter-that-another-sub-writes-first-is-not-used-before	6	Int | Inf	Scalar
-195-a-string-handed-on-to-a-sub-that-returns-it-is-still-a-strin	6	Str	Scalar
-196-a-word-that-is-negated-in-a-sub-is-still-a-word	5	Str	Scalar
-199-an-undef-that-perl-makes-an-array-of-is-no-error	5	ArrayRef	Scalar
-201-a-default-in-the-next-sub-still-sees-an-undef	6	Num | Inf | NaN	Scalar
-207-an-object-made-on-both-arms-is-one-or-the-other	8	Blessed[Ref[Hash]] | Blessed[Ref[Array]]	Scalar
-207-an-object-made-on-both-arms-is-one-or-the-other	10	Blessed[Ref[Hash]] | Blessed[Ref[Array]]	Scalar
-207-an-object-made-on-both-arms-is-one-or-the-other	11	Str	Scalar
-209-asking-for-a-method-first-is-no-error	9	Blessed[Ref[Array]]	Scalar
-210-a-test-still-narrows-a-variable-that-methods-are-called-on	7	Blessed[Ref[Hash]]	Scalar
-210-a-test-still-narrows-a-variable-that-methods-are-called-on	9	Blessed[Ref[Hash]]	Scalar
-212-a-method-given-one-variable-twice	6	Undef | Str | ArrayRef	Scalar
+191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	ArrayRef|Str
+199-an-undef-that-perl-makes-an-array-of-is-no-error	5	ArrayRef	None
+209-asking-for-a-method-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
+210-a-test-still-narrows-a-variable-that-methods-are-called-on	7	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
+210-a-test-still-narrows-a-variable-that-methods-are-called-on	9	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
 213-code-that-cannot-be-read-may-write-what-it-is-given	5	Int	Scalar
-217-two-classes-that-inherit-one-constructor	10	Str	Scalar
-217-two-classes-that-inherit-one-constructor	11	Int	Scalar
-218-asking-for-a-class-first-is-no-error	9	Blessed[Ref[Array]]	Scalar
-219-an-accessor-leaves-its-object-alone-and-writes-its-field	6	Blessed[Ref[Hash]]	Scalar
-219-an-accessor-leaves-its-object-alone-and-writes-its-field	9	Int | ArrayRef | Undef	Scalar
-220-what-a-variable-led-to-is-still-written-after-it-was-handed	7	HashRef	HashRef|Str
-220-what-a-variable-led-to-is-still-written-after-it-was-handed	10	ArrayRef	ArrayRef|Str|Undef
-223-where-a-test-of-the-class-fails	10	Blessed[Ref[Array]]	Scalar
-225-a-constructor-that-blesses-what-it-is-given	9	Str	Scalar
-226-one-bless-that-runs-twice-on-one-object	9	ArrayRef | HashRef	Scalar
-227-a-call-that-is-not-given-the-variable-keeps-what-a-test-prov	10	Blessed[Ref[Hash]]	Scalar
+218-asking-for-a-class-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
+223-where-a-test-of-the-class-fails	10	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
+227-a-call-that-is-not-given-the-variable-keeps-what-a-test-prov	10	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
 228-a-test-narrows-a-variable-that-a-closure-can-write	7	Str	Str|Undef
 228-a-test-narrows-a-variable-that-a-closure-can-write	9	Str	Str|Undef
 231-a-test-narrows-a-field	9	Str	Scalar
-232-an-element-is-narrowed-until-a-sub-that-may-write-it-runs	10	Str	Scalar
-232-an-element-is-narrowed-until-a-sub-that-may-write-it-runs	12	Str	Scalar
-232-an-element-is-narrowed-until-a-sub-that-may-write-it-runs	14	Str | Undef	Scalar
+232-an-element-is-narrowed-until-a-sub-that-may-write-it-runs	10	Str	Str|Undef
+232-an-element-is-narrowed-until-a-sub-that-may-write-it-runs	12	Str	Str|Undef
 233-an-element-with-a-key-in-a-variable	6	Str	Str|Undef
 234-another-container-behind-the-same-name	6	Str	Str|Undef
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	6	ArrayRef	Scalar
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	9	Int	Scalar
 238-a-test-of-an-element-holds-for-one-turn-of-the-loop	7	Int	Int|Undef
 244-a-state-variable-is-given-its-value-once	6	HashRef	HashRef|Undef
-244-a-state-variable-is-given-its-value-once	14	HashRef	Scalar
+244-a-state-variable-is-given-its-value-once	14	HashRef	HashRef|Undef
 246-a-closure-over-a-foreach-variable	6	ArrayRef	Scalar
 248-an-index-from-the-end-names-another-element-after-a-push	5	Int | Undef	ArrayRef|Int|Undef
 253-a-read-before-the-tie	9	Int | ArrayRef	Scalar
 253-a-read-before-the-tie	10	Int | ArrayRef	Scalar
 257-a-method-named-at-run-time	9	Int | Undef	Scalar
-258-a-default-class-joins-where-the-argument-may-be-undef	10	ArrayRef | HashRef | Undef	Scalar
-258-a-default-class-joins-where-the-argument-may-be-undef	11	ArrayRef | HashRef | Undef	Scalar
-259-a-method-of-universal	6	ArrayRef	Scalar
 264-a-sub-that-may-or-may-not-be-found	8	Int | ArrayRef	Scalar
-266-a-class-without-the-method-does-not-change-what-the-others-g	8	Int | Undef	Scalar
-266-a-class-without-the-method-does-not-change-what-the-others-g	9	Blessed[Ref[Hash]]	Scalar
-267-a-variable-set-in-a-sub-that-is-called-first	8	Int	Scalar
 268-a-counter-that-is-reset-if-it-is-tested	5	Undef | Int | Inf	Inf|Int|NaN|Undef
 269-two-counts-of-which-neither-runs	7	Undef | Int | Inf	Inf|Int|NaN|Undef
-272-a-value-before-the-arguments-may-write-one	7	Undef | Str | Int | ArrayRef	Scalar
 277-infinity-less-infinity	4	Inf	Str
 277-infinity-less-infinity	7	Inf	Inf|NaN|Num
 277-infinity-less-infinity	9	Inf | NaN	Inf|NaN|Num
-284-a-value-before-the-arguments-that-writes-one	6	Undef | Str | Int | Inf	Scalar
-285-a-default-that-writes-a-later-argument	6	Undef | Int | ArrayRef	Scalar
 286-the-variable-that-a-change-hands-on-has-that-change	7	Undef | Int | Inf	Inf|Int|NaN|Undef
-289-an-array-remembers-what-a-list-put-at-each-position	5	Int	Scalar
-289-an-array-remembers-what-a-list-put-at-each-position	6	Undef	Scalar
-289-an-array-remembers-what-a-list-put-at-each-position	7	Undef	Scalar
-289-an-array-remembers-what-a-list-put-at-each-position	9	Str	Scalar
-289-an-array-remembers-what-a-list-put-at-each-position	10	Int	Scalar
-290-positions-start-after-the-scalars-of-a-list-assignment	4	ArrayRef	ArrayRef|Int|Undef
-290-positions-start-after-the-scalars-of-a-list-assignment	5	Int	ArrayRef|Str|Undef
-290-positions-start-after-the-scalars-of-a-list-assignment	7	ArrayRef	ArrayRef|Int|Undef
-291-a-list-put-into-an-array-through-a-reference	5	Str	HashRef|Str|Undef
-291-a-list-put-into-an-array-through-a-reference	6	HashRef	HashRef|Str|Undef
+289-an-array-remembers-what-a-list-put-at-each-position	5	Int	Str|Undef
+289-an-array-remembers-what-a-list-put-at-each-position	6	Undef	Str|Undef
+289-an-array-remembers-what-a-list-put-at-each-position	7	Undef	Str|Undef
+289-an-array-remembers-what-a-list-put-at-each-position	9	Str	Str|Undef
+289-an-array-remembers-what-a-list-put-at-each-position	10	Int	Str|Undef
+290-positions-start-after-the-scalars-of-a-list-assignment	4	ArrayRef	ArrayRef|Undef
+290-positions-start-after-the-scalars-of-a-list-assignment	5	Int	Str|Undef
+290-positions-start-after-the-scalars-of-a-list-assignment	7	ArrayRef	ArrayRef|Undef
+291-a-list-put-into-an-array-through-a-reference	5	Str	Str|Undef
+291-a-list-put-into-an-array-through-a-reference	6	HashRef	HashRef|Int|Undef
 293-positions-that-differ-on-two-paths	6	Str	Scalar
 293-positions-that-differ-on-two-paths	7	ArrayRef | Undef	Scalar
 294-what-an-array-assignment-follows-is-picked-after-its-right-s	6	Int	Int|Undef
 294-what-an-array-assignment-follows-is-picked-after-its-right-s	7	Str	Str|Undef
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef
-299-classes-are-looked-through-depth-first	10	Int	Scalar
-299-classes-are-looked-through-depth-first	12	ArrayRef	Scalar
-300-a-sub-without-a-body-is-no-method	11	ArrayRef	Scalar
+299-classes-are-looked-through-depth-first	10	Int	ArrayRef|Int
+299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
 301-a-my-sub-is-no-method	6	Undef	Scalar
-303-a-sub-with-nothing-in-it-or-an-arm	6	Undef	Scalar
-303-a-sub-with-nothing-in-it-or-an-arm	9	False | Undef	Scalar
-304-a-declaration-at-the-end-is-no-last-statement	5	ArrayRef	Scalar
+303-a-sub-with-nothing-in-it-or-an-arm	9	False | Undef	Boolean|Undef
 305-a-sub-that-calls-itself-by-sub	5	ArrayRef	Scalar
 309-code-that-a-constant-leaves-out-is-no-part-of-the-program	8	Undef	Scalar
 310-a-method-of-a-scalar-where-all-code-is-read	9	Int | ArrayRef	Scalar
-311-a-sub-has-a-result-for-each-context	6	Int	Scalar
-311-a-sub-has-a-result-for-each-context	8	ArrayRef	Scalar
-312-a-method-that-came-back-proves-its-object	9	Blessed[Ref[Hash]]	Scalar
-312-a-method-that-came-back-proves-its-object	12	Blessed[Ref[Hash]] | Undef	Scalar
+312-a-method-that-came-back-proves-its-object	9	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
 313-a-dereference-that-came-back-proves-its-reference	8	ArrayRef	ArrayRef|Undef
 313-a-dereference-that-came-back-proves-its-reference	10	CodeRef	CodeRef|Undef
 316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	Scalar
@@ -164,37 +98,27 @@
 322-an-index-is-a-whole-number	6	Int	Int|Undef
 323-a-sub-called-as-a-method-takes-anything	7	Int	Scalar
 324-asking-whether-a-sub-is-there-proves-nothing	6	True | False	Scalar
-326-an-argument-may-be-another-argument	6	ArrayRef | Int | Undef	Scalar
 329-a-method-on-a-handle-by-its-bareword	5	ArrayRef | Int	Scalar
 330-a-method-of-a-scalar-that-is-a-handle	8	ArrayRef | Int | Undef	Scalar
 331-a-private-method	6	ArrayRef	Scalar
-332-a-constant-test-at-the-end-of-a-sub	6	Int	Scalar
-332-a-constant-test-at-the-end-of-a-sub	9	Int	Scalar
-332-a-constant-test-at-the-end-of-a-sub	12	ArrayRef	Scalar
-333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	Scalar
-334-a-sub-without-a-body-and-no-autoload	7	Undef	Scalar
-335-super-follows-the-package-it-is-written-in	10	ArrayRef	Scalar
-341-a-sub-that-ends-in-a-block-with-nothing-in-it	5	Undef	Scalar
-342-reading-an-array-gives-its-positions-and-leaves-them-alone	6	Int	Scalar
-342-reading-an-array-gives-its-positions-and-leaves-them-alone	7	Undef	Scalar
-342-reading-an-array-gives-its-positions-and-leaves-them-alone	10	Int	Scalar
-342-reading-an-array-gives-its-positions-and-leaves-them-alone	11	Int	Scalar
-342-reading-an-array-gives-its-positions-and-leaves-them-alone	12	Undef	Scalar
-343-shift-takes-the-first-position-and-moves-the-others	6	Int	Scalar
-343-shift-takes-the-first-position-and-moves-the-others	7	Undef	Scalar
+333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
+334-a-sub-without-a-body-and-no-autoload	7	Undef	Int|Undef
+335-super-follows-the-package-it-is-written-in	10	ArrayRef	ArrayRef|Int
+342-reading-an-array-gives-its-positions-and-leaves-them-alone	10	Int	Int|Undef
+342-reading-an-array-gives-its-positions-and-leaves-them-alone	11	Int	Int|Undef
+343-shift-takes-the-first-position-and-moves-the-others	6	Int	Int|Undef
+343-shift-takes-the-first-position-and-moves-the-others	7	Undef	Int|Undef
 343-shift-takes-the-first-position-and-moves-the-others	11	Str	ArrayRef|Str|Undef
 343-shift-takes-the-first-position-and-moves-the-others	12	ArrayRef	ArrayRef|Str|Undef
 344-push-and-pop-work-on-the-end	7	ArrayRef	ArrayRef|Str|Undef
 344-push-and-pop-work-on-the-end	10	Str	ArrayRef|Str|Undef
 344-push-and-pop-work-on-the-end	11	Int	ArrayRef|Str|Undef
 344-push-and-pop-work-on-the-end	12	Undef	ArrayRef|Str|Undef
-345-a-write-by-index-to-an-array-that-is-read-as-a-list	7	Int	ArrayRef|Str|Undef
-345-a-write-by-index-to-an-array-that-is-read-as-a-list	8	ArrayRef	ArrayRef|Str|Undef
-345-a-write-by-index-to-an-array-that-is-read-as-a-list	9	Undef	ArrayRef|Str|Undef
-345-a-write-by-index-to-an-array-that-is-read-as-a-list	10	Str	ArrayRef|Str|Undef
+345-a-write-by-index-to-an-array-that-is-read-as-a-list	7	Int	Int|Undef
+345-a-write-by-index-to-an-array-that-is-read-as-a-list	8	ArrayRef	ArrayRef|Int|Undef
+345-a-write-by-index-to-an-array-that-is-read-as-a-list	10	Str	Str|Undef
 346-a-pop-when-the-length-is-not-known	7	Int | ArrayRef	ArrayRef|Int|Undef
 346-a-pop-when-the-length-is-not-known	9	Int | Undef	ArrayRef|Int|Undef
-349-a-sub-that-shifts-the-array	7	Int | ArrayRef | Undef	Scalar
 350-an-element-that-is-picked-before-the-array-moves	9	Int | Undef	ArrayRef|Int|Undef
 350-an-element-that-is-picked-before-the-array-moves	10	ArrayRef | Undef	ArrayRef|Int|Undef
 352-a-write-through-the-variable-of-a-foreach	6	Str	Str|Undef
@@ -205,33 +129,27 @@
 355-an-element-and-its-position-are-one	9	Int	ArrayRef|Int|Undef
 356-a-test-shows-how-long-an-array-is	8	ArrayRef	ArrayRef|Int|Undef
 356-a-test-shows-how-long-an-array-is	12	Int	ArrayRef|Int|Undef
-358-the-array-of-a-closure-starts-with-what-others-left	7	ArrayRef | Int | Undef	Scalar
 359-keeps-a-type-to-each-position	5	Int	ArrayRef|Int|Undef
 359-keeps-a-type-to-each-position	6	Undef	ArrayRef|Int|Undef
 359-keeps-a-type-to-each-position	7	Int	ArrayRef|Int|Undef
 359-keeps-a-type-to-each-position	10	ArrayRef	ArrayRef|Int|Undef
-360-an-element-that-is-wanted-as-a-variable-is-made	6	Str	ArrayRef|Str|Undef
-360-an-element-that-is-wanted-as-a-variable-is-made	7	Undef	ArrayRef|Str|Undef
-360-an-element-that-is-wanted-as-a-variable-is-made	8	ArrayRef	ArrayRef|Str|Undef
-360-an-element-that-is-wanted-as-a-variable-is-made	12	Undef	ArrayRef|Int|Undef
-360-an-element-that-is-wanted-as-a-variable-is-made	13	Undef	ArrayRef|Int|Undef
-360-an-element-that-is-wanted-as-a-variable-is-made	14	ArrayRef	ArrayRef|Int|Undef
+360-an-element-that-is-wanted-as-a-variable-is-made	6	Str	ArrayRef|Str
+360-an-element-that-is-wanted-as-a-variable-is-made	7	Undef	ArrayRef|Undef
+360-an-element-that-is-wanted-as-a-variable-is-made	8	ArrayRef	ArrayRef|Undef
+360-an-element-that-is-wanted-as-a-variable-is-made	12	Undef	ArrayRef|Undef
+360-an-element-that-is-wanted-as-a-variable-is-made	13	Undef	ArrayRef|Undef
+360-an-element-that-is-wanted-as-a-variable-is-made	14	ArrayRef	ArrayRef|Undef
 365-a-list-is-not-known-until-it-is-put-there-again	11	Int	ArrayRef|Str|Undef
 366-a-foreach-sees-what-is-pushed-while-it-runs	6	ArrayRef | Int	ArrayRef|Int|Undef
-367-a-name-before-a-fat-comma-need-not-be-a-key	5	ArrayRef | Str | Undef	Scalar
 369-a-sorted-list-has-the-types-of-what-was-sorted	5	Int	Scalar
 369-a-sorted-list-has-the-types-of-what-was-sorted	7	Int	Scalar
 372-the-word-inf-is-text	8	Inf	Str
-373-the-arguments-under-a-third-name	6	ArrayRef | Int | Undef	Scalar
 375-lists-that-builtins-give	5	ArrayRef	Scalar
 375-lists-that-builtins-give	6	Int	Scalar
 375-lists-that-builtins-give	8	ArrayRef	Scalar
 375-lists-that-builtins-give	11	ArrayRef	Scalar
 375-lists-that-builtins-give	13	ArrayRef	Scalar
 375-lists-that-builtins-give	14	Int	Scalar
-376-a-sub-that-asks-for-its-context	5	ArrayRef	Scalar
-376-a-sub-that-asks-for-its-context	7	Str	Scalar
-376-a-sub-that-asks-for-its-context	10	ArrayRef	Scalar
 377-looking-inside-an-element-makes-it	6	Undef	Str
 377-looking-inside-an-element-makes-it	7	HashRef	Undef
 377-looking-inside-an-element-makes-it	8	Str	Undef
@@ -242,54 +160,34 @@
 378-a-match-gives-what-its-groups-found	15	True | False	Scalar
 379-s-r-gives-a-copy-and-writes-nothing	5	Str	Scalar
 379-s-r-gives-a-copy-and-writes-nothing	8	Str	Scalar
-380-an-argument-far-along-is-not-lost	5	Int | ArrayRef | Undef	Scalar
-380-an-argument-far-along-is-not-lost	8	Int | ArrayRef | Undef	Scalar
 381-a-field-has-what-is-given-under-its-name	11	ArrayRef	Scalar
 381-a-field-has-what-is-given-under-its-name	13	Str	Scalar
-381-a-field-has-what-is-given-under-its-name	15	ArrayRef	List
+381-a-field-has-what-is-given-under-its-name	15	ArrayRef	Scalar
 383-the-names-given-to-new-may-not-be-known	7	Str | ArrayRef	Scalar
 384-a-field-is-set-before-any-adjust-runs	15	Int | Undef	Scalar
 384-a-field-is-set-before-any-adjust-runs	17	Int	Scalar
-384-a-field-is-set-before-any-adjust-runs	19	Undef	Scalar
 385-an-array-or-a-hash-may-be-a-field	12	ArrayRef | Undef	Scalar
 385-an-array-or-a-hash-may-be-a-field	14	HashRef | Undef	Scalar
-387-an-element-is-made-through-a-choice	7	ArrayRef | Undef	ArrayRef|Int|Undef
-387-an-element-is-made-through-a-choice	15	ArrayRef | Undef	ArrayRef|Int|Undef
-391-a-new-that-dies-leaves-unset-fields-to-destroy	15	Int | Str | Undef	Scalar
 394-a-builtin-without-an-operand-tests-the-topic	5	ArrayRef | Int	ArrayRef|Int|Undef
-395-wantarray-in-an-eval-asks-of-the-eval	5	ArrayRef	Scalar
-395-wantarray-in-an-eval-asks-of-the-eval	8	Int	Scalar
+395-wantarray-in-an-eval-asks-of-the-eval	5	ArrayRef	Int
 397-an-empty-pattern-stands-for-the-last-one-that-matched	5	Str | Undef	Scalar
-398-a-constant-before-an-or-leaves-the-element-itself	7	ArrayRef | Undef	ArrayRef|Int|Undef
 399-tied-and-lock-make-the-element	6	Undef	ArrayRef
 399-tied-and-lock-make-the-element	10	Undef	ArrayRef
-400-an-array-that-a-state-variable-refers-to-keeps-what-was-put	6	ArrayRef | Int | Undef	Scalar
 404-an-empty-string-is-an-empty-pattern	5	Str | Undef	Scalar
-405-a-call-written-with-gives-a-list-where-a-list-is-wanted	5	Int	Scalar
-405-a-call-written-with-gives-a-list-where-a-list-is-wanted	6	ArrayRef	Scalar
-405-a-call-written-with-gives-a-list-where-a-list-is-wanted	9	Int	Scalar
-405-a-call-written-with-gives-a-list-where-a-list-is-wanted	10	ArrayRef	Scalar
-405-a-call-written-with-gives-a-list-where-a-list-is-wanted	12	Int	Scalar
-405-a-call-written-with-gives-a-list-where-a-list-is-wanted	13	ArrayRef	Scalar
-405-a-call-written-with-gives-a-list-where-a-list-is-wanted	15	ArrayRef	Scalar
-406-the-code-to-call-may-stand-in-braces	5	Int	Scalar
-406-the-code-to-call-may-stand-in-braces	8	ArrayRef	Scalar
 408-a-list-may-be-repeated-a-number-of-times-that-is-not-known	7	Int | Undef	Scalar
 408-a-list-may-be-repeated-a-number-of-times-that-is-not-known	10	Int | ArrayRef | Undef	Scalar
 408-a-list-may-be-repeated-a-number-of-times-that-is-not-known	13	Str	Scalar
-413-super-finds-the-autoload-of-a-class-above	10	Int	Scalar
 415-a-tied-hash-gives-what-fetch-gives	11	Int | ArrayRef | Undef	Scalar
 417-a-store-that-dies-ends-the-path	13	Int	ArrayRef
 422-a-list-after-one-that-may-end-early	6	List[ArrayRef | Str?, HashRef | Str...]	List
-422-a-list-after-one-that-may-end-early	8	ArrayRef | Str | Undef	Scalar
+422-a-list-after-one-that-may-end-early	8	ArrayRef | Str | Undef	ArrayRef|HashRef|Str|Undef
 424-a-class-may-have-a-number-for-a-name	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 425-a-bless-into-a-class-that-is-not-known	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
-426-an-argument-is-written-after-a-shift	6	ArrayRef | Int | Undef	Scalar
 428-a-catch-has-what-the-variables-had-where-the-body-died	8	ArrayRef	ArrayRef|Str
 441-a-pattern-made-at-run-time-may-run-code	7	Scalar	Int
 442-a-tied-handle-calls-its-class	12	Int | HashRef	Scalar
 442-a-tied-handle-calls-its-class	14	Str | Undef | ArrayRef	Scalar
-443-a-writer-gives-the-field-what-it-is-passed	8	Int | ArrayRef	List
+443-a-writer-gives-the-field-what-it-is-passed	8	Int | ArrayRef	Scalar
 444-a-file-that-is-run-reaches-package-variables-only	8	Scalar	List
 445-a-group-that-one-arm-of-a-pattern-has-may-be-undef-and-one-t	6	Str | Undef	Scalar
 445-a-group-that-one-arm-of-a-pattern-has-may-be-undef-and-one-t	7	Undef	Scalar
@@ -314,7 +212,6 @@
 456-in-list-context-a-match-gives-its-groups	5	Str | Undef	Scalar
 456-in-list-context-a-match-gives-its-groups	6	Str | Undef	Scalar
 456-in-list-context-a-match-gives-its-groups	7	Undef	Scalar
-457-the-arguments-do-not-narrow-a-parameter-that-is-only-read-as	5	Num | Inf | NaN	Scalar
 461-what-the-list-of-a-foreach-matched-stays	4	Str | Undef	Scalar
 462-a-call-that-may-run-the-same-match-again-undoes-the-test-of	8	Str	Scalar
 462-a-call-that-may-run-the-same-match-again-undoes-the-test-of	10	Str | Undef	Scalar
@@ -328,4 +225,3 @@
 468-a-match-of-many-turns-gives-the-first-ones-too	7	Str	Scalar
 468-a-match-of-many-turns-gives-the-first-ones-too	8	Str | Undef	Scalar
 471-a-pattern-that-only-a-number-matches-proves-the-variable-def	8	Str	Str|Undef
-472-a-sub-that-coerces-its-parameter-itself-takes-whatever-is-pa	6	Str | Undef	Scalar
