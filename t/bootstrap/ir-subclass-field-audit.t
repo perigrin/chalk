@@ -386,6 +386,9 @@ my %CFG_SPECIAL = map { $_ => 1 } qw(Start If Loop Region);
 # replaces every SubDefined by its answer, so none survives a load to be
 # found. Its fields are exercised by t/bootstrap/ir/t2-defined-sub-asked-where-it-runs.t.
 my %ANSWERED_AT_LOAD = map { $_ => 1 } qw(SubDefined);
+# NEVER ON THE WIRE: Chalk::IR::Transform::Pi makes them after a load. Their fields are exercised by
+# t/bootstrap/flow/what-a-test-proves.t and matches.t.
+my %MADE_HERE = map { $_ => 1 } qw(Pi);
 
 # -----------------------------------------------------------------------
 # Coverage check: every *.pm under lib/Chalk/IR/Node/ is either in %SPEC,
@@ -401,6 +404,7 @@ for my $path (@all_files) {
     next if exists $CFG_SPECIAL{$op};
     next if exists $ABSTRACT_BASE{$op};
     next if exists $ANSWERED_AT_LOAD{$op};
+    next if exists $MADE_HERE{$op};
     push @uncovered, $op;
 }
 is_deeply(\@uncovered, [],
@@ -408,7 +412,7 @@ is_deeply(\@uncovered, [],
     or diag('uncovered subclasses: ' . join(', ', @uncovered));
 
 my $audited_count = scalar(keys %SPEC) + scalar(keys %CFG_SPECIAL);
-cmp_ok($audited_count, '>=', scalar(@all_files) - scalar(keys %ABSTRACT_BASE),
+cmp_ok($audited_count, '>=', scalar(@all_files) - scalar(keys %ABSTRACT_BASE) - scalar(keys %MADE_HERE),
     "audit constructs/round-trips $audited_count non-abstract subclasses "
     . '(out of ' . scalar(@all_files) . ' files, ' . scalar(keys %ABSTRACT_BASE)
     . ' abstract bases excluded)');
