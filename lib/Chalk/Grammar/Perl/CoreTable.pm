@@ -145,7 +145,7 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => {  }, params => [], returns => ['Boolean'] },
         ],
         'named eof' => [
-            { attributes => {  }, params => [{ default => '${^LAST_FH}', name => '*fh', type => ['Glob'] }], returns => ['Boolean'] },
+            { attributes => {  }, params => [{ default => '${^LAST_FH}', name => '*fh', type => ['Str', 'Glob'] }], returns => ['Boolean'] },
         ],
         'named eval' => [
             { attributes => { extra_args => 1, strong => 1, unary => 1 }, params => [{ default => '$_', name => '$code', type => ['Str'] }], returns => ['Any'] },
@@ -169,7 +169,7 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => { writes => 'argument' }, params => [{ name => '*fh', type => ['Glob'] }, { name => '$function', type => ['Int'] }, { name => '$argument', type => ['Scalar'] }], returns => [['Maybe', ['Str']]] },
         ],
         'named fileno' => [
-            { attributes => {  }, params => [{ name => '*fh', type => ['Glob'] }], returns => [['Maybe', ['Int']]] },
+            { attributes => {  }, params => [{ name => '*fh', type => ['Str', 'Glob'] }], returns => [['Maybe', ['Int']]] },
         ],
         'named flock' => [
             { attributes => {  }, params => [{ name => '*fh', type => ['Glob'] }, { name => '$operation', type => ['Int'] }], returns => ['Int'] },
@@ -181,7 +181,7 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => {  }, params => [{ name => '$picture', type => ['Str'] }, { name => '@list', type => ['List'] }], returns => ['Boolean'] },
         ],
         'named getc' => [
-            { attributes => {  }, params => [{ default => '*STDIN', name => '*fh', type => ['Glob'] }], returns => ['Str', 'Undef'] },
+            { attributes => { tainted => 'result' }, params => [{ default => '*STDIN', name => '*fh', type => ['Glob'] }], returns => ['Str', 'Undef'] },
         ],
         'named getgrent' => [
             { attributes => {  }, params => [], returns => ['List'] },
@@ -235,13 +235,13 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => {  }, params => [], returns => ['List'] },
         ],
         'named getpwent' => [
-            { attributes => {  }, params => [], returns => ['List'] },
+            { attributes => { tainted => 'list' }, params => [], returns => ['List'] },
         ],
         'named getpwnam' => [
-            { attributes => {  }, params => [{ name => '$name', type => ['Str'] }], returns => ['List'] },
+            { attributes => { tainted => 'list' }, params => [{ name => '$name', type => ['Str'] }], returns => ['List'] },
         ],
         'named getpwuid' => [
-            { attributes => {  }, params => [{ name => '$uid', type => ['Int'] }], returns => ['List'] },
+            { attributes => { tainted => 'list' }, params => [{ name => '$uid', type => ['Int'] }], returns => ['List'] },
         ],
         'named getservbyname' => [
             { attributes => {  }, params => [{ name => '$name', type => ['Str'] }, { name => '$proto', type => ['Str'] }], returns => ['List'] },
@@ -259,7 +259,7 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => {  }, params => [{ name => '*socket', type => ['Glob'] }, { name => '$level', type => ['Int'] }, { name => '$optname', type => ['Int'] }], returns => [['Maybe', ['Str']]] },
         ],
         'named glob' => [
-            { attributes => { prototype => '_;', strong => 1 }, params => [{ default => '$_', name => '$pattern', type => ['Str'] }], returns => ['List'] },
+            { attributes => { prototype => '_;', strong => 1, tainted => 'result' }, params => [{ default => '$_', name => '$pattern', type => ['Str'] }], returns => ['List'] },
         ],
         'named gmtime' => [
             { attributes => {  }, params => [{ default => 'time', name => '$time', type => ['Int'] }], returns => [['Maybe', ['Str']]] },
@@ -289,8 +289,8 @@ class Chalk::Grammar::Perl::CoreTable {
         'named keys' => [
             { attributes => {  }, params => [{ name => '\\%h', type => ['Hash'] }], returns => ['Int'] },
             { attributes => {  }, params => [{ name => '\\@a', type => ['Array'] }], returns => ['Int'] },
-            { attributes => { elements => 'keys' }, params => [{ name => '\\%h', type => ['Hash'] }], returns => ['List'] },
-            { attributes => { elements => 'keys' }, params => [{ name => '\\@a', type => ['Array'] }], returns => ['List'] },
+            { attributes => { elements => 'keys' }, params => [{ name => '\\%h', type => ['Hash'] }], returns => [['List', ['Str']]] },
+            { attributes => { elements => 'keys' }, params => [{ name => '\\@a', type => ['Array'] }], returns => [['List', ['Int']]] },
         ],
         'named kill' => [
             { attributes => { prototype => '@' }, params => [{ name => '@list', type => ['List'] }], returns => ['Int'] },
@@ -331,13 +331,13 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => {  }, params => [{ default => '$_', name => '$dir', type => ['Str'] }, { default => '0777', name => '$mode', type => ['Int'] }], returns => ['Int'] },
         ],
         'named msgctl' => [
-            { attributes => {  }, params => [{ name => '$id', type => ['Int'] }, { name => '$cmd', type => ['Int'] }, { name => '$arg', type => ['Scalar'] }], returns => [['Maybe', ['Str']]] },
+            { attributes => { writes => 'arg' }, params => [{ name => '$id', type => ['Int'] }, { name => '$cmd', type => ['Int'] }, { name => '$arg', type => ['Scalar'] }], returns => [['Maybe', ['Str']]] },
         ],
         'named msgget' => [
             { attributes => {  }, params => [{ name => '$key', type => ['Int'] }, { name => '$flags', type => ['Int'] }], returns => [['Maybe', ['Int']]] },
         ],
         'named msgrcv' => [
-            { attributes => {  }, params => [{ name => '$id', type => ['Int'] }, { name => '$var', type => ['Scalar'] }, { name => '$size', type => ['Int'] }, { name => '$type', type => ['Int'] }, { name => '$flags', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { tainted => 'var', writes => 'var' }, params => [{ name => '$id', type => ['Int'] }, { name => '$var', type => ['Scalar'] }, { name => '$size', type => ['Int'] }, { name => '$type', type => ['Int'] }, { name => '$flags', type => ['Int'] }], returns => ['Int'] },
         ],
         'named msgsnd' => [
             { attributes => {  }, params => [{ name => '$id', type => ['Int'] }, { name => '$msg', type => ['Str'] }, { name => '$flags', type => ['Int'] }], returns => ['Int'] },
@@ -382,23 +382,24 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => {  }, params => [{ default => 1, name => '$max', type => ['Num'] }], returns => ['Num'] },
         ],
         'named read' => [
-            { attributes => { writes => 'buffer' }, params => [{ name => '*fh', type => ['Glob'] }, { name => '\\$buffer', type => ['Scalar'] }, { name => '$length', type => ['Int'] }, { default => 0, name => '$offset', type => ['Int'] }], returns => [['Maybe', ['Int']]] },
+            { attributes => { tainted => 'buffer', writes => 'buffer' }, params => [{ name => '*fh', type => ['Glob'] }, { name => '\\$buffer', type => ['Scalar'] }, { name => '$length', type => ['Int'] }, { default => 0, name => '$offset', type => ['Int'] }], returns => [['Maybe', ['Int']]] },
         ],
         'named readdir' => [
-            { attributes => {  }, params => [{ name => '*dh', type => ['Glob'] }], returns => ['List'] },
+            { attributes => { tainted => 'result' }, params => [{ name => '*dh', type => ['Glob'] }], returns => ['List'] },
         ],
         'named readline' => [
-            { attributes => {  }, params => [{ default => '*ARGV', name => '*fh', type => ['Glob'] }], returns => ['List'] },
+            { attributes => { tainted => 'result' }, params => [{ default => '*ARGV', name => '*fh', type => ['Glob'] }], returns => ['Str', 'Undef'] },
+            { attributes => { tainted => 'result' }, params => [{ default => '*ARGV', name => '*fh', type => ['Glob'] }], returns => [['List', ['Str']]] },
         ],
         'named readlink' => [
-            { attributes => {  }, params => [{ default => '$_', name => '$path', type => ['Str'] }], returns => [['Maybe', ['Str']]] },
+            { attributes => { tainted => 'result' }, params => [{ default => '$_', name => '$path', type => ['Str'] }], returns => [['Maybe', ['Str']]] },
         ],
         'named readpipe' => [
-            { attributes => {  }, params => [{ default => '$_', name => '$command', type => ['Str'] }], returns => [['Maybe', ['Str']]] },
-            { attributes => {  }, params => [{ default => '$_', name => '$command', type => ['Str'] }], returns => [['List', ['Str']]] },
+            { attributes => { tainted => 'result' }, params => [{ default => '$_', name => '$command', type => ['Str'] }], returns => [['Maybe', ['Str']]] },
+            { attributes => { tainted => 'result' }, params => [{ default => '$_', name => '$command', type => ['Str'] }], returns => [['List', ['Str']]] },
         ],
         'named recv' => [
-            { attributes => { writes => 'buffer' }, params => [{ name => '*socket', type => ['Glob'] }, { name => '\\$buffer', type => ['Scalar'] }, { name => '$length', type => ['Int'] }, { name => '$flags', type => ['Int'] }], returns => [['Maybe', ['Str']]] },
+            { attributes => { tainted => 'buffer', writes => 'buffer' }, params => [{ name => '*socket', type => ['Glob'] }, { name => '\\$buffer', type => ['Scalar'] }, { name => '$length', type => ['Int'] }, { name => '$flags', type => ['Int'] }], returns => [['Maybe', ['Str']]] },
         ],
         'named ref' => [
             { attributes => {  }, params => [{ default => '$_', name => '$thing', type => ['Scalar'] }], returns => ['Str'] },
@@ -440,7 +441,7 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => {  }, params => [{ name => '$r' }, { name => '$w' }, { name => '$e' }, { name => '$timeout', type => ['Num', 'Undef'] }], returns => ['List'] },
         ],
         'named semctl' => [
-            { attributes => {  }, params => [{ name => '$id', type => ['Int'] }, { name => '$semnum', type => ['Int'] }, { name => '$cmd', type => ['Int'] }, { name => '$arg', type => ['Scalar'] }], returns => [['Maybe', ['Str']]] },
+            { attributes => { writes => 'arg' }, params => [{ name => '$id', type => ['Int'] }, { name => '$semnum', type => ['Int'] }, { name => '$cmd', type => ['Int'] }, { name => '$arg', type => ['Scalar'] }], returns => [['Maybe', ['Str']]] },
         ],
         'named semget' => [
             { attributes => {  }, params => [{ name => '$key', type => ['Int'] }, { name => '$nsems', type => ['Int'] }, { name => '$flags', type => ['Int'] }], returns => [['Maybe', ['Int']]] },
@@ -482,13 +483,13 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => {  }, params => [{ default => '@_', name => '\\@array', type => ['Array'] }], returns => ['Scalar'] },
         ],
         'named shmctl' => [
-            { attributes => {  }, params => [{ name => '$id', type => ['Int'] }, { name => '$cmd', type => ['Int'] }, { name => '$arg', type => ['Scalar'] }], returns => [['Maybe', ['Str']]] },
+            { attributes => { writes => 'arg' }, params => [{ name => '$id', type => ['Int'] }, { name => '$cmd', type => ['Int'] }, { name => '$arg', type => ['Scalar'] }], returns => [['Maybe', ['Str']]] },
         ],
         'named shmget' => [
             { attributes => {  }, params => [{ name => '$key', type => ['Int'] }, { name => '$size', type => ['Int'] }, { name => '$flags', type => ['Int'] }], returns => [['Maybe', ['Int']]] },
         ],
         'named shmread' => [
-            { attributes => {  }, params => [{ name => '$id', type => ['Int'] }, { name => '$var', type => ['Scalar'] }, { name => '$pos', type => ['Int'] }, { name => '$size', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { tainted => 'var', writes => 'var' }, params => [{ name => '$id', type => ['Int'] }, { name => '$var', type => ['Scalar'] }, { name => '$pos', type => ['Int'] }, { name => '$size', type => ['Int'] }], returns => ['Int'] },
         ],
         'named shmwrite' => [
             { attributes => {  }, params => [{ name => '$id', type => ['Int'] }, { name => '$string', type => ['Str'] }, { name => '$pos', type => ['Int'] }, { name => '$size', type => ['Int'] }], returns => ['Int'] },
@@ -512,8 +513,8 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => { elements => 'container' }, params => [{ name => '\\@array', type => ['Array'] }, { default => 0, name => '$offset', type => ['Int'] }, { default => 'scalar(@array)', name => '$length', type => ['Int'] }, { name => '@list', type => ['List'] }], returns => ['List'] },
         ],
         'named split' => [
-            { attributes => { listop => 1, strong => 1 }, params => [{ default => '\' \'', name => '$pattern', type => ['Regex', 'Str'] }, { default => '$_', name => '$string', type => ['Str'] }, { default => 0, name => '$limit', type => ['Int'] }], returns => ['Int'] },
-            { attributes => { listop => 1, strong => 1 }, params => [{ default => '\' \'', name => '$pattern', type => ['Regex', 'Str'] }, { default => '$_', name => '$string', type => ['Str'] }, { default => 0, name => '$limit', type => ['Int'] }], returns => [['List', ['Str', 'Undef']]] },
+            { attributes => { listop => 1, strong => 1 }, params => [{ default => '\' \'', name => '$pattern', type => ['Regex'] }, { default => '$_', name => '$string', type => ['Str'] }, { default => 0, name => '$limit', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { listop => 1, strong => 1 }, params => [{ default => '\' \'', name => '$pattern', type => ['Regex'] }, { default => '$_', name => '$string', type => ['Str'] }, { default => 0, name => '$limit', type => ['Int'] }], returns => [['List', ['Str', 'Undef']]] },
         ],
         'named sprintf' => [
             { attributes => {  }, params => [{ name => '$format', type => ['Str'] }, { name => '@list', type => ['List'] }], returns => ['Str'] },
@@ -544,7 +545,7 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => { writes => 'fh' }, params => [{ name => '*fh', type => ['Glob'] }, { name => '$path', type => ['Str'] }, { name => '$mode', type => ['Int'] }, { default => '0666', name => '$perms', type => ['Int'] }], returns => [['Maybe', ['Boolean']]] },
         ],
         'named sysread' => [
-            { attributes => { writes => 'buffer' }, params => [{ name => '*fh', type => ['Glob'] }, { name => '\\$buffer', type => ['Scalar'] }, { name => '$length', type => ['Int'] }, { default => 0, name => '$offset', type => ['Int'] }], returns => [['Maybe', ['Int']]] },
+            { attributes => { tainted => 'buffer', writes => 'buffer' }, params => [{ name => '*fh', type => ['Glob'] }, { name => '\\$buffer', type => ['Scalar'] }, { name => '$length', type => ['Int'] }, { default => 0, name => '$offset', type => ['Int'] }], returns => [['Maybe', ['Int']]] },
         ],
         'named sysseek' => [
             { attributes => {  }, params => [{ name => '*fh', type => ['Glob'] }, { name => '$position', type => ['Int'] }, { name => '$whence', type => ['Int'] }], returns => [['Maybe', ['Str']]] },
@@ -634,7 +635,7 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => { strong => 1 }, params => [{ default => 'select()', invocant => 1, name => '$fh', type => ['FileHandle'] }, { default => '($_)', name => '@args', type => [['List', ['Str']]] }], returns => [['Maybe', ['Boolean']]] },
         ],
         'named exec' => [
-            { attributes => {  }, params => [{ default => '$args[0]', invocant => 1, name => '$program', type => ['Str'] }, { name => '@args', type => [['List', ['Str']]] }], returns => ['Boolean'] },
+            { attributes => {  }, params => [{ default => '$args[0]', invocant => 1, name => '$program', type => ['Str'] }, { name => '@args', type => [['List', ['Str']]] }], returns => ['Int'] },
         ],
         'named system' => [
             { attributes => {  }, params => [{ default => '$args[0]', invocant => 1, name => '$program', type => ['Str'] }, { name => '@args', type => [['List', ['Str']]] }], returns => ['Int'] },
@@ -748,12 +749,15 @@ class Chalk::Grammar::Perl::CoreTable {
         ],
         'infix &' => [
             { attributes => { assoc => 'left', infix => 'BITAND', tighter => '|' }, params => [{ name => '$x', type => ['Int'] }, { name => '$y', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { infix => 'BITAND' }, params => [{ name => '$x', type => ['Str'] }, { name => '$y', type => ['Str'] }], returns => ['Str'] },
         ],
         'infix |' => [
             { attributes => { assoc => 'left', infix => 'BITOR', tighter => '&&' }, params => [{ name => '$x', type => ['Int'] }, { name => '$y', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { infix => 'BITOR' }, params => [{ name => '$x', type => ['Str'] }, { name => '$y', type => ['Str'] }], returns => ['Str'] },
         ],
         'infix ^' => [
             { attributes => { infix => 'BITOR' }, params => [{ name => '$x', type => ['Int'] }, { name => '$y', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { infix => 'BITOR' }, params => [{ name => '$x', type => ['Str'] }, { name => '$y', type => ['Str'] }], returns => ['Str'] },
         ],
         'infix <<' => [
             { attributes => { assoc => 'left', infix => 'SHIFT', tighter => '<' }, params => [{ name => '$x', type => ['Int'] }, { name => '$y', type => ['Int'] }], returns => ['Int'] },
@@ -817,12 +821,15 @@ class Chalk::Grammar::Perl::CoreTable {
         ],
         'infix &=' => [
             { attributes => { infix => 'ASSIGN' }, params => [{ name => '\\$x', type => ['Scalar'] }, { name => '$y', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { infix => 'ASSIGN' }, params => [{ name => '\\$x', type => ['Scalar'] }, { name => '$y', type => ['Str'] }], returns => ['Str'] },
         ],
         'infix |=' => [
             { attributes => { infix => 'ASSIGN' }, params => [{ name => '\\$x', type => ['Scalar'] }, { name => '$y', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { infix => 'ASSIGN' }, params => [{ name => '\\$x', type => ['Scalar'] }, { name => '$y', type => ['Str'] }], returns => ['Str'] },
         ],
         'infix ^=' => [
             { attributes => { infix => 'ASSIGN' }, params => [{ name => '\\$x', type => ['Scalar'] }, { name => '$y', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { infix => 'ASSIGN' }, params => [{ name => '\\$x', type => ['Scalar'] }, { name => '$y', type => ['Str'] }], returns => ['Str'] },
         ],
         'infix <<=' => [
             { attributes => { infix => 'ASSIGN' }, params => [{ name => '\\$x', type => ['Scalar'] }, { name => '$y', type => ['Int'] }], returns => ['Int'] },
@@ -873,6 +880,7 @@ class Chalk::Grammar::Perl::CoreTable {
         ],
         'prefix ~' => [
             { attributes => { equiv => '!', prefix => 1 }, params => [{ name => '$x', type => ['Int'] }], returns => ['Int'] },
+            { attributes => { equiv => '!', prefix => 1 }, params => [{ name => '$x', type => ['Str'] }], returns => ['Str'] },
         ],
         'prefix ~.' => [
             { attributes => { equiv => '!', prefix => 1 }, params => [{ name => '$x', type => ['Str'] }], returns => ['Str'] },
@@ -963,13 +971,25 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => { equiv => 'defined', prefix => 1 }, params => [{ default => '$_', name => '*file', type => ['Str', 'Glob'] }], returns => ['Num', 'Undef'] },
         ],
         'prefix ++' => [
-            { attributes => { assoc => 'nonassoc', prefix => 1, tighter => '**' }, params => [{ name => '\\$x', type => ['Scalar'] }], returns => ['Str'] },
+            { attributes => { assoc => 'nonassoc', prefix => 1, tighter => '**' }, params => [{ name => '\\$x', type => ['Int'] }], returns => ['Int', 'Inf'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['Num'] }], returns => ['Num', 'Inf'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['Inf'] }], returns => ['Inf'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['NaN'] }], returns => ['NaN'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['Str'] }], returns => ['Str'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['DualVar'] }], returns => ['Num', 'Inf', 'NaN'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['Scalar'] }], returns => ['Int', 'Inf'] },
         ],
         'prefix --' => [
-            { attributes => { equiv => '++', prefix => 1 }, params => [{ name => '\\$x', type => ['Scalar'] }], returns => ['Num', 'NaN', 'Inf'] },
+            { attributes => { equiv => '++', prefix => 1 }, params => [{ name => '\\$x', type => ['Int'] }], returns => ['Int', 'Inf'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['Num'] }], returns => ['Num', 'Inf'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['Inf'] }], returns => ['Inf'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['NaN'] }], returns => ['NaN'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['Str', 'DualVar'] }], returns => ['Num', 'Inf', 'NaN'] },
+            { attributes => { prefix => 1 }, params => [{ name => '\\$x', type => ['Scalar'] }], returns => ['Int', 'Inf'] },
         ],
         'postfix ++' => [
-            { attributes => { equiv => '++', postfix => 1 }, params => [{ name => '\\$x', type => ['Scalar'] }], returns => ['Boolean', 'Str', 'DualVar', 'Ref'] },
+            { attributes => { equiv => '++', postfix => 1 }, params => [{ name => '\\$x', type => ['Undef'] }], returns => ['Int'] },
+            { attributes => { postfix => 1 }, params => [{ name => '\\$x', type => ['Scalar'] }], returns => ['Scalar'] },
         ],
         'postfix --' => [
             { attributes => { equiv => '++', postfix => 1 }, params => [{ name => '\\$x', type => ['Scalar'] }], returns => ['Scalar'] },

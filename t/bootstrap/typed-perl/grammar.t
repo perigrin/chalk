@@ -90,7 +90,7 @@ my $core = do { open my $fh, '<:utf8', 'lib/Chalk/Grammar/Perl/CORE.tpm' or die 
 my @lines = grep { /\A(?:multi\s+)?sub\s/ } split /\n/, $core;
 my @all = declared($core);
 is( ( shift @all )->{name}, 'CORE', 'package CORE' );
-is( scalar @lines, 345, 'CORE.tpm has 345 declarations' );
+is( scalar @lines, 365, 'CORE.tpm has 365 declarations' );
 is_deeply( [ map { $_->{name} } @all ], [ map { /sub\s+(\S+)/ } @lines ], 'and each is read, in order' );
 
 done_testing();

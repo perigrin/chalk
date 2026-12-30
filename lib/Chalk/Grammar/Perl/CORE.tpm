@@ -74,7 +74,25 @@
 # slot that holds undef, for the builtins op.c's S_is_handle_constructor
 # lists, and what it read in a buffer; delete empties its. On 5.42.0, under strict and -w,
 # `my %h = (n => 1); open($h{fh}, "<", "/dev/null"); close $h{fh}` is silent,
-# and with (fh => 0) it dies, since open takes 0 for a handle's name.
+# and with (fh => 0) it dies, since open takes 0 for a handle's name. `none`
+# is for the sub of a module that writes none of its arguments.
+#
+# :tainted(...) says where a builtin gives what comes from outside the
+# program, which nobody checked: `result`, what it returns; `list`, what it
+# returns in list context alone; or the parameters that hold it afterwards.
+# It is what perl itself marks so under -T, asked on 5.42.0 of each builtin
+# that perlsec names under "Taint mode", and of those that read a file, a
+# socket, the system's tables or its state:
+#
+#   perl -Te 'use Scalar::Util "tainted"; print tainted(readlink "/proc/self/exe") ? 1 : 0'
+#
+# read, sysread and recv taint their buffer, and shmread and msgrcv their
+# variable, and not what they return: a count, or the sender's address.
+# getpwent, getpwnam and getpwuid taint the password, gcos and shell fields
+# of their list, and nothing in scalar context. perl leaves the rest as they
+# are: getlogin, the group, host, net, protocol and service records, stat,
+# getsockopt, fcntl, ioctl and the IPC controls. @ARGV and %ENV are
+# tainted too, and are no builtins.
 #
 # :strong marks a builtin that parses as itself whatever sub of its name is
 # imported or in CORE::GLOBAL: regen/keywords.pl writes it with a `+`, and
@@ -322,8 +340,9 @@ sub endservent () Boolean;
 # after reading B, `eof` and `tell` answer for B, not for A read before
 # it). `eof()` with empty parentheses is another builtin, the end of the
 # ARGV files, which a signature cannot tell from `eof`. eof yields a
-# boolean; tell the position, -1 for a closed handle.
-sub eof (Glob *fh = ${^LAST_FH}) Boolean;
+# boolean; tell the position, -1 for a closed handle. eof takes a name as
+# fileno does, `eof(5)` being true in silence, where tell warns.
+sub eof (Str|Glob *fh = ${^LAST_FH}) Boolean;
 sub eval :unary :strong :extra_args (Str $code = $_) Any;
 # evalbytes runs a string of bytes, `$_` with none (measured: `$_ =
 # "4*2"; evalbytes()` is 8), and yields what eval does, its last value:
@@ -346,8 +365,9 @@ sub fc (Str $string = $_) Str;
 # third argument is the call's integer or a buffer it writes into.
 sub fcntl :writes(argument) (Glob *fh, Int $function, Scalar $argument) Maybe[Str];
 # fileno yields the descriptor, -1 for an in-memory handle, and undef for
-# a closed one (measured).
-sub fileno (Glob *fh) Maybe[Int];
+# a closed one (measured). A string or a number names the handle, and one no
+# handle has gives undef in silence: `fileno(5)`.
+sub fileno (Str|Glob *fh) Maybe[Int];
 # flock yields 1 or 0 as an IV (measured: locking a closed handle is 0).
 sub flock (Glob *fh, Int $operation) Int;
 # fork yields the child's pid to the parent and 0 to the child, as an IV,
@@ -360,7 +380,7 @@ sub formline (Str $picture, List @list) Boolean;
 # getc reads one character, from STDIN with none (measured: with a file
 # argument and "Z" piped in, `getc` is "Z"), and yields undef at end of
 # file or for a closed handle.
-sub getc (Glob *fh = *STDIN) Str|Undef;
+sub getc :tainted(result) (Glob *fh = *STDIN) Str|Undef;
 # getgrent, getgrgid and getgrnam yield a group's record, its name,
 # password, gid and members, in list context, and one of those fields in
 # scalar context: getgrent and getgrgid the name, getgrnam the gid
@@ -434,11 +454,11 @@ sub getprotoent () List;
 # getpwnam's is 1001 as an IV, the record's third field) -- one of the
 # list's values, so List covers both. A user that does not exist, or the
 # end of the file, is the empty list, and undef in scalar context.
-sub getpwent () List;
+sub getpwent :tainted(list) () List;
 # Measured as getpwent, above.
-sub getpwnam (Str $name) List;
+sub getpwnam :tainted(list) (Str $name) List;
 # Measured as getpwent, above.
-sub getpwuid (Int $uid) List;
+sub getpwuid :tainted(list) (Int $uid) List;
 # getservbyname, getservbyport and getservent yield a service's record,
 # its name, aliases, port and protocol, in list context, and one of those
 # fields in scalar context: getservbyport and getservent the name,
@@ -466,7 +486,7 @@ sub getsockopt (Glob *socket, Int $level, Int $optname) Maybe[Str];
 #   (my($z) = glob(($a lt 5)));
 #   perl -MO=Deparse,-p -e 'our ($a,$b); my $z = glob $a, $b;'
 #   Too many arguments for glob
-sub glob :prototype(_;) :strong (Str $pattern = $_) List;
+sub glob :prototype(_;) :tainted(result) :strong (Str $pattern = $_) List;
 # gmtime and localtime fork on context (RFC 0001, "Context selects by
 # return type"). In scalar context each yields a date string, `my $t =
 # localtime(0)` being "Thu Jan  1 00:00:00 1970" (POK), and undef for a
@@ -517,11 +537,13 @@ sub join (Str $separator, List @list) Str;
 # "Experimental keys on scalar is now forbidden", and `keys;` "Not enough
 # arguments" (measured). Its scalar-context value is a count -- with two
 # keys, `my $n = keys %h` is 2, and with three elements, `my $m = keys @a`
-# is 3, each IOK only -- which is not one of the list-context values.
+# is 3, each IOK only -- which is not one of the list-context values: a
+# hash's keys are strings, `created_as_string` of a key 1 too, and an array's
+# its indexes, as IVs (measured on 5.42.0 and 5.44.0).
 multi sub keys (Hash \%h) Int;
 multi sub keys (Array \@a) Int;
-multi sub keys :elements(keys) (Hash \%h) List;
-multi sub keys :elements(keys) (Array \@a) List;
+multi sub keys :elements(keys) (Hash \%h) List[Str];
+multi sub keys :elements(keys) (Array \@a) List[Int];
 # kill takes a LIST, the signal and then the processes, which may be
 # empty: `kill()` compiles (measured). It yields how many processes it
 # signalled, as an IV: kill(0, $$) is 1, kill(0, 999999) 0.
@@ -562,7 +584,7 @@ sub mkdir (Str $dir = $_, Int $mode = 0777) Int;
 # "0 but true" as a PV, semctl's GETVAL of 3 is 3 as an IV, and a removed
 # id undef). The last argument is the call's integer or a buffer IPC_STAT
 # writes into.
-sub msgctl (Int $id, Int $cmd, Scalar $arg) Maybe[Str];
+sub msgctl :writes(arg) (Int $id, Int $cmd, Scalar $arg) Maybe[Str];
 # msgget, semget and shmget yield the id, an IV, which may be 0 (measured:
 # the first IPC_PRIVATE queue was 0), and undef on error (measured: a key
 # with no queue and no IPC_CREAT).
@@ -571,7 +593,7 @@ sub msgget (Int $key, Int $flags) Maybe[Int];
 # not `\$` (measured: "zz" becomes the packed type and "hi"),
 # and, as msgsnd, semop, shmread and shmwrite do, yields 1 or 0 as an IV:
 # an empty queue under IPC_NOWAIT, or a bad id, is 0.
-sub msgrcv (Int $id, Scalar $var, Int $size, Int $type, Int $flags) Int;
+sub msgrcv :writes(var) :tainted(var) (Int $id, Scalar $var, Int $size, Int $type, Int $flags) Int;
 # Measured as msgrcv, above.
 sub msgsnd (Int $id, Str $msg, Int $flags) Int;
 # not negates its operand in scalar context (measured: with two elements,
@@ -630,19 +652,20 @@ sub rand (Num $max = 1) Num;
 # its start, as offset 0 does (measured: both leave "XYZWVU" as "ab").
 # A `*` slot is `Glob *`: a bareword handle or any scalar (RFC 0001, "A
 # typed signature and a prototype say the same thing"), here and below.
-sub read :writes(buffer) (Glob *fh, Scalar \$buffer, Int $length, Int $offset = 0) Maybe[Int];
+sub read :writes(buffer) :tainted(buffer) (Glob *fh, Scalar \$buffer, Int $length, Int $offset = 0) Maybe[Int];
 # readdir yields every remaining entry in list context and the next one in
 # scalar context, undef past the last -- one of the list's values, so
 # List covers both. A closed dirhandle is undef (measured).
-sub readdir (Glob *dh) List;
+sub readdir :tainted(result) (Glob *dh) List;
 # readline reads from ARGV with none (measured: `readline` and
 # `readline(*ARGV)` read the same lines), and yields every remaining line
-# in list context and the next one in scalar context, undef at end of file
-# -- one of the list's values, so List covers both.
-sub readline (Glob *fh = *ARGV) List;
+# in list context and the next one in scalar context, undef at end of file:
+# the list has no undef, so each context is its own candidate, as for each.
+multi sub readline :tainted(result) (Glob *fh = *ARGV) Str|Undef;
+multi sub readline :tainted(result) (Glob *fh = *ARGV) List[Str];
 # readlink yields a link's target, `$_` with none, or undef for a file
 # that is not a link (measured).
-sub readlink (Str $path = $_) Maybe[Str];
+sub readlink :tainted(result) (Str $path = $_) Maybe[Str];
 # readpipe runs a command, `$_` with none (measured: `$_ = "echo z";
 # readpipe` is "z\n"), and forks on context: in list context its output a
 # line to an element, in scalar context all of it as one string --
@@ -652,13 +675,13 @@ sub readlink (Str $path = $_) Maybe[Str];
 #
 #   perl -MO=Deparse,-p -e 'our ($a,$b); my $z = readpipe $a, $b;'
 #   ((my($z) = `$a`), $b);               comma OUTSIDE
-multi sub readpipe (Str $command = $_) Maybe[Str];
-multi sub readpipe (Str $command = $_) List[Str];
+multi sub readpipe :tainted(result) (Str $command = $_) Maybe[Str];
+multi sub readpipe :tainted(result) (Str $command = $_) List[Str];
 # recv fills the caller's buffer, as read does (measured: three bytes of
 # "hello" leave "zz" as "hel"), and yields the sender's packed address, the
 # empty string for a stream socket, and undef on failure (measured: a
 # datagram's sender is a 16-byte sockaddr_in, a closed handle undef).
-sub recv :writes(buffer) (Glob *socket, Scalar \$buffer, Int $length, Int $flags) Maybe[Str];
+sub recv :writes(buffer) :tainted(buffer) (Glob *socket, Scalar \$buffer, Int $length, Int $flags) Maybe[Str];
 sub ref (Scalar $thing = $_) Str;
 # Measured as chroot, above: rename("nope", "x") is 0 as an IV.
 sub rename (Str $old, Str $new) Int;
@@ -714,7 +737,7 @@ multi sub select :writes(fh) (FileHandle $fh) Str;
 # -w, while a timeout of "abc" warns it isn't numeric (measured).
 multi sub select ($r, $w, $e, Num|Undef $timeout) List;
 # Measured as msgctl, above.
-sub semctl (Int $id, Int $semnum, Int $cmd, Scalar $arg) Maybe[Str];
+sub semctl :writes(arg) (Int $id, Int $semnum, Int $cmd, Scalar $arg) Maybe[Str];
 # Measured as msgget, above.
 sub semget (Int $key, Int $nsems, Int $flags) Maybe[Int];
 # Measured as msgrcv, above. The operations are a packed string.
@@ -750,12 +773,12 @@ sub setsockopt (Glob *socket, Int $level, Int $optname, Scalar $optval) Maybe[Bo
 # Measured as pop, above.
 sub shift (Array \@array = @_) Scalar;
 # Measured as msgctl, above.
-sub shmctl (Int $id, Int $cmd, Scalar $arg) Maybe[Str];
+sub shmctl :writes(arg) (Int $id, Int $cmd, Scalar $arg) Maybe[Str];
 # Measured as msgget, above.
 sub shmget (Int $key, Int $size, Int $flags) Maybe[Int];
 # Measured as msgrcv, above: shmread reads into the scalar it is given,
 # "q" becoming "hello".
-sub shmread (Int $id, Scalar $var, Int $pos, Int $size) Int;
+sub shmread :writes(var) :tainted(var) (Int $id, Scalar $var, Int $pos, Int $size) Int;
 # Measured as msgrcv, above.
 sub shmwrite (Int $id, Str $string, Int $pos, Int $size) Int;
 # shutdown yields 1 as an IV, 0 for a socket not connected and undef for a
@@ -782,16 +805,16 @@ sub socketpair :writes(socket1, socket2) (Glob *socket1, Glob *socket2, Int $dom
 sub splice :elements(container) (Array \@array, Int $offset = 0, Int $length = scalar(@array), List @list) List;
 # split has no prototype and is a list operator, yet its parameters are
 # typed and positional, so it is `:listop` (RFC 0001, "Builtins with no
-# prototype") and its types derive no prototype. The pattern is a compiled
-# Regex or a Str perl compiles into one (`split ":", $x` and `split qr/:/,
-# $x` alike); with none it is ' ', splitting `$_` on whitespace (`split;`
+# prototype") and its types derive no prototype. The pattern is a
+# Regex, and perl compiles a string into one (`split ":", $x` and `split
+# qr/:/, $x` alike); with none it is ' ', splitting `$_` on whitespace (`split;`
 # deparses as `split(' ', $_, 0)`). The string is taken in scalar context:
 # `split /,/, @a` over two elements splits "2". A fourth argument is "Too
 # many arguments for split". In list context it yields the fields, in
-# scalar context their count: `my $n = split /,/, "a,b,c"` is 3 (measured).
-# The list also has what each group of the pattern matched, undef for one that
-# took no part: `split /(,)|(;)/, "a,b"` is ("a", ",", undef, "b") (measured
-# on 5.44.0).
+# scalar context their count: `my $n = split /,/, "a,b,c"` is 3 (measured). A
+# field is a string, and a group of the pattern that did not match gives undef
+# between two: `split /(x)|,/, "a,b"` is ("a", undef, "b") (measured on 5.42.0
+# and 5.44.0).
 #
 # `split` is a list operator, which the keyword sweep missed because perl
 # rewrites `split /$x/, $y` into a three-argument form, so it did not
@@ -799,8 +822,8 @@ sub splice :elements(container) (Array \@array, Int $offset = 0, Int $length = s
 #
 #   perl -MO=Deparse,-p -e 'our ($a,$c); my @z = split /,/, $a < 5, 2;'
 #   (my @z = split(/,/, ($a < 5), 2));
-multi sub split :listop :strong (Regex|Str $pattern = ' ', Str $string = $_, Int $limit = 0) Int;
-multi sub split :listop :strong (Regex|Str $pattern = ' ', Str $string = $_, Int $limit = 0) List[Str|Undef];
+multi sub split :listop :strong (Regex $pattern = ' ', Str $string = $_, Int $limit = 0) Int;
+multi sub split :listop :strong (Regex $pattern = ' ', Str $string = $_, Int $limit = 0) List[Str|Undef];
 # sprintf takes a format and then the LIST of values it interpolates.
 sub sprintf (Str $format, List @list) Str;
 # Measured as cos, above.
@@ -841,7 +864,7 @@ sub syscall (Int $number, List @args) Int;
 # true, or undef on failure.
 sub sysopen :writes(fh) (Glob *fh, Str $path, Int $mode, Int $perms = 0666) Maybe[Boolean];
 # Measured as read, above.
-sub sysread :writes(buffer) (Glob *fh, Scalar \$buffer, Int $length, Int $offset = 0) Maybe[Int];
+sub sysread :writes(buffer) :tainted(buffer) (Glob *fh, Scalar \$buffer, Int $length, Int $offset = 0) Maybe[Int];
 # sysseek yields the new position, a position of 0 being the string
 # "0 but true", and undef on error (measured: sysseek($fh, 3, 0) is 3 as
 # an IV, sysseek($fh, 0, 0) "0 but true" as a PV, a closed handle undef).
@@ -949,13 +972,14 @@ sub say :strong (FileHandle $fh = select(): List[Str] @args = ($_)) Maybe[Boolea
 
 # exec and system: the slot is the program to run, `exec {'/bin/sh'} @args`
 # or `system $shell "-sh"`, and with it the list may not be empty: `exec
-# {"/bin/echo"};` is a syntax error. exec returns only on failure, false;
+# {"/bin/echo"};` is a syntax error. exec returns only on failure, and then
+# 0, which is no boolean (measured on 5.42.0 and 5.44.0, builtin::is_bool);
 # system returns the wait status, `system "true"` 0, `system "false"` 256
 # and a program that cannot run -1. The slot is optional (perigrin,
 # 2026-10-07): `exec "ls"` and `system "true"` compile, the program taken
 # from the list, so it defaults to the list's first element -- a default
 # naming a parameter declared after it.
-sub exec (Str $program = $args[0]: List[Str] @args) Boolean;
+sub exec (Str $program = $args[0]: List[Str] @args) Int;
 sub system (Str $program = $args[0]: List[Str] @args) Int;
 
 # grep, map and sort keep their own parse (RFC 0001, "Builtins that keep
@@ -1009,8 +1033,8 @@ multi sub sort :strong (Code|Str $by: List @list = die) Undef;
 # table puts below it among those declared here, and the level's
 # associativity, perlop's; the rest of a level are `:equiv` to it, a class
 # saying so for an infix one. TestCoreDerivedPrecedenceIsPerlops holds the
-# order those derive to perlop's table, and the parser binds by it
-# (TestParserPrecedenceFromCore). A level perlop lists that is not
+# order those derive to perlop's table, and TestCORESyncWithPerly to the
+# levels the parser binds by, perly.y's. A level perlop lists that is not
 # declared here is passed over: `..` is `:tighter(=)` though `?:` lies
 # between them.
 
@@ -1079,9 +1103,16 @@ sub xor :infix(LOGICAL_OR_LOW) (Any $x, Any $y) Boolean;
 sub ^^ :infix(LOGICAL_OR) (Any $x, Any $y) Boolean;
 
 # Bitwise
-sub & :infix(BITAND) :tighter(|) :assoc(left) (Int $x, Int $y) Int;
-sub | :infix(BITOR) :tighter(&&) :assoc(left) (Int $x, Int $y) Int;
-sub ^ :infix(BITOR) (Int $x, Int $y) Int;
+# `&`, `|`, `^` and `~` combine two strings character by character, "a" | "b"
+# being "c" and "12" | "3" being "32"; one number makes both sides numbers,
+# "12" | 3 being 15. A string that was used as a number counts as one. Under
+# `use feature 'bitwise'` they take numbers only, measured on 5.42.
+multi sub & :infix(BITAND) :tighter(|) :assoc(left) (Int $x, Int $y) Int;
+multi sub & :infix(BITAND) (Str $x, Str $y) Str;
+multi sub | :infix(BITOR) :tighter(&&) :assoc(left) (Int $x, Int $y) Int;
+multi sub | :infix(BITOR) (Str $x, Str $y) Str;
+multi sub ^ :infix(BITOR) (Int $x, Int $y) Int;
+multi sub ^ :infix(BITOR) (Str $x, Str $y) Str;
 sub << :infix(SHIFT) :tighter(<) :assoc(left) (Int $x, Int $y) Int;
 sub >> :infix(SHIFT) (Int $x, Int $y) Int;
 # String bitwise, under `use feature 'bitwise'`, in the numeric forms'
@@ -1134,9 +1165,12 @@ sub **= :infix(ASSIGN) (Scalar \$x, Num $y) Num|NaN|Inf;
 sub %= :infix(ASSIGN) (Scalar \$x, Num $y) Num;
 sub .= :infix(ASSIGN) (Scalar \$x, Str $y) Str;
 sub x= :infix(ASSIGN) (Scalar \$x, Int $y) Str;
-sub &= :infix(ASSIGN) (Scalar \$x, Int $y) Int;
-sub |= :infix(ASSIGN) (Scalar \$x, Int $y) Int;
-sub ^= :infix(ASSIGN) (Scalar \$x, Int $y) Int;
+multi sub &= :infix(ASSIGN) (Scalar \$x, Int $y) Int;
+multi sub &= :infix(ASSIGN) (Scalar \$x, Str $y) Str;
+multi sub |= :infix(ASSIGN) (Scalar \$x, Int $y) Int;
+multi sub |= :infix(ASSIGN) (Scalar \$x, Str $y) Str;
+multi sub ^= :infix(ASSIGN) (Scalar \$x, Int $y) Int;
+multi sub ^= :infix(ASSIGN) (Scalar \$x, Str $y) Str;
 sub <<= :infix(ASSIGN) (Scalar \$x, Int $y) Int;
 sub >>= :infix(ASSIGN) (Scalar \$x, Int $y) Int;
 sub &.= :infix(ASSIGN) (Scalar \$x, Str $y) Str;
@@ -1175,7 +1209,8 @@ sub + :prefix :equiv(!) (Num $x) Num;
 sub ! :prefix :tighter(=~) :assoc(right) (Any $x) Boolean;
 # not takes a listexpr: it swallows commas.
 sub not :prefix :tighter(and) :assoc(right) (Any $x) Boolean;
-sub ~ :prefix :equiv(!) (Int $x) Int;
+multi sub ~ :prefix :equiv(!) (Int $x) Int;
+multi sub ~ :prefix :equiv(!) (Str $x) Str;
 # String complement, under `use feature 'bitwise'`: `~."ab"` is a string
 # of two characters, measured on 5.42.
 sub ~. :prefix :equiv(!) (Str $x) Str;
@@ -1225,18 +1260,34 @@ sub -C :prefix :equiv(defined) (Str|Glob *file = $_) Num|Undef;
 
 # Increment and decrement, each prefix and postfix in one level, which `**`
 # is looser than, on an aliased scalar: perl refuses `++1`, "Can't modify
-# constant item in preincrement (++)". The operand is any scalar -- undef, a
-# number, a string, a reference -- measured on 5.42. Prefix `++` gives the
-# new value, a number or a string's magic increment: "aa" becomes "ab", "Az"
-# "Ba", "zz" "aaa", "a9" "b0", while "abc1x" becomes 1 and "9" 10, so the
-# operand's type does not choose between them and Str covers both. Prefix
-# `--` has no string magic: "aa" becomes -1, "inf" Inf and "nan" NaN. The
-# prefix forms give the operand itself, `\(++$x)` aliasing $x. Postfix gives
-# the old value, except that postfix `++` gives 0 for undef where postfix
-# `--` gives undef.
-sub ++ :prefix :tighter(**) :assoc(nonassoc) (Scalar \$x) Str;
-sub -- :prefix :equiv(++) (Scalar \$x) Num|NaN|Inf;
-sub ++ :postfix :equiv(++) (Scalar \$x) Boolean|Str|DualVar|Ref;
+# constant item in preincrement (++)". The operand is any scalar, and its
+# type decides what comes back, measured on 5.42.0 and 5.44.0. The bounds are
+# those of `$x + 1` and `$x - 1`; no step reaches their Inf, the largest
+# double being unchanged by 1. Inf stays Inf and NaN NaN. `++` of a string is
+# a string or a number, by its value: "aa" becomes "ab", "Az" "Ba", "zz"
+# "aaa", "a9" "b0" and "inf" "ing", while "abc1x" becomes 1, "3abc" 4 and ""
+# 1; so Str covers both. `--` has no string magic: "aa" becomes -1, "3abc" 2,
+# "inf" Inf and "nan" NaN. A dualvar goes by its number in both. Any other
+# scalar -- undef, a boolean, a glob, a reference, by its address -- counts
+# as a whole number, unless its class overloads the operator. The prefix
+# forms give the operand itself, `\(++$x)` aliasing $x. The postfix forms
+# hand on what the operand had, whatever it was, but postfix `++` gives 0 for
+# undef, where postfix `--` gives undef.
+multi sub ++ :prefix :tighter(**) :assoc(nonassoc) (Int \$x) Int|Inf;
+multi sub ++ :prefix (Num \$x) Num|Inf;
+multi sub ++ :prefix (Inf \$x) Inf;
+multi sub ++ :prefix (NaN \$x) NaN;
+multi sub ++ :prefix (Str \$x) Str;
+multi sub ++ :prefix (DualVar \$x) Num|Inf|NaN;
+multi sub ++ :prefix (Scalar \$x) Int|Inf;
+multi sub -- :prefix :equiv(++) (Int \$x) Int|Inf;
+multi sub -- :prefix (Num \$x) Num|Inf;
+multi sub -- :prefix (Inf \$x) Inf;
+multi sub -- :prefix (NaN \$x) NaN;
+multi sub -- :prefix (Str|DualVar \$x) Num|Inf|NaN;
+multi sub -- :prefix (Scalar \$x) Int|Inf;
+multi sub ++ :postfix :equiv(++) (Undef \$x) Int;
+multi sub ++ :postfix (Scalar \$x) Scalar;
 sub -- :postfix :equiv(++) (Scalar \$x) Scalar;
 
 # The arrow, left associative, looser than the terms and tighter than `++`,

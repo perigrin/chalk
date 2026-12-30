@@ -72,6 +72,28 @@ gives( 'ArrayRef|Undef', 'a hash picked from',                  "my \%h = (n => 
 gives( 'Int',          'a list repeated',                       "my (\$y, \$z, \$x) = (1, []) x 2;\n$see" );
 gives( 'ArrayRef|Int|Undef', 'any number of times',             "my (\$y, \$z, \$x) = (1, []) x \@ARGV;\n$see" );
 
+# --- what a builtin gives of a tied thing is what the method gives
+my $tie = "use feature 'bareword_filehandles'; package H { sub TIEHANDLE { bless [] } sub TIEHASH { bless [] } sub TIEARRAY { bless [] } }\n";
+gives( 'Scalar',       'a line of a tied handle',              "$tie tie *IN, 'H'; my \$x = <IN>;\n$see" );
+gives( 'Scalar',       'printing to one',                      "$tie tie *IN, 'H'; my \$x = print {*IN} 1;\n$see" );
+gives( 'Scalar',       'closing one',                          "$tie tie *IN, 'H'; my \$x = close(*IN);\n$see" );
+gives( 'Scalar',       'what is read from one',                "$tie tie *IN, 'H'; my \%h = (f => 1); read(*IN, \$h{f}, 1); my \$x = \$h{f};\n$see" );
+gives( 'Scalar',       'a key of a tied hash',                 "$tie tie my \%h, 'H'; my (\$x) = keys \%h;\n$see" );
+gives( 'Scalar',       'a key in a foreach',                   "$tie tie my \%h, 'H'; my \$x; for my \$k (keys \%h) { \$x = \$k }\n$see" );
+gives( 'Scalar',       'a key that each gives',                "$tie tie my \%h, 'H'; my \$x = each \%h;\n$see" );
+gives( 'Scalar',       'an element shifted off a tied array',  "$tie tie my \@a, 'H'; my \$x = shift \@a;\n$see" );
+gives( 'Scalar',       'an element of a tied array by place',  "$tie tie my \@a, 'H'; my (\$x) = \@a;\n$see" );
+gives( 'Scalar',       'an element in a foreach over one',     "$tie tie my \@a, 'H'; my \$x; for my \$e (\@a) { \$x = \$e }\n$see" );
+gives( 'Scalar',       'a value of a tied hash',               "$tie tie my \%h, 'H'; my (\$x) = values \%h;\n$see" );
+gives( 'Scalar',       'what print gives',                     "my \$x = print 1;\n$see" );
+
+# --- what a builtin puts in its operands
+gives( 'GlobRef|Undef', 'open puts a handle',                  "my \%h; open \$h{f}, '<', 'f'; my \$x = \$h{f};\n$see" );
+gives( 'GlobRef|Undef', 'opendir too',                         "my \%h; opendir \$h{f}, 'f'; my \$x = \$h{f};\n$see" );
+gives( 'GlobRef|Undef', 'pipe puts two',                       "my \%h; pipe \$h{f}, \$h{g}; my \$x = \$h{g};\n$see" );
+gives( 'Str|Undef',    'read puts text',                      "my \%h = (f => 1); read *STDIN, \$h{f}, 1; my \$x = \$h{f};\n$see" );
+gives( 'Str|Undef',    'a key that each gives of a plain hash', "my \%h = (a => 1); my \$x = each \%h;\n$see" );
+
 # --- a method, by the class of the object
 my $two = "package A { sub new (\$c) { return bless {}, \$c } sub m (\$s) { return 1 } } package B { sub new (\$c) { return bless [], \$c } sub m (\$s) { return [] } }\n";
 gives( 'Int',          'a method of its class',                 "$two my \$x = A->new->m;\n$see" );

@@ -16,7 +16,7 @@
 066-two-variables-from-one-call-are-not-tied-together	9	Int | Undef	Scalar
 069-two-references-to-one-array-see-each-other-write	8	Int | HashRef	HashRef|Int|Undef
 091-perl-calls-a-warn-handler	6	Int | Str | HashRef	Scalar
-110-the-test-of-a-while-over-a-handle-is-defined	4	Str	Scalar
+110-the-test-of-a-while-over-a-handle-is-defined	4	Str	Str|Undef
 112-a-builtin-makes-a-new-value	5	Str	Str|Undef
 117-a-reference-to-an-element-makes-the-element	6	Int | Undef	Scalar
 130-a-default-does-not-drop-the-undef-of-a-tied-variable	6	Int | Undef	Scalar
@@ -24,7 +24,6 @@
 159-a-list-that-is-one-undef-is-true	6	ArrayRef	ArrayRef|Str
 164-adding-to-an-unseen-value-gives-a-number-or-an-object	7	Num | Inf | NaN | Blessed[Ref]	Scalar
 165-comparing-an-unseen-value-gives-a-truth-a-number-or-an-objec	7	True | False | Int | Blessed[Ref]	Scalar
-169-what-comes-from-outside-is-a-string	8	Str | Undef	Scalar
 169-what-comes-from-outside-is-a-string	10	Str | Undef	Scalar
 173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	ArrayRef|Undef
 176-a-glob-can-be-called	6	ArrayRef	Scalar
@@ -86,7 +85,7 @@
 313-a-dereference-that-came-back-proves-its-reference	10	CodeRef	CodeRef|Undef
 316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	None
 317-is-bool-tells-a-boolean-from-a-number	8	True	Str
-318-while-tests-what-readline-gives-for-undef	5	Str	Scalar
+318-while-tests-what-readline-gives-for-undef	5	Str	Str|Undef
 322-an-index-is-a-whole-number	5	ArrayRef	ArrayRef|Int|Undef
 322-an-index-is-a-whole-number	6	Int	Int|Undef
 323-a-sub-called-as-a-method-takes-anything	7	Int	Scalar

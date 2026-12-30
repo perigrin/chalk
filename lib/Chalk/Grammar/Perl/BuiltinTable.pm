@@ -121,6 +121,8 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # ITS VALUE MAY BE UNDEF: substr outside its string, blessed of what
         # is not an object, reftype of what is no reference, -d and -e of
         # nothing there.
+        # THE NAME CORE.tpm DECLARES IT BY, where B::SoN gives it perl's name of the op.
+        declared_as => { open_dir => 'opendir', pipe_op => 'pipe', sockpair => 'socketpair', gsockopt => 'getsockopt', ssockopt => 'setsockopt', prtf => 'printf', tms => 'times' },
         may_be_undef => { map { ( $_ => 1 ) } qw(substr blessed reftype ftdir ftis ftfile fteexec ftsize) },
 
         # THE KIND OF BUILTIN IT IS (after perlfunc's "Perl Functions by

@@ -116,6 +116,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     my $INF    = Chalk::IR::Analysis::Flow::Type->named('Inf');
     my $NAN    = Chalk::IR::Analysis::Flow::Type->named('NaN');
     my $STR    = Chalk::IR::Analysis::Flow::Type->named('Str');
+    my $HANDLE = Chalk::IR::Analysis::Flow::Type->named('GlobRef');
     my $ANY_NUMBER = Chalk::IR::Analysis::Flow::Type->named(qw(Num Inf NaN));
 
     # The rule of each kind of node that is no operator, by its operation.
@@ -168,8 +169,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # nodes -> every node that has a type.
     method nodes () { return grep { $_ isa Chalk::IR::Value } @nodes }
 
-    # type_of($node) -> its Flow::Type.
-    method type_of ($node) { return $type[ $number{ refaddr($node) } // die "no node of this program\n" ] }
+    # type_of($node) -> its Flow::Type. (A statement whose value is used, as print's may be, has no rule.)
+    method type_of ($node) { return $type[ $number{ refaddr($node) } // die "no node of this program\n" ] // $SCALAR }
 
     # is_reached($node) -> does any run get to this node of control, or operation?
     method is_reached ($node) { return $self->_on($node) }
@@ -902,7 +903,30 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $target = $m->inputs->[0];
             return $self->_is_place($target) ? [ $target, $STR, undef, true ] : ();
         }
-        return ();
+        return $op eq 'Call' && $m->is_builtin ? $self->_filled($m) : ();
+    }
+    # _declarations($call) -> what CORE.tpm declares for the builtin it calls, which B::SoN may give perl's name of its op.
+    method _declarations ($call) {
+        return Chalk::Grammar::Perl::CoreTable::declared( Chalk::Grammar::Perl::BuiltinTable::fact( $call->name, 'declared_as' ) // $call->name );
+    }
+    # _filled($call) -> the same for the operands that CORE.tpm says a builtin fills: one for a handle has a new one
+    # where it was undef, any other has text.
+    method _filled ($call) {
+        my @in = $call->inputs->@*;
+        my $declared = $self->_declarations($call) // return ();
+        my @filled;
+        for my $one ( $declared->@* ) {
+            my $writes = $one->{attributes}{writes} // next;
+            my %fills  = map { ( $_ => true ) } split /, /, $writes;
+            my $params = $one->{params} // next;
+            my @takes  = $params->@*;
+            next if @in > @takes && !grep { $_ eq 'List' } $takes[-1]{type}->@*;
+            for my $k ( grep { $_ < @in && $fills{ $takes[$_]{name} =~ s/\A\W+//r } } 0 .. $#takes ) {
+                my $handle = grep { $_ eq 'Glob' || $_ eq 'FileHandle' } $takes[$k]{type}->@*;
+                push @filled, [ $in[$k], $handle ? $HANDLE : $ties ? $SCALAR : $STR, undef, true ] if $self->_is_place( $in[$k] );
+            }
+        }
+        return @filled;
     }
     method _is_place ($node) {
         my $op = $node->operation;
@@ -938,19 +962,23 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _spread ($node) {
         my $op = $node->operation;
         return [$node] if $op ne 'Repeat' && $op ne 'Slice' || $uncertain && $uncertain == $node;
-        my @by = $op eq 'Repeat' ? $node->inputs->[1] : $node->inputs->@[ 0 .. ( $node->index_count // return [$node] ) - 1 ];
+        return [$node] if $op eq 'Slice' && !defined $node->index_count;
+        my @by = ( $node->inputs->[1] );
+        @by = $node->inputs->@[ 0 .. $node->index_count - 1 ] if $op eq 'Slice';
         return [$node] if grep { $_->operation ne 'Constant' || $uncertain && $uncertain == $_ || ( $_->value // '' ) !~ /\A[0-9]{1,2}\z/ } @by;
-        my @of = $op eq 'Repeat' ? $self->_repeated($node) : $node->inputs->@[ @by .. $node->inputs->$#* ];
+        my @of = $self->_repeated($node)->@*;
+        @of = $node->inputs->@[ @by .. $node->inputs->$#* ] if $op eq 'Slice';
         return [$node] if !@of || grep { $_ == $node || $self->_ask_node($_)->may_be( 'several', 'container' ) } @of;
         if ( $op eq 'Repeat' ) { return @of * $by[0]->value > 64 ? [$node] : [ map { @of } 1 .. $by[0]->value ] }
         return [$node] if grep { $_->value > $#of } @by;
         return [ map { $of[ $_->value ] } @by ];
     }
-    # _repeated($node) -> the operands of the list that an `x` repeats; none, where it repeats a string.
+    # _repeated($node) -> [ the operands ] of the list that an `x` repeats; none, where it repeats a string.
     method _repeated ($node) {
         my $list = $node->inputs->[0];
         $list = $list->inputs->[0] while $list->operation eq 'Coerce';
-        return $list->operation eq 'ArrayLiteral' && !defined $list->symbol ? $list->inputs->@* : ();
+        return [] if $list->operation ne 'ArrayLiteral' || defined $list->symbol;
+        return $list->inputs;
     }
     # _fewest($type) -> how many values a list of that type has at least.
     method _fewest ($is) {
@@ -1075,7 +1103,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
 
     # _each($node) -> what each value is that an operand of a list gives.
     method _each ($node) {
-        if ( $node->operation eq 'Call' && $node->lists_a_hash ) { return $self->_lends($node) ? $self->_contents( $self->_container( $node->inputs->[0] ) ) : $STR }
+        if ( $node->operation eq 'Call' && $node->lists_a_hash ) { return $self->_lends($node) ? $self->_contents( $self->_container( $node->inputs->[0] ) ) : $ties ? $SCALAR : $STR }
         my $is = $self->_ask_node($node);
         return $is->may_be('several') ? $self->_each_listed($node) // $SCALAR : $self->_each_in($is);
     }
@@ -1085,7 +1113,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my @in = $node->inputs->@*;
         my $is = $NONE;
         if ( $node->operation eq 'Repeat' ) {
-            $is = $is->join( $self->_each($_) ) for $self->_repeated($node);
+            $is = $is->join( $self->_each($_) ) for $self->_repeated($node)->@*;
             return $is->is_none ? undef : $is;
         }
         if ( $node->operation eq 'Slice' ) {
@@ -1094,11 +1122,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return $is->join($UNDEF);
         }
         return if $node->operation ne 'Call' || !$node->is_builtin;
-        for my $one ( ( Chalk::Grammar::Perl::CoreTable::declared( $node->name ) // [] )->@* ) {
+        my $declared = $self->_declarations($node) // return;
+        for my $one ( $declared->@* ) {
             my $of = $one->{attributes}{elements};
             if ( !defined $of ) {
-                my ($list) = grep { ref && $_->[0] eq 'List' } ( $one->{returns} // [] )->@*;
-                return Chalk::IR::Analysis::Flow::Type->declared( $list->[1] ) if $list;
+                my $returns = $one->{returns} // next;
+                for my $type ( $returns->@* ) { return Chalk::IR::Analysis::Flow::Type->declared( $type->[1] ) if ref $type && $type->[0] eq 'List' }
                 next;
             }
             return $self->_contents( $self->_container( $in[0] ) ) if $of eq 'container';
@@ -1127,14 +1156,14 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _lends($node) -> does the call give the elements of its array or hash themselves, not copies?
     method _lends ($node) {
         return false if $node->operation ne 'Call' || !$node->is_builtin;
-        my $as = Chalk::Grammar::Perl::CoreTable::declared( $node->name ) // return false;
+        my $as = $self->_declarations($node) // return false;
         # (`values` in scalar context, a number, is declared apart)
         for my $one ( $as->@* ) { return true if ( $one->{attributes}{elements} // '' ) eq 'container' }
         return false;
     }
     # _contents($containers) -> what an element of them is, that is there.
     method _contents ($of) {
-        return $SCALAR if $of->leads_anywhere;
+        return $SCALAR if $of->leads_anywhere || $ties && grep { $self->_is_so( $_ + $TIED ) } $of->places, $unknown;
         my $is = $of->is_none ? $NONE : $self->_ask($unknown);
         for my $c ( $of->places ) {
             $is = $is->join( $self->_ask($c) );
@@ -2077,7 +2106,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         return $is;
     }
-    method _is_list ($node)  { return $self->_widest($node) == $LIST }
+    method _is_list ($node) {
+        return false if $node->operation eq 'Call' && $node->is_builtin && ( $node->want // '' ) eq 'scalar';
+        return $self->_widest($node) == $LIST;
+    }
     method _same ($node)     { return $self->_input( $node, 0 ) }
 
     # What each way in brings that is reached: a memory Phi has no value.
@@ -2177,6 +2209,17 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $all // $SCALAR;
     }
 
+    # _may_take_a_tied(\@declared) -> is a handle, an array or a hash among its operands?
+    method _may_take_a_tied ($declared) {
+        for my $one ( $declared->@* ) {
+            my $takes = $one->{params} // next;
+            for my $param ( $takes->@* ) {
+                for my $type ( $param->{type}->@* ) { return true if !ref $type && $type =~ /\A(?:Glob|FileHandle|Array|Hash)\z/ }
+            }
+        }
+        return false;
+    }
+
     # What an operator on numbers gives, for each pair of the kinds its operands are read as.
     method _arithmetic ( $gives, $one, $operands ) {
         my @read = map { $_->as_number } $operands->@*;
@@ -2212,9 +2255,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         for my $k ( 0 .. $node->inputs->$#* ) { return $NONE if $self->_input( $node, $k )->is_none }
         return $self->_widest($node) if !$node->is_sub_call && !$node->is_builtin || $node->xs;
         return $self->_given( $node, $self->_contexts( $node, $home[ $self->_number($node) ] ) ) if $node->is_sub_call;
-        my $declared = Chalk::Grammar::Perl::CoreTable::declared( $node->name ) // return $self->_widest($node);
+        my $declared = $self->_declarations($node) // return $self->_widest($node);
         my $is = $self->_declared($declared);
         return $self->_input( $node, 0 )->as_object if $node->blesses;
+        # shortcut: any handle, array or hash may be the tied one, whose method gives anything; ask which if programs that tie need it
+        return $self->_is_list($node) ? $LIST : $SCALAR if $ties && !$self->_shifts_args($node) && $self->_may_take_a_tied($declared);
         my $does = Chalk::Grammar::Perl::TypeLibrary::moves( $node->name );
         if ( $does && $does->{takes} ) {
             my $gone = $self->_shifts_args($node) ? $self->_gone_at($node) : undef;

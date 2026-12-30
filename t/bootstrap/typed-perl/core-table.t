@@ -16,7 +16,7 @@ is( $?, 0, 'the tool runs' );
 ok( $made eq slurp('lib/Chalk/Grammar/Perl/CoreTable.pm'), 'the committed table is what the tool makes' );
 
 SKIP: {
-    my ($pvm) = grep { defined && -f } $ENV{PVM_CORE_TPM}, '/home/user/pvm/internal/parse/declarations/CORE.tpm';
+    my ($pvm) = grep { defined && -f } $ENV{PVM_CORE_TPM}, '/home/user/pvm/internal/declarations/CORE.tpm';
     skip 'no checkout of pvm here (PVM_CORE_TPM names its CORE.tpm)', 1 unless $pvm;
     ok( slurp($pvm) eq slurp('lib/Chalk/Grammar/Perl/CORE.tpm'), "CORE.tpm is pvm's" );
 }
