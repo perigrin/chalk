@@ -65,6 +65,7 @@ gives( 'Str|Undef',    'the keys of a hash are text',           "my \%h = (n => 
 gives( 'ArrayRef|Undef', 'its values are its own',              "my \%h = (n => []); my (\$x) = values \%h;\n$see" );
 gives( 'ArrayRef|Int|Undef', 'splice gives elements',           "my \@a = (1, []); my (\$x) = splice \@a, 0, 1;\n$see" );
 gives( 'Int|Undef',    'and what is declared of its values',    "my (\$x) = localtime;\n$see" );
+gives( 'Str|Undef',    'as split has, with the groups',         "my (\$x) = split /(,)|(;)/, 'a,b';\n$see" );
 gives( 'ArrayRef',     'a list picked from',                    "my \$x = (7, [], 9)[1];\n$see" );
 gives( 'ArrayRef|Int|Undef', 'an array picked from',            "my \@a = (1, []); my (\$y, \$x) = \@a[1, 0];\n$see" );
 gives( 'ArrayRef|Undef', 'a hash picked from',                  "my \%h = (n => []); my (\$y, \$x) = \@h{'n', 'o'};\n$see" );

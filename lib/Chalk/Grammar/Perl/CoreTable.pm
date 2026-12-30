@@ -513,7 +513,7 @@ class Chalk::Grammar::Perl::CoreTable {
         ],
         'named split' => [
             { attributes => { listop => 1, strong => 1 }, params => [{ default => '\' \'', name => '$pattern', type => ['Regex', 'Str'] }, { default => '$_', name => '$string', type => ['Str'] }, { default => 0, name => '$limit', type => ['Int'] }], returns => ['Int'] },
-            { attributes => { listop => 1, strong => 1 }, params => [{ default => '\' \'', name => '$pattern', type => ['Regex', 'Str'] }, { default => '$_', name => '$string', type => ['Str'] }, { default => 0, name => '$limit', type => ['Int'] }], returns => ['List'] },
+            { attributes => { listop => 1, strong => 1 }, params => [{ default => '\' \'', name => '$pattern', type => ['Regex', 'Str'] }, { default => '$_', name => '$string', type => ['Str'] }, { default => 0, name => '$limit', type => ['Int'] }], returns => [['List', ['Str', 'Undef']]] },
         ],
         'named sprintf' => [
             { attributes => {  }, params => [{ name => '$format', type => ['Str'] }, { name => '@list', type => ['List'] }], returns => ['Str'] },
