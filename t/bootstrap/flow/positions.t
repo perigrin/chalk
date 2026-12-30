@@ -1,0 +1,117 @@
+# ABOUTME: Chalk::IR::Analysis::Flow on arrays by position: what shift, push and a write by an index make of the
+# ABOUTME: list an array has, and where that list is not known and each element may be any of them.
+use 5.42.0;
+use lib 'lib', 't/lib';
+use Test::Chalk;
+use Chalk::Test::FlowCase qw(wire_of graphs probed);
+use Chalk::IR::Analysis::Flow;
+use Chalk::IR::Analysis::Flow::List;
+use Chalk::IR::Analysis::Flow::Type;
+
+my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
+plan skip_all => "perl5-son not found at $SON (set PERL5_SON_LIB)" unless -f "$SON/B/SoN.pm";
+
+# --- the lists themselves
+my sub type ($name) { return Chalk::IR::Analysis::Flow::Type->named($name) }
+# list('Int', 'Str?', 'Ref...'): positions that are there, that may be absent, and a rest.
+my sub list (@of) {
+    my @there = map { type( $_ =~ s/[?.]+\z//r ) } grep { !/\.\.\.\z/ } @of;
+    my ($rest) = map { type( $_ =~ s/\.\.\.\z//r ) } grep { /\.\.\.\z/ } @of;
+    return Chalk::IR::Analysis::Flow::List->of( scalar( grep { !/[?.]\z/ } @of ), \@there, $rest // type('None') );
+}
+my sub is_list ( $got, $want, $name ) { return is( $got->text, $want, $name ) }
+is_list( list( 'Int', 'Str?' ), 'List[Int, Str?]', 'a list as it is written' );
+is( list( 'Int', 'Str?' ), list( 'Int', 'Str?' ), 'two that are the same are one object' );
+is_list( list( 'Int', 'Undef' )->join( list('Str') ),            'List[Str, Undef?]',              'joined by position' );
+is_list( list( 'Int', 'Undef' )->join( list('Str...') ),         'List[Str?, Str|Undef?, Str...]', 'with one that has a rest' );
+is_list( list( 'Int', 'Undef?' )->then( list('ArrayRef') ),      'List[Int, ArrayRef|Undef, ArrayRef?]', 'one after another' );
+is_list( list( 'ArrayRef?', 'HashRef...' )->then( list('Str') ), 'List[ArrayRef|Str, HashRef|Str...]', 'after a rest' );
+is_list( list( 'Int', 'Str?' )->without_first,                   'List[Str?]',                     'without its first' );
+is_list( list( 'Int', 'Str?' )->without_last,                    'List[Int?]',                     'without its last' );
+is_list( list( 'Int', 'Str' )->without_last,                     'List[Int]',                      '... that is there' );
+my $no_list = Chalk::IR::Analysis::Flow::List->none;
+is( list('Int')->then($no_list),            $no_list, 'one that there is no answer for yet leaves none' );
+is( $no_list->then( list('Int') ),          $no_list, '... before it too' );
+is( list( 'Int', 'Str?' )->last->text,       'Str',       'its last' );
+is( list( 'Int', 'Undef?' )->last->text,     'Int|Undef', '... of two' );
+is( list('Int?')->first->text,               'Int|Undef', 'its first, that may be absent' );
+is_list( list('Int')->with( 2, type('Str') ),      'List[Int, Undef, Str]',        'written past its end' );
+is_list( list('Int?')->with( 0, type('Str') ),     'List[Str]',                    'written where it may end' );
+is_list( list('Int')->reaching(1),                 'List[Int, Undef]',             'an element made' );
+is_list( list( ('Int') x 9 ),                      'List[Int, Int, Int, Int, Int, Int, Int, Int, Int...]', 'eight positions' );
+is( list( 'Int', 'Str?' )->join( Chalk::IR::Analysis::Flow::List->any )->is_known, false, 'one that is not known' );
+
+# gives(TYPE, NAME, SOURCE): the one probe of the program is given a value of that type.
+my sub gives ( $type, $name, $source ) {
+    my $graphs = graphs( wire_of("use v5.42; no warnings; use feature 'class';\n$source\n") );
+    my $flow   = Chalk::IR::Analysis::Flow->run($graphs);
+    my $at     = probed( $graphs, $flow )->{0} // die "$name: no probe\n";
+    is( $flow->joined( map { $_->@* } @$at )->text, $type, $name );
+}
+my $see = 'main::PROBE(0, $x);';
+
+# --- what each operation leaves
+gives( 'ArrayRef', 'an element of a list',           "my \@a = (1, []); my \$x = \$a[1];\n$see" );
+gives( 'Undef',    'past its end',                   "my \@a = (1, []); my \$x = \$a[2];\n$see" );
+gives( 'ArrayRef', 'after a shift',                  "my \@a = (1, []); shift \@a; my \$x = \$a[0];\n$see" );
+gives( 'Int',      'what shift gives',               "my \@a = (1, []); my \$x = shift \@a;\n$see" );
+gives( 'ArrayRef', 'what pop gives',                 "my \@a = (1, []); my \$x = pop \@a;\n$see" );
+gives( 'ArrayRef', 'pushed',                         "my \@a; push \@a, 1; push \@a, []; my \$x = \$a[1];\n$see" );
+gives( 'Int',      'put before',                     "my \@a = ([]); unshift \@a, 1, 2; my \$x = \$a[1];\n$see" );
+gives( 'Undef',    'a hole',                         "my \@a = (1); \$a[2] = 3; my \$x = \$a[1];\n$see" );
+gives( 'Int',      'by a reference',                 "my \$r = [[], 1]; shift \@\$r; my \$x = \$r->[0];\n$see" );
+gives( 'ArrayRef', 'by another name of it',          "my \$r = [1, 2]; my \$q = \$r; \@\$q = (1, []); my \$x = \$r->[1];\n$see" );
+gives( 'ArrayRef', 'an array in a list',             "my \@a = (1, 2); my (\$p, \$q, \$x) = (\@a, []);\n$see" );
+gives( 'Int',      'a copy',                         "my \@a = ([], 1); my \@b = \@a; my \$x = \$b[1];\n$see" );
+gives( 'ArrayRef|Undef', 'one that may be there',    "my \@a = (1); push \@a, [] if rand > 1; my \$x = \$a[1];\n$see" );
+gives( 'Int',      'each turn has its own',          "my \$x; for my \$i (1, 2) { my \@a; push \@a, \$i; \$x = \$a[0];\n$see\n}" );
+gives( 'Int',      'made in a loop, and shifted',    "for my \$i (1, 2) { my \$r = [[], 1]; shift \@\$r; my \$x = \$r->[0];\n$see\n}" );
+
+gives( 'Undef',    'the list that a call gives',     "sub f { return (1, undef) } my \@a = f(); my \$x = \$a[1];\n$see" );
+gives( 'Int',      '... with one before it',         "sub f { return (1, undef) } my \@a = f(); unshift \@a, 'abc'; my \$x = \$a[1];\n$see" );
+gives( 'Int|Undef', '... or a shorter one',          "sub f { return if rand > 1; return (1, []) } my \@a = f(); my \$x = \$a[0];\n$see" );
+gives( 'ArrayRef', 'what a sub is given',            "sub f { my \@a = \@_; my \$x = \$a[1];\n$see\n} f(1, []);" );
+gives( 'ArrayRef', '... after a shift',              "sub f { my \$n = shift; my \@a = \@_; my \$x = \$a[0];\n$see\n} f(1, []);" );
+gives( 'ArrayRef|Undef', '... by some calls',        "sub f { my \@a = \@_; my \$x = \$a[1];\n$see\n} f(1, []); f(2);" );
+
+# --- where the list is not known any more
+my $any = 'ArrayRef|Int|Undef';
+gives( $any, 'a shift by a sub',                     "my \@a = (1, []); sub f { shift \@a } f(); my \$x = \$a[0];\n$see" );
+gives( $any, 'by a sub that is given it',            "sub f (\$r) { shift \@\$r } my \$r = [1, []]; f(\$r); my \$x = \$r->[0];\n$see" );
+gives( $any, 'by another name',                      "my \$r = [1, []]; my %h = (k => \$r); shift \$h{k}->\@*; my \$x = \$r->[0];\n$see" );
+gives( $any, 'splice',                               "my \@a = (1, []); splice \@a, 0, 1; my \$x = \$a[0];\n$see" );
+gives( $any, 'at an index that is not known',        "my \@a = (1, 1); \$a[rand 2] = []; my \$x = \$a[0]; \$x = undef if rand > 1;\n$see" );
+gives( $any, 'in a loop',                            "my \@a = (1, []); for (1, 2) { my \$x = \$a[0];\n$see\nshift \@a }" );
+gives( $any, 'an array that a sub fills before',     "f(); my \@a; sub f { push \@a, 1, [] } f(); my \$x = \$a[0];\n$see" );
+gives( $any, 'a state array',                        "sub f { state \@a; push \@a, 1; push \@a, []; my \$x = shift \@a;\n$see\n} f(); f();" );
+gives( 'ArrayRef|Int', 'written through its elements', "my \@a = (1, 2); for my \$e (\@a) { \$e = [] if rand > 1 } my \$x = \$a[0];\n$see" );
+
+# --- an element that is made and has no value
+gives( 'Undef', 'by a reference to it',              "my \@a = (1); my \$to = \\\$a[2]; my (\$p, \$q, \$x) = (\@a, []);\n$see" );
+gives( 'Undef', 'by a foreach over it',              "my \@a = (1); for (\$a[1]) { } my (\$p, \$x) = (\@a, []);\n$see" );
+gives( 'ArrayRef|Undef', 'by a sub that is given it', "sub f { my \$r = \\\$_[0]; 1 } my \@a = (1); f(\$a[1]); my (\$p, \$x) = (\@a, []);\n$see" );
+
+# --- in whatever order the work is done
+# (which array a call changes, may not be known when it is first looked at)
+for my $case (
+    [ 'ArrayRef', 'sub f { return [] } my @a = (1, []); my $r = f(); push @$r, 1; shift @a; f()->[0] = 1; my $x = $a[0];' ],
+    [ 'Int|Undef', 'sub f ($r) { push @$r, 1; my $x = $r->[0]; main::PROBE(0, $x); } my @a; push @a, 1; f([2]);' ],
+    [ 'Int',      'my @a = ([], 1); my %h = (k => [1]); for my $r (values %h) { push @$r, []; $r->[0] = 1 } shift @a; my $x = $a[0];' ],
+) {
+    my ( $type, $source ) = $case->@*;
+    my $graphs = graphs( wire_of( "use v5.42; no warnings;\n$source\n" . ( $source =~ /PROBE/ ? '' : $see ) . "\n" ) );
+    my %got;
+    for my $seed ( 1 .. 40 ) {
+        my $s = $seed;
+        my $is;
+        try {
+            my $flow = Chalk::IR::Analysis::Flow->run( $graphs, pick => sub ($n) { $s = ( $s * 1103515245 + 12345 ) % 2147483648; int( $s / 65536 ) % $n } );
+            $is = $flow->joined( map { $_->@* } probed( $graphs, $flow )->{0}->@* )->text;
+        }
+        catch ($e) { $is = $e }
+        $got{$is} = true;
+    }
+    is( join( ', ', sort keys %got ), $type, "one answer: $source" );
+}
+
+done_testing;

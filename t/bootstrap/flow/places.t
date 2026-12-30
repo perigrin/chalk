@@ -50,11 +50,11 @@ gives( 'ArrayRef|Str|Undef', 'but not on the next turn',          "$h for my \$k
 gives( 'Int|Undef',          'after a delete',                    "$h delete \$h->{b};\nmain::PROBE(0, \$h->{a});" );
 gives( 'Int',                'another hash is not this one',      "$h my \$g = {}; \$g->{a} = [];\nmain::PROBE(0, \$h->{a});" );
 gives( 'Int|Undef',          'a hash filled from a list',         "my %h = (id => 1, tags => []); delete \$h{x};\nmain::PROBE(0, \$h{id});" );
-gives( 'ArrayRef|Int|Undef', 'after a shift another one is there', "my \@a = (1, []); shift \@a;\nmain::PROBE(0, \$a[0]);" );
+gives( 'ArrayRef', 'after a shift another one is there', "my \@a = (1, []); shift \@a;\nmain::PROBE(0, \$a[0]);" );
 gives( 'Int',                'a push moves none',                 "my \@a; \$a[0] = 1; push \@a, [];\nmain::PROBE(0, \$a[0]);" );
 gives( 'ArrayRef|Int|Undef', 'but the last is another',           "my \@a; \$a[-1] = 1 if \@a; push \@a, []; push \@a, 1;\nmain::PROBE(0, \$a[-1]);" );
 gives( 'Int|Undef',          'an element of an element',          "my \$h = { a => { n => 1 } };\nmain::PROBE(0, \$h->{a}{n});" );
-gives( 'ArrayRef|Int|Undef', 'through a loop over the elements',  "my \@a = (1, 2); for my \$e (\@a) { \$e = [] }\nmain::PROBE(0, \$a[0]);" );
+gives( 'ArrayRef|Int', 'through a loop over the elements',  "my \@a = (1, 2); for my \$e (\@a) { \$e = [] }\nmain::PROBE(0, \$a[0]);" );
 gives( 'ArrayRef|Int',       'and over variables',                "my \$x = 1; for my \$e (\$x) { \$e = [] }\nmain::PROBE(0, \$x);" );
 
 gives( 'HashRef|Undef', 'a hash has the elements of the one it is a copy of', "my \%h = ( a => 1, b => {} ); my \%g = \%h;\nmain::PROBE(0, \$g{b});" );

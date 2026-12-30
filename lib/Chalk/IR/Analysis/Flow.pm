@@ -9,6 +9,7 @@ use Chalk::Grammar::Perl::BuiltinTable ();
 use Chalk::Grammar::Perl::CoreTable;
 use Chalk::Grammar::Perl::TypeLibrary ();
 use Chalk::IR::Analysis;
+use Chalk::IR::Analysis::Flow::List;
 use Chalk::IR::Analysis::Flow::Type;
 use Chalk::IR::Value;
 
@@ -72,6 +73,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field @above;       # by number of a memory: the one that every way to it comes by last,
     field @depth;       # ... and how many are above
     field %version;     # "PATH PHI" -> the item that has what the path has there
+    field %array;       # the source of an array -> it, whose elements are followed by position
+    field %items;       # "ARRAY MEMORY" -> the item that has its list there
+    field %private;     # place of a `my` array of one sub: it has no element before the first write
+    field %recorded;    # place of a `my` array that a list assignment from @_ fills, which stands at no memory
+    field %targeted;    # by number of an element: how many stores name it
     field %writes;      # sub -> { place => it may write it }
     field %write_asked; # "SUB PLACE" -> the items that saw it does not, so far
     field %runs_it;     # sub -> { the subs that may run it }
@@ -118,6 +124,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     my $STR    = Chalk::IR::Analysis::Flow::Type->named('Str');
     my $HANDLE = Chalk::IR::Analysis::Flow::Type->named('GlobRef');
     my $ANY_NUMBER = Chalk::IR::Analysis::Flow::Type->named(qw(Num Inf NaN));
+
+    my $ANY_LIST   = Chalk::IR::Analysis::Flow::List->any;
+    my %NAMES_ARRAY = map { ( $_ => true ) } qw(LexicalAccess EntryDef FieldAccess PostfixDeref ArrayLiteral);
 
     # The rule of each kind of node that is no operator, by its operation.
     my %RULE = (
@@ -653,6 +662,278 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         $from = undef if grep { $own[ $in[$_] // $_ ] } @at;
         $found = $from // 'n' . $self->_number($node) unless $is->is_none;
+        my $list = $node->operation eq 'Subscript' ? $self->_list_read($node) : undef;
+        return !$list ? $is : $list->is_none ? $NONE : $list->value( $path->{key} );
+    }
+    # _list_read($element) -> the list of its array there, where its index is one of a position and the list is known,
+    # or none while there is no answer.
+    method _list_read ($node) {
+        return if ( $node->kind // '' ) ne 'array' || !blessed( $node->mem_in );
+        my $n = $self->_key( $node, $node->inputs->[1] ) // return;
+        return if $n >= $POSITIONS || $node->inputs->[0]->operation eq 'ArgsSource';
+        my $array = $self->_array( $node->inputs->[0] ) // return Chalk::IR::Analysis::Flow::List->none;
+        my $list = $self->_items( $array, $node->mem_in, $home[ $self->_number($node) ] );
+        return $list->is_known || $list->is_none ? $list : undef;
+    }
+
+    # --- ARRAYS BY POSITION: from a use back to the last whole list, and what was done to it since ------------
+    #
+    # An array is named as a path is, by its source, so an operation on `@$r` is known to be one on the array
+    # that `$q` leads to as well. Its list at a point is what the operation before made of the one above that.
+
+    # _array($node) -> { id, base, at: the item that has its places }, or undef while its source is not known.
+    method _array ($node) {
+        my $base = $self->_base($node) // return;
+        my $array = $array{$base} //= { id => "\@$base", base => $base, at => $self->_new_item, parts => [$base] };
+        $self->_give( $array->{at}, $self->_container($node) );
+        return $array;
+    }
+    # _items($array, $memory, $sub) -> its Flow::List there.
+    method _items ( $array, $m, $sub ) {
+        return $ANY_LIST if $self->_is_loose($array);
+        while ( blessed($m) && $m->operation ne 'MemStart' ) {
+            my $name = "$array->{id} " . $self->_number($m);
+            if ( $m->operation eq 'Phi' ) {
+                if ( !$self->_is_so( $changed{$name} //= $self->_job( '_array_change', $array, $m ) ) ) {
+                    $m = $self->_above($m);
+                    next;
+                }
+                return $self->_ask( $items{$name} //= $self->_list_job( '_items_meet', $array, $m ) );
+            }
+            return $self->_ask( $items{$name} //= $self->_list_job( '_items_after', $array, $m ) ) if $self->_done( $array, $m )->@*;
+            $m = $m->mem_in;
+        }
+        return $self->_items_at_first( $array, $sub );
+    }
+    method _list_job (@rule) {
+        my $i = $self->_job(@rule);
+        $type[$i] = Chalk::IR::Analysis::Flow::List->none;
+        return $i;
+    }
+    # _is_loose($array) -> may its elements change where nothing says so, or be other variables?
+    method _is_loose ($array) {
+        my $at = $self->_ask( $array->{at} );
+        return true if $self->_is_so( $unknown + $ALWAYS ) || $ties && $self->_is_so( $unknown + $TIED );
+        for my $c ( $at->places ) {
+            return true if $is_hash[$c] || $list[$c] || $own[$c];
+            for my $why ( $ALWAYS, $STANDS, $TIED ) { return true if $self->_is_so( $c + $why ) }
+        }
+        return false;
+    }
+    # _items_at_first($array, $sub) -> its list where nothing has been done to it: a `my` has none, `[...]` its own.
+    method _items_at_first ( $array, $sub ) {
+        my ( $kind, $i ) = $array->{base} =~ /\A([vn])([0-9]+)\z/ or return $ANY_LIST;
+        return $private{$i} && !$recorded{$i} ? Chalk::IR::Analysis::Flow::List->of( 0, [], $NONE ) : $ANY_LIST if $kind eq 'v';
+        my $made = $nodes[$i];
+        return $ANY_LIST if $made->operation ne 'ArrayLiteral' || $home[$i] ne $sub;
+        return $self->_listed( $made->inputs, $made );
+    }
+    # _listed(\@operands, $node) -> the list that they give it.
+    method _listed ( $operands, $of ) {
+        my $laid = $self->_laid( $operands, $of ) // return Chalk::IR::Analysis::Flow::List->none;
+        my $all = Chalk::IR::Analysis::Flow::List->of( 0, [], $NONE );
+        for my $part ( $laid->{parts}->@* ) { $all = $all->then( $self->_part_list($part) ) }
+        return $all;
+    }
+    method _part_list ($part) {
+        return $part->{list} if $part->{list};
+        return Chalk::IR::Analysis::Flow::List->of( 1, [ $part->{is} ], $NONE ) if !$part->{many};
+        my $is   = $part->{is};
+        my $has  = $self->_fewest($is) - ( $part->{gone} // $POSITIONS );
+        my $sure = $has > $POSITIONS ? $POSITIONS : $has < 0 ? 0 : $has;
+        # (an array has its positions in a list of its own, if that is known; a hash has none)
+        if ( !defined $part->{gone} || $is->may_be('several') || $is->leads_anywhere || grep { !$list[$_] || $self->_is_shifted($_) && $part->{node}->operation ne 'ArgsSource' } $is->places ) {
+            my $each = $self->_each( $part->{node} );
+            my @there = map { $each } 1 .. $sure;
+            return Chalk::IR::Analysis::Flow::List->of( $sure, \@there, $each );
+        }
+        my @at = map { $self->_at( $part, $_ ) } 0 .. $POSITIONS - 1;
+        pop @at while @at && $at[-1]->is_none;
+        # (what every such list has, will come)
+        return Chalk::IR::Analysis::Flow::List->none if @at < $sure;
+        return Chalk::IR::Analysis::Flow::List->of( $sure, \@at, $self->_at( $part, $POSITIONS ) );
+    }
+    # _list_of($operand, $node) -> the list of an array among the operands of a node; undef where it is not known,
+    # and one that is none while there is no answer.
+    method _list_of ( $node, $of ) {
+        return if $uncertain && $uncertain == $node || !$NAMES_ARRAY{ $node->operation } || $self->_container($node)->is_none;
+        return if ( $node->can('sigil') ? $node->sigil : '@' ) ne '@' || $node->operation eq 'ArrayLiteral' && !defined $node->symbol;
+        my $array = $self->_array($node) // return Chalk::IR::Analysis::Flow::List->none;
+        my $sub   = $home[ $self->_number($of) ];
+        my $m     = $node->mem_in // $of->mem_in;
+        return if !blessed($m);
+        my $list = $self->_items( $array, $m, $sub );
+        # (its elements were picked at the one, and are read at the other)
+        if ( blessed( $of->mem_in ) && $of->mem_in != $m && $list->is_known ) {
+            my $now = $self->_items( $array, $of->mem_in, $sub );
+            $list = $list->touched( $self->_contents( $self->_container($node) ) ) if $now != $list;
+        }
+        return $list->is_known || $list->is_none ? $list : undef;
+    }
+
+    # _done($array, $m) -> [ [ what, with ], ... ]: what an operation does to its list, in the names of List's
+    # methods, `is` for a new one, `any` where it is not known then, and `later` while there is no answer.
+    method _done ( $array, $m ) {
+        my $op = $m->operation;
+        my @did;
+        for my $w ( $self->_written($m) ) {
+            my ( $target, $has, undef, $maybe ) = $w->@*;
+            if ( $target->operation eq 'Subscript' && ( $target->kind // '' ) eq 'array' ) {
+                my $base = $self->_base( $target->inputs->[0] ) // return [ ['later'] ];
+                if ( $base eq $array->{base} ) {
+                    my $n = $self->_key( $target, $target->inputs->[1] );
+                    if ( !defined $n ) {
+                        # (the turn of a foreach is at an element that is there)
+                        my $path = $self->_path($target) // return [ ['later'] ];
+                        return [ ['any'] ] if !$path->{counted};
+                        push @did, [ 'touched', undef, $has ];
+                        next;
+                    }
+                    return [ ['any'] ] if $n >= $POSITIONS || !$self->_is_there_still( $array, $target, $m );
+                    push @did, [ $maybe ? 'maybe' : 'with', $n, $has ];
+                    next;
+                }
+            }
+            my $path = $self->_path($target) // return [ ['later'] ];
+            return [ ['any'] ] if $self->_is_in( $path, $self->_ask( $array->{at} ) );
+        }
+        if ( $op eq 'Assign' || $op eq 'EntryWrite' ) {
+            my @in    = $m->inputs->@*;
+            my $many  = $op eq 'Assign' && defined $m->targets;
+            my @value = splice @in, $many ? $m->targets : 1;
+            for my $k ( 0 .. $#in ) {
+                next if !$self->_is_whole_target( $in[$k] );
+                my $is = $self->_is_it( $array, $in[$k] );
+                return [ [$is] ] if $is eq 'later' || $is eq 'any';
+                last if $is eq 'no';
+                return [ ['any'] ] if $op eq 'EntryWrite' && $m->binds;
+                my $list = $self->_listed( \@value, $m );
+                $list = $list->without_first for 1 .. $k;
+                push @did, [ 'is', $list ];
+                last;
+            }
+            return \@did;
+        }
+        if ( $op eq 'Ref' || $op eq 'ArrayLiteral' ) { return $self->_makes_elements( $array, $m, 'reaching' ) }
+        if ( $op eq 'Delete' || $op eq 'ElemRestore' ) {
+            my $is = $self->_is_it( $array, $m->inputs->[0] );
+            return $is eq 'no' ? [] : [ [ $is eq 'yes' ? 'any' : $is ] ];
+        }
+        return \@did if $op ne 'Call';
+        if ( $m->is_builtin && $m->inputs->@* && ( Chalk::Grammar::Perl::TypeLibrary::moves( $m->name ) || $m->writes_first_argument && !$self->_is_place( $m->inputs->[0] ) ) ) {
+            my $is = $self->_is_it( $array, $m->inputs->[0] );
+            return [ [$is] ] if $is eq 'later' || $is eq 'any';
+            if ( $is eq 'yes' ) {
+                my $how = $m->builtin_kind // '';
+                return [ ['without_first'] ] if $how eq 'takes_first';
+                return [ ['without_last'] ]  if $how eq 'takes_last';
+                return [ ['any'] ]           if $how !~ /\Aadds_/;
+                my @more = $m->inputs->@*;
+                shift @more;
+                return [ [ $how eq 'adds_last' ? 'then' : 'after', $self->_listed( \@more, $m ) ] ];
+            }
+        }
+        my $run = $self->_ran($m);
+        return \@did if !$run->@*;
+        return [ ['any'] ] if $self->_ask( $array->{at} )->leads_anywhere || $self->_is_so( $called{ join "\n", $array->{id}, $run->@* } //= $self->_job( '_array_called', $array, $run ) );
+        push @did, $self->_makes_elements( $array, $m, 'maybe reaching' )->@*;
+        return \@did;
+    }
+    # _is_it($array, $node) -> is the array that a node names it? yes, no, any: it may be; or later.
+    method _is_it ( $array, $node ) {
+        my $base = $self->_base($node) // return 'later';
+        return 'yes' if $base eq $array->{base};
+        my ( $at, $of ) = ( $self->_ask( $array->{at} ), $self->_container($node) );
+        return 'no'  if $at->is_none || $of->is_none;
+        return 'any' if $at->leads_anywhere || $of->leads_anywhere;
+        my %there = map { ( $_ => 1 ) } $at->places;
+        return grep( { $there{$_} } $of->places ) ? 'any' : 'no';
+    }
+    # _makes_elements($array, $m, $how): an operand that is an element of it is there from then on.
+    method _makes_elements ( $array, $m, $how ) {
+        my @did;
+        for my $in ( $m->inputs->@* ) {
+            next if !blessed($in) || $in->operation ne 'Subscript' || ( $in->kind // '' ) ne 'array' || $m->operation eq 'ArrayLiteral' && !$in->place;
+            my $is = $self->_is_it( $array, $in->inputs->[0] );
+            next if $is eq 'no';
+            return [ [$is] ] if $is ne 'yes';
+            my $n = $self->_key( $in, $in->inputs->[1] );
+            return [ ['any'] ] if !defined $n || $n >= $POSITIONS;
+            push @did, [ $how, $n ];
+        }
+        return \@did;
+    }
+    # _is_there_still($array, $element, $store) -> `$a[0] //= shift @a` names the element before the array moves, and
+    # writes that one: is a store by an element that another store named already right after that one?
+    method _is_there_still ( $array, $target, $store ) {
+        return true if $targeted{ $self->_number($target) } < 2;
+        my $m = $store->mem_in;
+        while ( blessed($m) && $m->operation ne 'MemStart' && $m->operation ne 'Phi' ) {
+            return true if $m->operation eq 'Assign' && grep { $_ == $target } $m->inputs->@*;
+            return false if $self->_done( $array, $m )->@*;
+            $m = $m->mem_in;
+        }
+        return true;
+    }
+    # _array_called($array, \@subs) -> not None if one of them may write an element of it, or move them.
+    method _array_called ( $array, $run ) {
+        my @at = $self->_ask( $array->{at} )->places;
+        for my $sub ( $run->@* ) {
+            return $INT if $self->_may_write( $sub, $unknown );
+            for my $c (@at) { return $INT if $self->_may_write( $sub, $c ) || $self->_may_write( $sub, $c + $MOVED ) }
+        }
+        return $NONE;
+    }
+    # _items_after($array, $m) -> its list after an operation.
+    method _items_after ( $array, $m ) {
+        my $done = $self->_done( $array, $m );
+        # (nothing, where it was not known yet that it is done to another one)
+        my $last = $done->@* ? $done->[-1][0] : '';
+        return $ANY_LIST if $last eq 'any';
+        return Chalk::IR::Analysis::Flow::List->none if $last eq 'later';
+        return $done->[-1][1] if $last eq 'is';
+        my $is = $self->_items( $array, $m->mem_in, $home[ $self->_number($m) ] );
+        for my $one ( $done->@* ) {
+            my ( $how, $what, $has ) = $one->@*;
+            if    ( $how eq 'with' )           { $is = $is->with( $what, $has ) }
+            elsif ( $how eq 'maybe' )          { $is = $is->join( $is->with( $what, $has ) ) }
+            elsif ( $how eq 'touched' )        { $is = $is->touched($has) }
+            elsif ( $how eq 'reaching' )       { $is = $is->reaching($what) }
+            elsif ( $how eq 'maybe reaching' ) { $is = $is->join( $is->reaching($what) ) }
+            elsif ( $how eq 'then' )           { $is = $is->then($what) }
+            elsif ( $how eq 'after' )          { $is = $what->then($is) }
+            elsif ( $how eq 'without_first' )  { $is = $is->without_first }
+            else                               { $is = $is->without_last }
+        }
+        return $is;
+    }
+    # _array_change($array, $phi) -> as _change: not None if something is done to it on a way there.
+    method _array_change ( $array, $phi ) {
+        my $region = $phi->region;
+        return $INT if $region->operation eq 'Loop' && $self->_varies( $array->{base}, $region );
+        for my $m ( $self->_between($phi)->@* ) {
+            my $i = $self->_number($m);
+            if ( $m->operation eq 'Phi' ) {
+                return $INT if $self->_is_so( $changed{"$array->{id} $i"} //= $self->_job( '_array_change', $array, $m ) );
+                next;
+            }
+            $self->_ask($i) if !$reached[$i];
+            return $INT if $reached[$i] && $self->_done( $array, $m )->@*;
+        }
+        return $NONE;
+    }
+    # _items_meet($array, $phi) -> its list where ways meet that change it. One that a loop makes anew has its first there.
+    method _items_meet ( $array, $phi ) {
+        my $region = $phi->region;
+        my $sub    = $home[ $self->_number($phi) ];
+        return $self->_items_at_first( $array, $sub ) if $region->operation eq 'Loop' && $self->_varies( $array->{base}, $region );
+        my $is   = Chalk::IR::Analysis::Flow::List->none;
+        my @ways = $region->inputs->@*;
+        for my $k ( 0 .. $phi->inputs->$#* ) {
+            my $way = $ways[$k];
+            $self->_ask( $self->_number($way) ) if blessed($way);
+            $is = $is->join( $self->_items( $array, $phi->inputs->[$k], $sub ) ) if !blessed($way) || $self->_goes_on($way);
+        }
         return $is;
     }
 
@@ -947,8 +1228,14 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return if $is->is_none;
             my $many = $is->may_be( 'several', 'container' );
             my $gone = $many && $node->operation eq 'ArgsSource' ? $self->_gone_at($of) : 0;
-            push @parts, { node => $node, is => $is, many => $many, at => $least, exact => $exact, gone => $gone };
-            if ($many) {
+            my $list = $many ? $self->_list_of( $node, $of ) : undef;
+            return if $list && $list->is_none;
+            push @parts, { node => $node, is => $is, many => $many, at => $least, exact => $exact, gone => $gone, list => $list };
+            if ($list) {
+                $least += $list->sure;
+                $exact = false if !$list->is_exact;
+            }
+            elsif ($many) {
                 my $has = $self->_fewest($is) - ( $gone // $POSITIONS );
                 $least += $has if $has > 0;
                 $exact = false;
@@ -1008,6 +1295,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $exact = $part->{exact};
             if    ( !$part->{many} && !$exact )             { $all = $all->join( $part->{is} ) }
             elsif ( !$part->{many} )                        { return [ $part->{is}, $part->{node} ] if $part->{at} == $k }
+            elsif ( $part->{list} && !$exact )              { $all = $all->join( $part->{list}->each ) }
+            elsif ( $part->{list} ) {
+                my $n = $k - $part->{at};
+                return [ $part->{list}->at->[$n] ] if $n < $part->{list}->sure;
+                $all = $all->join( $part->{list}->has($n) );
+            }
             elsif ( !$exact || !defined $part->{gone} )     { $all = $all->join( $self->_each( $part->{node} ) ) }
             else                                            { $all = $all->join( $self->_at( $part, $k - $part->{at} ) ) }
         }
@@ -1057,6 +1350,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                     next if !$how{both};
                 }
                 $self->_put( $p, $is, $how{sub} );
+                next;
+            }
+            if ( $part->{list} && !$how{lends} ) {
+                my $known = $part->{list};
+                for my $k ( 0 .. $known->at->$#* ) { $self->_put( $self->_nth_place( $c, $at + $k < 0 ? 0 : $at + $k, $exact ), $known->at->[$k], $how{sub} ) if $at + $k >= 0 || !$exact }
+                my $after = $at + $known->at->@*;
+                $self->_put( $self->_rest( $c, $after < 0 ? 0 : $after < $POSITIONS ? $after : $POSITIONS ), $known->rest, $how{sub} ) if !$known->rest->is_none;
                 next;
             }
             my $rest   = $self->_rest( $c, $at < 0 ? 0 : $at < $POSITIONS ? $at : $POSITIONS );
@@ -1425,7 +1725,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     # _gone_at($node) -> how many arguments were shifted off @_ where the node reads it, undef where that is not known.
     # (a record, `my (...) = @_`, has no memory: B::SoN makes one only where nothing in the sub may change @_)
-    method _gone_at ($node) { return $node->operation eq 'Assign' && $node->record ? 0 : $self->_shifted_off( $node->mem_in ) }
+    # _gone_at($node) -> the same for a node, which may have no memory of its own and stand right after such an operation.
+    method _gone_at ($node) { return $node->operation eq 'Assign' && $node->record ? 0 : $self->_shifted_off( $node->mem_in // $node->control_in ) }
     # _shifted_off($memory) -> how many arguments were shifted off @_ there, where nothing but that and stores to
     # the sub's own variables come before; else undef.
     method _shifted_off ($m) {
@@ -1796,6 +2097,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 my $p = $self->_variable($node);
                 $located{ $node->sigil eq '$' ? "$home[$i] " . $node->name : $node->name } = $p if $node->sigil ne '$' ? $node->shared : $node->is_location;
                 $is_hash[$p] = true if $node->sigil eq '%';
+                $private{$p} = true if $node->sigil eq '@' && !$node->shared;
             }
             elsif ( $op eq 'EntryDef' ) {
                 my $p = $self->_variable($node);
@@ -1816,6 +2118,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $op = $node->operation;
             next unless $op eq 'Assign' || $op eq 'EntryWrite' || $op eq 'CellWrite';
             for my $target ( $node->inputs->@[ 0 .. ( $op eq 'Assign' && $node->targets || 1 ) - 1 ] ) {
+                $targeted{ $self->_number($target) }++;
+                $recorded{ $self->_variable($target) } = true if !blessed( $node->mem_in ) && $target->operation eq 'LexicalAccess';
                 $stored{ $self->_variable($target) } = true if $target->operation eq 'LexicalAccess' || $target->operation eq 'EntryDef' || $target->operation eq 'FieldAccess';
             }
         }
@@ -1986,7 +2290,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return false if $node->operation eq 'Unwind' || !$self->_on($node);
         return $node isa Chalk::IR::Value ? !$self->_never_returns($node) : true;
     }
-    method _never_returns ($node) { return $node->operation eq 'Call' && $self->type_of($node)->is_none }
+    method _never_returns ($node) { return $node->operation eq 'Call' && $self->_ask_node($node)->is_none }
 
     # _reach($node) -> the bits of @reached it has now.
     method _reach ($node) {
@@ -2015,7 +2319,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _arms ($test) {
         # (a test of an effect, as a list assign's: how many it assigned)
         return $self->_on($test) ? 3 : 0 unless $test isa Chalk::IR::Value;
-        my $type = $self->type_of($test);
+        my $type = $self->_ask_node($test);
         return $self->_arms_of_count($test) if $self->_counts_args($test);
         return 1 * !$type->if_true->is_none + 2 * !$type->if_false->is_none unless $test->operation eq 'Constant' && !( $uncertain && $uncertain == $test );
         return 0 if $type->is_none;
@@ -2061,7 +2365,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _input ( $node, $k ) {
         my $in = $node->inputs->[$k];
         return $SCALAR unless $in isa Chalk::IR::Value;
-        my $is = $self->type_of($in);
+        my $is = $self->_ask_node($in);
         return $is->may_be('container') ? $LIST : $is;
     }
 
@@ -2263,7 +2567,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $does = Chalk::Grammar::Perl::TypeLibrary::moves( $node->name );
         if ( $does && $does->{takes} ) {
             my $gone = $self->_shifts_args($node) ? $self->_gone_at($node) : undef;
-            return $self->_contents( $self->_container( $node->inputs->[0] ) )->join($UNDEF) if !defined $gone;
+            if ( !defined $gone ) {
+                my $list = $self->_list_of( $node->inputs->[0], $node );
+                return $NONE if $list && $list->is_none;
+                return ( $node->builtin_kind // '' ) eq 'takes_first' ? $list->first : $list->last if $list;
+                return $self->_contents( $self->_container( $node->inputs->[0] ) )->join($UNDEF);
+            }
             my $args  = $self->_args( $home[ $self->_number($node) ] );
             my $value = $self->_argument( $args, $gone );
             return $self->_may_lack( $args, $gone ) ? $value->join($UNDEF) : $value;

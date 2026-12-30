@@ -53,10 +53,10 @@ gives( 'Int',          'by a code reference',                   "my \$f = sub { 
 gives( 'ArrayRef',     'the second of a list',                  "sub f { return (1, []) } my (\$y, \$x) = f();\n$see" );
 gives( 'Undef',        'past its end',                          "sub f { return (1, []) } my (\$y, \$z, \$x) = f();\n$see" );
 gives( 'Int|Undef',    'of an empty one as well',               "sub f { return if rand > 1; return (1, 2) } my (\$x) = f();\n$see" );
-gives( 'ArrayRef|Undef', 'an element of a literal',             "my \@a = (1, []); my \$x = \$a[1];\n$see" );
-gives( 'ArrayRef|Int|Undef', 'but not after a shift',           "my \@a = (1, []); shift \@a; my \$x = \$a[0];\n$see" );
-gives( 'ArrayRef|Int|Undef', 'nor where one was written',       "my \@a; \$a[0] = 1; \$a[1] = []; shift \@a; my \$x = \$a[0];\n$see" );
-gives( 'ArrayRef|Undef', 'of an array in an array',             "my \$r = [1, []]; my \$x = \$r->[1];\n$see" );
+gives( 'ArrayRef',     'an element of a literal',             "my \@a = (1, []); my \$x = \$a[1];\n$see" );
+gives( 'ArrayRef',     'after a shift',           "my \@a = (1, []); shift \@a; my \$x = \$a[0];\n$see" );
+gives( 'ArrayRef',     'and where one was written',       "my \@a; \$a[0] = 1; \$a[1] = []; shift \@a; my \$x = \$a[0];\n$see" );
+gives( 'ArrayRef',     'of an array in an array',             "my \$r = [1, []]; my \$x = \$r->[1];\n$see" );
 
 # --- the list that a builtin or an operator gives
 gives( 'Int|Undef',    'a sorted list has what was sorted',     "my \@a = (3, 1); my (\$x) = sort { \$a <=> \$b } \@a;\n$see" );
@@ -120,5 +120,17 @@ gives( 'Undef',        'one that nothing sets',                 class( 'field $x
 gives( 'Int|Undef',    'one read before it is set',             class( 'field $y :reader; ADJUST { $y = $self->x } field $x :reader = 1', 'P->new', 'y' ) );
 gives( 'Int',          'an object above it',                    "class P { field \$x :param :reader } class Q :isa(P) { field \$z :param }\nmy \$x = Q->new(x => 1, z => [])->x;\n$see" );
 gives( 'ArrayRef|Undef', 'what delete takes out',               "my \%h = (n => []); my \$x = delete \$h{n};\n$see" );
+
+# --- a rule that reads what another call is made on is run again when that grows, in whatever order they ran
+{
+    my $graphs = graphs( wire_of("use v5.42;\nopen my \$in, '<', \\'hello';\nmy \$x = 1;\n\$in->read(\$x, 5);\n$see\n") );
+    my %got;
+    for my $seed ( 1 .. 30 ) {
+        my $s    = $seed;
+        my $flow = Chalk::IR::Analysis::Flow->run( $graphs, pick => sub ($n) { $s = ( $s * 1103515245 + 12345 ) % 2147483648; int( $s / 65536 ) % $n } );
+        $got{ $flow->joined( map { $_->@* } probed( $graphs, $flow )->{0}->@* )->text } = true;
+    }
+    is( join( ', ', sort keys %got ), 'Scalar', 'a method of a file handle may write what it is given' );
+}
 
 done_testing;
