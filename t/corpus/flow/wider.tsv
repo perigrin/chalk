@@ -16,11 +16,9 @@
 066-two-variables-from-one-call-are-not-tied-together	9	Int | Undef	Scalar
 069-two-references-to-one-array-see-each-other-write	8	Int | HashRef	HashRef|Int|Undef
 091-perl-calls-a-warn-handler	6	Int | Str | HashRef	Scalar
-101-a-field-may-be-written-by-new-and-read-by-a-method	7	Int | ArrayRef	Scalar
 110-the-test-of-a-while-over-a-handle-is-defined	4	Str	Scalar
 112-a-builtin-makes-a-new-value	5	Str	Str|Undef
 117-a-reference-to-an-element-makes-the-element	6	Int | Undef	Scalar
-123-a-field-may-be-given-by-new-of-a-class-under-it	7	ArrayRef	Scalar
 130-a-default-does-not-drop-the-undef-of-a-tied-variable	6	Int | Undef	Scalar
 131-counting-up-from-undef-gives-a-number	6	Int | Inf	Inf|Int|NaN
 159-a-list-that-is-one-undef-is-true	6	ArrayRef	ArrayRef|Str
@@ -153,12 +151,6 @@
 378-a-match-gives-what-its-groups-found	15	True | False	Scalar
 379-s-r-gives-a-copy-and-writes-nothing	5	Str	Scalar
 379-s-r-gives-a-copy-and-writes-nothing	8	Str	Scalar
-381-a-field-has-what-is-given-under-its-name	11	ArrayRef	Scalar
-381-a-field-has-what-is-given-under-its-name	13	Str	Scalar
-381-a-field-has-what-is-given-under-its-name	15	ArrayRef	Scalar
-383-the-names-given-to-new-may-not-be-known	7	Str | ArrayRef	Scalar
-384-a-field-is-set-before-any-adjust-runs	15	Int | Undef	Scalar
-384-a-field-is-set-before-any-adjust-runs	17	Int	Scalar
 385-an-array-or-a-hash-may-be-a-field	14	HashRef | Undef	HashRef|Str|Undef
 394-a-builtin-without-an-operand-tests-the-topic	5	ArrayRef | Int	ArrayRef|Int|Undef
 395-wantarray-in-an-eval-asks-of-the-eval	5	ArrayRef	Int

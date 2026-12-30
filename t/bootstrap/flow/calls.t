@@ -69,4 +69,20 @@ gives( 'Int',          'of the class above',                    "class P { metho
 gives( 'CodeRef|False|Undef', 'can',                            "$two my \$x = A->can('m');\n$see" );
 gives( 'Boolean',      'and isa',                               "$two my \$x = A->new->isa('B');\n$see" );
 
+# --- the fields that a class's new sets
+sub class ( $fields, $new, $method = 'x' ) { return "class P { $fields }\nmy \$x = $new->$method;\n$see" }
+gives( 'Int',          'a field has what new is given',         class( 'field $x :param :reader', 'P->new(x => 1)' ) );
+gives( 'ArrayRef|Int', 'by each call',                          "class P { field \$x :param :reader } P->new(x => []);\nmy \$x = P->new(x => 1)->x;\n$see" );
+gives( 'ArrayRef',     'the last of two',                       class( 'field $x :param :reader', 'P->new(x => 1, x => [])' ) );
+gives( 'Int',          'by another name',                       class( 'field $x :param(n) :reader', 'P->new(n => 1)' ) );
+gives( 'Int',          'not its default, where it is given',    class( 'field $x :param :reader = []', 'P->new(x => 1)' ) );
+gives( 'ArrayRef',     'its default, where it is not',          class( 'field $x :param :reader = []', 'P->new()' ) );
+gives( 'ArrayRef|Int', 'either, where one call lacks it',       "class P { field \$x :param :reader = [] } P->new;\nmy \$x = P->new(x => 1)->x;\n$see" );
+gives( 'Str',          'names that are not known',              class( 'field $x :param :reader = 1', 'P->new(%ENV)' ) );
+gives( 'Int',          'one made of another',                   class( 'field $n :param; field $x :reader = $n', 'P->new(n => 1)' ) );
+gives( 'Undef',        'one that nothing sets',                 class( 'field $x :reader', 'P->new' ) );
+gives( 'Int|Undef',    'one read before it is set',             class( 'field $y :reader; ADJUST { $y = $self->x } field $x :reader = 1', 'P->new', 'y' ) );
+gives( 'Int',          'an object above it',                    "class P { field \$x :param :reader } class Q :isa(P) { field \$z :param }\nmy \$x = Q->new(x => 1, z => [])->x;\n$see" );
+gives( 'ArrayRef|Undef', 'what delete takes out',               "my \%h = (n => []); my \$x = delete \$h{n};\n$see" );
+
 done_testing;

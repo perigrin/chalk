@@ -83,6 +83,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field %context;     # "SUB CONTEXT" -> an item that is not None where it is called in that context
     field %takes_self;  # sub -> it has $self, which is no element of @_
     field %pairs_from;  # sub -> { the positions from which it takes its arguments as a hash }
+    field %surely;      # by place of such a hash: { the keys that every call gives }
+    field %lacked;      # ... { key => an item that is not None if a call may not give it }
+    field %passed_as;   # the hash of arguments of a class's new -> the place of what its calls give
+    field %sets_fields; # sub -> it sets the fields of a new object
     field %taken;       # by number of a memory: how many arguments were shifted off above it
     field %sites;       # sub -> { the numbers of the calls that may run it }
     field %site_item;   # ... and an item to ask for them
@@ -144,7 +148,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         Assign       => '_assigned',
         Interpolate  => '_makes',
         Defined      => '_makes',
-        Exists       => '_makes',
+        Exists       => '_exists',
+        Delete       => '_deleted',
         Count        => '_makes',
     );
     my %MAKES = ( Interpolate => 'Str', Defined => 'Boolean', Exists => 'Boolean', Count => 'Int' );
@@ -1228,7 +1233,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             if ( $at->operation eq 'Phi' ) { @before = $at->inputs->@* }
             else                           { push @before, $at->mem_in }
             for my $from (@before) {
-                next if !blessed($from) || $seen{ $self->_number($from) }++;
+                # (an object that is not made yet has no field to read)
+                next if !blessed($from) || $seen{ $self->_number($from) }++ || $from->operation eq 'NewObject';
                 if ( $from->operation eq 'MemStart' ) {
                     my $sub = $home[ $self->_number($from) ];
                     $self->_ask( $site_item{$sub} //= $self->_new_item );
@@ -1245,6 +1251,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             }
         }
         return $NONE;
+    }
+    # _early_field($place, $init): the same of a field, which DESTROY may read too, where new died before it was set.
+    method _early_field ( $p, $init ) {
+        for my $sub ( map { ( $methods{$_} // [] )->@* } qw(DESTROY AUTOLOAD) ) { $self->_put( $p, $UNDEF, undef ) if $self->_may_write( $sub, $p + $STANDS ) }
+        return $self->_early( $p, $init );
     }
     # _ran($call) -> [ the subs that it may run ], as far as is known.
     method _ran ($call) {
@@ -1264,7 +1275,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $c = $self->_args($sub);
         $self->_put( $self->_rest( $c, 0 ), $is, undef );
         $self->_shorter( $c, 0 );
-        $self->_put( $self->_element( $self->_named( $sub, $_ ), undef ), $is, undef ) for sort keys( ( $pairs_from{$sub} // {} )->%* );
+        for my $n ( sort keys( ( $pairs_from{$sub} // {} )->%* ) ) {
+            $self->_put( $self->_element( $self->_named( $sub, $n ), undef ), $is, undef );
+            $self->_gives_only( $self->_named( $sub, $n ), {} );
+        }
         $self->_put( $self->_place("my $sub \$self"), $is, undef ) if $takes_self{$sub};
         $self->_give( $self->_context( $sub, $_ ), $INT ) for qw(list scalar void);
         return;
@@ -1302,12 +1316,26 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $self_is = $self->_ask_node( shift @in );
             $self->_put( $self->_place("my $sub \$self"), $self_is, undef ) if !$self_is->is_none;
         }
+        # (a class's new that B::SoN knows has the names beside the values)
+        if ( $call->param_names->@* ) {
+            my $c = $self->_named( $sub, 1 );
+            my %last;
+            $last{ $call->param_names->[$_] } = $self->_ask_node( $in[$_] ) for 0 .. $#in;
+            return if grep { $_->is_none } values %last;
+            $self->_put( $self->_element( $self->_args($sub), 0 ), $self->_receiver($call), undef );
+            $self->_put( $self->_element( $c, $_ ), $last{$_}, undef ) for sort keys %last;
+            $self->_gives_only( $c, \%last );
+            return;
+        }
         my $laid = $self->_laid( \@in, $call ) // return;
         # (the class of such a new is its first argument)
         my $more = $kind eq 'method' && $self->_names_its_class($call) ? 1 : 0;
         $self->_put( $self->_element( $self->_args($sub), 0 ), $self->_receiver($call), undef ) if $more;
         $self->_lay( $self->_args($sub), $laid, from => -$more, lends => true, both => true );
-        $self->_pair( $self->_named( $sub, $_ ), $laid, $_ - $more, undef ) for sort keys( ( $pairs_from{$sub} // {} )->%* );
+        for my $n ( sort keys( ( $pairs_from{$sub} // {} )->%* ) ) {
+            my $c = $self->_named( $sub, $n );
+            $self->_gives_only( $c, $self->_pair( $c, $laid, $n - $more, undef ) );
+        }
         # (`&f;` hands on the array itself, for the sub to change)
         if ( $call->shares_args ) {
             my $own = $self->_args( $home[ $self->_number($call) ] );
@@ -1553,13 +1581,28 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $self->_pair( $c, $laid, 0, undef );
         return $itself ? Chalk::IR::Analysis::Flow::Type->container($c) : $self->_to( $c, 'HashRef' );
     }
+    # _gives_only($hash, \%keys): a call gives these for sure, and may lack every other.
+    method _gives_only ( $c, $keys ) {
+        my $sure = $surely{$c} //= { map { ( $_ => true ) } keys $keys->%* };
+        delete $sure->@{ grep { !exists $keys->{$_} } keys $sure->%* };
+        for my $key ( sort keys( ( $lacked{$c} // {} )->%* ) ) { $self->_give( $lacked{$c}{$key}, $INT ) if !$sure->{$key} }
+        return;
+    }
+    # _lacks($hash, $key) -> may a call not give it?
+    method _lacks ( $c, $key ) {
+        my $item = $lacked{$c}{$key} //= $self->_new_item;
+        $self->_give( $item, $INT ) if $surely{$c} && !$surely{$c}{$key};
+        return $self->_is_so($item);
+    }
+
     # _pair($hash, $laid, $first, $sub): the values of a list from an index on are its keys and their values.
+    # Gives { the keys it has for sure }.
     method _pair ( $c, $laid, $first, $sub ) {
         my @parts = $laid->{parts}->@*;
         my $even  = true;
         for ( 1 .. $first ) { $even = false if !@parts || shift(@parts)->{many} }
         @parts = $laid->{parts}->@* if !$even;
-        my $key;
+        my ( $key, %last );
         for my $part (@parts) {
             my ( $in, $is ) = $part->@{qw(node is)};
             if ( $part->{many} ) {
@@ -1574,10 +1617,17 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 $key = $in->operation eq 'Constant' && !( $uncertain && $uncertain == $in ) ? 'k' . ( $in->value // '' ) : 'n';
                 next;
             }
-            $self->_put( $self->_element( $c, $even && $key =~ /\Ak(.*)\z/s ? $1 : undef ), $is, $sub );
+            # (of two values under one name the last stays)
+            if ( $even && $key =~ /\Ak(.*)\z/s ) { $last{$1} = $is }
+            else                                { $self->_put( $self->_element( $c, undef ), $is, $sub ) }
             $key = undef;
         }
-        return;
+        if ( $even && defined $key ) {
+            if ( $key =~ /\Ak(.*)\z/s ) { $last{$1} = $UNDEF }
+            else                        { $self->_put( $self->_element( $c, undef ), $UNDEF, $sub ) }
+        }
+        $self->_put( $self->_element( $c, $_ ), $last{$_}, $sub ) for sort keys %last;
+        return \%last;
     }
     # _hashes_in($part, $first) -> the hashes that it is, all of them, or none; @_ is one from where a sub takes it as that.
     method _hashes_in ( $part, $first ) {
@@ -1705,6 +1755,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 $self->_job( '_early', $p, $node ) if @by;
             }
         }
+        for my $i ( grep { $nodes[$_]->operation eq 'FieldAccess' } 0 .. $#nodes ) { $self->_writes( $home[$i], $self->_variable( $nodes[$i] ) + $STANDS ) }
+        for my $i ( grep { $nodes[$_]->operation eq 'FieldInit' } 0 .. $#nodes ) {
+            $sets_fields{ $home[$i] } = true;
+            $self->_job( '_early_field', $self->_variable( $nodes[$i] ), $nodes[$i] );
+        }
+        my %makes_object = map { ( $home[$_] => true ) } grep { $nodes[$_]->operation eq 'NewObject' } 0 .. $#nodes;
         # (one that no store names, as `$self`, is what a method is called on)
         for my $i ( grep { $nodes[$_]->operation eq 'LexicalAccess' && $nodes[$_]->name eq '$self' && !$nodes[$_]->shared } 0 .. $#nodes ) {
             my $p = $self->_variable( $nodes[$i] );
@@ -1731,6 +1787,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             next unless grep { $_->operation eq 'ArgsSource' } @in;
             my $gone = $self->_gone_at($node) // next;
             $pairs_from{ $home[$i] }{ $gone + $first } = true;
+            $passed_as{ $self->_variable( $node->inputs->[$first] ) } = $self->_named( $home[$i], $gone + $first ) if $op eq 'Assign' && $makes_object{ $home[$i] };
         }
         $self->_open if !$whole;
         # (the text of a string eval may do anything)
@@ -1936,6 +1993,38 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _makes ($node) {
         return $LIST if $self->_is_list($node);
         return $MAKES{ $node->operation };
+    }
+    # _exists($node): where a class's new asks if a field was given a value, its calls say.
+    method _exists ($node) {
+        my $any = $MAKES{Defined};
+        my ( $of, $by ) = $node->inputs->@*;
+        return $any if !$sets_fields{ $home[ $self->_number($node) ] };
+        my $key = $self->_key( $node, $by ) // return $any;
+        my $is  = $NONE;
+        for my $c ( $self->_containers( $self->_container($of) ) ) {
+            my $given = $passed_as{$c} // return $any;
+            $is = $is->join($TRUE) if !$self->_has( $self->_element( $given, $key ) )->is_none;
+            $is = $is->join($FALSE) if $self->_lacks( $given, $key );
+        }
+        return $is;
+    }
+    # _deleted($node) -> what the element had. (new takes out only what it saw is there)
+    method _deleted ($node) {
+        return $LIST if $self->_is_list($node);
+        return $SCALAR if $ties;
+        my ( $of, $by ) = $node->inputs->@*;
+        my $key = $self->_key( $node, $by );
+        my $new = $sets_fields{ $home[ $self->_number($node) ] };
+        my $is  = $NONE;
+        for my $c ( $self->_containers( $self->_container($of) ) ) {
+            return $SCALAR if $c == $unknown || $list[$c];
+            my $given = $new ? $passed_as{$c} : undef;
+            my $from  = $given // $c;
+            my $has   = defined $key ? $self->_has( $self->_element( $from, $key ) ) : $self->_each_of($from);
+            $is = $is->join($has);
+            $is = $is->join($UNDEF) if !defined $given;
+        }
+        return $is;
     }
     method _is_list ($node)  { return $self->_widest($node) == $LIST }
     method _same ($node)     { return $self->_input( $node, 0 ) }
