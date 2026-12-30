@@ -178,6 +178,15 @@ class Chalk::IR::Analysis::Flow::Type {
     # proved($test, $holds, $odd_class) -> what is left of it where that test holds, or fails, by the names of TypeLibrary's
     # proves. An object of a class named 0 is false for `ref` and `blessed`: is there one?
     my $OBJECT = $BIT{'Blessed[Ref]'};
+    my $HANDLE = $BIT{Glob} | $BIT{GlobRef} | $OBJECT;
+    my $NAMES  = $BIT{Str} | $BIT{DualVar} | $BIT{Inf} | $BIT{NaN};
+    my %FITS   = (
+        'an array'    => $HANDLE | $BIT{ArrayRef},
+        'a hash'      => $HANDLE | $BIT{HashRef},
+        'a scalar'    => $HANDLE | $BIT{ScalarRef} | $BIT{ref},
+        'is called'   => $HANDLE | $NAMES | $BIT{CodeRef},
+        'has methods' => $HANDLE | $NAMES,
+    );
     method proved ( $test, $holds, $odd_class ) {
         return $holds ? $self->if_defined : $self->if_undef if $test eq 'defined';
         return $holds ? $self->if_true    : $self->if_false if $test eq 'true';
@@ -187,7 +196,8 @@ class Chalk::IR::Analysis::Flow::Type {
         return $holds ? $self->_keep( $BIT{Boolean} ) : $self->_drop( $bits & $BIT{int} ? $BIT{False} : $BIT{Boolean} ) if $test eq 'is_bool';
         return $holds ? $self->_drop( $BIT{Undef} | $BIT{False} | $BIT{Glob} | $BIT{Ref} ^ $OBJECT ) : $self->_drop( $BIT{Num} | $BIT{Inf} | $BIT{NaN} )
             if $test eq 'looks_like_number';
-        die "no test $test\n";
+        # (an operation that came back: perl dies of the others)
+        return $self->_keep( $FITS{$test} // die "no test $test\n" );
     }
     # proved_kind($kind, $under, $holds) -> the same of `ref $x eq 'ARRAY'`, and of `reftype` ($under), which looks under
     # an object's class. A class may be named ARRAY: an object is not ruled out by `ref`.

@@ -350,6 +350,17 @@ class Chalk::Grammar::Perl::TypeLibrary {
         can                             => { test => '->sub', by => 'method' },
     );
     sub proves ($name) { return $PROVES{$name} }
+    # is_number_pattern($pattern, $flags) -> does all of it match the text of a number alone: a sign, digits, and a point
+    # with digits after it? `\d` is the digits of every script but under /a.
+    sub is_number_pattern ( $pattern, $flags ) {
+        return false if $flags =~ /[mx]/;
+        my $digits = $flags =~ /a/ ? qr/(?:\[[0-9]-[0-9]\]|\\d)/ : qr/\[[0-9]-[0-9]\]/;
+        my $some   = qr/$digits(?:\+|\{[0-9]+(?:,[0-9]*)?\})?/;
+        my $sign   = qr/(?:\[(?:-\+?|\+-)\]|-|\\\+)\??/;
+        my $point  = qr/\\\.$some|\((?:\?:)?\\\.$some\)\??/;
+        return $pattern =~ /\A(?:\^|\\A)$sign?$some(?:$point)?(?:\$|\\[zZ])\z/ ? true : false;
+    }
+
     # its_method($test) -> the method that a class of the program may have to answer that test itself, or undef.
     my %ITS_METHOD = ( class => 'isa', '->class' => 'isa', '->sub' => 'can' );
     sub its_method ($test) { return $ITS_METHOD{$test} }

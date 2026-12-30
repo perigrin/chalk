@@ -176,6 +176,10 @@ has_all( 'ArrayRef', 'a refill of the arguments', "sub f { \@_ = ([]); return \$
 has_all( 'Str', 'what comes after a slice', "my \@a = (1, 2); (\@a[0, 1], my \$x) = ([], [], 'abc');\nmain::PROBE(0, \$x);" );
 
 # --- the elements that a slice gives are those of its array or hash
+gives( 'Int',       'a slice through a reference',              "my \$r = [1, []]; my (\$x, \$y) = \$r->@[0, 1];\n$see" );
+gives( 'ArrayRef|Int|Undef', '... that a call gave',                     "sub r { return [[], 1] } my (\$x, \$y) = r()->@[0, 1];\n$see" );
+gives( 'ArrayRef',  '... after a write to it',                  "my \$r = [1, 2]; \$r->[0] = []; my (\$x, \$y) = \$r->@[0, 1];\n$see" );
+gives( 'ArrayRef|Str|Undef', '... that is one of two',          "my \$r = \@ARGV ? [1, 'a'] : [[], 'a']; my (\$x, \$y) = \$r->@[0, 1];\n$see" );
 gives( 'Int|Undef',       'a map over a slice of a hash',      "my \%h = (a => 1); my (\$p, \$x) = map { \$_ } \@h{qw(a b)};\n$see" );
 has_all( 'ArrayRef|Int',  'a loop over it writes them',        "my \%h = (a => 1); \$_ = [] for \@h{qw(a b)};\nmain::PROBE(0, \$h{a});" );
 has_all( 'ArrayRef|Str',  '... and one over that of an array', "my \$r = [[], 2]; for my \$y (\@\$r[0, 1]) { \$y = 'u' }\nmain::PROBE(0, \$r->[0]);" );

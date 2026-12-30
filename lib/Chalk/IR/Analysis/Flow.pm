@@ -177,7 +177,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         Ref          => '_reference',
         Assign       => '_assigned',
         Interpolate  => '_makes',
-        Defined      => '_makes',
+        Defined      => '_defined',
         Exists       => '_exists',
         Delete       => '_deleted',
         Count        => '_makes',
@@ -657,7 +657,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return [$NOT_READ] if $code->leads_anywhere && !$whole;
         # (all of the program is read, so it is one that something in it took a reference to)
         return [$ANY_CODE] if $code->leads_anywhere;
-        my @of = map { $code_at{$_} // $NOT_READ } $code->places;
+        # (perl dies of a reference to anything else, but an object may overload the call)
+        my @of = map { $code_at{$_} // ( $overloads ? $NOT_READ : () ) } $code->places;
         return \@of;
     }
 
@@ -677,6 +678,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return $self->_source( values %in ) if keys %in == 1;
         }
         my $i = $self->_number($node);
+        # (`$h->{k} //= {}` where it has a value is no other value)
+        return $self->_source( $node->inputs->[0] ) if $op eq 'DefinedOr' && !$self->_input( $node, 0 )->may_be('Undef');
         return "n$i" unless $HAS_SOURCE{$op};
         $self->_ask($i);
         return $source[$i];
@@ -724,7 +727,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return unless @at;
             $id = @at == 1 ? "v$at[0]" : 'V' . $self->_variable($node);
         }
-        my $path = $path{$id} //= { id => scalar keys %path, shape => _shape($node), at => $self->_new_item, key => $key, arg => $arg, base => $parts[0], parts => \@parts, 
+        my $path = $path{$id} //= { id => scalar keys %path, shape => $self->_shape($node), at => $self->_new_item, key => $key, arg => $arg, base => $parts[0], parts => \@parts, 
             counted => $op eq 'Subscript' && $counted{ join ' ', map { $self->_number($_) } $node->inputs->@* },
         };
         # (an index that may be from the end is another element once the array has another length)
@@ -786,6 +789,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 }
                 return $self->_ask( $items{$name} //= $self->_list_job( '_items_meet', $array, $m ) );
             }
+            return $self->_ask( $items{$name} //= $self->_list_job( '_items_tested', $array, $m, $sub ) ) if $m->operation eq 'Pi' && $self->_tests_element( $array, $m );
             return $self->_ask( $items{$name} //= $self->_list_job( '_items_after', $array, $m ) ) if $self->_done( $array, $m )->@*;
             $m = $m->mem_in;
         }
@@ -982,6 +986,23 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         return $NONE;
     }
+    # _tests_element($array, $pi) -> the element of it by a constant index that was tested, or undef.
+    method _tests_element ( $array, $pi ) {
+        my $of = $pi->inputs->[0];
+        $of = $of->inputs->[0] while $of->operation eq 'Pi';
+        # (or that may turn out to be one of it)
+        return if $of->operation ne 'Subscript' || ( $of->kind // '' ) ne 'array' || ( $self->_base( $of->inputs->[0] ) // $array->{base} ) ne $array->{base};
+        my $n = $self->_key( $of, $of->inputs->[1] );
+        return defined $n && $n < $POSITIONS ? $of : undef;
+    }
+    # _items_tested($array, $pi, $sub) -> its list in an arm of a test of one of its elements: there, or absent, or what is left.
+    method _items_tested ( $array, $pi, $sub ) {
+        my $is   = $self->_items( $array, $pi->mem_in, $sub );
+        my $of   = $self->_tests_element( $array, $pi );
+        my $path = $self->_path($of) // return Chalk::IR::Analysis::Flow::List->none;
+        return $is if !$is->is_known || !$self->_was_tested( $path, $pi, $self->_version( $path, $pi->mem_in, $sub )->[1] );
+        return $is->tested( $path->{key}, $self->_left_by( $pi, $is->has( $path->{key} ) ), !$self->_left_by( $pi, $UNDEF )->is_none );
+    }
     # _items_after($array, $m) -> its list after an operation.
     method _items_after ( $array, $m ) {
         my $done = $self->_done( $array, $m );
@@ -1051,6 +1072,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             }
             # (what was tested is what the path has: the value, and so what the test left of it)
             if ( $m->operation eq 'Pi' ) {
+                if ( !$self->_may_be_tested( $path, $m ) ) { $m = $m->mem_in; next }
                 my ( $has, $its ) = $self->_version( $path, $m->mem_in, $sub )->@*;
                 $has = $self->_left_by( $m, $has ) if $self->_was_tested( $path, $m, $its );
                 return [ $is->join($has), $from // $its ];
@@ -1071,13 +1093,17 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # WHILE THE LOOP RUNS the two sources may differ for a moment only, and a type that was given is never taken back.
     # So they are one until nothing else changes any more; those that differ then are two from there on, all at once.
     method _was_tested ( $path, $pi, $source ) {
+        $source //= '';
         my $i = $self->_number($pi);
-        return false if !grep { _are_alike( $path->{shape}, $_ ) } ( $tested[$i] //= $self->_shapes_of($pi) )->@*;
         my $name = "$path->{id} $i";
         return false if $self->_is_so( $apart{$name} //= $self->_new_item );
         if ( $source eq ( $self->_source( $pi->inputs->[0] ) // '' ) ) { delete $doubts{$name} }
         else                                                          { $doubts{$name} = $apart{$name} }
         return true;
+    }
+    # _may_be_tested($path, $pi) -> could it be, by how it is written? That is known from the start.
+    method _may_be_tested ( $path, $pi ) {
+        return !!grep { _are_alike( $path->{shape}, $_ ) } ( $tested[ $self->_number($pi) ] //= $self->_shapes_of($pi) )->@*;
     }
     # _shapes_of($pi) -> [ how each variable, element or field is written that has the value tested ].
     method _shapes_of ($pi) {
@@ -1089,18 +1115,21 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             if    ( $op eq 'Assign' || $op eq 'EntryWrite' || $op eq 'CellWrite' ) { push @node, $by->inputs->[0] }
             elsif ( $op eq 'FieldInit' || $op eq 'MakeCell' )                      { push @node, $by }
         }
-        return [ map { _shape($_) } @node ];
+        # (code that nothing reaches may store it too)
+        return [ map { $self->_shape($_) } grep { exists $number{ refaddr($_) } } @node ];
     }
-    # _shape($node) -> what kind of place it names, and the key of an element where that is a constant.
-    sub _shape ($node) {
+    # _shape($node) -> which variable it is, or what kind of place it names, with the key of an element that is a constant.
+    method _shape ($node) {
         my $op = $node->operation;
         return '[' . ( $node->inputs->[1]->operation eq 'Constant' ? $node->inputs->[1]->value : '' ) if $op eq 'Subscript';
-        return $op eq 'PostfixDeref' ? '$' : 'v';
+        return 'v' if $op =~ /\A(?:MakeCell|CellRead|CellParam)\z/;
+        return $op eq 'PostfixDeref' ? '$' : $op =~ /\A(?:LexicalAccess|EntryDef|FieldAccess|FieldInit)\z/ ? 'v' . $self->_variable($node) : '';
     }
-    # _are_alike($shape, $other) -> may they be one? (An element by a key that is no constant may be any.)
+    # _are_alike($shape, $other) -> may they be one? (An element by a key that is no constant may be any, and so may the
+    # variable of a closure.)
     sub _are_alike ( $x, $y ) {
         return true if $x eq $y;
-        return substr( $x, 0, 1 ) eq '[' && substr( $y, 0, 1 ) eq '[' && ( $x eq '[' || $y eq '[' );
+        return length $x && length $y && substr( $x, 0, 1 ) eq substr( $y, 0, 1 ) && ( length $x == 1 || length $y == 1 );
     }
 
     # _whole($path, $moved) -> what any write gives the places it may be. An element may be absent, but for
@@ -1448,10 +1477,15 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         if    ( $op eq 'Repeat' ) { push @by, $node->inputs->[1] }
         elsif ( $op eq 'Slice' )  { @by = splice @in, 0, $of_array ? $#in : $node->index_count }
         return if grep { $_->operation ne 'Constant' || $uncertain && $uncertain == $_ || ( $_->value // '' ) !~ /\A[0-9]{1,2}\z/ } @by;
-        my $list = $self->_listed( \@in, $node );
+        # (`$r->@[0, 1]` names the reference)
+        my $by_ref = $of_array && !$self->_is_aggregate( $in[0] );
+        return if $by_ref && !blessed( $node->mem_in );
+        my $list = $by_ref ? $self->_items_led_to( $in[0], $node ) : $self->_listed( \@in, $node );
         # (its elements were picked at the one, and are read at the other)
-        if ( blessed( $of->mem_in ) && blessed( $node->mem_in ) && $of->mem_in != $node->mem_in && $list->is_known ) { return if $self->_listed( \@in, $of ) != $list }
-        return $list if !$list->is_known;
+        if ( blessed( $of->mem_in ) && blessed( $node->mem_in ) && $of->mem_in != $node->mem_in && $list->is_known ) {
+            return if ( $by_ref ? $self->_items_led_to( $in[0], $of ) : $self->_listed( \@in, $of ) ) != $list;
+        }
+        return $list->is_none ? $list : undef if !$list->is_known;
         my $none = Chalk::IR::Analysis::Flow::List->of( 0, [], $NONE );
         if ($sorts) {
             my $each  = $list->each;
@@ -1469,6 +1503,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $picked = Chalk::IR::Analysis::Flow::List->of( scalar(@by), \@one, $NONE );
         return $picked if $list->sure || $of_array;
         return $list->is_exact ? $none : $picked->join($none);
+    }
+
+    # _items_led_to($reference, $at) -> the list of the array that it leads to, at the memory that $at reads.
+    method _items_led_to ( $ref, $at ) {
+        my $array = $self->_array($ref) // return Chalk::IR::Analysis::Flow::List->none;
+        return $self->_items( $array, $at->mem_in, $home[ $self->_number($at) ] );
     }
 
     # _spread($node) -> [ the values that an operand of a list stands for ]: itself, but for one that repeats a list,
@@ -2930,6 +2970,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _is_list ($node) {
         return false if $node->operation eq 'Call' && $node->is_builtin && ( $node->want // '' ) eq 'scalar';
         return $self->_widest($node) == $LIST;
+    }
+    method _defined ($node) {
+        my $of = $self->_input( $node, 0 );
+        return ( $of->if_defined->is_none ? $NONE : $TRUE )->join( $of->if_undef->is_none ? $NONE : $FALSE );
     }
     method _same ($node)     { return $self->_input( $node, 0 ) }
 

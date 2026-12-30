@@ -36,19 +36,21 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
     }
 
     method _mark () {
-        my ( @arm, @choice );
+        my ( @proof, @choice );
         for my $n ( $nodes->@* ) {
             my $op = $n->operation;
             $is_here{ refaddr($n) } = true;
             $start = $n if $op eq 'Start';
             $first = $n if $op eq 'MemStart';
-            push @arm,    $n if $self->_is_arm($n);
+            push @proof, $n if $self->_is_arm($n) || $self->_shown_by($n);
             push @choice, $n if $n->_is_choice;
         }
         return if !$start;
         # (an outer test before those in its arms: they then test what it left)
-        for my $arm ( sort { $self->depth($a) <=> $self->depth($b) } @arm ) {
-            for my $fact ( $self->_facts( $arm->inputs->[0]->inputs->[1], $arm->index == 0 )->@* ) { $self->_in_arm( $arm, $fact ) }
+        for my $at ( sort { $self->depth($a) <=> $self->depth($b) } @proof ) {
+            my $shown = $self->_shown_by($at);
+            my $facts = $shown ? [$shown] : $self->_facts( $at->inputs->[0]->inputs->[1], $at->index == 0 );
+            for my $fact ( $facts->@* ) { $self->_in_arm( $at, $fact ) }
         }
         my %seen;
         for my $choice (@choice) { $self->_in_choice( $_, \%seen ) for $self->_choices_above($choice)->@* }
@@ -78,6 +80,11 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
             $asked = $asked->inputs->[0] if $asked->operation eq 'Coerce';
             my $does = $self->_asks($asked);
             push @fact, { of => $asked->inputs->[0], test => "$does eq", holds => $op eq 'StrEq' ? $holds : !$holds, against => $name } if $does && $name->operation eq 'Constant';
+        }
+        # (a text that such a pattern matched is a number's; one that it did not match may be another number's)
+        if ( $op eq 'RegexMatch' && $holds && Chalk::Grammar::Perl::TypeLibrary::is_number_pattern( $test->pattern, $test->flags ) ) {
+            my $text = $in[0]->operation eq 'Coerce' ? $in[0]->inputs->[0] : $in[0];
+            push @fact, { of => $text, test => 'looks_like_number', holds => true, against => undef } if $text isa Chalk::IR::Value;
         }
         my $does = $self->_asks($test) // return \@fact;
         my $of   = $in[0];
@@ -113,6 +120,25 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
     }
     # _is_arm($proj) -> is it one of a branch that tests a value?
     method _is_arm ($n) { return $n->operation eq 'Proj' && $n->inputs->[0]->operation eq 'If' && $n->inputs->[0]->inputs->[1] isa Chalk::IR::Value }
+    # _shown_by($node) -> what an operation that came back proves, as perl dies where its operand does not fit; or undef.
+    # Everything that every way there passes it is an arm of it.
+    # shortcut: an element read through a reference is not one, as it may make what it leads to; nor does a method call
+    # say which classes have the method. Do both if types are too wide for it.
+    my %LEADS_TO = ( '@' => 'an array', '%' => 'a hash', '$' => 'a scalar' );
+    method _shown_by ($n) {
+        return if !( $n isa Chalk::IR::Value ) || !blessed( $n->control_in ) || !( $n->inputs->[0] isa Chalk::IR::Value );
+        my $op = $n->operation;
+        my $shows;
+        if ( $op eq 'PostfixDeref' ) { $shows = $n->strict ? $LEADS_TO{ $n->sigil } : undef }
+        elsif ( $op eq 'Call' ) {
+            my $kind = $n->dispatch_kind // '';
+            my $name = $n->inputs->[1];
+            $shows = 'has methods' if $kind eq 'method' && $n->has_receiver || $kind eq 'dynamic_method' && $name isa Chalk::IR::Value && $name->operation eq 'Constant';
+            $shows = 'is called' if $kind eq 'indirect';
+        }
+        return $shows ? { of => $n->inputs->[0], test => $shows, holds => true, against => undef } : undef;
+    }
+
     # _asks($node) -> the name of the test of its first operand that it is, or undef.
     method _asks ($node) {
         my $does = Chalk::Grammar::Perl::TypeLibrary::proves( $node->operation eq 'Call' ? $node->name // '' : $node->operation ) // return;
@@ -127,7 +153,9 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         my $of    = $value;
         for my $by ( ( $proved{ refaddr($value) } // [] )->@* ) {
             my ( $its, $pi ) = $by->@*;
-            $of = $pi if $self->dominates( $its, $arm );
+            next if !$self->dominates( $its, $arm );
+            return if $pi->test eq $fact->{test} && !defined $fact->{against} && !!$pi->holds eq !!$fact->{holds} && !$self->_is_kept($value);
+            $of = $pi;
         }
         return if !$self->_is_one_value($of);
         my @use = grep { my ( $user, $i ) = $_->@*; $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) } $self->_uses($of)->@*;
@@ -160,6 +188,9 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         $n = $n->inputs->[0] while $n->operation eq 'Pi';
         return $n;
     }
+
+    # idom($point): where an operation died it did not come back, so that way goes off before it.
+    method idom ($p) { return $self->SUPER::idom( $p->operation eq 'Exc' ? $p->inputs->[0] : $p ) }
 
     # _is_one_value($node) -> is it a scalar, and no place that something is done to?
     method _is_one_value ($n) {

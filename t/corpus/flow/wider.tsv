@@ -1,13 +1,11 @@
 009-a-list-assignment-reads-before-it-writes	5	ArrayRef	ArrayRef|Int
 009-a-list-assignment-reads-before-it-writes	6	Int	ArrayRef|Int
 049-the-code-of-s-e-writes	7	Str | Undef	Scalar
-191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	ArrayRef|Str
 199-an-undef-that-perl-makes-an-array-of-is-no-error	5	ArrayRef	None
 209-asking-for-a-method-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
 213-code-that-cannot-be-read-may-write-what-it-is-given	5	Int	Scalar
 218-asking-for-a-class-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
 222-the-names-that-ref-gives-a-plain-reference	7	ScalarRef	None
-234-another-container-behind-the-same-name	6	Str	Str|Undef
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	6	ArrayRef	Scalar
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	9	Int	Scalar
 277-infinity-less-infinity	4	Inf	Str
@@ -16,18 +14,12 @@
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef
 299-classes-are-looked-through-depth-first	10	Int	ArrayRef|Int
 299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
-312-a-method-that-came-back-proves-its-object	9	Blessed[Ref[Hash]]	Blessed[Ref[Hash]]|Undef
-313-a-dereference-that-came-back-proves-its-reference	8	ArrayRef	ArrayRef|Undef
-313-a-dereference-that-came-back-proves-its-reference	10	CodeRef	CodeRef|Undef
 316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	ArrayRef|Int
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
 334-a-sub-without-a-body-and-no-autoload	7	Undef	Int|Undef
 335-super-follows-the-package-it-is-written-in	10	ArrayRef	ArrayRef|Int
 350-an-element-that-is-picked-before-the-array-moves	9	Int | Undef	ArrayRef|Int|Undef
 350-an-element-that-is-picked-before-the-array-moves	10	ArrayRef | Undef	ArrayRef|Int|Undef
-355-an-element-and-its-position-are-one	9	Int	Int|Undef
-356-a-test-shows-how-long-an-array-is	8	ArrayRef	ArrayRef|Int
-356-a-test-shows-how-long-an-array-is	12	Int	ArrayRef|Int
 366-a-foreach-sees-what-is-pushed-while-it-runs	6	ArrayRef | Int	ArrayRef|Int|Undef
 372-the-word-inf-is-text	8	Inf	Str
 377-looking-inside-an-element-makes-it	6	Undef	Str
@@ -84,4 +76,3 @@
 468-a-match-of-many-turns-gives-the-first-ones-too	6	Str	Scalar
 468-a-match-of-many-turns-gives-the-first-ones-too	7	Str	Scalar
 468-a-match-of-many-turns-gives-the-first-ones-too	8	Str | Undef	Scalar
-471-a-pattern-that-only-a-number-matches-proves-the-variable-def	8	Str	Str|Undef

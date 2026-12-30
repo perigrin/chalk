@@ -126,6 +126,22 @@ class Chalk::IR::Analysis::Flow::List {
         return __PACKAGE__->of( $sure, \@all, $rest->is_none ? $rest : $rest->join($type) );
     }
 
+    # tested($n, $type, $absent) -> with that at that index where it is there, and absent only if that may be so.
+    method tested ( $n, $type, $absent ) {
+        return $self if $kind ne 'known';
+        my $all = $NO_LIST;
+        if ( $absent && $self->may_lack($n) ) {
+            my @before = $at->@*;
+            $#before = $n - 1 if @before > $n;
+            $all = __PACKAGE__->of( $sure, \@before, $n > @before ? $rest : $NONE );
+        }
+        return $all if $type->is_none;
+        my @there = map { $self->has($_) } 0 .. $n - 1;
+        push @there, $type;
+        push @there, $at->[$_] for $n + 1 .. $at->$#*;
+        return $all->join( __PACKAGE__->of( $n + 1 > $sure ? $n + 1 : $sure, \@there, $rest ) );
+    }
+
     # text -> as CORE.tpm would write it.
     method text () {
         return $kind if $kind ne 'known';

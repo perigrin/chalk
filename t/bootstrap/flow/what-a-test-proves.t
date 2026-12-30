@@ -87,4 +87,34 @@ gives( 'Int', 'what an if declares',         "sub g { return \@ARGV ? 1 : undef 
 gives( 'Str', 'the line a while reads',      "while (my \$l = <STDIN>) {\nmain::PROBE(0, \$l);\n}" );
 gives( 'Int', 'on one turn of a loop',       "my \%h = (a => 1, b => undef); for my \$k (sort keys \%h) { next unless defined \$h{\$k};\nmain::PROBE(0, \$h{\$k});\n}" );
 
+# an element and its position are one, and what is not there has no value
+my $some = 'my @a = (@ARGV ? 1 : undef, "b"); push @a, [] if @ARGV > 1;';
+gives( 'Int', 'the element that is shifted off',        "$some if (defined \$a[0]) { my \$y = shift \@a;\nmain::PROBE(0, \$y);\n}" );
+gives( 'ArrayRef', 'the last of one that is as long',   "$some if (defined \$a[2]) { my \$y = pop \@a;\nmain::PROBE(0, \$y);\n}" );
+gives( 'Str', 'and of one that is not',                 "$some if (!defined \$a[2]) { my \$y = pop \@a;\nmain::PROBE(0, \$y);\n}" );
+gives( 'ArrayRef|Str', 'but not once it was pushed to', "$some if (!defined \$a[2]) { push \@a, [] if \@ARGV > 5; my \$y = pop \@a;\nmain::PROBE(0, \$y);\n}" );
+# a hash that is made on the way where there is none
+gives( 'Str', 'an element of an element',               "my \$r = { u => { n => 'a' } }; my \$s = sub { \$r->{u} = {} }; \$s->() if \@ARGV; if (defined \$r->{u}{n}) {\nmain::PROBE(0, \$r->{u}{n});\n}" );
+
+# an operation that came back, as perl dies where its operand does not fit
+my sub after ( $does, $type, $given ) {
+    gives( $type, "after $does", "package K { sub m { 1 } }\nsub f (\$x) { $does;\nmain::PROBE(0, \$x);\nreturn }\nfor my \$v ($given) { eval { f(\$v) } }" );
+    return;
+}
+my $all = 'undef, 1, "K", [1], {}, sub { 1 }, (bless [], "K")';
+after( 'my @y = @$x',  'ArrayRef|Blessed[Ref[Array]]', $all );
+after( 'my %y = %$x',  'Blessed[Ref[Array]]|HashRef',  $all );
+after( '$x->()',       'Blessed[Ref[Array]]|CodeRef', $all =~ s/1, "K", //r );
+after( '$x->m',        'Blessed[Ref[Array]]|Str', $all );
+after( 'no strict "refs"; my @y = @$x', 'ArrayRef|Blessed[Ref[Array]]|CodeRef|HashRef|Str|Undef', $all );
+gives( 'ArrayRef|Undef', 'not where it may have died', "my \$x = \@ARGV ? [1] : undef; eval { my \@y = \@\$x; 1 };\nmain::PROBE(0, \$x);" );
+
+# a pattern that only a number matches
+gives( 'Str', "after $_", "my \$x = \$ARGV[0]; if (\$x =~ $_) {\nmain::PROBE(0, \$x);\n}" ) for '/^[0-9]+$/', '/\A-?\d+(?:\.\d+)?\z/a';
+gives( 'Str|Undef', "not after $_", "my \$x = \$ARGV[0]; if (\$x =~ $_) {\nmain::PROBE(0, \$x);\n}" ) for '/^[0-9]*$/', '/^\d+$/m', '/[0-9]+$/';
+
+# an arm that no value takes
+gives( 'ArrayRef', 'what is never defined',  "sub f (\$x) { return defined \$x ? 'd' : [] } my \$y = f(undef);\nmain::PROBE(0, \$y);" );
+gives( 'Str', 'and what always is',          "sub f (\$x) { return defined \$x ? 'd' : [] } my \$y = f(1);\nmain::PROBE(0, \$y);" );
+
 done_testing;
