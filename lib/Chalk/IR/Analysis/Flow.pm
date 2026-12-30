@@ -79,6 +79,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field %items;       # "ARRAY MEMORY" -> the item that has its list there
     field %private;     # place of a `my` array of one sub: it has no element before the first write
     field %recorded;    # place of a `my` variable that a list assignment which stands at no memory fills => its node
+    field %packaged;    # by sigil: the package variables that the program mentions
     field %whole_field; # "CLASS INDEX" of each field that is an array or a hash
     field %targeted;    # by number of an element: how many stores name it
     field %writes;      # sub -> { place => it may write it }
@@ -176,6 +177,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         Delete       => '_deleted',
         Count        => '_makes',
         Chomp        => '_trimmed',
+        EnvRead      => '_env',
     );
     my %MAKES = ( Interpolate => 'Str', Defined => 'Boolean', Exists => 'Boolean', Count => 'Int' );
     $MAKES{$_} = Chalk::IR::Analysis::Flow::Type->named( $MAKES{$_} ) for keys %MAKES;
@@ -403,6 +405,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $self->_cells($node) if $op eq 'MakeCell' || $op eq 'CellParam';
         if ( $op eq 'Subscript' ) {
             my ( $base, $key ) = $node->inputs->@*;
+            return $self->_places_of($base) if $self->_is_of_slice($node);
             my $of = $self->_container($base);
             return $unknown if $of->leads_anywhere;
             my $name = $self->_key( $node, $key );
@@ -418,7 +421,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         if ( $op eq 'PostfixDeref' ) {
             my $of = $self->_ask_node( $node->inputs->[0] );
             return $unknown if $of->leads_anywhere && !$of->is_none;
-            return $of->places;
+            return ( $of->places, $self->_by_text($node) );
         }
         my $p = $self->_variable($node);
         return ( $p, $self->_ask( $p + $STANDS )->places );
@@ -432,7 +435,25 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
 
     # _container($node) -> the arrays and hashes that an operand is, or leads to.
-    method _container ($node) { return $self->_ask_node($node)->as_container }
+    method _container ($node) {
+        return Chalk::IR::Analysis::Flow::Type->container( $self->_place('our %main::ENV') ) if $self->_is_env($node);
+        return $self->_ask_node($node)->as_container;
+    }
+    # _is_env($node) -> is it how B::SoN names %ENV where an element of it may be written?
+    method _is_env ($node) { return $node->operation eq 'Constant' && ( $node->value // '' ) eq 'main::ENV' }
+
+    # _env($node) -> what a variable of the environment has, if it is there.
+    method _env ($) { return Chalk::IR::Analysis::Flow::Type->named( Chalk::Grammar::Perl::TypeLibrary::filled('%ENV')->@*, 'Undef' ) }
+
+    # _is_of_slice($element) -> is it one of a slice of an array or a hash, as a loop over one reads them?
+    method _is_of_slice ($node) { return $node->inputs->[0]->operation eq 'Slice' && !defined $node->inputs->[0]->index_count }
+
+    # _by_text($deref) -> the variables that it may name where text is no error: each of the program's, and those it does not mention.
+    # shortcut: an element of an array or a hash named so stops T2 with a message, and is None here; add it when T2 runs it
+    method _by_text ($deref) {
+        return () if $deref->strict || !defined $deref->line || !$self->_ask_node( $deref->inputs->[0] )->may_be( 'Str', 'DualVar' );
+        return ( ( $packaged{ $deref->sigil } // [] )->@*, $self->_place( 'our ' . $deref->sigil ) );
+    }
 
     # _key($element, $by) -> a constant key as perl makes a string of it, an index as a whole number, or undef:
     # an index from the end is another element after a push.
@@ -655,6 +676,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _base($node) -> the source of the array or hash that it is, or leads to.
     method _base ($node) {
         my $op = $node->operation;
+        return 'v' . $self->_place('our %main::ENV') if $self->_is_env($node);
         return 'v' . $self->_variable($node) if $op eq 'EntryDef' || $op eq 'FieldAccess' || $op eq 'LexicalAccess' && $node->sigil ne '$';
         return $self->_base( $node->inputs->[0] ) if $op eq 'PostfixDeref' && $node->sigil ne '$' || $op eq 'Ref' && $node->inputs->[0] isa Chalk::IR::Value && $self->_is_aggregate( $node->inputs->[0] );
         return $self->_source($node);
@@ -691,7 +713,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $id = @at == 1 ? "v$at[0]" : 'V' . $self->_variable($node);
         }
         my $path = $path{$id} //= { id => scalar keys %path, at => $self->_new_item, key => $key, arg => $arg, base => $parts[0], parts => \@parts, 
-            counted => $op eq 'Subscript' && $counted{ join ' ', map { $self->_number($_) } $node->inputs->@* },
+            counted => $op eq 'Subscript' && !$self->_is_of_slice($node) && $counted{ join ' ', map { $self->_number($_) } $node->inputs->@* },
         };
         # (an index that may be from the end is another element once the array has another length)
         $path->{from_end} = !defined $key && !$path->{counted} if ( $op eq 'Subscript' || $op eq 'Slice' ) && ( $node->kind // '' ) eq 'array';
@@ -1206,7 +1228,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return false if $base eq $other;
         for my $of ( $base, $other ) {
             my ($i) = $of =~ /\An([0-9]+)\z/ or return false;
-            return false if $nodes[$i]->operation !~ /\A(?:Array|Hash)Literal\z/;
+            return false if $nodes[$i]->operation !~ /\A(?:Array|Hash)Literal\z/ || $self->_hands_on( $nodes[$i] );
         }
         return true;
     }
@@ -1499,6 +1521,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                     $self->_stand( $p, $_ ) for $self->_places_of($node);
                     next if !$how{both};
                 }
+                elsif ( $how{lends} && $node->operation eq 'TernaryExpr' ) { $self->_stand_for_arms( $p, $node ) }
                 $self->_put( $p, $is, $how{sub} );
                 next;
             }
@@ -1513,7 +1536,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $single = $is->single;
             $self->_put( $rest, $single, $how{sub} ) if !$single->is_none && !$is->may_be('several');
             if ( $is->may_be('several') || $is->leads_anywhere || !defined $part->{gone} ) {
-                my @of = $how{lends} && $self->_lends($node) ? $self->_containers( $self->_container( $node->inputs->[0] ) ) : $how{lends} ? $self->_containers( $is->as_list ) : ();
+                my @of = $how{lends} && $self->_lends($node) ? $self->_containers( $self->_container( $node->inputs->[ $node->operation eq 'Slice' ? -1 : 0 ] ) ) : $how{lends} ? $self->_containers( $is->as_list ) : ();
                 for my $of (@of) {
                     my $each = $of == $unknown ? $unknown : $self->_element( $of, undef );
                     $self->_stand( $rest, $each );
@@ -1603,8 +1626,19 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $is = $self->_contents( Chalk::IR::Analysis::Flow::Type->container($c) );
         return $is_hash[$c] ? $is->join($STR) : $is;
     }
-    # _lends($node) -> does the call give the elements of its array or hash themselves, not copies?
+    # _stand_for_arms($p, $choice): the place stands for each variable that the choice may give.
+    method _stand_for_arms ( $p, $choice ) {
+        for my $k ( 1, 2 ) {
+            my $arm = $choice->inputs->[$k];
+            if    ( $arm->operation eq 'TernaryExpr' ) { $self->_stand_for_arms( $p, $arm ) }
+            elsif ( $self->_is_place($arm) )           { $self->_stand( $p, $_ ) for $self->_places_of($arm) }
+        }
+        return;
+    }
+
+    # _lends($node) -> does the call, or a slice, give the elements of its array or hash themselves, not copies?
     method _lends ($node) {
+        return !defined $node->index_count if $node->operation eq 'Slice';
         return false if $node->operation ne 'Call' || !$node->is_builtin;
         my $as = $self->_declarations($node) // return false;
         # (`values` in scalar context, a number, is declared apart)
@@ -2155,7 +2189,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $self->_read($node) if $sigil eq '$';
         return $self->_widest($node) if $sigil ne '@' && $sigil ne '%';
         my $of = $self->_ask_node( $node->inputs->[0] );
-        return $overloads && $of->may_be('Blessed[Ref]') ? $SCALAR->as_container : $of->as_container;
+        return $SCALAR->as_container if $overloads && $of->may_be('Blessed[Ref]');
+        my $is = $of->as_container;
+        $is = $is->join( Chalk::IR::Analysis::Flow::Type->container($_) ) for $self->_by_text($node);
+        return $is;
     }
 
     # _to($place) -> a reference to it, of an object where one was blessed.
@@ -2196,6 +2233,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $GLOB->holds($has) ? $is : $is->join( $self->_to( $p, 'ScalarRef' ) );
     }
 
+    # _hands_on($node) -> is it a list, as a loop has one, whose items are the variables themselves?
+    method _hands_on ($node) {
+        return true if $node->operation eq 'AliasList';
+        return $node->operation eq 'ArrayLiteral' && !defined $node->symbol && $self->_is_aggregate($node);
+    }
+
     # What an array or a hash is made of: a reference to it, or itself where it is a `my`'s or a list.
     method _made ($node) {
         my $c     = $self->_variable($node);
@@ -2204,7 +2247,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $is_hash[$c] = $hash;
         if ( !$hash ) {
             # (the values of a list are the variables themselves, for a loop over it to write)
-            $list[$c] = true if $itself && ( $node->operation eq 'AliasList' || !defined $node->symbol );
+            $list[$c] = true if $self->_hands_on($node);
             my $laid = $self->_laid( $node->inputs, $node ) // return $NONE;
             $self->_lay( $c, $laid, lends => $list[$c] );
             return $itself ? Chalk::IR::Analysis::Flow::Type->container($c) : $self->_to( $c, 'ArrayRef' );
@@ -2304,7 +2347,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _assigned ($node) {
         return $self->_widest($node) if defined $node->targets || $self->_is_whole_target( $node->inputs->[0] );
         $found = $self->_source( $node->inputs->[1] );
-        return $self->_input( $node, 1 );
+        my $is = $self->_input( $node, 1 );
+        return $is->may_be('several') ? $SCALAR : $is;
     }
 
     # _varies($source, $loop) -> may the turn before have had another one there? A part that is made in the loop.
@@ -2372,12 +2416,23 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             elsif ( $op eq 'EntryDef' ) {
                 my $p = $self->_variable($node);
                 $is_hash[$p] = true if $node->sigil eq '%';
+                push $packaged{ $node->sigil }->@*, $p if !defined $own[$p];
                 push $assigned{ $node->symbol =~ s/.*:://sr }->@*, $p if $node->sigil eq '&' && !defined $own[$p];
                 # (a name that is no word is perl's; `$_`, `$a` and `$b` are a program's)
                 $own[$p] = $node->is_perls_own || $node->symbol =~ /\A[^A-Za-z_]/;
                 my $filled = Chalk::Grammar::Perl::TypeLibrary::filled( $node->name ) // ( $own[$p] ? ['Scalar'] : undef );
                 my $has    = $filled ? Chalk::IR::Analysis::Flow::Type->named( $filled->@* ) : $node->sigil eq '$' ? $UNDEF : next;
                 $self->_put( $node->sigil eq '$' ? $p : $self->_element( $p, undef ), $has, undef );
+            }
+            elsif ( $self->_is_env($node) ) {
+                my $env = $self->_place('our %main::ENV');
+                $own[$env] = $is_hash[$env] = true;
+                $self->_put( $self->_element( $env, undef ), $self->_env($node)->if_defined, undef );
+            }
+            elsif ( $op eq 'PostfixDeref' && defined $node->line && !$node->strict ) {
+                my $other = $self->_place( 'our ' . $node->sigil );
+                $is_hash[$other] = true if $node->sigil eq '%';
+                $self->_put( $node->sigil eq '$' ? $other : $self->_element( $other, undef ), $SCALAR, undef );
             }
             elsif ( $op eq 'AnonSub' ) { push $makers{ $node->name }->@*, $node }
             elsif ( $op eq 'NumGt' && $node->inputs->[0]->operation eq 'Count' && $node->inputs->[1]->operation eq 'Phi' ) {

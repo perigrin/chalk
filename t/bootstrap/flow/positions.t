@@ -53,7 +53,7 @@ my sub has_all ( $type, $name, $source ) {
     my $graphs = graphs( wire_of("use v5.42; no warnings; use feature 'class';\n$source\n") );
     my $flow   = Chalk::IR::Analysis::Flow->run($graphs);
     my $is     = $flow->joined( map { $_->@* } probed( $graphs, $flow )->{0}->@* );
-    ok( $is->holds( type($type) ), $name ) or diag( $is->text );
+    ok( $is->holds( Chalk::IR::Analysis::Flow::Type->named( split /\|/, $type ) ), $name ) or diag( $is->text );
 }
 my $see = 'main::PROBE(0, $x);';
 
@@ -174,5 +174,13 @@ has_all( 'ArrayRef', '... behind a reference', "my \$r = [1, 2]; \@\$r[0, 1] = (
 has_all( 'ArrayRef', '... of a hash', "my \%h = (k => 1); \@h{qw(k l)} = ([], []);\nmain::PROBE(0, \$h{k});" );
 has_all( 'ArrayRef', 'a refill of the arguments', "sub f { \@_ = ([]); return \$_[0] }\nmy \$x = f(1);\nmain::PROBE(0, \$x);" );
 has_all( 'Str', 'what comes after a slice', "my \@a = (1, 2); (\@a[0, 1], my \$x) = ([], [], 'abc');\nmain::PROBE(0, \$x);" );
+
+# --- the elements that a slice gives are those of its array or hash
+gives( 'Int|Undef',       'a map over a slice of a hash',      "my \%h = (a => 1); my (\$p, \$x) = map { \$_ } \@h{qw(a b)};\n$see" );
+has_all( 'ArrayRef|Int',  'a loop over it writes them',        "my \%h = (a => 1); \$_ = [] for \@h{qw(a b)};\nmain::PROBE(0, \$h{a});" );
+has_all( 'ArrayRef|Str',  '... and one over that of an array', "my \$r = [[], 2]; for my \$y (\@\$r[0, 1]) { \$y = 'u' }\nmain::PROBE(0, \$r->[0]);" );
+gives( 'Scalar',          'a scalar is given what a file gives', "my \$x = do './no-such-file.pl';\n$see" );
+has_all( 'ArrayRef|Int',  'and one over a list that has an array in it', "my \@a = (1); my \$y = 2; \$_ = [] for \@a, \$y;\nmain::PROBE(0, \$a[0]);" );
+has_all( 'ArrayRef|Int',  '... or a choice of variables',      "my (\$p, \$q) = (1, 2); \$_ = [] for (\@ARGV ? \$p : \$q);\nmain::PROBE(0, \$q);" );
 
 done_testing;

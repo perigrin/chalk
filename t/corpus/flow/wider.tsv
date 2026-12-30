@@ -11,8 +11,6 @@
 066-two-variables-from-one-call-are-not-tied-together	7	Int	Int|Undef
 110-the-test-of-a-while-over-a-handle-is-defined	4	Str	Str|Undef
 112-a-builtin-makes-a-new-value	5	Str	Str|Undef
-117-a-reference-to-an-element-makes-the-element	6	Int | Undef	Scalar
-169-what-comes-from-outside-is-a-string	10	Str | Undef	Scalar
 173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	ArrayRef|Undef
 191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	ArrayRef|Str
 199-an-undef-that-perl-makes-an-array-of-is-no-error	5	ArrayRef	None
@@ -79,7 +77,6 @@
 425-a-bless-into-a-class-that-is-not-known	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 428-a-catch-has-what-the-variables-had-where-the-body-died	8	ArrayRef	ArrayRef|Str
 441-a-pattern-made-at-run-time-may-run-code	7	Scalar	Int
-444-a-file-that-is-run-reaches-package-variables-only	8	Scalar	List
 445-a-group-that-one-arm-of-a-pattern-has-may-be-undef-and-one-t	6	Str | Undef	Scalar
 445-a-group-that-one-arm-of-a-pattern-has-may-be-undef-and-one-t	7	Undef	Scalar
 446-the-arm-on-which-it-matched-has-every-group-that-must-take-p	6	Str	Scalar

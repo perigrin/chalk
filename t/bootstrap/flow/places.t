@@ -101,4 +101,16 @@ gives( 'Blessed[Ref[Hash]]',         'what bless gives',                 "main::
 gives( 'ArrayRef|Blessed[Ref[Array]]', 'every reference to it sees that', "my \$r = []; my \$q = \$r; bless \$q, 'K';\nmain::PROBE(0, \$r);" );
 gives( 'HashRef',                    'and no other does',                "my \$r = []; my \$q = {}; bless \$r, 'K';\nmain::PROBE(0, \$q);" );
 
+# --- without strict refs, text names a variable of the program
+my $see   = 'main::PROBE(0, $x);';
+my $named = "our \$s = []; our \$t = 1; my \$n = \@ARGV ? 's' : 't'; no strict 'refs';";
+gives( 'Scalar',       'a variable read by a name in a string',   "$named my \$x = \$\$n;\n$see" );
+gives( 'Str',          '... written by it',                       "$named \$\$n = 'abc'; my \$x = \$t;\n$see" );
+gives( 'ArrayRef|Str', '... and so may be any other',             "$named \$\$n = 'abc'; my \$x = \$s;\n$see" );
+gives( 'ArrayRef',     '... but no `my` variable is',             "$named my \$x = []; \$\$n = 'abc';\n$see" );
+gives( 'None',         'with strict refs that dies',              "use strict 'refs'; our \$t = 1; my \$x = \${ \@ARGV ? 's' : 't' };\n$see" );
+# --- the environment gives text, wherever an element of it stands
+gives( 'Str|Undef',    'an element of %ENV',                      "my \$x = \$ENV{HOME};\n$see" );
+gives( 'Str|Undef',    '... that a sub is given',                 "sub f { return \$_[0] }\nmy \$x = f( \$ENV{HOME} );\n$see" );
+
 done_testing;

@@ -113,11 +113,11 @@ sub graphs ($wire) {
     return { map { ( $_ => $g->{$_} ) } grep { !/\AUnseen::/ } keys %$g };
 }
 
-# _copied($node) -> the value stored in a probe's copy, or the node where it is none
+# _copied($node) -> the store of a probe's copy, whose value it has, or the node where it is none
 sub _copied ($node) {
     return $node unless $node->operation eq 'LexicalAccess' && ( $node->symbol // '' ) =~ /\Aprobe_/;
     for ( my $m = $node->mem_in; $m; $m = $m->mem_in ) {
-        return $m->inputs->[1] if $m->operation eq 'Assign' && ( $m->inputs->[0]->symbol // '' ) eq $node->symbol;
+        return $m if $m->operation eq 'Assign' && ( $m->inputs->[0]->symbol // '' ) eq $node->symbol;
     }
     die 'no store of the copy $' . $node->symbol . "\n";
 }
