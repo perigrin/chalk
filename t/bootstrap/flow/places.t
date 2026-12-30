@@ -34,7 +34,7 @@ gives( 'Int',              'local gives the old value back',  "our \$g; \$g = 1;
 
 # --- a reference to a variable
 gives( 'ArrayRef',     'written through a reference, for sure not', "my \$x = 1; my \$r = \\\$x; \$\$r = [];\nmain::PROBE(0, \$\$r);" );
-gives( 'ArrayRef|Int', 'and seen by its name',                      "my \$x = 1; my \$r = \\\$x; \$\$r = [];\nmain::PROBE(0, \$x);" );
+gives( 'ArrayRef',     'and seen by its name',                      "my \$x = 1; my \$r = \\\$x; \$\$r = [];\nmain::PROBE(0, \$x);" );
 gives( 'Int',          'another variable is not',                   "my \$x = 1; my \$y = 2; my \$q = \\\$x; my \$r = \\\$y; \$\$r = [];\nmain::PROBE(0, \$\$q);" );
 gives( 'ScalarRef',    'the reference itself',                      "my \$x = 1;\nmain::PROBE(0, \\\$x);" );
 gives( 'ArrayRef',     'to an array',                               "my \@x = (1);\nmain::PROBE(0, \\\@x);" );
@@ -63,7 +63,7 @@ gives( 'Int|Undef', 'a write by index leaves holes, that a loop meets', "my \@a;
 gives( 'Int|Undef', 'and a delete does',                               "my \@a = (1, 2, 3); delete \$a[1]; for my \$e (\@a) {\nmain::PROBE(0, \$e);\n}" );
 gives( 'Int|Undef', 'and a longer length',                             "my \@a = (1, 2, 3); \$#a = 5; for my \$e (\@a) {\nmain::PROBE(0, \$e);\n}" );
 gives( 'Int',       'but a shift leaves none',                         "my \@a = (1, 2, 3); shift \@a; for my \$e (\@a) {\nmain::PROBE(0, \$e);\n}" );
-gives( 'Int|Undef', 'values of a hash are not its keys',              "my \%h = (a => 1); for my \$e (values \%h) {\nmain::PROBE(0, \$e);\n}" );
+gives( 'Int',       'values of a hash are not its keys',              "my \%h = (a => 1); for my \$e (values \%h) {\nmain::PROBE(0, \$e);\n}" );
 
 # --- a sub by its name
 gives( 'CodeRef',      'a reference to a sub',         "sub f { return } my \$r = \\\&f;\nmain::PROBE(0, \$r);" );

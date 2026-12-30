@@ -10,7 +10,6 @@
 061-ref-false-does-not-rule-a-glob-out	6	Undef | Int | Glob	ArrayRef|Glob|Int|Undef
 066-two-variables-from-one-call-are-not-tied-together	7	Int	Int|Undef
 110-the-test-of-a-while-over-a-handle-is-defined	4	Str	Str|Undef
-112-a-builtin-makes-a-new-value	5	Str	Str|Undef
 173-a-default-with-replaces-an-undef-that-was-given	5	ArrayRef	ArrayRef|Undef
 191-an-undef-that-is-matched-before-it-is-tested-is-still-an-und	10	ArrayRef	ArrayRef|Str
 199-an-undef-that-perl-makes-an-array-of-is-no-error	5	ArrayRef	None

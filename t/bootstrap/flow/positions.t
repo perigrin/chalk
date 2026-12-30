@@ -192,5 +192,7 @@ gives( 'Str',       '... of what a sub gives',         "sub f { return ( 1, 'a' 
 gives( 'Undef',     '... past its end',                "sub f { return ( 1, 'a' ) }\nmy \@w = f(); my \$x = \$w[2];\n$see" );
 has_all( 'ArrayRef', 'what a loop over it writes',     "for my \$x ( split /,/, 'a,b' ) { \$x = [];\n$see }" );
 has_all( 'ArrayRef', '... by a sub',                   "sub f { \$_[0] = []; return }\nfor my \$x ( split /,/, 'a,b' ) { f(\$x);\n$see }" );
+gives( 'Str', 'a new value that a loop is over', "my \$r = [1]; for my \$k ( ref \$r ) { my \$x = \$k;\n$see }" );
+gives( 'Str', '... that is a constant',          "for my \$k ( lc 'A' ) { my \$x = \$k;\n$see }" );
 
 done_testing;

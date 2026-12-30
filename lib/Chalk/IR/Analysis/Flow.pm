@@ -153,6 +153,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         Coerce       => '_coerce',
         UnaryPlus    => '_same',
         ReadOnly     => '_same',
+        Copy         => '_same',
         Call         => '_call',
         ArrayLiteral => '_made',
         AliasList    => '_made',
@@ -689,6 +690,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _path($node) -> { id, at: the item that has its places, key: a constant one }, or undef while a part is not known.
     method _path ($node) {
         my $op = $node->operation;
+        # (what a reference that is made on the spot leads to is what it was made to)
+        if ( $op eq 'PostfixDeref' && $node->sigil eq '$' && $node->inputs->[0]->operation eq 'Ref' && $self->_is_place( $node->inputs->[0]->inputs->[0] ) ) {
+            return $self->_path( $node->inputs->[0]->inputs->[0] );
+        }
         my ( $id, $key, $arg, @parts );
         if ( $op eq 'Subscript' ) {
             my ( $base, $by ) = $node->inputs->@*;
