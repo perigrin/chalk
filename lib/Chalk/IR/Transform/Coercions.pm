@@ -64,9 +64,8 @@ class Chalk::IR::Transform::Coercions {
         return if !$type || $type->is('Unknown');
         my $from = $type->plain->name;
         if ($is_one) {
-            # (it converts nothing, or to a wider type that nothing here asks for)
-            my $does_nothing = $type->is($to) || !defined $needed && $type->is_subtype( Chalk::MOP::Type->named($to) );
-            return _give( $node, $i, $in, $of ) if $does_nothing;
+            # (it converts nothing; but where nothing is asked for it is the program's own copy: `f("$x")` passes no $x)
+            return defined $needed ? _give( $node, $i, $in, $of ) : undef if $type->is($to);
             return if $in->from_repr eq $from;
         }
         else {

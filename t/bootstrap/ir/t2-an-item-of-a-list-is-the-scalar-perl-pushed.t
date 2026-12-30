@@ -120,4 +120,21 @@ same( <<'EOP', q{$_ beside a method call} );
 package O { sub new { bless {n => 0}, shift } sub func { my ($s, $x) = @_; $s->{n}++; $s->{cb}->($x) if $s->{cb}; return { name => "f$x" } } } my $b = O->new; my %sub = (b => 1, a => 2); my @fns; push @fns, [ $_, $b->func( $sub{$_} )->{name} ] for grep { $sub{$_} } sort keys %sub; print join(',', map { "@$_" } @fns), "\n";
 EOP
 
+# A TEXT THAT THE PROGRAM MADE ("$x") IS ITS OWN: no conversion that B::SoN wrote goes because its value has the type.
+same( <<'EOP', q{"$x" as an argument, beside a later one that stores $x} );
+my $x = 1; sub P::m { shift; join ",", @_ } sub c { $x = 9; "c" } print P->m( "$x", c() ), "\n";
+EOP
+
+same( <<'EOP', q{... that the callee stores} );
+my $x = 1; my $s = "a"; sub P::g { shift; $x = 9; $s = "z"; join ",", @_ } print P->g( "$x", "$s", $x, $s ), "\n";
+EOP
+
+same( <<'EOP', q{... that the callee writes through $_[0]} );
+my $t = "b"; my $n = 7; sub ch { $_[0] .= "!"; return } ch("$t"); ch("$n"); print "$t $n\n";
+EOP
+
+same( <<'EOP', q{... an item of a for and of a map that write it} );
+my $t = "b"; my $n = 7; for my $e ( "$t", "$n" ) { $e .= "?" } print "$t $n\n"; my @l = map { $_ .= "m"; $_ } "$t", "$n"; print "@l $t $n\n";
+EOP
+
 done_testing;
