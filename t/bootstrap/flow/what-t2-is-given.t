@@ -75,4 +75,18 @@ subtest 'None is only for a call that never comes back' => sub {
     is $call->stamp_name, 'None', 'a call that always dies has none';
 };
 
+subtest 'a reference to a hash is a HashRef, whichever hash it is' => sub {
+    my $graphs = loaded( <<~'EOP', whole => false );
+        use v5.42; use feature 'class'; no warnings 'experimental::class';
+        class P { field %u; field @l; method hash () { return \%u } method list () { return \@l } }
+        sub write ($r) { $$r = 1; return }
+        sub both ($r) { return [ \$r->%*, \$r->@* ] }
+        EOP
+    for ( [ hash => 'HashRef' ], [ list => 'ArrayRef' ] ) {
+        my ( $sub, $type ) = $_->@*;
+        is join( ' ', map { $_->stamp_name } grep { $_->operation eq 'Ref' } $graphs->{"P::$sub"}->nodes->@* ), $type, "a field's: $sub";
+    }
+    is join( ' ', sort map { $_->stamp_name } grep { $_->operation eq 'Ref' } $graphs->{'main::both'}->nodes->@* ), 'ArrayRef HashRef', 'one that a parameter leads to';
+};
+
 done_testing;

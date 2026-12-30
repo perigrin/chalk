@@ -2634,7 +2634,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $has = $self->_ask_node($of);
         return $NONE if $has->is_none;
         if ( $has->may_be('container') ) {
-            return Chalk::IR::Analysis::Flow::Type->named(qw(ArrayRef HashRef)) if $has->leads_anywhere;
+            # (T1 knows which of the two it is, wherever it is)
+            my @kinds = $of->stamp_is('Hash') ? ('HashRef') : $of->stamp_is('Array') ? ('ArrayRef') : qw(ArrayRef HashRef);
+            return Chalk::IR::Analysis::Flow::Type->named(@kinds) if $has->leads_anywhere;
             my $is = $NONE;
             $is = $is->join( $self->_to( $_, $is_hash[$_] ? 'HashRef' : 'ArrayRef' ) ) for $has->places;
             return $is;
