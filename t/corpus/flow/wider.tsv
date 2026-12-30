@@ -1,6 +1,5 @@
 009-a-list-assignment-reads-before-it-writes	5	ArrayRef	ArrayRef|Int
 009-a-list-assignment-reads-before-it-writes	6	Int	ArrayRef|Int
-049-the-code-of-s-e-writes	7	Str | Undef	Scalar
 199-an-undef-that-perl-makes-an-array-of-is-no-error	5	ArrayRef	None
 209-asking-for-a-method-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
 213-code-that-cannot-be-read-may-write-what-it-is-given	5	Int	Scalar
@@ -25,54 +24,12 @@
 377-looking-inside-an-element-makes-it	6	Undef	Str
 377-looking-inside-an-element-makes-it	7	HashRef	Undef
 377-looking-inside-an-element-makes-it	8	Str	Undef
-378-a-match-gives-what-its-groups-found	6	Str | Undef	Scalar
-378-a-match-gives-what-its-groups-found	7	Str | Undef	Scalar
-378-a-match-gives-what-its-groups-found	10	Str	Scalar
-378-a-match-gives-what-its-groups-found	13	Int | Undef	Scalar
-378-a-match-gives-what-its-groups-found	15	True | False	Scalar
-379-s-r-gives-a-copy-and-writes-nothing	5	Str	Scalar
-379-s-r-gives-a-copy-and-writes-nothing	8	Str	Scalar
-397-an-empty-pattern-stands-for-the-last-one-that-matched	5	Str | Undef	Scalar
 399-tied-and-lock-make-the-element	6	Undef	ArrayRef
 399-tied-and-lock-make-the-element	10	Undef	ArrayRef
-404-an-empty-string-is-an-empty-pattern	5	Str | Undef	Scalar
 417-a-store-that-dies-ends-the-path	13	Int	ArrayRef
 424-a-class-may-have-a-number-for-a-name	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 425-a-bless-into-a-class-that-is-not-known	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 428-a-catch-has-what-the-variables-had-where-the-body-died	8	ArrayRef	ArrayRef|Str
 441-a-pattern-made-at-run-time-may-run-code	7	Scalar	Int
-445-a-group-that-one-arm-of-a-pattern-has-may-be-undef-and-one-t	6	Str | Undef	Scalar
-445-a-group-that-one-arm-of-a-pattern-has-may-be-undef-and-one-t	7	Undef	Scalar
-446-the-arm-on-which-it-matched-has-every-group-that-must-take-p	6	Str	Scalar
-446-the-arm-on-which-it-matched-has-every-group-that-must-take-p	7	Str	Scalar
-446-the-arm-on-which-it-matched-has-every-group-that-must-take-p	8	Undef	Scalar
-447-a-match-that-failed-leaves-what-was-there	7	Str	Scalar
-447-a-match-that-failed-leaves-what-was-there	8	Undef	Scalar
-447-a-match-that-failed-leaves-what-was-there	11	Str	Scalar
-447-a-match-that-failed-leaves-what-was-there	12	Str | Undef	Scalar
-448-a-group-that-may-be-passed-over-may-be-undef	5	Str	Scalar
-448-a-group-that-may-be-passed-over-may-be-undef	6	Str | Undef	Scalar
-448-a-group-that-may-be-passed-over-may-be-undef	7	Str | Undef	Scalar
-449-a-bracket-in-a-class-or-after-a-backslash-is-no-group	5	Str | Undef	Scalar
-449-a-bracket-in-a-class-or-after-a-backslash-is-no-group	6	Undef	Scalar
-450-a-block-puts-back-what-was-there	5	Str | Undef	Scalar
-450-a-block-puts-back-what-was-there	6	Str | Undef	Scalar
-450-a-block-puts-back-what-was-there	7	Undef	Scalar
-453-a-test-of-a-group-holds-until-the-next-match	6	Str	DualVar|False|Glob|Ref|Str
-453-a-test-of-a-group-holds-until-the-next-match	8	Str | Undef	Scalar
-454-a-pattern-in-a-variable-is-not-known	6	Str | Undef	Scalar
-456-in-list-context-a-match-gives-its-groups	5	Str | Undef	Scalar
-456-in-list-context-a-match-gives-its-groups	6	Str | Undef	Scalar
-456-in-list-context-a-match-gives-its-groups	7	Undef	Scalar
-461-what-the-list-of-a-foreach-matched-stays	4	Str | Undef	Scalar
-462-a-call-that-may-run-the-same-match-again-undoes-the-test-of	8	Str	Scalar
-462-a-call-that-may-run-the-same-match-again-undoes-the-test-of	10	Str | Undef	Scalar
-463-the-same-match-may-run-again-by-way-of-another-sub	7	Str | Undef	Scalar
-464-a-group-that-must-take-part-is-still-a-str-when-the-same-mat	6	Str	Scalar
-465-a-group-that-is-to-match-no-times-is-passed-over	4	Str | Undef	Scalar
-466-a-verb-may-end-the-match-before-a-group	4	Str | Undef	Scalar
-467-a-list-that-a-match-gives-has-all-its-groups-if-it-gave-any	6	Str	Scalar
-467-a-list-that-a-match-gives-has-all-its-groups-if-it-gave-any	7	Str | Undef	Scalar
-468-a-match-of-many-turns-gives-the-first-ones-too	6	Str	Scalar
-468-a-match-of-many-turns-gives-the-first-ones-too	7	Str	Scalar
-468-a-match-of-many-turns-gives-the-first-ones-too	8	Str | Undef	Scalar
+447-a-match-that-failed-leaves-what-was-there	7	Str	Str|Undef
+447-a-match-that-failed-leaves-what-was-there	8	Undef	Str|Undef

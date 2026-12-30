@@ -12,6 +12,7 @@ use Chalk::IR::Analysis;
 use Chalk::IR::Analysis::Flow::List;
 use Chalk::IR::Analysis::Flow::Type;
 use Chalk::IR::Value;
+use Chalk::Regex::Groups ();
 
 # WHAT IT PROMISES: every value a run of the program has at a node is in the type
 # of that node. A rule that must choose takes the wider type, and a node with no
@@ -109,6 +110,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field $opened = false;    # code that is not read may call every sub
     field @own;         # by place: perl writes it, so two reads need not have the same
     field %made_in;     # "NODE LOOP" -> is it made in the loop?
+    field $most_groups = 0;    # the most groups that a pattern of the program has; undef where one does not say
     field %body;        # loop -> its control nodes
 
     my ( $OTHERS, $ALWAYS, $STANDS, $BLESSED, $TIED, $SHIFTS ) = 1 .. 6;    # a place's other items, from its number
@@ -123,7 +125,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     my ( $SAME, $MAY, $GONE ) = 1 .. 3;                     # _effect's answers
     my %AGGREGATE  = map { ( $_ => true ) } qw(ArrayLiteral HashLiteral);
     my %PLACE      = map { ( $_ => true ) } qw(Subscript FieldAccess FieldInit MakeCell CellParam CellRead);
-    my %HAS_SOURCE = map { ( $_ => true ) } qw(LexicalAccess EntryDef FieldAccess Subscript PostfixDeref CellRead Assign);
+    my %HAS_SOURCE = map { ( $_ => true ) } qw(LexicalAccess EntryDef FieldAccess Subscript PostfixDeref CellRead Assign RegexCapture);
     my %WRITES     = map { ( $_ => true ) } qw(Assign EntryWrite CellWrite FieldInit MakeCell RegexSubst Transliterate Call Delete ElemRestore LocalAlias);
 
     my $UNDEF  = Chalk::IR::Analysis::Flow::Type->named('Undef');
@@ -183,9 +185,19 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         Count        => '_makes',
         Chomp        => '_trimmed',
         EnvRead      => '_env',
+        RegexMatch   => '_matched',
+        Match        => '_matched',
+        NotMatch     => '_matched',
+        RegexCapture => '_group',
+        RegexSubst   => '_substituted',
+        Transliterate => '_substituted',
+        RegexSubstCount => '_makes',
+        TransliterateCount => '_makes',
+        BacktickExpr => '_makes',
     );
-    my %MAKES = ( Interpolate => 'Str', Defined => 'Boolean', Exists => 'Boolean', Count => 'Int' );
-    $MAKES{$_} = Chalk::IR::Analysis::Flow::Type->named( $MAKES{$_} ) for keys %MAKES;
+    my %MAKES = ( Interpolate => ['Str'], Defined => ['Boolean'], Exists => ['Boolean'], Count => ['Int'], RegexSubstCount => [qw(Int False)],
+        TransliterateCount => ['Int'], BacktickExpr => [qw(Str Undef)] );
+    $MAKES{$_} = Chalk::IR::Analysis::Flow::Type->named( $MAKES{$_}->@* ) for keys %MAKES;
 
     # run(\%graphs) -> the analysis, finished.
     sub run ( $class, $graphs, %with ) {
@@ -382,6 +394,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             elsif ( $op eq 'EntryDef' )      { $self->_place( 'our ' . $node->sigil . $node->qualified_name ) }
             elsif ( $op eq 'FieldAccess' || $op eq 'FieldInit' ) { $self->_place( 'field ' . $node->field_stash . ' ' . $node->field_index ) }
             elsif ( $op eq 'ArgsSource' )    { $self->_place("args $home[$i]") }
+            elsif ( $op eq 'RegexCapture' )  { $self->_place( 'group ' . $self->_number( _itself( $node->inputs->[0] ) ) . ' ' . $node->n ) }
             elsif ( $op eq 'MakeCell' )      { $located{"$home[$i] " . $node->cell_name} // $self->_place( "my $home[$i] " . $node->cell_name ) }
             elsif ( $AGGREGATE{$op} && defined $node->symbol && $node->symbol !~ /::/ && $self->_is_aggregate($node) ) {
                 my $name = ( $op eq 'HashLiteral' ? '%' : '@' ) . $node->symbol;
@@ -1072,6 +1085,13 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             }
             # (what was tested is what the path has: the value, and so what the test left of it)
             if ( $m->operation eq 'Pi' ) {
+                if ( $m->test eq 'given' ) {
+                    my $by  = $self->_path( _itself($m) );
+                    my $its = $self->_version( $path, $m->mem_in, $sub )->[1];
+                    return [ $is->join( $self->_given_by_match($m) ), $from // $its ] if $by && $by == $path;
+                    $m = $m->mem_in;
+                    next;
+                }
                 if ( !$self->_may_be_tested( $path, $m ) ) { $m = $m->mem_in; next }
                 my ( $has, $its ) = $self->_version( $path, $m->mem_in, $sub )->@*;
                 $has = $self->_left_by( $m, $has ) if $self->_was_tested( $path, $m, $its );
@@ -1107,12 +1127,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     # _shapes_of($pi) -> [ how each variable, element or field is written that has the value tested ].
     method _shapes_of ($pi) {
-        my $of = $pi->inputs->[0];
-        $of = $of->inputs->[0] while $of->operation eq 'Pi';
+        my $of = _itself($pi);
         my @node = $of->operation eq 'Assign' ? $of->inputs->[0] : $of;
         for my $by ( grep { blessed($_) } $of->consumers->@* ) {
             my $op = $by->operation;
-            if    ( $op eq 'Assign' || $op eq 'EntryWrite' || $op eq 'CellWrite' ) { push @node, $by->inputs->[0] }
+            if    ( $op eq 'Assign' && !defined $by->targets || $op eq 'EntryWrite' || $op eq 'CellWrite' ) { push @node, $by->inputs->[0] }
             elsif ( $op eq 'FieldInit' || $op eq 'MakeCell' )                      { push @node, $by }
         }
         # (code that nothing reaches may store it too)
@@ -1122,6 +1141,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _shape ($node) {
         my $op = $node->operation;
         return '[' . ( $node->inputs->[1]->operation eq 'Constant' ? $node->inputs->[1]->value : '' ) if $op eq 'Subscript';
+        return 'g' . $self->_variable($node) if $op eq 'RegexCapture';
         return 'v' if $op =~ /\A(?:MakeCell|CellRead|CellParam)\z/;
         return $op eq 'PostfixDeref' ? '$' : $op =~ /\A(?:LexicalAccess|EntryDef|FieldAccess|FieldInit)\z/ ? 'v' . $self->_variable($node) : '';
     }
@@ -1465,6 +1485,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _list_given ( $node, $of ) {
         return if $ties || $uncertain && $uncertain == $node;
         my $op = $node->operation;
+        return $self->_list_if_matched($node)->join( Chalk::IR::Analysis::Flow::List->of( 0, [], $NONE ) ) if $op eq 'RegexMatch' || $op eq 'Match';
+        return Chalk::IR::Analysis::Flow::List->of( 0, [], $STR ) if $op eq 'BacktickExpr';
         my $sorts = $op eq 'Call' && $node->is_builtin && Chalk::Grammar::Perl::BuiltinTable::fact( $node->name, 'reorders' );
         return if !$sorts && $op ne 'Repeat' && $op ne 'Slice';
         # (a slice of an array names it last; of a list, the numbers are counted)
@@ -1691,6 +1713,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             else                              { $is = $self->_contents( $self->_container( $in[-1] ) ) }
             return $is->join($UNDEF);
         }
+        if ( my $list = $self->_list_given( $node, $node ) ) { return $list->each }
         return if $node->operation ne 'Call' || !$node->is_builtin;
         my $declared = $self->_declarations($node) // return;
         for my $one ( $declared->@* ) {
@@ -2543,6 +2566,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 $is_hash[$other] = true if $node->sigil eq '%';
                 $self->_put( $node->sigil eq '$' ? $other : $self->_element( $other, undef ), $SCALAR, undef );
             }
+            elsif ( $op eq 'RegexMatch' || $op eq 'RegexSubst' || $op eq 'Match' || $op eq 'NotMatch' ) {
+                my $groups = $self->_groups($node);
+                $most_groups = !$groups || !defined $most_groups ? undef : $groups->@* > $most_groups ? scalar( $groups->@* ) : $most_groups;
+            }
             elsif ( $op eq 'AnonSub' ) { push $makers{ $node->name }->@*, $node }
             elsif ( $op eq 'NumGt' && $node->inputs->[0]->operation eq 'Count' && $node->inputs->[1]->operation eq 'Phi' ) {
                 $counted{ $self->_number( $node->inputs->[0]->inputs->[0] ) . ' ' . $self->_number( $node->inputs->[1] ) } = true;
@@ -2978,6 +3005,74 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     method _same ($node)     { return $self->_input( $node, 0 ) }
 
+    # --- MATCHES ---------------------------------------------------------------
+    #
+    # T1 says which match a group is of, and perl puts groups back at the end of a block, so what is left to know is
+    # whether that match matched: a Pi of it says so. Where nothing does, the group may be one of the last that did.
+
+    # _itself($node) -> the value that a Pi is of, or that value.
+    sub _itself ($node) {
+        $node = $node->inputs->[0] while $node->operation eq 'Pi';
+        return $node;
+    }
+    method _matched ($node) {
+        # (the match of an s///e has no text of its own where its code reads its groups)
+        return $NONE if $node->inputs->@* && $self->_input( $node, 0 )->is_none;
+        return $self->_is_list($node) ? $LIST : $TRUE->join($FALSE);
+    }
+    # _groups($match) -> [ what each group is after it matched ], or undef where its pattern does not say.
+    method _groups ($match) {
+        return if $match->operation !~ /\ARegex/ || $match->operation eq 'RegexSubst' && $match->pattern_is_input;
+        my $sure = Chalk::Regex::Groups::of_pattern( $match->pattern, $match->flags // '' ) // return;
+        return [ map { $_ ? $STR : $STR->join($UNDEF) } $sure->@* ];
+    }
+    # _list_if_matched($match) -> the list that it gives if it matched: its groups, or 1 where it has none; under /g
+    # those of each time, or the text of each.
+    method _list_if_matched ($match) {
+        my $groups = $self->_groups($match);
+        return Chalk::IR::Analysis::Flow::List->of( 0, [], $STR->join($UNDEF) ) if !$groups;
+        my $again = ( $match->flags // '' ) =~ /g/;
+        $groups = [ $again ? $STR : $INT ] if !$groups->@*;
+        my $more = $NONE;
+        if ($again) { $more = $more->join($_) for $groups->@* }
+        return Chalk::IR::Analysis::Flow::List->of( scalar( $groups->@* ), $groups, $more );
+    }
+    # _given_by_match($pi) -> what a variable of a list assignment has where the match that gives the list matched.
+    method _given_by_match ($pi) {
+        my $of      = _itself($pi);
+        my @targets = $pi->given->inputs->@*;
+        my $match   = _itself( pop @targets );
+        for my $k ( 0 .. $#targets ) { return $self->_list_if_matched($match)->value($k) if $targets[$k] == $of }
+        return $SCALAR;
+    }
+    # _group($capture): A GROUP IS A PLACE that a match writes, however deep the calls are. So a call that may run the
+    # same match again undoes what a test proved of it.
+    method _group ($node) {
+        my $of = $node->inputs->[0];
+        return $NONE if $self->_ask_node($of)->is_none;
+        my $any = $STR->join($UNDEF);
+        my $match = _itself($of);
+        my $sure = !$match->inputs->@*;
+        for ( my $pi = $of ; $pi->operation eq 'Pi' ; $pi = $pi->inputs->[0] ) { $sure = true if $pi->test eq 'true' && $pi->holds }
+        if ( !$sure || $ties ) {
+            $found = 'n' . $self->_number($node);
+            return $whole && defined $most_groups && $node->n > $most_groups ? $UNDEF : $any;
+        }
+        my $n      = $node->n;
+        my $groups = $self->_groups($match);
+        my $is     = !$n ? $STR : !$groups ? $any : $n > $groups->@* ? $UNDEF : $groups->[ $n - 1 ];
+        $self->_put( $self->_variable($node), $is, $home[ $self->_number($node) ] );
+        return $self->_read($node);
+    }
+    # _substituted($node) -> the text after an s/// or a tr///; where nothing was put in, the value may be as it was.
+    method _substituted ($node) {
+        my $was = $node->inputs->[0];
+        $was = $was->inputs->[0] if $was->operation eq 'Coerce';
+        my $is = $self->_ask_node($was);
+        return $is if $is->is_none;
+        return ( $node->flags // '' ) =~ /r/ ? $STR : $is->join($STR);
+    }
+
     # _proved($pi) -> what a test left of the value it is of.
     method _proved ($pi) { return $self->_left_by( $pi, $self->_ask_node( $pi->inputs->[0] ) ) }
     # _left_by($pi, $type) -> it, without the members that the test rules out in that arm.
@@ -2987,6 +3082,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $name = $pi->against;
         return $is if $uncertain && $name && $uncertain == $name;
         my $asked = $pi->test;
+        return $self->_given_by_match($pi) if $asked eq 'given';
         if ( $asked =~ /class\z| eq\z|sub\z/ ) { return $self->_left_by_class( $pi, $is, $name->operation eq 'Constant' ? $name->value : undef ) }
         # (an object is false for `ref` and `blessed` where its class is named 0)
         return $is->proved( $asked, $pi->holds, $self->_may_be_odd($is) );
@@ -3300,5 +3396,3 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return Chalk::Grammar::Perl::BuiltinTable::fact( $node->name, 'may_be_undef' ) ? $is->join($UNDEF) : $is;
     }
 }
-
-1;

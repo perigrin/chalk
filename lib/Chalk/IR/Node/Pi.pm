@@ -12,6 +12,10 @@ class Chalk::IR::Node::Pi :isa(Chalk::IR::Value) {
     field $holds   :param :reader;
     field $against :param :reader = undef;
 
+    # For the test `given`, of a variable: the list assignment that gave it a value of what a match gives. The match
+    # matched here.
+    field $given   :param :reader = undef;
+
     # The Proj of the arm that it is in; undef for one in an arm of a choice, that is a value.
     field $arm     :param :reader = undef;
     method operation() { 'Pi' }

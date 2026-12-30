@@ -68,6 +68,13 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         return $self->_facts( $in[0], !$holds ) if $op eq 'Not';
         return $self->_facts( $in[0], $holds )  if $op eq 'Coerce' && $test->to_repr eq 'Boolean';
         my @fact = { of => $test, test => 'true', holds => $holds, against => undef };
+        # (a list assignment in a test counts the list: that of a match has values if it matched)
+        if ( $op eq 'TernaryExpr' && !grep { $_->operation ne 'Constant' } @in[ 1, 2 ] ) {
+            my ( $then, $else ) = map { $_->value ? true : false } @in[ 1, 2 ];
+            push @fact, $self->_facts( $in[0], $then ? $holds : !$holds )->@* if $then != $else;
+            return \@fact;
+        }
+        push @fact, { of => $in[0], test => 'true', holds => $holds, against => undef } if $op eq 'Count' && $in[0]->operation eq 'RegexMatch';
         if ( $op eq 'And' && $holds || $op eq 'Or' && !$holds ) {
             push @fact, $self->_facts( $_, $holds )->@* for @in;
             return \@fact;
@@ -153,14 +160,18 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
 
     method _in_arm ( $arm, $fact ) {
         my $value = _tested( $fact->{of} );
+        if ( $value->operation eq 'RegexMatch' && $fact->{test} eq 'true' && $fact->{holds} ) {
+            for my $given ( $self->_given_to($value)->@* ) { $self->_in_arm( $arm, $given ) }
+        }
         my $of    = $value;
         for my $by ( ( $proved{ refaddr($value) } // [] )->@* ) {
             my ( $its, $pi ) = $by->@*;
             next if !$self->dominates( $its, $arm );
-            return if $pi->test eq $fact->{test} && !defined $fact->{against} && !!$pi->holds eq !!$fact->{holds} && !$self->_is_kept($value);
+            return if $pi->operation eq 'Pi' && $pi->test eq $fact->{test} && !defined $fact->{against} && !!$pi->holds eq !!$fact->{holds} && !$self->_is_kept($value);
             $of = $pi;
         }
-        return if !$self->_is_one_value($of);
+        return if $fact->{test} ne 'given' && !$self->_is_one_value($of);
+        $self->_groups_within( $of, sub ( $user, $i ) { $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) }, $arm );
         my @use = grep { my ( $user, $i ) = $_->@*; $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) } $self->_uses($of)->@*;
         my $m   = $self->_memory_there($arm);
         my @mem = $self->_is_kept($of) ? grep { my ( $user, $i ) = $_->@*; $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) } $self->_memory_uses($m)->@* : ();
@@ -179,11 +190,46 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         push $newer{ refaddr( $self->_oldest($m) ) }->@*, [ $arm, $pi ];
         return;
     }
+    # _given_to($match) -> what is so of each variable of `my ( $x, $y ) = $s =~ /(a)(b)?/` where it matched: the match
+    # gives all of its groups or nothing.
+    method _given_to ($match) {
+        my @facts;
+        for my $given ( grep { blessed($_) && $_->operation eq 'Assign' && defined $_->targets && $_->inputs->@* == $_->targets + 1 } $match->consumers->@* ) {
+            my @targets = $given->inputs->@*;
+            pop @targets;
+            # (a list before one takes all that is left)
+            for my $target (@targets) {
+                last if $target->operation ne 'LexicalAccess' || $target->sigil ne '$';
+                push @facts, { of => $target, test => 'given', holds => true, against => undef, given => $given };
+            }
+        }
+        return \@facts;
+    }
     method _pi ( $fact, $arm = undef ) {
-        my $pi = $factory->make_unique( 'Pi', inputs => [ $fact->{of} ], arm => $arm, test => $fact->{test}, holds => $fact->{holds}, against => $fact->{against} );
+        my $pi = $factory->make_unique( 'Pi', inputs => [ $fact->{of} ], arm => $arm, test => $fact->{test}, holds => $fact->{holds},
+            against => $fact->{against}, given => $fact->{given} );
         $pi->set_stamp( $fact->{of}->stamp );
         $is_here{ refaddr($pi) } = true;
         return $pi;
+    }
+
+    # _groups_within($match, $is_within, $arm): a group that is read in the arm and out of it is another node in it, as
+    # `$1` is in `if ( /(a)/ && $1 ne 'b' ) { say $1 }`. What was proved of the one is so of the other there.
+    method _groups_within ( $of, $is_within, $arm ) {
+        return if _tested($of)->operation ne 'RegexMatch';
+        for my $group ( grep { $_->[0]->operation eq 'RegexCapture' } $self->_uses($of)->@* ) {
+            my $n    = $group->[0];
+            my $uses = $self->_uses($n);
+            my @in   = grep { $is_within->( $_->@* ) } $uses->@*;
+            next if !@in || @in == $uses->@*;
+            my $here = $factory->make_unique( 'RegexCapture', inputs => [$of], n => $n->n );
+            $here->set_stamp( $n->stamp );
+            $here->set_mem_in( $n->mem_in ) if blessed( $n->mem_in );
+            $is_here{ refaddr($here) } = true;
+            for my $u (@in) { my ( $user, $i ) = $u->@*; $user->rewire_input( $i, $here ) }
+            push $proved{ refaddr($n) }->@*, [ $arm, $here ] if $arm;
+        }
+        return;
     }
 
     # _tested($node) -> the value that it is a Pi of, or itself.
@@ -197,12 +243,13 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
 
     # _is_one_value($node) -> is it a scalar, and no place that something is done to?
     method _is_one_value ($n) {
+        return true if $n->operation eq 'RegexMatch';    # (one that gives a list too)
         return false if $n->operation eq 'Constant' || $n->stamp_is(qw(Array Hash List));    # static type
         return !( ( $n isa Chalk::IR::Node::Access || $n isa Chalk::IR::Node::CellRead ) && $n->place );
     }
     # _is_kept($node) -> may a variable, an element or a field have the value?
     method _is_kept ($n) {
-        return true if $n->operation eq 'Pi' ? $self->_is_kept( $n->inputs->[0] ) : blessed( $n->mem_in ) || $n->operation eq 'Parameter';
+        return true if $n->operation eq 'Pi' ? $self->_is_kept( $n->inputs->[0] ) : blessed( $n->mem_in ) || $n->operation =~ /\A(?:Parameter|RegexCapture)\z/;
         return grep { blessed($_) && $_->is_memory_version && $_->operation ne 'Call' } $n->consumers->@*;
     }
 
@@ -316,8 +363,11 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
     method _in_its_arm ( $choice, $k, $fact ) {
         my $of = $fact->{of};
         return if !$self->_is_one_value($of);
-        my $within = $self->_only_for( $choice, $k );
-        my @use = grep { my ( $user, $i ) = $_->@*; $within->{ refaddr($user) } || refaddr($user) == refaddr($choice) && $i == $k } $self->_uses($of)->@*;
+        my $only = $self->_only_for( $choice, $k );
+        my $is_within = sub ( $user, $i ) { $only->{ refaddr($user) } || refaddr($user) == refaddr($choice) && $i == $k };
+        $self->_groups_within( $of, $is_within, undef );
+        # (a group made for the arm is only for it)
+        my @use = grep { my ( $user, $i ) = $_->@*; $is_within->( $user, $i ) || $user->operation eq 'RegexCapture' && !grep { !$is_within->( $_->@* ) } $self->_uses($user)->@* } $self->_uses($of)->@*;
         return if !@use;
         my $pi = $self->_pi($fact);
         for my $u (@use) { my ( $user, $i ) = $u->@*; $user->rewire_input( $i, $pi ) }

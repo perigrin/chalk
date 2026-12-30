@@ -354,11 +354,11 @@ class Chalk::Grammar::Perl::TypeLibrary {
     # with digits after it? `\d` is the digits of every script but under /a.
     sub is_number_pattern ( $pattern, $flags ) {
         return false if $flags =~ /[mx]/;
-        my $digits = $flags =~ /a/ ? qr/(?:\[[0-9]-[0-9]\]|\\d)/ : qr/\[[0-9]-[0-9]\]/;
-        my $some   = qr/$digits(?:\+|\{[0-9]+(?:,[0-9]*)?\})?/;
-        my $sign   = qr/(?:\[(?:-\+?|\+-)\]|-|\\\+)\??/;
-        my $point  = qr/\\\.$some|\((?:\?:)?\\\.$some\)\??/;
-        return $pattern =~ /\A(?:\^|\\A)$sign?$some(?:$point)?(?:\$|\\[zZ])\z/ ? true : false;
+        my $text = $flags =~ /a/ ? $pattern =~ s/\\d/[0-9]/gr : $pattern;
+        # (each kind of digits made one letter, a pattern of constants tells the rest)
+        return false if $text =~ /D/;
+        $text =~ s/\[[0-9]-[0-9]\](?:\+|\{[0-9]+(?:,[0-9]*)?\})?/D/g;
+        return $text =~ /\A(?:\^|\\A)(?:(?:\[(?:-\+?|\+-)\]|-|\\\+)\??)?D(?:\\\.D|\((?:\?:)?\\\.D\)\??)?(?:\$|\\[zZ])\z/ ? true : false;
     }
 
     # its_method($test) -> the method that a class of the program may have to answer that test itself, or undef.
