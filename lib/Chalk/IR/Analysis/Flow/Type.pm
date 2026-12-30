@@ -52,11 +52,27 @@ class Chalk::IR::Analysis::Flow::Type {
     sub _union ( $x, $y ) {
         return $x if $x == $y || !$y || $x == $ANYWHERE;
         return $y if !$x || $y == $ANYWHERE;
+        # (nearly all of them are of many places and one, that most often is there)
+        return _with( $y, $SET[$x][0] ) if $SET[$x]->@* == 1;
+        return _with( $x, $SET[$y][0] ) if $SET[$y]->@* == 1;
         ( $x, $y ) = ( $y, $x ) if $x > $y;
         return $UNION{"$x $y"} //= do {
             my %all = map { ( $_ => 1 ) } $SET[$x]->@*, $SET[$y]->@*;
             _set( sort { $a <=> $b } keys %all );
         };
+    }
+
+    # _with($set, $place) -> the set of its places, in order as they are, and that one.
+    sub _with ( $set, $place ) {
+        my $in = $SET[$set];
+        my ( $low, $high ) = ( 0, scalar $in->@* );
+        while ( $low < $high ) {
+            my $middle = ( $low + $high ) >> 1;
+            if   ( $in->[$middle] < $place ) { $low  = $middle + 1 }
+            else                             { $high = $middle }
+        }
+        return $set if $low < $in->@* && $in->[$low] == $place;
+        return _set( $in->@[ 0 .. $low - 1 ], $place, $in->@[ $low .. $in->$#* ] );
     }
 
     # (what stands among the classes for each that is called like a number)

@@ -72,6 +72,12 @@ ok( !eval { Chalk::IR::Analysis::Flow::Type->literal( 'frob', 1 ); 1 }, 'a const
     my ( $array, $hash ) = ( $T->ref_to( 'ArrayRef', 7 ), $T->ref_to( 'HashRef', 3 ) );
     my $both = $array->join($hash);
     is( join( ',', $both->places ), '3,7', 'both places' );
+    for my $more ( [ 1 => '1,3,7' ], [ 3 => '3,7' ], [ 5 => '3,5,7' ], [ 7 => '3,7' ], [ 9 => '3,7,9' ] ) {
+        my $one = $T->ref_to( 'ArrayRef', $more->[0] );
+        is( join( ',', $both->join($one)->places ), $more->[1], "$more->[0] joins them in its order" );
+        ok( $both->join($one) == $one->join($both), '... from either side' );
+    }
+    is( join( ',', $both->join( $T->ref_to( 'ArrayRef', 5 )->join( $T->ref_to( 'ArrayRef', 3 ) ) )->places ), '3,5,7', 'two and two' );
     is( $both->text, 'ArrayRef|HashRef', 'its kinds do not say where' );
     ok( $both == $hash->join($array), 'in either order it is one type' );
     ok( $array != $T->ref_to( 'ArrayRef', 8 ), 'another place is another type' );

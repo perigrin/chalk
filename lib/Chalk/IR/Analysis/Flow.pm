@@ -89,8 +89,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field %whole_field; # "CLASS INDEX" of each field that is an array or a hash
     field %targeted;    # by number of an element: how many stores name it
     field %writes;      # sub -> { place => it may write it }
-    field %write_asked; # "SUB PLACE" -> the items that saw it does not, so far
+    field %write_asked; # sub -> { place => the items that saw it does not, so far }
     field %runs_it;     # sub -> { the subs that may run it }
+    field %stands_in;   # sub -> the one that has its entry in these three, for subs that run each other in a circle
+    field $written = 0; # how many places all of them write
+    field $share_at = 0;    # ... and at how many to look for circles again
     field %sub_item;    # sub -> an item that is not None if it may run at any time
     field $unknown;     # the place that stands for any
     field @ran;         # by number of a call: { the subs it may run }
@@ -570,26 +573,87 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # WHAT A SUB MAY WRITE, by itself or by a sub it runs: $writes{SUB}{PLACE}, a place + $MOVED where
     # the elements of an array or a hash move or go. A write is handed on to each sub that may run this one.
     method _writes ( $sub, $what ) {
-        my @to = ($sub);
+        my @to = ( $stands_in{$sub} // $sub );
         while ( defined( my $s = shift @to ) ) {
             next if $writes{$s}{$what}++;
+            $written++;
             push @to, keys( ( $runs_it{$s} // {} )->%* );
-            my $waiting = delete $write_asked{"$s $what"} // next;
+            my $waiting = delete $write_asked{$s}{$what} // next;
             $self->_wake_all( $waiting->@* );
         }
         return;
     }
     method _may_write ( $sub, $what ) {
-        return true if $writes{$sub}{$what};
-        push $write_asked{"$sub $what"}->@*, $now;
+        my $s = $stands_in{$sub} // $sub;
+        return true if $writes{$s}{$what};
+        push $write_asked{$s}{$what}->@*, $now;
         return false;
     }
     # _runs($sub, $other): the one may run the other.
     method _runs ( $sub, $other ) {
         $self->_give( $self->_sub_item($other), $INT ) if $self->_is_so( $self->_sub_item($sub) );
-        return if $runs_it{$other}{$sub}++;
-        $self->_writes( $sub, $_ ) for keys( ( $writes{$other} // {} )->%* );
+        my ( $by, $of ) = ( $stands_in{$sub} // $sub, $stands_in{$other} // $other );
+        return if $by eq $of || $runs_it{$of}{$by}++;
+        $self->_writes( $by, $_ ) for keys( ( $writes{$of} // {} )->%* );
+        $self->_share if $written >= $share_at;
         return;
+    }
+    # _share: subs that run each other in a circle write the same, so one has the entry of all. (A copy for each took
+    # gigabytes of a program as large as this compiler.) Every write has been handed on by now: the copies are equal.
+    method _share () {
+        for my $circle ( $self->_circles->@* ) {
+            my ( $one, @others ) = $circle->@*;
+            for my $s (@others) {
+                $stands_in{$s} = $one;
+                $written -= keys( ( delete $writes{$s} // {} )->%* );
+                my $asked = delete $write_asked{$s} // {};
+                for my $what ( keys $asked->%* ) { push $write_asked{$one}{$what}->@*, $asked->{$what}->@* }
+                my $by = delete $runs_it{$s} // {};
+                for my $caller ( keys $by->%* ) { $runs_it{$one}{$caller} = 1 }
+            }
+        }
+        # (whoever was named by one that has no entry any more)
+        for my $s ( keys %stands_in ) { $stands_in{$s} = $stands_in{ $stands_in{$s} } // $stands_in{$s} }
+        for my $s ( keys %runs_it ) {
+            my %by = map { ( ( $stands_in{$_} // $_ ) => 1 ) } keys $runs_it{$s}->%*;
+            delete $by{$s};
+            $runs_it{$s} = \%by;
+        }
+        $share_at = $written + ( $written < 50_000 ? $written : 50_000 );
+        return;
+    }
+    # _circles -> [ [ subs that each may run all of ], ... ], but for a sub alone: Kosaraju's two walks.
+    method _circles () {
+        my ( %runs, %seen, @left );
+        for my $s ( keys %runs_it ) {
+            for my $by ( keys $runs_it{$s}->%* ) { push $runs{$by}->@*, $s }
+        }
+        for my $start ( sort keys %runs_it ) {
+            next if $seen{$start}++;
+            my @way = ( { at => $start, next => [ keys $runs_it{$start}->%* ] } );
+            while (@way) {
+                my $here = $way[-1];
+                my $by   = pop $here->{next}->@*;
+                if ( !defined $by ) { push @left, $here->{at}; pop @way }
+                elsif ( !$seen{$by}++ ) { push @way, { at => $by, next => [ keys( ( $runs_it{$by} // {} )->%* ) ] } }
+            }
+        }
+        my ( %taken, @circles );
+        for my $start ( reverse @left ) {
+            next if $taken{$start}++;
+            my @circle = ($start);
+            my @look   = ($start);
+            while (@look) {
+                my $s = pop @look;
+                for my $other ( ( $runs{$s} // [] )->@* ) {
+                    next if $taken{$other}++;
+                    push @circle, $other;
+                    push @look,   $other;
+                }
+            }
+            push @circles, \@circle if @circle > 1;
+        }
+        return \@circles;
     }
     # _sub_item($sub) -> an item that is not None where the sub may run at any time.
     method _sub_item ($sub) { return $sub_item{$sub} //= $self->_new_item }

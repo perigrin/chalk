@@ -137,4 +137,9 @@ same( <<'EOP', q{... an item of a for and of a map that write it} );
 my $t = "b"; my $n = 7; for my $e ( "$t", "$n" ) { $e .= "?" } print "$t $n\n"; my @l = map { $_ .= "m"; $_ } "$t", "$n"; print "@l $t $n\n";
 EOP
 
+# (... and the last item of a sub's list is a value in its caller's context, not the list of a call)
+same( <<'EOP', q{a sub that ends in a list of calls, in scalar context} );
+sub e0 { () } sub x2 { (4, 5) } sub c1 { my $x = shift; return "t" if $x; (e0(), e0()) } sub c2 { my $x = shift; return "t" if $x; (x2(), x2()) } my $s = c1(0); print defined $s ? "d:$s" : "u", c1(0) ? "T" : "F"; $s = c2(0); print " $s\n";
+EOP
+
 done_testing;

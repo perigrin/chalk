@@ -46,6 +46,9 @@ gives( 'Undef',        'nothing, where one is asked for',       "sub f { return 
 gives( 'ArrayRef',     'the last of a list, in scalar context', "sub f { return (1, []) } my \$x = f();\n$see" );
 gives( 'Int',          'the count of an array',                 "sub f { my \@a = ([]); return \@a } my \$x = f();\n$see" );
 gives( 'Int',          'wantarray says which',                  "sub f { return wantarray ? [] : 1 } my \$x = f();\n$see" );
+# (subs that run each other in a circle share what is known of their writes: the circle grows, and is asked of before)
+gives( 'Str|Undef',    'a write by one of a circle of subs',   "my \$x = 1; sub a1 { b1() if \$_[0]; return } sub b1 { c1(); a1(0); return } sub c1 { d1() if \@ARGV; b1() if \@ARGV > 1; return } sub d1 { \$x = 'a'; c1(); return }\na1(1);\n$see" );
+gives( 'Int',          '... that none of them writes',         "my \$x = 1; my \$y = 1; sub a1 { b1() if \$_[0]; return } sub b1 { c1(); a1(0); return } sub c1 { \$y = 'a'; b1() if \@ARGV; return } sub e1 { \$x = 'a'; return }\na1(1);\n$see\ne1();" );
 gives( 'Str|Undef',    'an element that a later argument writes', "my \%h = (a => 1); sub f { my (\$x, \$y) = \@_;\n$see\nreturn } my \%f = (go => sub { \$h{a} .= 'b'; 7 }); my \$f = \$f{go}; f(\$h{a}, \$f->());" );
 gives( 'Str',          'after a block that a sub leaves',      "sub skip { last SKIP } SKIP: { skip(); } my \$x = 'a';\n$see" );
 gives( 'Undef',        'and that a program has no caller',      "my \$x = wantarray;\n$see" );
