@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "perigrin-marketplace": {
+      "source": { "source": "github", "repo": "perigrin/claude-plugins-marketplace" }
+    }
+  },
+  "enabledPlugins": {
+    "perl-development@perigrin-marketplace": true
+  }
+}
