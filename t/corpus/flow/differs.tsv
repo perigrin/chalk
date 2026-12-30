@@ -7,7 +7,6 @@
 199-an-undef-that-perl-makes-an-array-of-is-no-error	stops: an array dereference of a value that may be undef makes no array
 222-the-names-that-ref-gives-a-plain-reference	silent: `isa HASH` of an object whose class is Dog
 224-an-accessor-called-as-a-function-makes-a-container	silent: a read through $_[0] of undef makes no container for the caller
-272-a-value-before-the-arguments-may-write-one	silent: a call beside @_ in a list changes the variable an argument is
 273-every-class-can-import	silent: can('import') of a class that has none
 299-classes-are-looked-through-depth-first	stops: `use parent -norequire` over more than one level (new is not found)
 316-next-method-follows-the-order-of-the-object-s-class	stops: `use parent -norequire` over more than one level (new is not found)
