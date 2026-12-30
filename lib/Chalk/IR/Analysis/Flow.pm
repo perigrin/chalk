@@ -1859,7 +1859,10 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         elsif ( $self->_passes_on($node) )          { $self->_stand_for_each( $p, $_ ) for grep { defined } $node->inputs->@* }
         elsif ( $self->_ask_node($node)->may_be('container') || $self->_lends($node) ) {
             # (its elements may stand for others in turn)
-            for my $c ( $self->_containers( $self->_container($node) ) ) { $self->_stand( $p, $_ ) for $c == $unknown ? $unknown : $self->_element_places( $c, undef ) }
+            for my $c ( $self->_containers( $self->_container($node) ) ) {
+                if ( $c == $unknown ) { $self->_stand( $p, $c ); next }
+                $self->_stand( $p, $_ ) for $self->_element_places( $c, undef );
+            }
         }
         return;
     }
@@ -1944,7 +1947,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $self->_give( $p, $SCALAR );
             # (the name is the variable that it stands for, to a sub that writes it)
             my $of = $self->_ask_node( $in[0] );
-            $self->_give( $p + $STANDS, Chalk::IR::Analysis::Flow::Type->container($_) ) for $of->leads_anywhere ? $unknown : $of->places;
+            if ( $of->leads_anywhere ) { $self->_give( $p + $STANDS, Chalk::IR::Analysis::Flow::Type->container($unknown) ) }
+            else                       { $self->_give( $p + $STANDS, Chalk::IR::Analysis::Flow::Type->container($_) ) for $of->places }
         }
         elsif ( $op eq 'Assign' && defined $node->targets ) {
             my @value = splice @in, $node->targets;
@@ -2087,7 +2091,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # it says so; which sub that is, of those that use it, T1 does not say.
     method _is_there_unset ( $p, $uses ) {
         my %in;
-        push $in{ $home[ $self->_number($_) ] }->@*, $_ for $uses->@*;
+        for my $use ( $uses->@* ) { push $in{ $home[ $self->_number($use) ] }->@*, $use }
         my @subs = sort { length $a <=> length $b || $a cmp $b } keys %in;
         # (the main program, or the one that the others are anonymous subs of)
         my ($outer) = grep { my $s = $_; $s =~ /::__PROGRAM__\z/ || !grep { $_ ne $s && index( $_, "${s}::__ANON__" ) != 0 } @subs } @subs;
@@ -2476,7 +2480,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         if ( $of->leads_anywhere || !$of->may_be( 'Glob', 'GlobRef' ) ) {
             my $is = $self->_read($node);
             # (undef has no element: that is undef, whether or not perl makes it a container)
-            return $node->operation eq 'Subscript' && $of->may_be('Undef') ? $is->join($UNDEF) : $is;
+            return $node->operation eq 'Subscript' && !$of->may_be('several') && $of->may_be('Undef') ? $is->join($UNDEF) : $is;
         }
         # (a glob's slots are what its name has: a sub of any name, too)
         $self->_code($_) for grep { $_ ne $PERLS } $self->_named_subs->@*;

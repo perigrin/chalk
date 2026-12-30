@@ -45,7 +45,9 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
                 my $memory = $pi->mem_in;
                 $memory = $memory->mem_in while blessed($memory) && $memory->operation eq 'Pi';
                 my %seen;
-                for my $user ( grep { blessed($_) && !$seen{ refaddr($_) }++ && $_->operation ne 'Pi' } [ $pi->consumers->@* ]->@* ) {
+                # (a copy: the loop takes some of them away)
+                my @users = $pi->consumers->@*;
+                for my $user ( grep { blessed($_) && !$seen{ refaddr($_) }++ && $_->operation ne 'Pi' } @users ) {
                     if ( blessed( $user->mem_in ) && refaddr( $user->mem_in ) == refaddr($pi) ) { $user->set_mem_in($memory) }
                     my $in     = $user->inputs;
                     my $merges = $user->operation eq 'Phi' && $user->memory;
