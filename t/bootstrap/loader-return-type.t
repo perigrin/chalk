@@ -56,7 +56,7 @@ subtest 'an argument after a list types no parameter by its own type' => sub {
     ok $s, 'sub f has a metaobject' or return;
     my ($y) = grep { $_->operation eq 'Parameter' && $_->index == 1 } $s->graph->nodes->@*;
     ok $y, 'f reads its second parameter' or return;
-    is $y->stamp_name, 'Scalar', q{"abc" reaches $y, not the 5};
+    is $y->stamp_name, 'Str', q{"abc" reaches $y, not the 5};
 };
 
 subtest 'a return type no more is known of arrives as Scalar, not undef' => sub {
