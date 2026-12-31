@@ -12,13 +12,13 @@
 | Recommendations | round 1: modify, from each; round 2: modify, from each; round 3: accept, from each |
 | Author | one Claude session, which did not sit. The minute was drafted by a separate subagent |
 
-How it was run: crochet's skills could not be loaded in the running session, so their installed files were followed from disk. The codebase participant applied `paad:pushback`'s critique rules; there was no interactive session with the owner. The participants have not yet confirmed this minute.
+How it was run: crochet's skills could not be loaded in the running session, so their installed files were followed from disk. The codebase participant applied `paad:pushback`'s critique rules; there was no interactive session with the owner. Each participant has checked its own rows of this minute and confirmed them, with two corrections, made here.
 
 During round 1 perigrin ruled on the count: "There's no pass fail mark exactly. It's a information that we use then to judge manually." and "Maintainability is more important than speed." The plan and the design were changed to say so before round 2.
 
 ## The three axes
 
-1. **Codebase: aligned at 92918348.** Three participants (codebase, execution, fresh) each built Tasks 2 to 6 as throwaway code; every program of Task 6 gave perl's stdout and exit status. `Repr` agreed with today's builder on every node compared. Round 1 found statements that were wrong or could not pass (C1 to C5, E1 to E5); all are released.
+1. **Codebase: aligned at 92918348.** execution and fresh each built Tasks 2 to 6 as throwaway code; codebase ran the same path in one script that borrowed today's `_type_rule`. In all three every program of Task 6 gave perl's stdout and exit status. In execution's and fresh's builds `Repr` agreed with today's builder on every node compared. Round 1 found statements that were wrong or could not pass (C1 to C5, E1 to E5); all are released.
 2. **Architecture: no conflict held.** The class guard passes with the new files, and the outside-modules guard names only `Constant.pm bytes`, which failed before the plan (F1). `docs/architecture/ir-and-lowering.md` says choosing a representation and converting to it "must be one decision"; architecture saw no conflict in effect (A8). The rule against changing T1 nodes is kept, now that `Repr` does not run the interval analysis (A7).
 3. **Direction: aligned, with limits on what stage 1 can show.** Constraint 6 of CLAUDE.md already asks for classes. In architecture's prototypes the largest group of subs that call each other was 0 for the plan's shape and 2 for the old way; it is 143 of 356 in today's builder. execution found that each family could be written alone, at the cost of threading pieces by hand (E9). Stage 1 covers the builder's simplest operations and replaces little of the large group, so its evidence for approach B is weak (A3). No issue covers the redesign, and no step says what happens to the new files after a "no" (A5).
 
@@ -93,7 +93,7 @@ From codebase's round 1 table, at 1195080c. The table was not redone later; the 
 | F3 | fresh | 2 | residual | Task 7 | Only the old side is said to be read in part | Its new side stopped at `Flow/Type.pm:140` after 40 s | in the text, r3 | 6f58f6c5, 92918348 |
 | F4 | fresh | 2 | residual | Task 7 | "From 92%" does not say of what | Task 1 gives 41% for the old builder | in the text, r3 (sentence gone) | 6f58f6c5, 92918348 |
 | F5 | fresh | 2 | blocking by class, stood aside | Task 6 | A reader learns a rule the code does not keep | `Calls.pm:1649` also calls `set_name`. Grounds: no step depends on it | released r3 | 6f58f6c5, 92918348 |
-| fresh3-F1 | fresh3 | 3 | false claim, stood aside; declared residual | Task 7 step 3 | The result may say "every test" with about 150 files not run | `find t -name '*.t'`. Grounds: only `Node.pm` changes in production; the tree-wide guards and T2 tests are run | **open** | 92918348 |
+| fresh3-F1 | fresh3 | 3 | blocking by class, stood aside | Task 7 step 3 | The result may say "every test" with about 150 files not run | `find t -name '*.t'`. Grounds: only `Node.pm` changes in production; the tree-wide guards and T2 tests are run | **open** | 92918348 |
 | fresh3-F2 | fresh3 | 3 | residual | Task 4; "What the spec asks that waits" | `Order` is taken for the design's placement (point 3) | It does not use `Schedule.pm`, and the table does not say so | **open** | 92918348 |
 
 execution's round 1 suggestion to delete `may_die` from `Piece` was taken at 6f58f6c5. It was not raised as a finding.
