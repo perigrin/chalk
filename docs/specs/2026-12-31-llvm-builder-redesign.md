@@ -1,8 +1,7 @@
 # The LLVM builder, redesigned
 
-**Status: DRAFT, 2026-12-31. Not approved; nothing is built.** The question
-the approach turned on is answered (see "Decided"). The design as a whole waits
-for perigrin's approval.
+**Status: APPROVED by perigrin, 2026-12-31. Nothing is built.** Plan for stages
+0 and 1: `docs/plans/2026-12-31-llvm-builder-stages-0-and-1.md`.
 
 Scope: `lib/Chalk/Target/LLVM/Builder.pm` and `lib/Chalk/Target/LLVM/Builder/*.pm`,
 and what blesses or reads the builder (`Lower.pm`, `Printer.pm`, `Choices.pm`).
@@ -113,8 +112,8 @@ features in T2, and faster generated code.
 Neither of these is needed to approve the design; stage 0 settles the first and
 stage 1 the second.
 
-1. The counting tool was reported to be a throwaway build outside any
-   repository, and the commit its figures were taken on is not known. If it
-   cannot be had, stage 0 writes a replacement and takes a new baseline; the
-   figures under "Why" are then background, not the yardstick.
+1. The counting tool is outside any repository so far, and the commit its
+   figures were taken on is not known. perigrin asked for it to be kept in
+   Chalk too (2026-12-31); the Rhei session has it. Stage 0 brings it in and
+   takes a new baseline.
 2. Does B shrink the recursive group enough? Stage 1 gives the first evidence.
