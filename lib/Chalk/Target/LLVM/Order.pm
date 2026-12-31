@@ -41,7 +41,7 @@ class Chalk::Target::LLVM::Order {
         }
         # (perl runs it, and it may die there: nothing in the graph says where)
         for my $node (@nodes) {
-            $self->_refuse( 'a ' . $node->operation . ' whose value nothing uses' ) if $node->operation =~ $MAY_DIE && !$used{ refaddr($node) };
+            $self->_refuse( 'a ' . $node->operation . ' whose value nothing uses' ) if $node->operation =~ /\A(?:Divide|Modulo)\z/ && !$used{ refaddr($node) };
         }
         # A CHOICE BECOMES A BRANCH: from here on the graph is another one.
         my @branched = Chalk::Target::LLVM::Choices->new( nodes => \@nodes )->branched;

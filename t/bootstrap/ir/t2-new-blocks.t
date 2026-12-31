@@ -111,6 +111,7 @@ for my $case (
     like dies { order_of( $case->[1] ) }, qr/${REFUSED}a $case->[0] wanted only on some ways from its place/, "not run where perl does not: $case->[1]";
 }
 like dies { order_of('our $g = "00"; my $r = $g ? 1 / $g : 0; print "end";') }, qr/${REFUSED}a Divide whose value nothing uses/, 'a division perl runs for its death alone is refused';
+unlike dies { order_of('our $g = "00"; my $n = 3; my $r = $g ? "a" x $n : 0; print "end";') }, qr/whose value nothing uses/, '... not a repeat, of which perl does not die';
 for my $source ( 'my $d = 4; print 1 / $d; print $d ? 1 / $d : 6;', 'my $d = 4; my $q = 8 / $d; print $q, $d ? $q : 1, $d ? $q + 1 : 2;', 'my $d = 4; my $q = $d ? 8 / $d : 0; print $q, $q + 1;' ) {
     is eval { $path->run($source)->{out} }, $path->perl($source)->{out}, "run on every way anyway: $source" or diag $@;
 }
