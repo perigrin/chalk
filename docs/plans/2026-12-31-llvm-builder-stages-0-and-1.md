@@ -131,7 +131,7 @@ is scalar $one->nodes->@*, 1, 'the first is not changed';
 
 | Class | `ops` | Rules, copied from `_value` in `Builder/Values.pm`; Print's from `walk` in `Builder/Control.pm` |
 |---|---|---|
-| Constants | Constant | of `const_type` `integer`, `number`, `string` or `undef` only; an integer past IV_MAX is `ConstUV`; a UTF-8 string is `ConstUtf8` |
+| Constants | Constant | of `const_type` `integer`, `number`, `string`, `boolean` (an `i1`: perl folds `1 == 1` to one) or `undef` only; an integer past IV_MAX is `ConstUV`; a UTF-8 string is `ConstUtf8` |
 | Arithmetic | Add Subtract Multiply Divide Modulo Negate Coerce | each op's `i64`, `double` or `%Slot` form; `Divide` and `Modulo` give their message in `strings` |
 | Comparisons | NumLt NumGt NumLe NumGe NumEq NumNe NumCmp StrEq StrNe StrLt StrGt StrLe StrGe StrCmp Not | `Cmp` on two machine numbers, else `SlotNumCmp`; strings by `StrCmp` or `StrCmpS` |
 | Print | Print | to STDOUT only, one `Print` per operand; its result is a `Const` 1, print's value |
@@ -222,7 +222,7 @@ q{my $x = 9223372036854775807; print $x + 1, $x <=> 1, !$x;},
 **Interfaces:**
 - Consumes: everything above.
 - Produces: `Chalk::Target::LLVM::Assembler->new(ret => $return_node)->text -> LLVM module text`.
-- Produces: `Chalk::Target::LLVM::Node`'s `set_string_id($n)`, which sets `attr->{id}`. Only the Assembler calls it, as only the Printer calls `set_name`.
+- Produces: `Chalk::Target::LLVM::Node`'s `set_string_id($n)`, which sets `attr->{id}`. Only the Assembler calls it.
 - Produces: `NewPath->run($source) -> { out, err, exit }` and `NewPath->perl($source)`, the same from perl itself.
 
 `text` takes `Order`'s nodes one by one, hands each its lowered operands, appends the piece to the one block, numbers its strings in order of first use, and drops the piece. `SaveArgs` comes first, the terminator `['ret']` last. It then runs `Chalk::Target::LLVM::Ownership->new(blocks => ..., borrows => 1)->place`, and gives `Printer::print_module` the hash it reads: `{ fn => { blocks }, strs, boxed }`. `borrows` may be 1 because no supported operation runs the program's own code. An operation that may die needs no block here: with no `eval` in the program, the runtime dies.
@@ -235,7 +235,7 @@ q{my $x = 7; my $y = 2; print $x < $y, "|", $x >= $y, "|", $x == $y, "|", $x != 
 q{my $s = "abc"; my $t = "abd"; print $s lt $t, "|", $s eq $t, "|", $s cmp $t, "|", $s ge $t, "\n";},
 q{my $x = 9223372036854775807; print $x + 1, "\n", $x - 1, "\n", $x == 9223372036854775806, "\n", 18446744073709551615 - 1, "\n";},
 q{no warnings; my $n = "nan"; my $m = $n + 0; print $m == $m, "|", $m != $m, "|", $m <=> 1, "|\n";},   # |1||
-q{my $r = print "x"; print $r, "\n";},   # x1
+q{my $r = print "x"; print $r, "\n"; print 1 == 1, "\n";},   # x1, then 1
 q{no warnings; my $s = "12abc"; my $e = "1e3"; print $s + 1, "\n", $e * 2, "\n";},
 q{my $z = 0; print "before\n"; print 1 / $z; print "after\n";},
 q{my $z = 0; print "before\n"; print 1 % $z; print "after\n";},
@@ -248,7 +248,7 @@ q{my $z = 0; print "before\n"; print 1 % $z; print "after\n";},
 - [ ] **Step 2:** Run it. Expected: FAIL, cannot locate `Assembler.pm`.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run it. Expected: PASS, nothing skipped.
-- [ ] **Step 5:** Run `prove -j4 -Ilib t/bootstrap/ir/t2-new-*.t t/bootstrap/style-every-module-is-a-class.t t/bootstrap/lib-loads-no-outside-modules.t`. Expected: PASS.
+- [ ] **Step 5:** Run `prove -j4 -Ilib t/bootstrap/ir/t2-new-*.t t/bootstrap/style-every-module-is-a-class.t t/bootstrap/lib-loads-no-outside-modules.t`. Expected: PASS, except `lib-loads-no-outside-modules.t`, which already failed before this plan on the `use bytes` in `lib/Chalk/IR/Node/Constant.pm`; it must name nothing new.
 - [ ] **Step 6:** Commit.
 
 ### Task 7: The figures, for perigrin to judge
@@ -259,7 +259,7 @@ q{my $z = 0; print "before\n"; print 1 % $z; print "after\n";},
 **Interfaces:**
 - Consumes: the tools and baseline (Task 1), the new files (Tasks 2 to 6).
 
-- [ ] **Step 1:** Write `drive-new.pl`: the graph of `drive-old.pl`, through `Assembler`. Check that `lli` prints the same for both.
+- [ ] **Step 1:** Write `drive-new.pl`: the graph of `drive-old.pl`, through `Assembler`. No loader has seen that graph, so call `Chalk::IR::Analysis::Ranges::integer_intervals` on it first, as `Builder::build` does; without it the new path boxes what the old one keeps in machine numbers. Check that `lli` prints the same for both, and that both texts hold the same operations in `main` (`add i64`, `t2_div`, `icmp slt`).
 - [ ] **Step 2:** Count it as in Task 1, with `--own '^Chalk::Target::LLVM::(Piece|Lowering|Order|Repr|Assembler)'`, and run `groups.pl` on the new files.
 - [ ] **Step 3:** Run every test: `prove -j4 -Ilib t/bootstrap/*.t t/bootstrap/ir/*.t`. Compare failures and skips with the same run on the commit before Task 2. Expected: no file fails or skips that passed before.
 - [ ] **Step 4:** Write the result, old and new side by side: whether Rhei read the program to its end and in what time; `overlap` and `tested` for each sub; the largest group; what is still hard and why; and how the new code was to write and to read.
@@ -269,8 +269,8 @@ What the result must say about its own figures:
 
 - `overlap` is the one that bears on the design: the call writes to something two ways lead to.
 - `tested` is not. It counts any sub that calls a method on a parameter: every `$b` sub of the old builder, and every `lower($t1_node, ...)` of the new one.
-- Calls to field readers are never hard, and the new classes have many. Give the share with and without them. In a reviewer's prototype `overlap` fell from 92% to 32% with them, and to 65% without.
-- The two sides are not the same work: the old builder is read only in part, and it also handles calls, loops and containers. These are the builder's simplest operations, so good figures do not prove the design for the rest.
+- Calls to field readers are never hard, and the new classes have many. Give the share with and without them.
+- Say for each side how far Rhei read. The old one stops while types are settled, before `value`, so its shares say nothing of lowering. The two are also not the same work: the old builder handles calls, loops and containers. These are the builder's simplest operations, so good figures do not prove the design for the rest.
 - The largest group is weak evidence too: stage 1 replaces only a small part of it.
 
 ## What the spec asks that waits

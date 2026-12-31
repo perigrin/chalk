@@ -18,7 +18,8 @@ and what blesses or reads the builder (`Lower.pm`, `Printer.pm`, `Choices.pm`).
 - A type-analysis count found 85 to 100% of calls in Calls, Control, Regex,
   Values and Variables hard to answer from a per-sub summary, and in 38 to 87%
   of calls the sub changes data that can be reached in two ways. That was at
-  5b84640c, each file read alone, the largest only in part (`tools/count/`).
+  5b84640c, each file read alone and only in part: all five stopped at a limit
+  (`tools/count/`).
 - Constraint 6 of CLAUDE.md (all classes, no packages) already requires the
   builder to stop being one blessed hash over 8 files.
 
