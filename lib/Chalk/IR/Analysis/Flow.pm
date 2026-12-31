@@ -3613,7 +3613,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $was = $was->inputs->[0] if $was->operation eq 'Coerce';
         my $is = $self->_ask_node($was);
         return $is if $is->is_none;
-        return ( $node->flags // '' ) =~ /r/ ? $STR : $is->join($STR);
+        return $is->join($STR) if ( $node->flags // '' ) !~ /r/;
+        # (an s///r that finds nothing gives text of what it was given, but undef stays undef; a tr///r gives text)
+        return $node->operation eq 'RegexSubst' && $is->may_be('Undef') ? $STR->join($UNDEF) : $STR;
     }
 
     # _proved($pi) -> what a test left of the value it is of.

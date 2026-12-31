@@ -32,6 +32,9 @@ gives( 'Str|Undef', '... each of some that may lack', "$text for my \$is (\$s =~
 gives( 'Int',       'how often it matched',           "$text my \$n = () = \$s =~ /a/g;\nHAS \$n;" );
 gives( 'False|Int', 'a substitution',                 "$text my \$n = \$s =~ s/a/b/;\nHAS \$n;" );
 gives( 'Str',       '... with /r',                    "$text my \$t = \$s =~ s/a/b/r;\nHAS \$t;" );
+gives( 'Str|Undef', '... with /r, of what may be undef', "my \$u = \$ARGV[0]; my \$t = \$u =~ s/a/b/r;\nHAS \$t;" );
+gives( 'Str',       '... of a reference',             "my \$u = [1]; my \$t = \$u =~ s/a/b/r;\nHAS \$t;" );
+gives( 'Str',       'a tr with /r, of what may be undef', "my \$u = \$ARGV[0]; my \$t = \$u =~ tr/a/b/r;\nHAS \$t;" );
 gives( 'Int',       'a tr',                           "$text my \$n = \$s =~ tr/a/b/;\nHAS \$n;" );
 gives( 'Str',       '... with /r',                    "$text my \$t = \$s =~ tr/a/b/r;\nHAS \$t;" );
 # (what was put in is text; where nothing was, the copy is what was copied)

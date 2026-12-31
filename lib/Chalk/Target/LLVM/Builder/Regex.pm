@@ -42,7 +42,7 @@ sub kept_groups ($b, $m) {
 sub matched_text ( $b, $n ) {
     my $is = $b->as( $b->value($n), '%Slot' );
     return $is if $n->stamp && $n->stamp->is_subtype( Chalk::MOP::Type->named('Str') );   # static type
-    return $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->emit(op => 'Defined', type => 'i1', inputs => [$is]), $is, $b->as( $b->const_str(''), '%Slot' ) ]);
+    return $b->emit(op => 'Stringify', type => '%Slot', inputs => [$is]);
 }
 
 # _run_match($match, $key) -> what its matcher returns, kept in the memo as $key.
@@ -270,7 +270,7 @@ sub regex_subst ($b, $s) {
     my $flags = $s->flags // '';
     out('an s///g whose replacement is made per match (B::SoN computes it once)') if $repl && $flags =~ /g/;
     $flags =~ s/[er]//g;
-    my @args = ( $b->as( $b->value( $s->inputs->[0] ), '%Slot' ) );
+    my @args = ( $b->matched_text( $s->inputs->[0] ) );
     push @args, $b->subst_replacement( $s, $repl ) if $repl;
     return $b->{fn}{memo}{$k} = $b->subst_call( $s, $flags, $repl ? { computed => 1 } : { replacement => $s->replacement // '' }, @args );
 }
@@ -359,10 +359,24 @@ sub translit ($b, $t) {
     return $b->{fn}{memo}{$k} = $b->emit(op => 'Call', type => '%Slot', inputs => [ $b->matched_text( $t->inputs->[0] ) ], attr => { fn => $fn->{name} });
 }
 
-# regex_subst_part($RegexSubst, $i) -> element i of what it gives (0 the new string)
+# regex_subst_part($RegexSubst, $i) -> element i of what it gives (0 the new
+# string). Where it replaced nothing, 0 is what perl leaves: in place the value
+# as it was, undef or a number too; with /r its text, but undef of undef, which
+# a tr///r alone makes text.
 sub regex_subst_part ($b, $s, $i) {
-    my $arr = $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $s->operation eq 'Transliterate' ? $b->translit($s) : $b->regex_subst($s) ]);
-    return $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => $i }) ]);
+    my $tr   = $s->operation eq 'Transliterate';
+    my $arr  = $b->emit(op => 'ADeref', type => '%Array*', inputs => [ $tr ? $b->translit($s) : $b->regex_subst($s) ]);
+    my $part = sub ($at) { $b->emit(op => 'AGet', type => '%Slot', inputs => [ $arr, $b->emit(op => 'Const', type => 'i64', attr => { value => $at }) ]) };
+    return $part->($i) if $i || $tr && !$s->is_in_place;
+    my $new  = $part->(0);
+    my $was  = $b->as( $b->value( $s->inputs->[0] ), '%Slot' );
+    my $kept = $s->is_in_place ? $was : $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->emit(op => 'Defined', type => 'i1', inputs => [$was]), $new, $was ]);
+    return $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->_none_replaced( $part->(1) ), $kept, $new ]);
+}
+
+# _none_replaced($count) -> is the count of a substitution 0?
+sub _none_replaced ($b, $n) {
+    return $b->emit(op => 'Cmp', type => 'i1', inputs => [ $b->as( $n, 'i64' ), $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ], attr => { op => 'eq' });
 }
 
 # regex_subst_count($RegexSubst) -> what s/// gives in place: how many it
@@ -370,8 +384,7 @@ sub regex_subst_part ($b, $s, $i) {
 sub regex_subst_count ($b, $s) {
     my $n = $b->regex_subst_part( $s, 1 );
     return $n if $s->operation eq 'Transliterate';   # (tr's count is a number: 0 too)
-    my $none = $b->emit(op => 'Cmp', type => 'i1', inputs => [ $b->as( $n, 'i64' ), $b->emit(op => 'Const', type => 'i64', attr => { value => 0 }) ], attr => { op => 'eq' });
-    return $b->emit(op => 'Select', type => '%Slot', inputs => [ $none, $b->as( $b->const_str(''), '%Slot' ), $n ]);
+    return $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->_none_replaced($n), $b->as( $b->const_str(''), '%Slot' ), $n ]);
 }
 
 # substr_write($Call): substr($s, o, l, R) where it stands -- $s a `my` scalar

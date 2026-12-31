@@ -1,4 +1,3 @@
-049-the-code-of-s-e-writes	silent: s///e on undef leaves an empty string, perl leaves undef
 076-substr-past-the-end-is-undef	stops: substr past the end
 096-a-my-that-did-not-run-keeps-what-it-had	silent: `my $v = 1 if $n` that does not run keeps the last value in perl
 171-a-sub-that-is-assigned-while-the-program-runs-is-not-there-b	stops: AUTOLOAD for a plain call
