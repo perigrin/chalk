@@ -9518,6 +9518,25 @@ define internal %Slot @t2_cmp_env_at(i64 %i) {
 @t2_cur_ga = internal global %Slot* null
 @t2_cur_gb = internal global %Slot* null
 @t2_cur_aliases = internal global i1 0
+@msg_sortviv = private unnamed_addr constant [114 x i8] c"chalk: refused at run time: a sort comparator made an undef element a container, which perl puts in the list too\0A\00"
+; t2_sort_kept(v, g): $a or $b (g), an element (v) that was undef, still is: a
+; comparator that made it a container made the element one, which a copy is not.
+define internal void @t2_sort_kept(%Slot %v, %Slot* %g) {
+entry:
+  %t = extractvalue %Slot %v, 0
+  %u = icmp eq i8 %t, 0
+  br i1 %u, label %look, label %kept
+look:
+  %n = load %Slot, %Slot* %g
+  %nt = extractvalue %Slot %n, 0
+  %nu = icmp eq i8 %nt, 0
+  br i1 %nu, label %kept, label %made
+made:
+  call void @t2_stop(i8* getelementptr ([114 x i8], [114 x i8]* @msg_sortviv, i64 0, i64 0), i64 113)
+  unreachable
+kept:
+  ret void
+}
 ; t2_sort_cmp_ab(a, b): the comparator on a pair -- $a and $b set, it called,
 ; its number given; one that dies leaves the sort (t2_msort_abort).
 define double @t2_sort_cmp_ab(%Slot* %a, %Slot* %b) {
@@ -9545,6 +9564,8 @@ die:
   call void @t2_msort_abort()
   unreachable
 ok:
+  call void @t2_sort_kept(%Slot %va, %Slot* %ga)
+  call void @t2_sort_kept(%Slot %vb, %Slot* %gb)
   %n = call double @t2_slot_num(%Slot %c)
   call void @t2_drop(%Slot %c)
   ret double %n
