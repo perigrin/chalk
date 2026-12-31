@@ -117,4 +117,13 @@ gives( 'Str|Undef', "not after $_", "my \$x = \$ARGV[0]; if (\$x =~ $_) {\nmain:
 gives( 'ArrayRef', 'what is never defined',  "sub f (\$x) { return defined \$x ? 'd' : [] } my \$y = f(undef);\nmain::PROBE(0, \$y);" );
 gives( 'Str', 'and what always is',          "sub f (\$x) { return defined \$x ? 'd' : [] } my \$y = f(1);\nmain::PROBE(0, \$y);" );
 
+subtest 'a variable that is written after its test is written, not what the test proved' => sub {
+    for ( 'if ($v) { $v = "a" }', 'if ($@) { $@ = "a" }', 'eval { die "re:$@" if $@; }; print $@;', 'if ($_) { $_ = "a" } print $_;', 'for my $e (1, 2) { if ($g) { $g = $e } }' ) {
+        my $graphs = Chalk::IR::Loader->untyped( wire_of("our (\$v, \$g); $_") );
+        Chalk::IR::Transform::Pi->run($graphs);
+        my @written = map { $_->inputs->[0]->operation } grep { $_->operation =~ /\A(?:Entry|Cell)Write\z/ } map { $_->nodes->@* } values %$graphs;
+        is scalar( grep { $_ eq 'Pi' } @written ), 0, $_;
+    }
+};
+
 done_testing;

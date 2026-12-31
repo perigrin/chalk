@@ -290,7 +290,7 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
             my $op = $user->operation;
             # (a target, and what a reference is made to, are places; a branch has its test before its arms)
             next if $op eq 'Exc' || $op eq 'Ref';
-            my $from = $op eq 'Assign' ? $user->targets // 1 : 0;
+            my $from = $op eq 'Assign' ? $user->targets // 1 : $op eq 'EntryWrite' || $op eq 'CellWrite' ? 1 : 0;
             my $in   = $user->inputs;
             push @use, map { [ $user, $_ ] } grep { blessed( $in->[$_] ) && refaddr( $in->[$_] ) == refaddr($n) } $from .. $in->$#*;
         }

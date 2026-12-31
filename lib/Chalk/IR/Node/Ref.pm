@@ -44,6 +44,9 @@ class Chalk::IR::Node::Ref :isa(Chalk::IR::Node::UnaryOp) {
     # names the memory it follows, a foreach alias's reference too.
     method taken_where_it_stands() { return $self->is_pinned && $self->mem_out ? 1 : 0 }
     method is_memory_version() { return $self->taken_where_it_stands }
+    # is_to_container -> is it a reference to an array or a hash itself, `\@a`? What it is of says so: its own type may be
+    # any reference's (`bless \%h, $class`), and `\(@a)` is of each element.
+    method is_to_container() { return !$self->each && blessed( $self->inputs->[0] ) && $self->inputs->[0]->stamp_is(qw(Array Hash)) }
 
     # lvalue_variable -> the variable an LVALUE reference names (its substr's
     # first input, past a Coerce); undef for any other reference.

@@ -25,6 +25,11 @@ for my $case (
     [ q{use builtin qw(blessed); package C; sub new { bless {}, shift } package main; my $o = C->new; print blessed($o), " ", (blessed({}) // "u"), "\n";}, 'blessed' ],
     [ q{package C; sub new { bless [7], shift } sub v { $_[0][0] } package main; my $o = C->new; print ref($o), " ", $o->v, "\n";}, 'an array blessed: its class, a method on it' ],
     [ q{package C; sub new { bless [], shift } sub hi { "hi" } package D; our @ISA = ("C"); package main; my $o = D->new; print ref($o), " ", $o->hi, " ", ($o->can("hi") ? 1 : 0), " ", ($o->isa("C") ? 1 : 0), "\n";}, 'an array object: inherited method, can, isa' ],
+    [ q{package C; sub new { my %a = (n => 1); bless \%a, shift } package main; my $o = C->new; my $p = C->new; $o->{n} = 5; print ref($o), " $p->{n}\n";}, 'a named hash blessed' ],
+    [ q{package C; sub new { my @a = (3, 4); bless \@a, shift } sub sum { $_[0][0] + $_[0][1] } package main; my $o = C->new; push @$o, 1; print ref($o), " ", $o->sum, " ", scalar(@$o), "\n";}, 'a named array blessed' ],
+    [ q{package C; our %h = (n => 2); our @l = (6); sub h { bless \%h, shift } sub l { bless \@l, shift } package main; print ref(C->h), C->h->{n}, ref(C->l), C->l->[0], "\n";}, 'a package hash and array blessed' ],
+    [ q{use v5.42; package C; sub new ($class, %h) { return bless \%h, $class } sub list ($class, @l) { return bless \@l, $class } package main; my $o = C->new(a => 3); my $l = C->list(8, 9); say ref $o, $o->{a}, ref $l, $l->[1];}, 'what a signature gathers blessed' ],
+    [ q{my $x = 5; my $s = @ARGV ? \$x : \my $y; $$s = 7; my %h = (a => 1); my $o = bless \%h, "C"; print ref($o), " $$s $o->{a}\n";}, 'a hash blessed in a program that reads through a reference to a scalar' ],
 ) {
     my ($src, $name) = @$case;
     my ($fh, $pl) = Chalk::Test::Temp->file('.pl');

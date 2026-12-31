@@ -660,13 +660,13 @@ sub array_value ($b, $v, $op) {
         # \$x, \"lit", \($c ? $x : 0): a reference to a scalar (scalar_ref).
         return $b->scalar_ref($v, $t) if _scalar_ref_of($t);
         # \%h: a named hash IS its reference here (a %Slot of tag 5), one hash, two names.
-        return $b->value($t) if blessed($t) && ( $t->is_named_hash || $t->is_package_aggregate && $t->sigil eq '%' ) && $v->stamp_is('HashRef');   # static type
+        return $b->value($t) if blessed($t) && ( $t->is_named_hash || $t->is_package_aggregate && $t->sigil eq '%' ) && $v->is_to_container;
         # (\%h of a field: its hash)
-        return $b->hash_of($t) if blessed($t) && $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '%' && $v->stamp_is('HashRef');   # static type
+        return $b->hash_of($t) if blessed($t) && $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '%' && $v->is_to_container;
         # (\%h of a signature's slurpy hash: its copy made at entry, args_rest's)
-        return $b->hash_of($t) if blessed($t) && $t->operation eq 'Parameter' && $t->stamp_is('Hash') && $v->stamp_is('HashRef');   # static type
+        return $b->hash_of($t) if blessed($t) && $t->operation eq 'Parameter' && $t->stamp_is('Hash') && $v->is_to_container;
         # (\%h of a merge of the hash's versions: the one the way taken holds)
-        return $b->value($t) if blessed($t) && $t->operation eq 'Phi' && $v->stamp_is('HashRef') && ( $b->agg_versions($t) // '' ) eq '%';   # static type
+        return $b->value($t) if blessed($t) && $t->operation eq 'Phi' && $v->is_to_container && ( $b->agg_versions($t) // '' ) eq '%';   # static type
         out('a reference to a glob read other than by ref (its address and slots are the stash\'s)')
             if blessed($t) && $t->operation eq 'Constant' && ( $t->const_type // '' ) eq 'glob';
         out('a reference to what is not an array') unless blessed($t)
@@ -675,7 +675,7 @@ sub array_value ($b, $v, $op) {
                  || $t->operation eq 'FieldAccess' && ( $b->field_of($t) )[1] eq '@'
                  || $t->operation eq 'Parameter' && $t->stamp_is('Array')   # (a signature's slurpy one: its copy made at entry)
                  || $t->is_package_aggregate && $t->sigil eq '@' ) # static
-            && $v->stamp_is('ArrayRef');   # \(@a) is a reference to each element type
+            && $v->is_to_container;   # \(@a) is a reference to each element type
         return $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->array_of($t) ]);
     }
     # A SLICE READ (`@a[1, 2]`, `@h{qw(a b)}`, `$r->@[...]`): a new list of

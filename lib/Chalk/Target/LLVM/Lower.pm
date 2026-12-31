@@ -95,7 +95,7 @@ sub lower_program ($class, $ret, %opt) {
         # every program that loaded it).
         {
             my @all = Chalk::Target::LLVM::Builder::_all_nodes($opt{mop}, $ret);
-            my @unmade = grep { $_->operation eq 'Ref' && !( $_->stamp_is(qw(ArrayRef HashRef))
+            my @unmade = grep { $_->operation eq 'Ref' && !( $_->is_to_container
                           || defined $_->lvalue || $_->is_alias_ref || $_->is_element_ref || $_->is_hash_element_ref || $_->anon
                           || blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'Constant' && ( $_->inputs->[0]->const_type // '' ) eq 'code'
                           # (one a name is only bound by, `local`'s restore: never a value)
