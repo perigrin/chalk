@@ -245,12 +245,9 @@ subtest 'L3 constructive proof: the block builds; T2 refuses it by name' => sub 
 # "DefinedOr with repr=Scalar reached LLVM backend" -- no longer exists, and a
 # test asserting a refusal that cannot happen is a false RED.
 #
-# So it reverts. `undef // 7` is 7, and the interesting part is that the result
-# is still typed as the join, not Int: at runtime the maybe-ness is discharged,
-# but the STATIC type is the join of the two arms and the phi needs one machine
-# type for both, so the narrower arm is boxed. Since 543d98fb that join is
-# Maybe[Int] (Int or undef, the least upper bound), below the Scalar it was;
-# it is held in the same %Slot.
+# So it reverts. `undef // 7` is 7, and the flow analysis types it Int: an
+# undef left side is never what `//` gives. (The type was the join of the two
+# sides before, Maybe[Int].) It is held in the same %Slot.
 subtest 'L3b lowering proof: DefinedOr(Undef,Int) builds and lowers to 7' => sub {
     my ($l3b_case) = grep { $_->{title} =~ /L3b/ } @$cases;
     ok(defined $l3b_case, 'L3b case found');
@@ -265,11 +262,10 @@ subtest 'L3b lowering proof: DefinedOr(Undef,Int) builds and lowers to 7' => sub
     my $verdict = Chalk::CodeGen::Harness::MdtestCorpus->parse_l_verdict_from_ir($ir_text);
     is($verdict, 'GREEN', 'L3b ir block declares L: GREEN (promoted by a340d22a)');
 
-    # The ir block pins the join of the arms. 543d98fb made join(Int, Undef)
-    # Maybe[Int] -- the least upper bound, below Scalar -- and re-typed this
-    # case's ir block to say so.
-    like($ir_text, qr/DefinedOr\([^)]*\) :Maybe\[Int\]/,
-        'L3b ir block pins the merge at :Maybe[Int] -- the join of Undef and Int');
+    # The ir block pins the type of the merge: `//` never gives an undef left
+    # side, so the flow analysis leaves undef out of the join.
+    like($ir_text, qr/DefinedOr\([^)]*\) :Int$/m,
+        'L3b ir block pins the merge at :Int -- undef on the left is never what it gives');
 
     if (defined $return_node) {
         my ($L, $meta) = Chalk::CodeGen::Harness::LLVMDriver->run($return_node);
