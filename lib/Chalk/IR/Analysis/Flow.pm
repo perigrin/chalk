@@ -118,6 +118,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     field $most_groups = 0;    # the most groups that a pattern of the program has; undef where one does not say
     field %body;        # loop -> its control nodes
 
+    field %reads_only;  # "SUB N" -> 'Num' or 'Str': all that the sub does with argument N is to read it as one
+
     my ( $OTHERS, $ALWAYS, $STANDS, $BLESSED, $TIED, $SHIFTS ) = 1 .. 6;    # a place's other items, from its number
     my $MOVED    = 1;                                       # (in %writes: its elements move)
     my $POSITIONS = 8;                                      # (from there on a list's values share one type)
@@ -150,6 +152,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     my $HANDLE = Chalk::IR::Analysis::Flow::Type->named('GlobRef');
     my $ANY_NUMBER = Chalk::IR::Analysis::Flow::Type->named(qw(Num Inf NaN));
 
+    my %READ_AS    = ( Num => $ANY_NUMBER, Str => $STR );
+    my $PLAIN      = Chalk::IR::Analysis::Flow::Type->named(qw(Undef Str True False Num Inf NaN));    # what has no referent
     my $ANY_LIST   = Chalk::IR::Analysis::Flow::List->any;
     my %NAMES_ARRAY = map { ( $_ => true ) } qw(LexicalAccess EntryDef FieldAccess PostfixDeref ArrayLiteral);
 
@@ -212,6 +216,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         $self->_number_nodes;
         $self->_find_readers;
         $self->_scan;
+        $self->_find_only_read;
         $self->_solve;
         return $self;
     }
@@ -1810,6 +1815,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $first = $how{from} // 0;
         $self->_shorter( $c, $laid->{least} > $first ? $laid->{least} - $first : 0 ) if $list[$c];
         for my $part ( $laid->{parts}->@* ) {
+            next if $part->{converted};
             my ( $node, $is, $exact ) = $part->@{qw(node is exact)};
             my $at = $part->{at} - $first;
             if ( !$part->{many} ) {
@@ -2375,6 +2381,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             $more = 1;
             $self->_put( $self->_element( $self->_args($sub), 0 ), $self->_receiver($call), undef );
         }
+        for my $part ( $laid->{parts}->@* ) {
+            my $as = $reads_only{ "$sub " . ( $part->{at} + $more ) } // next;
+            $self->_put( $self->_element( $self->_args($sub), $part->{at} + $more ), $READ_AS{$as}, undef );
+            $part->{converted} = true if defined $self->_converted( $call, $part, $more );
+        }
         $self->_lay( $self->_args($sub), $laid, from => -$more, lends => true, both => true );
         for my $n ( sort keys( ( $pairs_from{$sub} // {} )->%* ) ) {
             my $c = $self->_named( $sub, $n );
@@ -2388,6 +2399,183 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         return;
     }
+
+    # --- A PARAMETER THAT IS ONLY READ, as a number or as text, is one: the call converts what is none.
+    #
+    # Not a reference, which would be gone before the sub is done with what it read of it; nor what comes out of a
+    # list. The sub gets these as they are, and converts them itself.
+
+    # _converted($call, $part, $more) -> which operand of the call a part of its list is, if the call converts it for
+    # each sub that it may run; undef where it does not. $more: the sub has so many arguments before the first.
+    method _converted ( $call, $part, $more ) {
+        return if $part->{many} || !$part->{exact} || !$PLAIN->holds( $part->{is} );
+        my $n = $part->{at} + $more;
+        my %as;
+        for my $sub ( $self->_subs($call)->@* ) { $as{ $reads_only{"$sub $n"} // '' } = true }
+        return if keys %as != 1 || $as{''};
+        # (the code and the name of a method are operands, too)
+        my $kind  = $call->dispatch_kind;
+        my @found = grep { $call->inputs->[$_] == $part->{node} && !( $kind eq 'indirect' && $_ == 0 || $kind eq 'dynamic_method' && $_ == 1 ) } 0 .. $call->inputs->$#*;
+        return @found ? $found[0] : undef;
+    }
+    # conversions -> [ [ $call, $k, 'Num' or 'Str' ], ... ]: the operands that the calls convert, as their type is
+    # another.
+    method conversions () {
+        my @all;
+        for my $i ( 0 .. $#nodes ) {
+            my $call = $nodes[$i];
+            next if $call->operation ne 'Call' || !$call->is_sub_call || $call->param_names->@* || !$reached[$i];
+            my $subs = $self->_subs($call);
+            next if !$subs->@*;
+            my $first = $subs->[0];
+            my @in    = $call->inputs->@*;
+            my $kind  = $call->dispatch_kind;
+            shift @in if $kind eq 'indirect';
+            splice @in, 1, 1 if $kind eq 'dynamic_method';
+            my $more = $kind eq 'method' && $self->_names_its_class($call) ? 1 : 0;
+            if ( $takes_self{$first} && @in ) {
+                if   ( $self->_lists_its_object( $kind, $in[0] ) ) { $more = -1 }
+                else                                              { shift @in }
+            }
+            my $laid = $self->_laid( \@in, $call ) // next;
+            for my $part ( $laid->{parts}->@* ) {
+                my $k = $self->_converted( $call, $part, $more ) // next;
+                my $as = $reads_only{ "$first " . ( $part->{at} + $more ) };
+                push @all, [ $call, $k, $as ] if !$READ_AS{$as}->holds( $part->{is} );
+            }
+        }
+        return \@all;
+    }
+    # _find_only_read: all of them start as only read, and are taken out until nothing changes.
+    method _find_only_read () {
+        my ( %mentions, %other );
+        for my $i ( grep { $nodes[$_]->operation eq 'ArgsSource' } 0 .. $#nodes ) {
+            my $sub = $home[$i];
+            for my $r ( $readers[$i]->@* ) {
+                my $node = $nodes[$r];
+                if ( $node->operation eq 'Assign' && $node->record ) {
+                    my $targets = $node->targets // 1;
+                    for my $n ( 0 .. $targets - 1 ) { push $mentions{"$sub $n"}->@*, [ $r, $self->_number( $node->inputs->[$n] ) ] if $node->inputs->[$n]->operation eq 'LexicalAccess' && $node->inputs->[$n]->sigil eq '$' }
+                    next;
+                }
+                next if $node->operation eq 'Count';
+                my $n = $self->_shifts_args($node) ? $self->_gone_at($node) : undef;
+                if ( defined $n ) { push $mentions{"$sub $n"}->@*, [ -1, $r ] }
+                else              { $other{$sub} = true }
+            }
+        }
+        for my $i ( grep { $nodes[$_]->operation eq 'Parameter' && $nodes[$_]->sigil eq '$' } 0 .. $#nodes ) {
+            my $at = "$home[$i] " . $nodes[$i]->index;
+            push $mentions{$at}->@*, defined $nodes[$i]->default_when ? [ -1, undef ] : [ -1, $i ];
+        }
+        my %uses;    # "SUB N" -> [ what each use of it reads it as: a type, or the "SUB N" that it is handed to ]
+        for my $at ( sort keys %mentions ) {
+            next if $other{ $at =~ s/ [0-9]+\z//r };
+            my $all = $self->_uses( $mentions{$at} ) // next;
+            $uses{$at} = $all if $all->@*;
+        }
+        for my $as (qw(Num Str)) {
+            my %only = map { ( $_ => true ) } keys %uses;
+            my $more = true;
+            while ($more) {
+                $more = false;
+                for my $at ( sort keys %only ) {
+                    next if !grep { $_ ne $as && !$only{$_} } $uses{$at}->@*;
+                    delete $only{$at};
+                    $more = true;
+                }
+            }
+            # (some use must say it: two subs that only call each other read nothing)
+            my %said;
+            $more = true;
+            while ($more) {
+                $more = false;
+                for my $at ( sort keys %only ) {
+                    next if $said{$at} || !grep { $_ eq $as || $said{$_} } $uses{$at}->@*;
+                    $said{$at} = $more = true;
+                }
+            }
+            $reads_only{$_} = $as for keys %said;
+        }
+        return;
+    }
+    # shortcut: the left side of a match and a part of a string read text, too, and are taken as reads of the value
+    # as it is; add them when a type that is too wide for it costs something
+    # _uses(\@values) -> what reads them, each a [ node that gives the value, its number ], and the variables they are
+    # put in: 'Num', 'Str', or the parameter that they are handed to; undef where one takes the value as it is.
+    method _uses ($values) {
+        my ( @uses, %seen );
+        my @look = $values->@*;
+        while (@look) {
+            my ( $from, $i ) = shift(@look)->@*;
+            return if !defined $i;
+            next if $seen{$i}++;
+            my $node = $nodes[$i];
+            # (every use of the variable)
+            if ( $node->operation eq 'LexicalAccess' ) {
+                return if $node->shared || $node->is_location;
+                my $p = $self->_variable($node);
+                push @look, map { [ $from, $_ ] } grep { !$seen{$_} && $nodes[$_]->operation eq 'LexicalAccess' && $self->_variable( $nodes[$_] ) == $p } 0 .. $#nodes;
+            }
+            for my $r ( $readers[$i]->@* ) {
+                next if $r == $from;
+                my $reader = $nodes[$r];
+                my $op     = $reader->operation;
+                # (what only comes after it reads nothing)
+                next if !_has_operand( $reader, $node );
+                if ( $op eq 'Pi' ) { push @look, [ $from, $r ]; next }
+                if ( $op eq 'Assign' && !$reader->record && ( $reader->targets // 1 ) == 1 && $reader->inputs->[1] == $node && $reader->inputs->[0]->operation eq 'LexicalAccess' && $reader->inputs->[0]->sigil eq '$' ) {
+                    push @look, [ $r, $self->_number( $reader->inputs->[0] ) ], [ $from, $r ];
+                    next;
+                }
+                my $as = $self->_read_as( $reader, $node ) // return;
+                push @uses, $as;
+            }
+        }
+        return \@uses;
+    }
+    sub _has_operand ( $reader, $node ) { return !!grep { blessed($_) && $_ == $node } $reader->inputs->@* }
+    # _read_as($reader, $node) -> 'Num' or 'Str', or the parameter that it is handed to; undef where it is taken as it is.
+    method _read_as ( $reader, $node ) {
+        my $op = $reader->operation;
+        if ( $op eq 'Coerce' ) {
+            my $to = $reader->to_repr;
+            return if !$READ_AS{$to} || $reader->to_bytes;
+            for my $r ( grep { _has_operand( $nodes[$_], $reader ) } $readers[ $self->_number($reader) ]->@* ) { return if ( $self->_read_as( $nodes[$r], $reader ) // '' ) ne $to }
+            return $to;
+        }
+        if ( $reader isa Chalk::IR::Node::BinOp ) {
+            return if _converts_by_hand($reader);
+            my $as = Chalk::Grammar::Perl::TypeLibrary::reads_as( $reader->op_str, 'infix' );
+            return $as if defined $as;
+        }
+        if ( $op eq 'Subscript' ) {
+            return if $reader->inputs->[0] == $node;
+            return ( $reader->kind // '' ) eq 'array' ? 'Num' : $ties ? undef : 'Str';
+        }
+        return if $op ne 'Call';
+        return Chalk::Grammar::Perl::TypeLibrary::reads_as( $reader->name, 'named' ) if $reader->is_builtin;
+        return if !$reader->is_sub_call || $reader->dispatch_kind ne 'direct' || $reader->param_names->@* || $reader->shares_args || $reader->xs;
+        my @at = grep { $reader->inputs->[$_] == $node } 0 .. $reader->inputs->$#*;
+        # (one that stands behind a list has no number)
+        for my $k ( 0 .. $at[-1] ) {
+            my $before = $reader->inputs->[$k];
+            return if $MAY_GIVE_SEVERAL{ $before->operation } && !( $before->can('sigil') && $before->sigil eq '$' ) || $before->operation eq 'AliasList';
+        }
+        return if @at != 1;
+        return $reader->name . " $at[0]";
+    }
+    # _converts_by_hand($operator) -> is one side of it a constant that leaves the other as it is, but for its type: 0 + $x?
+    sub _converts_by_hand ($node) {
+        for my $k ( 0, 1 ) {
+            my $leaves = Chalk::Grammar::Perl::TypeLibrary::identity( $node->op_str, $k ) // next;
+            my $one    = $node->inputs->[$k];
+            $one = $one->inputs->[0] if $one->operation eq 'Coerce';
+            return true if $one->operation eq 'Constant' && defined $one->value && $one->value eq $leaves;
+        }
+        return false;
+    }
+
     # _gone_at($node) -> how many arguments were shifted off @_ where the node reads it, undef where that is not known.
     # (a record, `my (...) = @_`, has no memory: B::SoN makes one only where nothing in the sub may change @_)
     # _gone_at($node) -> the same for a node, which may have no memory of its own and stand right after such an operation.

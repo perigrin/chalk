@@ -1528,9 +1528,11 @@ sub untyped ($class, $wire) {
 sub load ( $class, $wire, %with ) {
     my $graphs = $class->untyped($wire);
     Chalk::IR::Transform::Pi->run($graphs);
-    Chalk::IR::Analysis::Flow->run( $graphs, numerals => false, %with )->stamp_all;
+    my $flow = Chalk::IR::Analysis::Flow->run( $graphs, numerals => false, %with );
+    $flow->stamp_all;
+    my $given = $flow->conversions;
     Chalk::IR::Transform::Pi->finish($graphs);
-    Chalk::IR::Transform::Coercions->run($graphs);
+    Chalk::IR::Transform::Coercions->run( $graphs, $given );
     Chalk::IR::Analysis::Ranges->run($graphs);
     return $graphs;
 }

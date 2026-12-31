@@ -1100,7 +1100,8 @@ context: scalar
 %s_phi = Phi(%c0, region: %loop) :Num
 %cmp   = NumGt(%bound, %i_phi) :Boolean
 %elem  = Subscript(%arr, %i_phi) :Maybe[Int]
-%s_new = Add(%s_phi, %elem) :Num
+%elem_n = Coerce(%elem : Maybe[Int] -> Num) :Num
+%s_new = Add(%s_phi, %elem_n) :Num
 %i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)

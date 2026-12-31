@@ -309,6 +309,26 @@ class Chalk::Grammar::Perl::TypeLibrary {
     my %CONVERTS = map { ( $_ => true ) } '""', '0+', 'bool';
     sub converts ($key) { return $CONVERTS{$key} // false }
 
+    # reads_as($op, $fixity) -> 'Num' or 'Str' where all that it reads is a number, or text, whatever it is given; undef
+    # for any other: what is declared for more than one kind of operand looks at them.
+    my %READS = map { ( $_ => 'Num' ) } qw(abs int sqrt);
+    sub reads_as ( $op, $fixity ) {
+        return $READS{$op} if $fixity eq 'named';
+        my $declared = Chalk::Grammar::Perl::CoreTable::declared( $op, $fixity ) // return;
+        return if $declared->@* != 1;
+        my %kinds;
+        for my $param ( ( $declared->[0]{params} // [] )->@* ) {
+            for my $type ( ( $param->{type} // ['Scalar'] )->@* ) { $kinds{ ref $type ? 'Scalar' : $type =~ /\A(?:Int|Inf|NaN)\z/ ? 'Num' : $type } = true }
+        }
+        return if keys %kinds != 1;
+        return $kinds{Num} ? 'Num' : $kinds{Str} ? 'Str' : undef;
+    }
+
+    # identity($op, $side) -> the value that an operator leaves its other operand as it is with, but for its type, on
+    # its left (0) or its right (1): `0 + $x` is a conversion written by hand. undef where there is none.
+    my %IDENTITY = ( '+' => [ '0', '0' ], '-' => [ undef, '0' ], '*' => [ '1', '1' ], '/' => [ undef, '1' ], '.' => [ '', '' ] );
+    sub identity ( $op, $side ) { return ( $IDENTITY{$op} // [] )->[$side] }
+
     # leaves_text($name) -> does it write text whatever the variable had (chop), or leave what it does not cut (chomp)?
     sub leaves_text ($name) { return $name eq 'chop' }
 

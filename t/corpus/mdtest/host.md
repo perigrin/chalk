@@ -43,7 +43,8 @@ context: scalar
 %m      = RegexMatch(%s, pattern: "(\w+)-(\w+)") :Boolean
 %result = RegexCapture(%m, n: 1) :Maybe[Str]
 %nl = Constant("\n") :Str
-%p  = Print(%result, %nl)
+%co_p  = Coerce(%result : Maybe[Str] -> Str) :Str
+%p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
 L: GREEN
@@ -114,7 +115,8 @@ context: scalar
 %start = Start()
 %result = EnvRead(key: "CHALK_G7_TEST") :Maybe[Str]
 %nl = Constant("\n") :Str
-%p  = Print(%result, %nl)
+%co_p  = Coerce(%result : Maybe[Str] -> Str) :Str
+%p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
 L: GREEN

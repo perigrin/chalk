@@ -25,8 +25,8 @@ use Chalk::IR::Loader;
 my %case = (
     'single-callsite-narrows' => {
         graph  => 'main::f',
-        expect => 'Int',
-        why    => 'one callsite passes Int, so the shift read narrows to Int',
+        expect => 'Num',
+        why    => 'one callsite passes Int, and f only adds to it: a number, whoever calls',
     },
     'multi-callsite-joins' => {
         graph  => 'main::g',
