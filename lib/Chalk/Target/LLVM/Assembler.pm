@@ -40,7 +40,8 @@ class Chalk::Target::LLVM::Assembler {
         $self->_append( Chalk::Target::LLVM::Piece->new( nodes => [ Chalk::Target::LLVM::Node::_n( op => 'SaveArgs', type => 'void' ) ] ) );
         for my $node ( $order->nodes ) {
             my @operands = map { $value{ refaddr($_) } } $order->operands($node);
-            my $piece    = $family{ $node->operation }->lower( $node, $repr->type($node), @operands );
+            my $lowering = $family{ $node->operation };
+            my $piece    = $lowering->lower( $node, $repr->type($node), @operands );
             $self->_append($piece);
             $value{ refaddr($node) } = $piece->result;
         }

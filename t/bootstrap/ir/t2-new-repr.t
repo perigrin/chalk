@@ -4,23 +4,25 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
+use Chalk::IR::NodeFactory;
+use Chalk::MOP::Type;
 use Chalk::Test::NewPath;
 use Chalk::Target::LLVM::Lower;
+use Chalk::Target::LLVM::Assembler;    # (which loads the families)
 use Chalk::Target::LLVM::Order;
 use Chalk::Target::LLVM::Repr;
 
 my $path = Chalk::Test::NewPath->new;
 plan skip_all => 'perl5-son not found at ' . $path->son . ' (set PERL5_SON_LIB)' unless -f $path->son . '/B/SoN.pm';
 
-my %ops = map { ( $_ => 1 ) } qw(
-    Constant Add Subtract Multiply Divide Modulo Negate Coerce Print Not
-    NumLt NumGt NumLe NumGe NumEq NumNe NumCmp StrEq StrNe StrLt StrGt StrLe StrGe StrCmp
-);
+my %ops = map { ( $_ => 1 ) } map { "Chalk::Target::LLVM::Lowering::$_"->new->ops } qw(Arithmetic Comparisons Constants Print);
 my $compared = 0;
 for my $source (
     q{my $x = 7; my $y = 2; print $x + $y, $x - $y, $x * $y, $x / $y, $x % $y, -$x;},
     q{my $s = "12"; print $s * 2.5 - 1, $s == 12, $s eq "12", $s lt "2";},
     q{my $x = 9223372036854775807; print $x + 1, $x <=> 1, !$x;},
+    q{no warnings; my $n = "nan"; my $m = $n + 0; my $u; print $m <=> 1, 0.5 <=> 1, 1e15 <=> 2, 7.5 % 2, $u + 1, -$n, -7.5;},
+    q{my $s = "\x{e9}"; my $t = "\x{263a}"; print 18446744073709551615, $s cmp $t, $t eq "x", 1 == 1, (1 < 2) + 1, 1.5 + 1, 1e15 / 2, 9007199254740993 / 3;},
 ) {
     my ( $ret, $mop ) = $path->graph($source);
     my $order = Chalk::Target::LLVM::Order->new( ret => $ret, ops => \%ops );
@@ -36,6 +38,27 @@ for my $source (
         $compared++;
     }
 }
-ok $compared >= 20, "enough compared ($compared)";
+ok $compared >= 40, "enough compared ($compared)";
+
+# TYPES T1 COULD GIVE that no program above has: a graph made by hand.
+my $f = Chalk::IR::NodeFactory->new;
+sub stamped ( $stamp, $op, %of ) {
+    my $node = $f->make( $op, %of );
+    $node->set_stamp( Chalk::MOP::Type->named($stamp) );
+    return $node;
+}
+my $half = stamped( 'Num', 'Constant', value => 0.5,                      const_type => 'number' );
+my $text = stamped( 'Str', 'Constant', value => '12',                     const_type => 'string' );
+my $deep = stamped( 'Int', 'Constant', value => '-99999999999999999999', const_type => 'integer' );
+my $cmp  = stamped( 'Int', 'NumCmp', inputs => [ $half, $half ] );
+my $num  = stamped( 'Num', 'Coerce', inputs => [$text], from_repr => 'Str', to_repr => 'Num' );
+my $print = $f->make( 'Print', inputs => [ $cmp, $num, $deep ] );
+my $end   = $f->make( 'Return', inputs => [$half] );
+$print->set_control_in( $f->make('Start') );
+$end->set_control_in($print);
+my $repr = Chalk::Target::LLVM::Repr->new( order => Chalk::Target::LLVM::Order->new( ret => $end, ops => \%ops ) );
+is $repr->type($cmp),  '%Slot',  '<=> of what may be a NaN is a scalar, whatever its stamp';
+is $repr->type($num),  '%Slot',  'a number read from a string is a scalar';
+is $repr->type($deep), 'double', 'an integer below IV_MIN is a double';
 
 done_testing;

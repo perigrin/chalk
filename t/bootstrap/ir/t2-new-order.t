@@ -4,16 +4,15 @@ use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
 use Test::Chalk;
+use Chalk::IR::NodeFactory;
 use Chalk::Test::NewPath;
+use Chalk::Target::LLVM::Assembler;    # (which loads the families)
 use Chalk::Target::LLVM::Order;
 
 my $path = Chalk::Test::NewPath->new;
 plan skip_all => 'perl5-son not found at ' . $path->son . ' (set PERL5_SON_LIB)' unless -f $path->son . '/B/SoN.pm';
 
-my %ops = map { ( $_ => 1 ) } qw(
-    Constant Add Subtract Multiply Divide Modulo Negate Coerce Print Not
-    NumLt NumGt NumLe NumGe NumEq NumNe NumCmp StrEq StrNe StrLt StrGt StrLe StrGe StrCmp
-);
+my %ops = map { ( $_ => 1 ) } map { "Chalk::Target::LLVM::Lowering::$_"->new->ops } qw(Arithmetic Comparisons Constants Print);
 sub order_of ($source) {
     my ($ret) = $path->graph($source);
     return Chalk::Target::LLVM::Order->new( ret => $ret, ops => \%ops );
@@ -44,5 +43,15 @@ my $REFUSED = 'T2: out of its slices \(';
 like dies { order_of('my $x = 7; print $x + 1; my @a = (1); print $a[0];') }, qr/$REFUSED/, 'one unsupported node refuses the program';
 like dies { order_of('my $x = shift; if ($x) { print 1 } else { print 2 } print 3;') }, qr/$REFUSED/, 'so does a branch';
 like dies { order_of('BEGIN { print 1 } print 2;') }, qr/$REFUSED.*BEGIN/, 'a phase block refuses it';
+
+# CONTROL THAT FORKS with no If (B::SoN makes none of a straight line): a graph made by hand.
+$path->graph('print 1;');    # (the loader keeps the last program's phase blocks)
+my $f     = Chalk::IR::NodeFactory->new;
+my $start = $f->make('Start');
+my $one   = $f->make( 'Constant', value => 1, const_type => 'integer' );
+my ( $print_1, $divide_1, $end ) = map { $f->make( $_, inputs => [ $one, $one ] ) } qw(Print Divide Return);
+$_->set_control_in($start) for $print_1, $divide_1;
+$end->set_control_in($print_1);
+like dies { Chalk::Target::LLVM::Order->new( ret => $end, ops => \%ops ) }, qr/$REFUSED.*2 successors/, 'control that forks';
 
 done_testing;

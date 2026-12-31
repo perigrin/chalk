@@ -11,11 +11,11 @@ class Chalk::Target::LLVM::Piece {
 
     # then($next) -> both, this one first, with $next's value.
     method then ($next) {
-        return Chalk::Target::LLVM::Piece->new(
-            nodes   => [ $nodes->@*, $next->nodes->@* ],
-            result  => $next->result,
-            strings => [ $strings->@*, $next->strings->@* ],
-        );
+        my @nodes   = $nodes->@*;
+        my @strings = $strings->@*;
+        push @nodes,   $next->nodes->@*;
+        push @strings, $next->strings->@*;
+        return Chalk::Target::LLVM::Piece->new( nodes => \@nodes, result => $next->result, strings => \@strings );
     }
 }
 
