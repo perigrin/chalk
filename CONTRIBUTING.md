@@ -27,7 +27,7 @@ and coding standards.
 
 ## Assessments
 
-Assessments of plans live in `docs/assessments/`: [LLVM builder, stages 0 and 1](docs/assessments/2026-12-31-llvm-builder-stages-0-and-1.md).
+Assessments of plans live in `docs/assessments/`: [LLVM builder, stages 0 and 1](docs/assessments/2026-12-31-llvm-builder-stages-0-and-1.md), [stage 2 part A](docs/assessments/2026-12-31-llvm-builder-stage-2a.md).
 
 ## Where to Put Fixes
 
