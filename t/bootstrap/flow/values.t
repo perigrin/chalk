@@ -31,6 +31,9 @@ gives( 'Inf|NaN|Num',      'any power',                  "$some my \$n = \$c ? 1
 gives( 'Int',              'integer division keeps Int', "use integer; $some my \$n = \$c ? 1 : 2.5; main::PROBE(0, \$n / 2);" );
 gives( 'Str',              'a string is joined',         "$some my \$n = \$c ? 1 : 2; main::PROBE(0, \"n\$n\");" );
 gives( 'Boolean',          'a comparison',               "$some my \$n = \$c ? 1 : 2; main::PROBE(0, \$n == 2);" );
+gives( 'Boolean|Undef',    'what print gives',           "my \$n = print ''; main::PROBE(0, \$n);" );
+gives( 'Boolean|Undef',    '...as an arm, too',          "$some main::PROBE(0, \$c eq 'a' && say 'b');" );
+gives( 'Scalar',           '...but a tied handle: any',  "package T { sub TIEHANDLE { bless [], shift } sub PRINT { 'c' } } tie *STDOUT, 'T'; my \$n = print ''; main::PROBE(0, \$n);" );
 gives( 'Boolean',          'and its opposite',           "$some main::PROBE(0, !\$c);" );
 gives( 'Int',              '// drops Undef',             "$some my \$n = \$c ? 1 : undef; main::PROBE(0, \$n // 5);" );
 gives( 'Int|Undef',        '&& keeps what is false',     "$some my \$n = \$c ? 1 : undef; main::PROBE(0, \$n && 5);" );

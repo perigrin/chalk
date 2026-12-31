@@ -219,8 +219,14 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # nodes -> every node that has a type.
     method nodes () { return grep { $_ isa Chalk::IR::Value } @nodes }
 
-    # type_of($node) -> its Flow::Type. (A statement whose value is used, as print's may be, has no rule.)
-    method type_of ($node) { return $type[ $number{ refaddr($node) } // die "no node of this program\n" ] // $SCALAR }
+    # type_of($node) -> its Flow::Type.
+    method type_of ($node) { return $type[ $number{ refaddr($node) } // die "no node of this program\n" ] // $self->_of_statement($node) }
+    # _of_statement($node) -> what a statement gives whose value is used: that it was done, or undef. (A tied handle's
+    # is what a method of the program gives.)
+    method _of_statement ($node) {
+        my $stamp = $node->stamp;
+        return !$ties && $stamp && $stamp->is( 'Boolean', 'Maybe[Boolean]' ) ? $TRUE->join($FALSE)->join($UNDEF) : $SCALAR;
+    }
 
     # stamp_all: each value has the type found for it from here on. What T1 knows for a list, an array or a hash stays
     # one: how many values there are is not what this found out.
@@ -386,7 +392,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     # _is_so($item) -> is it more than None? That it is stays so.
     method _is_so ($item) { return !$type[$item]->is_none || !$self->_ask($item)->is_none }
-    method _ask_node ($node) { return $node isa Chalk::IR::Value ? $self->_ask( $self->_number($node) ) : $SCALAR }
+    method _ask_node ($node) { return $node isa Chalk::IR::Value ? $self->_ask( $self->_number($node) ) : $self->_of_statement($node) }
     method _number ($node)   { return $number{ refaddr($node) } // die 'no node of this program: ' . $node->operation . "\n" }
 
     # _give($item, $type): it has that too.
@@ -3271,7 +3277,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
 
     method _input ( $node, $k ) {
         my $in = $node->inputs->[$k];
-        return $SCALAR unless $in isa Chalk::IR::Value;
+        return $SCALAR if !blessed($in);
         my $is = $self->_ask_node($in);
         return $is->may_be('container') ? $LIST : $is;
     }
