@@ -13,7 +13,7 @@ my $path = Chalk::Test::NewPath->new;
 plan skip_all => 'perl5-son not found at ' . $path->son . ' (set PERL5_SON_LIB)' unless -f $path->son . '/B/SoN.pm';
 plan skip_all => 'no lli' unless Chalk::CodeGen::Harness::LLI->lli;
 
-my %ops = map { ( $_ => 1 ) } map { "Chalk::Target::LLVM::Lowering::$_"->new->ops } qw(Arithmetic Comparisons Constants Logic Print);
+my %ops = map { ( $_ => 1 ) } map { "Chalk::Target::LLVM::Lowering::$_"->new->ops } qw(Arithmetic Comparisons Constants Logic Print Strings);
 sub order_of ($source) {
     my ($ret) = $path->graph($source);
     return Chalk::Target::LLVM::Order->new( ret => $ret, ops => \%ops );

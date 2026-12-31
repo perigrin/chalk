@@ -13,6 +13,7 @@ use Chalk::Target::LLVM::Lowering::Constants;
 use Chalk::Target::LLVM::Lowering::Convert;
 use Chalk::Target::LLVM::Lowering::Logic;
 use Chalk::Target::LLVM::Lowering::Print;
+use Chalk::Target::LLVM::Lowering::Strings;
 
 my $f = Chalk::IR::NodeFactory->new;
 sub t2 ( $op, $type, %attr ) { Chalk::Target::LLVM::Node::_n( op => $op, type => $type, attr => \%attr ) }
@@ -101,6 +102,16 @@ subtest 'constants' => sub {
     }
 };
 
+subtest 'strings' => sub {
+    my $strings = Chalk::Target::LLVM::Lowering::Strings->new;
+    my $of      = sub ( $op, $stamp ) { my $n = of_two($op); $n->set_stamp( Chalk::MOP::Type->named($stamp) ); $n };
+    is_deeply ops( $strings->lower( $of->( 'Concat', 'Str' ), '%Str', $str, $i7 ) ), [ 'Convert', 'Concat' ], 'of bytes';
+    is_deeply ops( $strings->lower( $of->( 'Concat', 'Str' ), '%Slot', $slot, $str ) ), [ 'ConstBox', 'ConcatS' ], 'of a scalar';
+    is_deeply ops( $strings->lower( $of->( 'Repeat', 'Str' ), '%Str', $str, $i2 ) ), ['Repeat'], 'bytes repeated';
+    is_deeply ops( $strings->lower( $of->( 'Repeat', 'Str' ), '%Slot', $slot, $i2 ) ), [ 'SlotUstr', 'Repeat', 'Convert' ], 'a scalar repeated';
+    like dies { $strings->lower( $of->( 'Repeat', 'List' ), '%Array*', $slot, $i2 ) }, qr/$REFUSED.*a list repeated/, 'a list repeated is refused';
+};
+
 subtest 'defined' => sub {
     my $defined = $f->make( 'Defined', inputs => [ constant( 'undef', undef, 'Undef' ) ] );
     my $piece   = Chalk::Target::LLVM::Lowering::Logic->new->lower( $defined, 'i1', $i7 );
@@ -119,7 +130,7 @@ subtest 'print' => sub {
 };
 
 # THE FAMILIES DO NOT CALL EACH OTHER, nor what calls them: that circle is what the old builder is.
-for my $family (qw(Convert Constants Arithmetic Comparisons Logic Print)) {
+for my $family (qw(Convert Constants Arithmetic Comparisons Logic Print Strings)) {
     open my $fh, '<:utf8', "lib/Chalk/Target/LLVM/Lowering/$family.pm" or die $!;
     my $text = join '', <$fh>;
     my @named = sort grep { $_ ne $family && $_ ne 'Convert' } $text =~ /Lowering::(\w+)/g;

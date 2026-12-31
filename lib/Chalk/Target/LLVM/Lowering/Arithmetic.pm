@@ -1,4 +1,4 @@
-# ABOUTME: Lowers arithmetic -- + - * / %, negation -- and the coercions to a number or a string: on
+# ABOUTME: Lowers arithmetic -- + - * / % **, negation, ++ -- and the coercions to a number or a string: on
 # ABOUTME: machine numbers where the type says so, else by the runtime on what a scalar holds.
 use 5.42.0;
 use utf8;
@@ -12,15 +12,18 @@ class Chalk::Target::LLVM::Lowering::Arithmetic {
 
     my %ARITH = ( Add => 'add', Subtract => 'sub', Multiply => 'mul' );
 
-    method ops () { return ( sort( keys %ARITH ), qw(Divide Modulo Negate Coerce) ) }
+    method ops () { return ( sort( keys %ARITH ), qw(Divide Modulo Negate Power Increment Coerce) ) }
 
     method lower ( $node, $type, @operands ) {
         my $op = $node->operation;
         return $self->_coerce( $node, $type, @operands ) if $op eq 'Coerce';
-        die "T2: out of its slices (a $op under `use integer`)\n" if $node->integer;
+        die "T2: out of its slices (a $op under `use integer`)\n" if $node->can('integer') && $node->integer;
         return $self->_divide( $node, $type, @operands ) if $op eq 'Divide';
         return $self->_modulo( $node, $type, @operands ) if $op eq 'Modulo';
         return $self->_negate( $type, @operands )        if $op eq 'Negate';
+        # (an integer to a power is one where it is small enough; ++ of "az" is "ba": the runtime's)
+        return $convert->to( $convert->make( '%Slot', \@operands, op => 'Pow', type => '%Slot' ), $type ) if $op eq 'Power';
+        return $convert->to( $convert->make( '%Slot', \@operands, op => 'SlotStep', type => '%Slot', attr => { op => 'inc' } ), $type ) if $op eq 'Increment';
         # (an i64 only where T1 proves the result an IV, a double only of a number perl never reads as an integer: Repr's)
         return $convert->make( $type, \@operands, op => $type eq '%Slot' ? 'SlotArith' : 'Arith', type => $type, attr => { op => $ARITH{$op} } );
     }

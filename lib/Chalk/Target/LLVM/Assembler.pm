@@ -10,6 +10,7 @@ use Chalk::Target::LLVM::Lowering::Constants   ();
 use Chalk::Target::LLVM::Lowering::Convert     ();
 use Chalk::Target::LLVM::Lowering::Logic       ();
 use Chalk::Target::LLVM::Lowering::Print       ();
+use Chalk::Target::LLVM::Lowering::Strings     ();
 use Chalk::Target::LLVM::Node                  ();
 use Chalk::Target::LLVM::Order                 ();
 use Chalk::Target::LLVM::Ownership             ();
@@ -35,6 +36,7 @@ class Chalk::Target::LLVM::Assembler {
             Chalk::Target::LLVM::Lowering::Constants->new,
             Chalk::Target::LLVM::Lowering::Logic->new,
             Chalk::Target::LLVM::Lowering::Print->new,
+            Chalk::Target::LLVM::Lowering::Strings->new,
         ) {
             $family{$_} = $family for $family->ops;
         }
