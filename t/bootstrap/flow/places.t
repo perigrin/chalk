@@ -49,7 +49,32 @@ gives( 'Str',                'the same key in a variable',        "$h my \$k = \
 gives( 'ArrayRef|Str|Undef', 'but not on the next turn',          "$h for my \$k (keys %\$h) {\nmain::PROBE(0, \$h->{\$k});\n\$h->{\$k} = 'abc' }" );
 gives( 'Int|Undef',          'after a delete',                    "$h delete \$h->{b};\nmain::PROBE(0, \$h->{a});" );
 gives( 'Int',                'another hash is not this one',      "$h my \$g = {}; \$g->{a} = [];\nmain::PROBE(0, \$h->{a});" );
-gives( 'Int|Undef',          'a hash filled from a list',         "my %h = (id => 1, tags => []); delete \$h{x};\nmain::PROBE(0, \$h{id});" );
+gives( 'Int|Undef', 'a hash filled from a list, after a delete', "my %h = (id => 1, tags => []); delete \$h{x};\nmain::PROBE(0, \$h{id});" );
+# An element that a hash is made with is there, until something may take it away.
+for my $is (
+    [ 'Int',           'my %h = (a => 1);' ],
+    [ 'Int',           'my $h = { a => 1 };',                                         '$h->{a}' ],
+    [ 'Int',           'my %h = (a => 1); if (@ARGV) { $h{a} = 9 }' ],
+    [ 'Int',           'my %h = (a => 1); if (@ARGV) { $h{b} = [] }' ],
+    [ 'Str',           'sub more { return (a => "x") } my %h = (a => 1, more());' ],
+    [ 'Undef',         'my %h = (a => 1);',                                           '$h{b}' ],
+    [ 'Int|Undef',     'my %h = (a => @ARGV ? 1 : undef);' ],
+    [ 'Int|Undef',     'my %h = (a => 1); delete $h{a} if @ARGV;' ],
+    [ 'Int|Undef',     'my %h = (a => 1); delete $h{ $ARGV[0] };' ],
+    [ 'Int|Undef',     'my %h = (a => 1); %h = () if @ARGV;' ],
+    [ 'Int|Undef',     'my %h = (a => 1); undef %h if @ARGV;' ],
+    [ 'Int|Undef',     'my %h = (a => 1); my $r = \%h; delete $r->{a};' ],
+    [ 'Int|Undef',     'my %h = (a => 1); my $f = sub { delete $h{a} }; $f->();' ],
+    [ 'Int|Undef',     'sub f ($r) { delete $r->{a} } my %h = (a => 1); f(\%h);' ],
+    [ 'Int|Undef',     'my %h = (a => 1); { delete local $h{a}; print 1; }' ],
+    [ 'Int|Undef',     'my $h = @ARGV ? { a => 1 } : {};',                            '$h->{a}' ],
+    [ 'Str|Undef',     'sub some { return @_ } my %h = (some(@ARGV), a => 1, 5);' ],
+) {
+    my ( $type, $source, $read ) = $is->@*;
+    gives( $type, "$source " . ( $read // '' ), "$source\nmain::PROBE(0, " . ( $read // '$h{a}' ) . ");" );
+}
+gives( 'Int',       'a hash that a loop makes anew',      "for my \$n (1 .. 3) { my %h = (a => 1);\nmain::PROBE(0, \$h{a});\ndelete \$h{a}; }" );
+gives( 'Int|Undef', '... and one an older name leads to', "my \@k; for my \$n (1 .. 3) { my %h = (a => 1); push \@k, \\%h; delete \$k[0]{a};\nmain::PROBE(0, \$h{a});\n}" );
 gives( 'ArrayRef', 'after a shift another one is there', "my \@a = (1, []); shift \@a;\nmain::PROBE(0, \$a[0]);" );
 gives( 'Int',                'a push moves none',                 "my \@a; \$a[0] = 1; push \@a, [];\nmain::PROBE(0, \$a[0]);" );
 gives( 'ArrayRef|Int|Undef', 'but the last is another',           "my \@a; \$a[-1] = 1 if \@a; push \@a, []; push \@a, 1;\nmain::PROBE(0, \$a[-1]);" );
@@ -117,15 +142,16 @@ gives( 'ArrayRef|Int|Undef', '... through a reverse',                 "$two f( r
 gives( 'ArrayRef|Int|Undef', '... of a sort',                         "$two f( reverse sort \@a );\nmain::PROBE(0, \$a[0]);" );
 gives( 'ArrayRef|Int|Undef', '... through a grep',                    "$two f( grep { \$_ > 1 } \@a );\nmain::PROBE(0, \$a[0]);" );
 gives( 'Int',                '... but a map gives values of its own', "$two f( map { \$_ + 1 } \@a );\nmain::PROBE(0, \$a[0]);" );
-gives( 'ArrayRef|Int|Undef', '... and through both, for values',     "sub f { \$_[0] = [] } my %h = (a => 3); f( sort grep { \$_ } values %h );\nmain::PROBE(0, \$h{a});" );
-gives( 'Str|Undef',          '... in a loop',                         "my %h = (a => 3); \$_ .= 'w' for sort grep { \$_ } values %h;\nmain::PROBE(0, \$h{a});" );
+gives( 'ArrayRef|Int', '... and through both, for values',     "sub f { \$_[0] = [] } my %h = (a => 3); f( sort grep { \$_ } values %h );\nmain::PROBE(0, \$h{a});" );
+gives( 'Str',                '... in a loop',                         "my %h = (a => 3); \$_ .= 'w' for sort grep { \$_ } values %h;\nmain::PROBE(0, \$h{a});" );
 gives( 'Str|Undef',          'an item of a hash in a list may be a key', "my %h = (a => 1); my \$x; \$x = \$_ for grep { \$_ } %h;\n$see" );
 
 # --- a part of a string, and an array's last index, may be written through another name
 gives( 'Str',                'a variable whose substr a loop writes',  "my \$x = 1; \$_ .= 'b' for substr(\$x, 0, 1);\n$see" );
 gives( 'Str',                '... in another sub',                     "sub f { \$_[0] = 'b' } my \$x = 1; f(\$_) for substr(\$x, 0, 1);\n$see" );
 gives( 'ArrayRef|Str|Undef', 'an array whose last index a loop sets',  "my \@a = (1, 'a'); \$_ = 0 for \$#a; push \@a, [];\nmain::PROBE(0, \$a[1]);" );
-gives( 'Int|Undef',          '... and one it keeps',                   "my \@a = (1); \$_ = 5 for \$#a;\nmain::PROBE(0, \$a[0]);" );gives( 'Str|Undef',          'an element in an arm of a list',         "my %h = (a => 1); \$_ .= 'y' for 1, \$h{a} // ();\nmain::PROBE(0, \$h{a});" );
+gives( 'Int|Undef',          '... and one it keeps',                   "my \@a = (1); \$_ = 5 for \$#a;\nmain::PROBE(0, \$a[0]);" );
+gives( 'Str',                'an element in an arm of a list',         "my %h = (a => 1); \$_ .= 'y' for 1, \$h{a} // ();\nmain::PROBE(0, \$h{a});" );
 gives( 'ArrayRef|Int',       'a tested variable that a sub is given',  "sub f { \$_[0] = [] } my \$x = \@ARGV ? 1 : undef; if (defined \$x) { f(\$x);\n$see\n}" );
 gives( 'Str',                '... and a variable',                     "my \$x = 1; \$_ .= 'y' for 2, \@ARGV ? (\$x, 2) : ();\n$see" );
 gives( 'Int|Undef',          'an element that is not there, in a loop', "our \@a = (1); for my \$x (\$a[0], \$a[2]) {\n$see\n}" );

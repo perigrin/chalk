@@ -1224,6 +1224,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
 
     # _version($path, $memory, $sub) -> [ what the path has there, its source ]
     method _version ( $path, $m, $sub ) {
+        my $at_no_memory = !blessed($m);
         my $is = $NONE;
         my $from;
         while ( blessed($m) && $m->operation ne 'MemStart' ) {
@@ -1259,7 +1260,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             }
             $m = $m->mem_in;
         }
-        return [ $is->join( $self->_whole($path) ), $from // "s$sub $path->{id}" ];
+        return [ $is->join( $self->_whole( $path, false, $sub, $at_no_memory ) ), $from // "s$sub $path->{id}" ];
     }
 
     # _was_tested($path, $pi, $source) -> is the value that a path has at a Pi the one that was tested?
@@ -1307,7 +1308,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
 
     # _whole($path, $moved) -> what any write gives the places it may be. An element may be absent, but for
     # one that a loop over all of them is at, while none moves.
-    method _whole ( $path, $moved = false ) {
+    method _whole ( $path, $moved = false, $sub = undef, $at_no_memory = false ) {
         my $at = $self->_ask( $path->{at} );
         return $SCALAR if $at->leads_anywhere;
         my $is = $NONE;
@@ -1316,9 +1317,25 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             next if !defined $path->{base} || !defined $in[$p] || !$moved && $path->{counted};
             # (an argument is there from the start, if every call gives one)
             next if !$moved && $list[ $in[$p] ] && defined $key[$p] && !$self->_may_lack( $in[$p], $key[$p] );
+            next if defined $sub && $self->_is_made_with( $path, $p, $sub, $at_no_memory );
             $is = $is->join($UNDEF);
         }
         return $is;
+    }
+    # _is_made_with($path, $place, $sub, $at_no_memory) -> is it an element that `{...}`, or the list of a `my`, gives the
+    # hash that is made there? Nothing has been done to that on the way. (Where an array has lost an element only its list
+    # says so: for one that is not asked at no memory.)
+    method _is_made_with ( $path, $p, $sub, $at_no_memory ) {
+        my ($i) = $path->{base} =~ /\An([0-9]+)\z/ or return false;
+        my $c    = $in[$p];
+        my $made = $nodes[$i];
+        return false if $home[$i] ne $sub || !defined $path->{key} || $self->_variable($made) != $c;
+        return false if $self->_is_so( $unknown + $ALWAYS ) || $ties && $self->_is_so( $unknown + $TIED ) || $own[$c];
+        for my $why ( $ALWAYS, $STANDS, $TIED ) { return false if $self->_is_so( $c + $why ) }
+        return !$self->_lacks( $c, $path->{key} ) if $made->operation eq 'HashLiteral';
+        return false if $made->operation ne 'ArrayLiteral' || !$at_no_memory || $path->{key} >= $POSITIONS;
+        my $has = $self->_items_made($made);
+        return $has->is_none || $has->is_known && !$has->may_lack( $path->{key} );
     }
 
     # _change($path, $phi) -> not None if an operation may write the path on a way to where ways meet, from the
@@ -1395,8 +1412,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $sub    = $home[ $self->_number($phi) ];
         my $is     = $NONE;
         if ( $region->operation eq 'Loop' && grep { $self->_varies( $_, $region ) } $path->{parts}->@* ) {
-            $is = $self->_whole($path);
-            return $is;
+            return $self->_whole( $path, false, $sub );
         }
         my @ways = $region->inputs->@*;
         for my $k ( 0 .. $phi->inputs->$#* ) {
@@ -2688,7 +2704,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return $itself ? Chalk::IR::Analysis::Flow::Type->container($c) : $self->_to( $c, 'ArrayRef' );
         }
         my $laid = $self->_laid( $node->inputs, $node ) // return $NONE;
-        $self->_pair( $c, $laid, 0, undef );
+        my $keys = $self->_pair( $c, $laid, 0, undef );
+        $self->_gives_only( $c, $keys ) if $keys;
         return $itself ? Chalk::IR::Analysis::Flow::Type->container($c) : $self->_to( $c, 'HashRef' );
     }
     # _gives_only($hash, \%keys): a call gives these for sure, and may lack every other.
