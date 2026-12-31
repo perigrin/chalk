@@ -4,7 +4,9 @@ use 5.42.0;
 use utf8;
 use experimental 'class';
 
+use Chalk::CodeGen::Harness::LLI;
 use Chalk::CodeGen::Pipeline ();
+use Chalk::Target::LLVM::Assembler;
 use Chalk::Test::Temp;
 
 class Chalk::Test::NewPath {
@@ -27,6 +29,26 @@ class Chalk::Test::NewPath {
         die "load: $err\n"                  if $err;
         die "no graph of the program\n" unless $ret;
         return ( $ret, $mop );
+    }
+
+    # text($source) -> its LLVM module, by the new builder.
+    method text ($source) {
+        my ($ret) = $self->graph($source);
+        return Chalk::Target::LLVM::Assembler->new( ret => $ret )->text;
+    }
+
+    # run($source), perl($source) -> { out, err, exit }: the compiled program's, and perl's own.
+    method run  ($source) { return $self->_ran( Chalk::CodeGen::Harness::LLI->lli, '.ll', $self->text($source) ) }
+    method perl ($source) { return $self->_ran( $^X, '.pl', $source ) }
+
+    method _ran ( $command, $suffix, $text ) {
+        my ( $fh, $file ) = Chalk::Test::Temp->file($suffix);
+        print $fh $text;
+        close $fh;
+        my ( $err_fh, $err_file ) = Chalk::Test::Temp->file('.err');
+        my $out  = qx($command $file 2>$err_file);
+        my $exit = $? >> 8;
+        return { out => $out, err => join( '', <$err_fh> ), exit => $exit };
     }
 }
 
