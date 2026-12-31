@@ -1074,7 +1074,7 @@ sub array_var ($b, $pad) {
 # of aliases: one of its items is a place, a captured variable's cell, or a hash's `values`.
 sub _holds_aliases ($l) {
     return blessed($l) && $l->operation eq 'ArrayLiteral' && !$l->stamp_is('ArrayRef') && scalar grep {   # static type
-        blessed($_) && ( $_->can('place') && $_->place || $_->operation =~ /\A(?:MakeCell|CellParam)\z/ || $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) eq 'values' )
+        blessed($_) && ( $_->can('place') && $_->place || $_->operation eq 'TernaryExpr' && $_->chooses_a_place || $_->operation =~ /\A(?:MakeCell|CellParam)\z/ || $_->operation eq 'Call' && ( $_->lists_a_hash // '' ) eq 'values' )
     } $l->inputs->@*;
 }
 
@@ -1501,17 +1501,16 @@ sub element_place ($b, $c, $i, $kind, @site) {
     my ($at) = grep { blessed($_) && $_->can('line') && defined $_->line } @site;
     # A STORE INTO @_ (or a list's aliases) is the caller's: a literal there is read-only, and
     # perl dies -- its message, caught, names where (no site from B::SoN for
-    # this store: refused where an eval may catch it).
+    # this store: where an eval may catch it, the die is a stop -- t2_die_ro).
     # (none of a list whose every item is never read-only: _never_read_only)
     my $into_args = blessed($arr) && $arr->operation eq 'ArgsSource'
         || ( $anon || blessed($arr) && $arr->operation eq 'AliasList' ) && !$copies && !_never_read_only($arr);
-    out('a store into @_ of no site, in a program with an eval') if $into_args && !$at && $b->{has_eval};
     return sub ($val) {
         $b->emit(op => 'ASet', type => 'void',
             inputs => [ $a, $ix, $val ],
             attr => do {
                 # PERL DIES on a store before the start, naming the subscript and where.
-                my $msg = $at ? " at " . ( $at->file // '-' ) . " line " . $at->line . ".\n" : ".\n";   # no site from B::SoN yet
+                my $msg = $at ? " at " . ( $at->file // '-' ) . " line " . $at->line . ".\n" : $into_args && $b->{has_eval} ? '' : ".\n";   # no site from B::SoN yet
                 $b->{strs}{$msg} //= scalar keys $b->{strs}->%*;
                 +{ msg => $msg, id => $b->{strs}{$msg} };
             });

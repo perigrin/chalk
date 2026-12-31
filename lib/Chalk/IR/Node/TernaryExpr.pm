@@ -22,6 +22,16 @@ class Chalk::IR::Node::TernaryExpr :isa(Chalk::IR::Value) {
         return grep { !$seen{$_}++ } @a, @z;
     }
 
+    # chooses_a_place -> true where an arm is a place B::SoN names: perl hands
+    # on the variable or element itself, and makes an element only when taken.
+    method chooses_a_place() {
+        for my $arm ( $self->inputs->@[ 1, 2 ] ) {
+            next unless blessed($arm);
+            return true if $arm->can('place') && $arm->place || $arm isa Chalk::IR::Node::TernaryExpr && $arm->chooses_a_place;
+        }
+        return false;
+    }
+
     # is_alias_guard -> true for a FOREACH ALIAS'S GUARD: c ? \$a[i] : undef,
     # its reference read only through derefs (Ref's is_alias_ref).
     method is_alias_guard() {

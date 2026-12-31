@@ -505,6 +505,7 @@ sub phi_type ($b, $phi) {
             blessed($n) && ( $n->operation eq 'ArrayLiteral' && $n->stamp_is('Array')   # static type
                 || $n->operation eq 'PostfixDeref' && $n->is_array_deref && $n->copy
                 || $n->operation eq 'AliasList'
+                || $n->operation =~ /\A(?:Regex)?Match\z/ && _is_list($n)    # (its groups)
                 || $n->operation eq 'Call' && $n->is_sub_call && ( ( $n->can('want') ? $n->want : undef ) // '' ) eq 'list'
                 || $n->operation eq 'Phi' && grep( { blessed($_) && $_->operation eq 'ListAppend' } $n->inputs->@* )
                 || $n->operation eq 'Phi' && !$n->memory && $d < 4 && $merge->( $n, $d + 1 )

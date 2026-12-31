@@ -5220,10 +5220,7 @@ chk:
   %ro = call i1 @t2_is_ro(%Slot* %c)
   br i1 %ro, label %rodie, label %st
 rodie:
-  %m0 = call %Str @t2_str(i8* getelementptr ([44 x i8], [44 x i8]* @lit_ro, i64 0, i64 0), i64 43)
-  %as = call %Str @t2_str(i8* %at, i64 %n)
-  %m = call %Str @t2_concat(%Str %m0, %Str %as)
-  call void @t2_die_unwind(%Str %m)
+  call void @t2_die_ro(i8* %at, i64 %n)
   br label %done
 st:
   call void @t2_cell_set(%Slot* %c, %Slot %v)
@@ -7742,6 +7739,7 @@ hash:
 own:
   ret %Slot %r
 }
+@msg_ro_nowhere = private unnamed_addr constant [92 x i8] c"chalk: refused at run time: a store into a read-only value, on a line B::SoN does not give\0A\00"
 @lit_ro = private unnamed_addr constant [44 x i8] c"Modification of a read-only value attempted\00"
 ; t2_alias_store(raw, v, at) -> stored where the alias points (true); false
 ; where raw is no alias -- an absent element (made a fresh cell by the
@@ -7802,11 +7800,23 @@ undef:
 none:
   ret i1 0
 ro:
+  call void @t2_die_ro(i8* %at, i64 %atn)
+  ret i1 1
+}
+; t2_die_ro(at, n) -> perl\'s die on a store into a read-only value; with no place
+; to name (n is 0), which a program could print, a stop.
+define internal void @t2_die_ro(i8* %at, i64 %n) {
+  %none = icmp eq i64 %n, 0
+  br i1 %none, label %stop, label %die
+stop:
+  call void @t2_stop(i8* getelementptr ([92 x i8], [92 x i8]* @msg_ro_nowhere, i64 0, i64 0), i64 91)
+  unreachable
+die:
   %m0 = call %Str @t2_str(i8* getelementptr ([44 x i8], [44 x i8]* @lit_ro, i64 0, i64 0), i64 43)
-  %as = call %Str @t2_str(i8* %at, i64 %atn)
+  %as = call %Str @t2_str(i8* %at, i64 %n)
   %m = call %Str @t2_concat(%Str %m0, %Str %as)
   call void @t2_die_unwind(%Str %m)
-  ret i1 1
+  ret void
 }
 ; t2_fresh(v) -> a scalar reference to a new cell holding v
 define internal %Slot @t2_fresh(%Slot %v) {

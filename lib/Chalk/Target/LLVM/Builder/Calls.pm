@@ -825,6 +825,28 @@ sub call_writes_args ($b, $c) {
     return 0;
 }
 
+# _chosen_alias($n, $type, $arm) -> what $arm->(X) makes, of $type, for the arm
+# X the choice $n takes: each made in its own block, so only that one is.
+sub _chosen_alias ( $b, $n, $type, $arm ) {
+    my ($cond, $then, $else) = $n->inputs->@*;
+    my $c = $b->truth($b->value($cond));
+    my $from = $b->{fn}{cur};
+    my $in_arm = sub ($x) {
+        local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
+        return $arm->($x);
+    };
+    my $tb = $b->new_block('then');
+    my $tv = $in_arm->($then);
+    my $tend = $b->{fn}{cur};
+    my $eb = $b->new_block('else');
+    my $ev = $in_arm->($else);
+    my $eend = $b->{fn}{cur};
+    my $jb = $b->new_block('join');
+    $from->{term} = [ 'condbr', $c, $tb, $eb ];
+    $tend->{term} = [ 'br', $jb ];
+    $eend->{term} = [ 'br', $jb ];
+    return $b->emit(op => 'Phi', type => $type, inputs => [ $tv, $ev ], attr => { from => [ $tend, $eend ] });
+}
 # arg_alias($n) -> what @_ holds for a scalar argument: an alias of the
 # caller's container (a scalar reference to a variable, an element alias),
 # a literal as it is (read-only), else a fresh cell of the value (a
@@ -875,6 +897,7 @@ sub arg_alias ($b, $n) {
             && refaddr( $n->mem_in ) != refaddr( $call->mem_in );
         return $b->emit(op => 'SRef', type => '%Slot', inputs => [ $b->location($n) ]);
     }
+    return $b->_chosen_alias( $n, '%Slot', sub ($x) { $b->arg_alias($x) } ) if $op eq 'TernaryExpr' && $n->chooses_a_place;
     # (a captured variable's place: its cell)
     if ($op eq 'CellRead' && $n->place) {
         return $b->emit(op => 'SRef', type => '%Slot', inputs => [ $b->value( $n->inputs->[0] ) ]);
@@ -1052,25 +1075,8 @@ sub alias_list ($b, $n) {
     }
     if ($op eq 'TernaryExpr') {
         if ( my $made = $b->{fn}{memo}{ 'items:' . refaddr($n) } ) { return $made }   # (settle_read)
-        my ($cond, $then, $else) = $n->inputs->@*;
-        my $c = $b->truth($b->value($cond));
-        my $from = $b->{fn}{cur};
-        my $arm = sub ($x) { _is_list($x) ? $b->alias_list($x) : $b->{fn}{walked} ? $b->walked_items($x) : $b->args_array($x) };
-        my $in_arm = sub ($x) {
-            local $b->{fn}{memo} = { $b->{fn}{memo}->%* };
-            return $arm->($x);
-        };
-        my $tb = $b->new_block('then');
-        my $tv = $in_arm->($then);
-        my $tend = $b->{fn}{cur};
-        my $eb = $b->new_block('else');
-        my $ev = $in_arm->($else);
-        my $eend = $b->{fn}{cur};
-        my $jb = $b->new_block('join');
-        $from->{term} = [ 'condbr', $c, $tb, $eb ];
-        $tend->{term} = [ 'br', $jb ];
-        $eend->{term} = [ 'br', $jb ];
-        return $b->emit(op => 'Phi', type => '%Array*', inputs => [ $tv, $ev ], attr => { from => [ $tend, $eend ] });
+        return $b->_chosen_alias( $n, '%Array*',
+            sub ($x) { _is_list($x) ? $b->alias_list($x) : $b->{fn}{walked} ? $b->walked_items($x) : $b->args_array($x) } );
     }
     # A LIST SLICE, `(LIST)[...]`: a copy of each item it names. perl's are
     # aliases (of sort's and grep's items, the array's own): refused where

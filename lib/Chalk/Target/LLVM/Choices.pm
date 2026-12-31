@@ -78,7 +78,7 @@ class Chalk::Target::LLVM::Choices {
     # _stays($choice) -> true for one a merge, one value, is not: it picks a
     # variable, or what it returns is its caller's context's to say.
     method _stays ($c) {
-        return $c->operation eq 'TernaryExpr' && ( $c->is_alias_guard || $c->is_pinned && blessed( $c->inputs->[1] ) && $c->inputs->[1]->operation eq 'Ref' )
+        return $c->operation eq 'TernaryExpr' && ( $c->is_alias_guard || $c->chooses_a_place || $c->is_pinned && blessed( $c->inputs->[1] ) && $c->inputs->[1]->operation eq 'Ref' )
             || $self->_names_a_variable($c) || !_called_for_a_list($c) && $self->_returned($c) && $in_context->($c);
     }
 
