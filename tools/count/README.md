@@ -1,6 +1,11 @@
 # Where the time of a check goes
 
-Copied from `scripts/count` of [perl5-rhei](https://github.com/perigrin/perl5-rhei), branch `version-5`, commit `cfbeb43`. It lives here too until there is a shared home for such tools. The one change: `--rhei` says where perl5-rhei is checked out, as `Rhei.xs` isn't in this repository.
+Copied from `scripts/count` of [perl5-rhei](https://github.com/perigrin/perl5-rhei), branch `version-5`, commit `cfbeb43`. It lives here too until there is a shared home for such tools. What is changed or added here:
+
+- `--rhei` says where perl5-rhei is checked out, as `Rhei.xs` isn't in this repository.
+- `--own REGEX` gives the calls to the subs whose full name matches, and why the reading ended. The other figures are over all that a file loads.
+- `drive-old.pl` lowers one small program through the builder in use, so that the count sees its subs as they are really called.
+- `groups.pl` gives the largest group of subs that call each other.
 
 This builds a copy of `Rhei.xs` with a count in it, runs it on files, and sums up what it says. The module itself is not changed.
 

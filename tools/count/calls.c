@@ -124,5 +124,5 @@ follow(pTHX_ rhei *r)
         fprintf(stderr, "CNT sub\t%s\t%u\t%u\t%u\t%u\t%u\t%.3f\t%.3f\t%d%d%d%d\t%d\n", SvPV_nolen(sub->full ? sub->full : sub->name), cnt_sub[i].calls, cnt_sub[i].first, cnt_sub[i].settle, cnt_sub[i].follow, cnt_sub[i].shared, cnt_sub[i].t, cnt_sub[i].max_t, cnt_info[i].tests, cnt_info[i].meth, cnt_info[i].code, cnt_info[i].calls, sub->is_main); } }
     fprintf(stderr, "CNT max\t%.3f\t%.4f\n", sum_max, sum_maxw / ((UV)1 << 30));
     for (h = 0; cnt_pairs && h < CNT_PAIRS; h++) if (cnt_pairs[h].o) { const cnt_pair *p = &cnt_pairs[h];
-        fprintf(stderr, "CNT pair\t%d\t%u\t%u\t%d%d%d%d\t%d%d%d\n", p->sub, p->n, p->looked, p->args, p->named, p->args_w, p->named_w, cnt_info[p->sub].tests, cnt_info[p->sub].meth, cnt_info[p->sub].code); }
+        fprintf(stderr, "CNT pair\t%d\t%u\t%u\t%d%d%d%d\t%d%d%d\t%s\n", p->sub, p->n, p->looked, p->args, p->named, p->args_w, p->named_w, cnt_info[p->sub].tests, cnt_info[p->sub].meth, cnt_info[p->sub].code, SvPV_nolen(r->sub_at[p->sub]->full ? r->sub_at[p->sub]->full : r->sub_at[p->sub]->name)); }
 }

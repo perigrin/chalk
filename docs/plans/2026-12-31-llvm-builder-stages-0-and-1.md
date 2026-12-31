@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Lower straight-line programs of constants, arithmetic, comparisons and `print` with subs that return pieces of IR, and find out whether that improves the type-analysis count.
+**Goal:** Lower straight-line programs of constants, arithmetic, comparisons and `print` with subs that return pieces of IR, and give perigrin the figures to judge the new shape by.
 
 **Architecture:** Beside the old builder, which stays in use and is not changed. `Order` puts the nodes in a list, operands first; `Repr` gives each its LLVM type; one `Lowering` class per family turns a node and its lowered operands into a `Piece`; `Assembler` is the only object that changes state. Only the tests reach the new path.
 
@@ -10,7 +10,7 @@
 
 **Spec:** `docs/specs/2026-12-31-llvm-builder-redesign.md`
 
-Stages 2 to 5 get plans of their own, after the gate in Task 7: what it finds may change them.
+Stages 2 to 5 get plans of their own, after perigrin has seen the figures of Task 7. They are information, not a pass mark (perigrin, 2026-12-31).
 
 ## Global Constraints
 
@@ -21,6 +21,7 @@ Stages 2 to 5 get plans of their own, after the gate in Task 7: what it finds ma
 - What the new path cannot take dies with `T2: out of its slices (REASON)\n`.
 - The same program gives byte-identical LLVM text in every run. The text may differ from the old builder's.
 - Compiled programs give perl's stdout and exit status.
+- Tests use `Test::Chalk`. Its `is` compares two arrays by address: compare lists with `is_deeply`.
 - Test first, and a commit per task.
 
 ## Review Focus
@@ -43,7 +44,11 @@ Outside the repository, once per machine. Perl must be built **with threads**: p
 # in a copy of perl5-son:
 perl Makefile.PL && make -j4 && make install
 export PERL5_SON_LIB=/path/to/perl5-son/lib
+# for the count: a perl5-rhei checkout (branch version-5) at the commit the tool fits
+git -C /path/to/perl5-rhei checkout 43e7536
 ```
+
+Some T2 tests skip unless perl is at `~/.local/share/pvm/versions/5.44.0/bin/perl`: link `$PFX` there.
 
 Check: `prove -j4 -Ilib t/bootstrap/ir/llvm-modulo-truncates-a-number.t t/bootstrap/ir/llvm-a-zero-divisor-dies.t` says `Result: PASS`, with nothing skipped. (Done on 2026-12-31 with Perl 5.44.0, perl5-son f060e5f4 and LLVM 18.1.3.)
 
@@ -61,21 +66,28 @@ Check: `prove -j4 -Ilib t/bootstrap/ir/llvm-modulo-truncates-a-number.t t/bootst
 
 ---
 
-### Task 1: The counting tool in Chalk, and a baseline
+### Task 1: The baseline
 
-**Blocked** until the Rhei session has pushed the tool. It was on no branch of perl5-rhei on 2026-12-31. Tasks 2 to 6 do not need it; Task 7 does. Do not write a substitute without asking perigrin.
+The tool is in `tools/count/`: `count.pl` (from perl5-rhei), `groups.pl`, and `drive-old.pl`, a small program that lowers `print 9 / 2, 2 < 9` through today's builder.
 
 **Files:**
-- Create: `tools/` + the tool's own file name (`tools/` is Chalk's folder for scripts)
-- Create: `docs/plans/2026-12-31-llvm-builder-count-baseline.tsv`
+- Create: `docs/plans/2026-12-31-llvm-builder-count-baseline.md`
 
 **Interfaces:**
-- Produces: for a file, the share of calls hard to answer from a summary, and the share of calls whose sub changes data reachable in two ways.
+- Produces: `count.pl --own REGEX`: for the calls to subs whose full name matches, a row for all of them and one for each sub, with `calls`, `overlap`, `tested` and `either`; and why the reading ended, and when. Without `--own` the figure is over all the program loads, mostly `Node.pm`, and says little about the builder.
+- Produces: `groups.pl FILE...`: the size of the largest group of subs that call each other, by a scan of the text.
 
-- [ ] **Step 1:** Read the whole tool. Copy it in, with its header saying which perl5-rhei commit it came from.
-- [ ] **Step 2:** Run it on `Builder.pm` and each `Builder/*.pm`. Expected, if the code is as when it was first counted: 85 to 100% hard and 38 to 87% two-way in Calls, Control, Regex, Values and Variables. If it differs, record both figures; the new one is the baseline.
-- [ ] **Step 3:** Run it again. Expected: the same figures.
-- [ ] **Step 4:** Write the baseline: columns `file`, `hard_pct`, `two_way_pct`, and a first line naming the Chalk commit and the tool's commit. Commit.
+- [ ] **Step 1:** Run both, with nothing else running:
+
+```bash
+perl tools/count/count.pl --rhei /path/to/perl5-rhei --out $NEW_DIR --lib lib \
+    --own '^Chalk::Target::LLVM::(Builder|Lower)' ../tools/count/drive-old.pl
+perl tools/count/groups.pl lib/Chalk/Target/LLVM/Builder.pm lib/Chalk/Target/LLVM/Builder/*.pm
+```
+
+  On 2026-12-31, at the code of 1195080c: Rhei stopped after 54 s in `Flow/Type.pm`, early in the lowering, having seen 207 calls of the builder's own subs: 41% overlap, 80% tested, 81% either, the same in two runs. The largest group was 143 of 356 subs.
+- [ ] **Step 2:** Run the first again. Expected: it ends for the same reason, and the shares are within 3 points. A run that stops at a limit of time does not repeat exactly.
+- [ ] **Step 3:** Write the baseline: both outputs, the Chalk and perl5-rhei commits, and that it is a partial count. Commit.
 
 ### Task 2: Piece
 
@@ -84,20 +96,19 @@ Check: `prove -j4 -Ilib t/bootstrap/ir/llvm-modulo-truncates-a-number.t t/bootst
 - Test: `t/bootstrap/ir/t2-new-piece.t`
 
 **Interfaces:**
-- Produces: `Chalk::Target::LLVM::Piece->new(nodes => [LLVM nodes, in order], result => $node_or_undef, strings => [[$node, $text, $boxed], ...], may_die => $bool)`, with a reader for each; `nodes` and `strings` default to `[]`, `may_die` to false.
-- Produces: `$piece->then($next) -> Piece`: a new one, both pieces' nodes and strings in order, `$next`'s result, `may_die` if either may.
+- Produces: `Chalk::Target::LLVM::Piece->new(nodes => [LLVM nodes, in order], result => $node_or_undef, strings => [[$node, $text, $boxed], ...])`, with a reader for each; `nodes` and `strings` default to `[]`.
+- Produces: `$piece->then($next) -> Piece`: a new one, both pieces' nodes and strings in order, `$next`'s result.
 
 `strings` names nodes that print a string constant and need its number, which only the Assembler can give.
 
 - [ ] **Step 1: Write the failing test**, with `Const` nodes `$a1`, `$a2` made by `Chalk::Target::LLVM::Node::_n`:
 
 ```perl
-my $one = Chalk::Target::LLVM::Piece->new( nodes => [$a1], result => $a1, may_die => true );
+my $one = Chalk::Target::LLVM::Piece->new( nodes => [$a1], result => $a1 );
 my $two = Chalk::Target::LLVM::Piece->new( nodes => [$a2], result => $a2, strings => [ [ $a2, 'x', false ] ] );
 my $both = $one->then($two);
-is [ map { refaddr $_ } $both->nodes->@* ], [ refaddr $a1, refaddr $a2 ], 'nodes in order';
+is_deeply [ map { refaddr $_ } $both->nodes->@* ], [ refaddr $a1, refaddr $a2 ], 'nodes in order';
 is refaddr( $both->result ), refaddr($a2), "the second's result";
-ok $both->may_die, 'may die if either may';
 is scalar $both->strings->@*, 1, 'strings kept';
 is scalar $one->nodes->@*, 1, 'the first is not changed';
 ```
@@ -118,25 +129,25 @@ is scalar $one->nodes->@*, 1, 'the first is not changed';
 - Produces: `Lowering::Convert->new->as($node, $type) -> Piece`: the rules of `as` in `Builder/Values.pm` for what is not an array. An unknown conversion dies `a conversion FROM -> TO`.
 - Produces, on each other class: `ops() -> list of T1 operation names`, and `lower($t1_node, $type, @operands) -> Piece`, where `@operands` are the LLVM nodes already made.
 
-| Class | `ops` | Rules copied from `_value` in `Builder/Values.pm` |
+| Class | `ops` | Rules, copied from `_value` in `Builder/Values.pm`; Print's from `walk` in `Builder/Control.pm` |
 |---|---|---|
-| Constants | Constant | an integer past IV_MAX is `ConstUV`; a UTF-8 string is `ConstUtf8` |
-| Arithmetic | Add Subtract Multiply Divide Modulo Negate Coerce | each op's `i64`, `double` or `%Slot` form; `Divide` and `Modulo` set `may_die` and give their message in `strings` |
+| Constants | Constant | of `const_type` `integer`, `number`, `string` or `undef` only; an integer past IV_MAX is `ConstUV`; a UTF-8 string is `ConstUtf8` |
+| Arithmetic | Add Subtract Multiply Divide Modulo Negate Coerce | each op's `i64`, `double` or `%Slot` form; `Divide` and `Modulo` give their message in `strings` |
 | Comparisons | NumLt NumGt NumLe NumGe NumEq NumNe NumCmp StrEq StrNe StrLt StrGt StrLe StrGe StrCmp Not | `Cmp` on two machine numbers, else `SlotNumCmp`; strings by `StrCmp` or `StrCmpS` |
-| Print | Print | to STDOUT only, one `Print` per operand |
+| Print | Print | to STDOUT only, one `Print` per operand; its result is a `Const` 1, print's value |
 
-Refused by name here: anything under `use integer`, a `Coerce` of a glob, a list or an aggregate, and a `Print` with a filehandle. They belong to later stages.
+Refused by name here: a constant of any other `const_type` (a regex, a reference, a glob, code), anything under `use integer`, a `Coerce` of a glob, a list or an aggregate, and a `Print` with a filehandle. They belong to later stages.
 
 - [ ] **Step 1: Write the failing test.** T1 nodes come from `Chalk::IR::NodeFactory`; operands are `Const` nodes.
 
 ```perl
-is [ map { $_->op } $arith->lower( $add, 'i64', $i7, $i2 )->nodes->@* ], ['Arith'], 'two i64s: one add';
-is [ map { $_->op } $arith->lower( $add, '%Slot', $i7, $i2 )->nodes->@* ], [ 'Convert', 'Convert', 'SlotArith' ], 'boxed, then added';
+is_deeply [ map { $_->op } $arith->lower( $add, 'i64', $i7, $i2 )->nodes->@* ], ['Arith'], 'two i64s: one add';
+is_deeply [ map { $_->op } $arith->lower( $add, '%Slot', $i7, $i2 )->nodes->@* ], [ 'Convert', 'Convert', 'SlotArith' ], 'boxed, then added';
 my $div = $arith->lower( $divide, 'double', $i7, $i2 );
-ok $div->may_die, 'a division may die';
 like $div->strings->[0][1], qr/\AIllegal division by zero at /, 'its message is asked for';
 is $cmp->lower( $num_lt, 'i1', $i7, $i2 )->result->type, 'i1', 'a comparison is an i1';
 like dies { $arith->lower( $add_under_use_integer, 'i64', $i7, $i2 ) }, qr/T2: out of its slices \(.*use integer/, 'refused by name';
+like dies { $consts->lower( $regex_constant, '%Slot' ) }, qr/T2: out of its slices \(.*regex/, 'a regex constant too';
 ```
 
   Also in this file, over the text of each `Lowering/*.pm`: none but `Convert` is named in another, and none names `Assembler`, `Order` or `Repr`. This keeps the families from calling each other in a circle.
@@ -153,8 +164,8 @@ like dies { $arith->lower( $add_under_use_integer, 'i64', $i7, $i2 ) }, qr/T2: o
 - Test: `t/bootstrap/ir/t2-new-order.t`
 
 **Interfaces:**
-- Produces: `Chalk::Target::LLVM::Order->new(ret => $return_node, ops => \%supported)`, with `nodes() -> list of T1 nodes` and `operands($t1_node) -> list of T1 nodes`. `operands` looks through numeric `Coerce`s under a numeric op, as `num_operands` does in `Builder/Shape.pm`.
-- Produces: `Chalk::Test::NewPath->new->graph($perl_source) -> ($return_node, $mop)`, through B::SoN and `Chalk::CodeGen::Pipeline`, as `through_llvm` does in `llvm-modulo-truncates-a-number.t`.
+- Produces: `Chalk::Target::LLVM::Order->new(ret => $return_node, ops => \%supported)`, with `ret` a reader, `nodes() -> list of T1 nodes` and `operands($t1_node) -> list of T1 nodes`. `nodes` leaves out `Start`, `Return` and `MemStart`: nothing lowers them. `operands` looks through numeric `Coerce`s under a numeric op, as `num_operands` does in `Builder/Shape.pm`.
+- Produces: `Chalk::Test::NewPath->new->graph($perl_source) -> ($return_node, $mop)`, through B::SoN and `Chalk::CodeGen::Pipeline`. As `through_llvm` in `llvm-modulo-truncates-a-number.t`, but its `$select` keeps the graph and returns `()`. Otherwise the old builder lowers the graph first and leaves its types on the nodes, and a `Repr` that only read them would pass every test.
 
 Rule: walk the control chain from `Start` to the `Return`. Just before each pinned node come its operands not yet listed, operands first. So a division that dies stands after every earlier `print`. Use a work list, not recursion.
 
@@ -184,11 +195,11 @@ like dies { order_of('BEGIN { print 1 } print 2;') }, qr/T2: out of its slices \
 
 **Interfaces:**
 - Consumes: `Order` (Task 4).
-- Produces: `Chalk::Target::LLVM::Repr->new(order => $order)`, `type($t1_node) -> 'i64' | 'double' | 'i1' | '%Str' | '%Slot'`. Worked out once at construction, in `Order`'s order, so no type is asked for before its operands' are known. `ADJUST` first runs `Chalk::IR::Analysis::Ranges::integer_intervals`, as `Builder::build` does.
+- Produces: `Chalk::Target::LLVM::Repr->new(order => $order)`, `type($t1_node) -> 'i64' | 'double' | 'i1' | '%Str' | '%Slot'`. Worked out once at construction, in `Order`'s order, so no type is asked for before its operands' are known. The integer intervals it reads are already on the graph: the loader puts them there.
 
 The rules are those of `_type_rule` and `arith_type` in `Builder/Shape.pm`, for the operations of Task 3.
 
-- [ ] **Step 1: Write the failing test.** Lower each program with today's builder first; it leaves its answer on each node, in `$node->shape('type')`. For every node of `Order->nodes` that has one: `is $repr->type($node), $node->shape('type')`. Fail if fewer than 20 nodes were compared. Programs:
+- [ ] **Step 1: Write the failing test.** Make the `Repr` of each program first, and check that no node has a `shape('type')` yet. Then lower the program with today's builder, which leaves its answer there. For every node of `Order->nodes` that has one: `is $repr->type($node), $node->shape('type')`. Fail if fewer than 20 nodes were compared over the three programs. Programs:
 
 ```perl
 q{my $x = 7; my $y = 2; print $x + $y, $x - $y, $x * $y, $x / $y, $x % $y, -$x;},
@@ -214,7 +225,7 @@ q{my $x = 9223372036854775807; print $x + 1, $x <=> 1, !$x;},
 - Produces: `Chalk::Target::LLVM::Node`'s `set_string_id($n)`, which sets `attr->{id}`. Only the Assembler calls it, as only the Printer calls `set_name`.
 - Produces: `NewPath->run($source) -> { out, err, exit }` and `NewPath->perl($source)`, the same from perl itself.
 
-`text` takes `Order`'s nodes one by one, hands each its lowered operands, appends the piece to the one block, numbers its strings in order of first use, and drops the piece. `SaveArgs` comes first, the terminator `['ret']` last. It then runs `Chalk::Target::LLVM::Ownership->new(blocks => ..., borrows => 1)->place`, and gives `Printer::print_module` the hash it reads: `{ fn => { blocks }, strs, boxed }`. `borrows` may be 1 because no supported operation runs the program's own code. `may_die` needs no block here: with no `eval` in the program, the runtime dies.
+`text` takes `Order`'s nodes one by one, hands each its lowered operands, appends the piece to the one block, numbers its strings in order of first use, and drops the piece. `SaveArgs` comes first, the terminator `['ret']` last. It then runs `Chalk::Target::LLVM::Ownership->new(blocks => ..., borrows => 1)->place`, and gives `Printer::print_module` the hash it reads: `{ fn => { blocks }, strs, boxed }`. `borrows` may be 1 because no supported operation runs the program's own code. An operation that may die needs no block here: with no `eval` in the program, the runtime dies.
 
 - [ ] **Step 1: Write the failing test.** For each program: `out` and `exit` from `run` equal perl's. Several statements per program keep the file quick.
 
@@ -224,6 +235,7 @@ q{my $x = 7; my $y = 2; print $x < $y, "|", $x >= $y, "|", $x == $y, "|", $x != 
 q{my $s = "abc"; my $t = "abd"; print $s lt $t, "|", $s eq $t, "|", $s cmp $t, "|", $s ge $t, "\n";},
 q{my $x = 9223372036854775807; print $x + 1, "\n", $x - 1, "\n", $x == 9223372036854775806, "\n", 18446744073709551615 - 1, "\n";},
 q{no warnings; my $n = "nan"; my $m = $n + 0; print $m == $m, "|", $m != $m, "|", $m <=> 1, "|\n";},   # |1||
+q{my $r = print "x"; print $r, "\n";},   # x1
 q{no warnings; my $s = "12abc"; my $e = "1e3"; print $s + 1, "\n", $e * 2, "\n";},
 q{my $z = 0; print "before\n"; print 1 / $z; print "after\n";},
 q{my $z = 0; print "before\n"; print 1 % $z; print "after\n";},
@@ -231,7 +243,7 @@ q{my $z = 0; print "before\n"; print 1 % $z; print "after\n";},
 
   On 2026-12-31 each of these held only stage 1's operations and gave perl's output through today's builder.
 
-  Also: `err` matches `qr/\AIllegal division by zero at .* line \d+\.\n/` for the division; and the text of the first program is byte-identical from two processes with `PERL_HASH_SEED=1` and `PERL_HASH_SEED=2`.
+  Also: `print qr/x/` and `my $r = \1; print $r > 5` are refused by name; `err` matches `qr/\AIllegal division by zero at .* line \d+\.\n/` for the division; and the text of the first program is byte-identical from two processes with `PERL_HASH_SEED=1` and `PERL_HASH_SEED=2`.
 
 - [ ] **Step 2:** Run it. Expected: FAIL, cannot locate `Assembler.pm`.
 - [ ] **Step 3:** Implement.
@@ -239,21 +251,27 @@ q{my $z = 0; print "before\n"; print 1 % $z; print "after\n";},
 - [ ] **Step 5:** Run `prove -j4 -Ilib t/bootstrap/ir/t2-new-*.t t/bootstrap/style-every-module-is-a-class.t t/bootstrap/lib-loads-no-outside-modules.t`. Expected: PASS.
 - [ ] **Step 6:** Commit.
 
-### Task 7: The count, and the decision
+### Task 7: The figures, for perigrin to judge
 
 **Files:**
-- Create: `docs/plans/2026-12-31-llvm-builder-stage-1-result.md`
+- Create: `tools/count/drive-new.pl`, `docs/plans/2026-12-31-llvm-builder-stage-1-result.md`
 
 **Interfaces:**
-- Consumes: the tool and baseline (Task 1), the new files (Tasks 2 to 6).
+- Consumes: the tools and baseline (Task 1), the new files (Tasks 2 to 6).
 
-- [ ] **Step 1:** Run the tool on each new file, on the same commit twice. Expected: the same figures.
-- [ ] **Step 2:** Compare with the baseline. **The gate passes when, over all calls in the new files, both percentages are below the lowest of today's five files** (85% and 38% by the first count; the baseline's own figures if they differ).
-- [ ] **Step 3:** Run every test: `prove -j4 -Ilib t/bootstrap/*.t t/bootstrap/ir/*.t`. Compare with the same run on the commit before Task 2. Expected: no file fails that passed before.
-- [ ] **Step 4:** Write the result: the figures side by side, what is still hard and why, and what stage 2 should do differently.
-- [ ] **Step 5:** Commit, and give perigrin the result. **Stop here whether or not the gate passes.**
+- [ ] **Step 1:** Write `drive-new.pl`: the graph of `drive-old.pl`, through `Assembler`. Check that `lli` prints the same for both.
+- [ ] **Step 2:** Count it as in Task 1, with `--own '^Chalk::Target::LLVM::(Piece|Lowering|Order|Repr|Assembler)'`, and run `groups.pl` on the new files.
+- [ ] **Step 3:** Run every test: `prove -j4 -Ilib t/bootstrap/*.t t/bootstrap/ir/*.t`. Compare failures and skips with the same run on the commit before Task 2. Expected: no file fails or skips that passed before.
+- [ ] **Step 4:** Write the result, old and new side by side: whether Rhei read the program to its end and in what time; `overlap` and `tested` for each sub; the largest group; what is still hard and why; and how the new code was to write and to read.
+- [ ] **Step 5:** Commit, and give perigrin the result. **Stop here: perigrin judges the figures, and decides on stage 2.** No figure ends the redesign by itself.
 
-What this gate can show: these are the builder's simplest operations, with no aliases, containers, branches or calls. A pass is needed, but it does not prove the design for those. The count runs again after stage 2, on Containers and Variables.
+What the result must say about its own figures:
+
+- `overlap` is the one that bears on the design: the call writes to something two ways lead to.
+- `tested` is not. It counts any sub that calls a method on a parameter: every `$b` sub of the old builder, and every `lower($t1_node, ...)` of the new one.
+- Calls to field readers are never hard, and the new classes have many. Give the share with and without them. In a reviewer's prototype `overlap` fell from 92% to 32% with them, and to 65% without.
+- The two sides are not the same work: the old builder is read only in part, and it also handles calls, loops and containers. These are the builder's simplest operations, so good figures do not prove the design for the rest.
+- The largest group is weak evidence too: stage 1 replaces only a small part of it.
 
 ## What the spec asks that waits
 

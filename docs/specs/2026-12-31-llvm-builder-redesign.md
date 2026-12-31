@@ -9,14 +9,16 @@ and what blesses or reads the builder (`Lower.pm`, `Printer.pm`, `Choices.pm`).
 ## Why
 
 - perigrin does not like how the subsystem was implemented, and wants all of it
-  redone.
+  redone. Its current architecture "has hampered our speed on other
+  implementation changes" (perigrin, 2026-12-31): the speed at which changes get
+  made, not that of the code.
 - Chalk's type inference is moving to two passes built on per-sub summaries
   (design: https://claude.ai/artifact/3tea3EQgAtKVRfESUcGDWh). T2 compiles
   itself, so the builder is also a program those passes must type.
 - A type-analysis count found 85 to 100% of calls in Calls, Control, Regex,
   Values and Variables hard to answer from a per-sub summary, and in 38 to 87%
-  of calls the sub changes data that can be reached in two ways. The tool that
-  counted is not in this repository: these figures have not been checked here.
+  of calls the sub changes data that can be reached in two ways. That was at
+  5b84640c, each file read alone, the largest only in part (`tools/count/`).
 - Constraint 6 of CLAUDE.md (all classes, no packages) already requires the
   builder to stop being one blessed hash over 8 files.
 
@@ -66,6 +68,11 @@ cause 2 but not cause 3, and the memo must then be passed and returned too.
   old builder's. Two runs of the new builder on one program must still give
   byte-identical text (CLAUDE.md, determinism).
 
+- **Maintainability is more important than speed, and the change is worth it even
+  if the type-analysis count gets no better or things get much slower**
+  (perigrin, 2026-12-31). The count is information for perigrin to judge by, not
+  a pass mark.
+
 ## The design (B)
 
 1. **Program facts.** The answers now cached on `$b` (`ties`, `destroys`,
@@ -90,14 +97,14 @@ modules.
 
 | Stage | Work | Passes when |
 |---|---|---|
-| 0 | Perl 5.44, perl5-son and the counting tool (or a replacement) in one place; a baseline count of today's builder | The count and the T2 tests run on today's builder |
-| 1 | Beside the old builder: the piece, the assembler, arithmetic and comparisons | Same behaviour as today on programs that use only these, **and the count improves** |
+| 0 | Perl 5.44, perl5-son and the counting tool in one place; a baseline count of today's builder | The count and the T2 tests run on today's builder |
+| 1 | Beside the old builder: the piece, the assembler, arithmetic and comparisons | Same behaviour as today on programs that use only these |
 | 2 | Values, Shape, Variables, Containers | As stage 1, on their tests |
 | 3 | Control and Regex | As stage 1, on their tests |
 | 4 | Calls, and the queue of subs | All T2 tests, and T2 compiles itself |
 | 5 | The old builder deleted | The builder and `Lower.pm` are off the list in `style-every-module-is-a-class.t` |
 
-If the count does not improve at stage 1, stop there and rethink.
+Work pauses after stage 1: perigrin sees the figures and decides on stage 2.
 
 `Calls.pm` goes late because the bson session is changing it on `silent-nine`.
 That branch is not on GitHub, so its changes have not been read here.
@@ -109,11 +116,5 @@ features in T2, and faster generated code.
 
 ## Open
 
-Neither of these is needed to approve the design; stage 0 settles the first and
-stage 1 the second.
-
-1. The counting tool is outside any repository so far, and the commit its
-   figures were taken on is not known. perigrin asked for it to be kept in
-   Chalk too (2026-12-31); the Rhei session has it. Stage 0 brings it in and
-   takes a new baseline.
-2. Does B shrink the recursive group enough? Stage 1 gives the first evidence.
+Does B shrink the recursive group enough? Stage 1 gives the first evidence, and
+only a little: it replaces a small part of that group.
