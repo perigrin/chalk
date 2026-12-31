@@ -152,6 +152,32 @@ One summary goes on the wire beside each sub, in five parts:
 | Lets out: what escapes, through a returned closure, `\`, or a store | nothing |
 | Holes: what it still waits for | parameter 1, and `$main::scale` on entry |
 
+### Writes stay in order, and the list says where the sub can stop
+
+(Added 2026-12-31; the Doc does not have it. The rule is the one perigrin settled for Rhei's design.)
+
+A summary keeps the writes to package variables and fields as an ordered list, not as one join of all of them. So a caller can know that `$x` is an Int after the call, where a join gives every type that the sub ever put there.
+
+The last write alone is not enough, because a sub can stop before it:
+
+```perl
+our $x = 'start';
+sub risky { die "no\n" }
+sub fill  { $x = undef; risky(); $x = 5 }
+eval { fill() };
+say $x // 'undef';    # undef: the last write never ran
+```
+
+The list marks three kinds of place:
+
+- **Where the sub may leave early:** a `die`, a call that may die or exit, a call that may leave the caller's loop. Whoever catches it sees what was written up to there, by any of these ways out.
+- **Where it calls another sub:** that sub sees the writes so far, not the final ones.
+- **Where a write may not happen, or may be to something else:** in a branch, in a loop, or through a second name for the variable. Such a write adds its type to the one there was and does not replace it.
+
+`DESTROY` and signal handlers may write at any time, so they are not in the list.
+
+`ModSets` has no order and does not say whether a sub can die: both are new work for pass one. Today's analysis gives `Str|Undef` for `$x` above, which is right; the program becomes a test when callers begin to read summaries.
+
 ### Arrows are found by asking
 
 The voice assistant suggested a summary that lists several arrows, so each caller gets its own answer. That’s sound only with two limits.
