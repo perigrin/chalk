@@ -10,7 +10,7 @@ class Chalk::MOP::Type {
     field $name   :param :reader;
     field $parent :param :reader = undef;   # (a union has none: its members say what it is below)
     field $plain  :param = undef;           # (of a kind the tree has not: the type that holds it there)
-    field $kinds  :param :reader = 0;       # the kinds of value that are all in it, a bit each
+    field $atoms  :param :reader = 0;       # the kinds of value that are all in it, a bit each
 
     my %TYPES;
     my @WIDEST;    # the types of one name, a wider one before what is in it
@@ -57,15 +57,15 @@ class Chalk::MOP::Type {
     sub either ( $class, @types ) {
         my @members = map { $_->members->@* } @types;
         my $left    = 0;
-        $left |= $_->kinds for @members;
+        $left |= $_->atoms for @members;
         my %of = map { ( $_->text => $_ ) } grep { $_ isa Chalk::MOP::Type::Object } @members;
-        $left |= $TYPES{Object}->kinds if keys %of > 8;
-        my $any_object = ( $left | $TYPES{Object}->kinds ) == $left;
+        $left |= $TYPES{Object}->atoms if keys %of > 8;
+        my $any_object = ( $left | $TYPES{Object}->atoms ) == $left;
         my @all        = grep { !$any_object } values %of;
         my @widest;
         for my $t (@all) { push @widest, $t unless grep { $_ != $t && $t->is_subtype($_) } @all }
         for my $t (@WIDEST) {
-            my $set = $t->kinds;
+            my $set = $t->atoms;
             next if ( $left | $set ) != $left;
             push @widest, $t;
             $left ^= $set;
@@ -84,8 +84,8 @@ class Chalk::MOP::Type {
         $name = "Maybe[$name]" if @names < @kept;
         my $text = @names > 1 || grep( { $_ isa Chalk::MOP::Type::Object } @kept ) ? join( '|', map { $_->text } @kept ) : $name;
         my $all = 0;
-        $all |= $_->kinds for @kept;
-        return $TYPES{$text} //= Chalk::MOP::Type::Union->new( name => $name, text => $text, members => \@kept, kinds => $all );
+        $all |= $_->atoms for @kept;
+        return $TYPES{$text} //= Chalk::MOP::Type::Union->new( name => $name, text => $text, members => \@kept, atoms => $all );
     }
 
     method members () { return [$self] }
@@ -101,7 +101,7 @@ class Chalk::MOP::Type {
 
     # is_subtype($of) -> $self is $of or below it.
     method is_subtype ($of) {
-        return ( $kinds | $of->kinds ) == $of->kinds;
+        return ( $atoms | $of->atoms ) == $of->atoms;
     }
 
     # join($other) -> the least type both are below. (A tree, so there is one.)
@@ -133,7 +133,7 @@ class Chalk::MOP::Type {
     method _in_both ($other) {
         my @objects = grep { $_ isa Chalk::MOP::Type::Object && $_->is_subtype($other) } $self->members->@*;
         push @objects, grep { $_ isa Chalk::MOP::Type::Object && $_->is_subtype($self) } $other->members->@*;
-        return $self->either( @objects, Chalk::MOP::Type->new( name => '(both)', kinds => $kinds & $other->kinds ) );
+        return $self->either( @objects, Chalk::MOP::Type->new( name => '(both)', atoms => $atoms & $other->atoms ) );
     }
 
     # is(@names) -> is this the type of one of these names? A class's object is an Object.
@@ -145,9 +145,10 @@ class Chalk::MOP::Type {
 
     # maybe -> the union with Undef; a type that already holds undef is itself.
     method maybe () {
-        return $self if $TYPES{Undef}->is_subtype($self);
-        return $TYPES{Undef} if $self == $TYPES{None};
-        return $self->is_several ? $self->either( $self, $TYPES{Undef} ) : $self->_union( $self, $TYPES{Undef} );
+        my $undef = $TYPES{Undef};
+        return $self if $undef->is_subtype($self);
+        return $undef if $self == $TYPES{None};
+        return $self->is_several ? $self->either( $self, $undef ) : $self->_union( $self, $undef );
     }
 
     # What Sereal writes of a type, and the type it reads back. A string, never
@@ -212,10 +213,10 @@ class Chalk::MOP::Type {
         $bit *= 2;
     }
     $TYPES{None}    = Chalk::MOP::Type->new( name => 'None' );
-    $TYPES{Unknown} = Chalk::MOP::Type->new( name => 'Unknown', kinds => $has{Unknown} );
+    $TYPES{Unknown} = Chalk::MOP::Type->new( name => 'Unknown', atoms => $has{Unknown} );
     for my $pair ( @tree, @apart ) {
         my ( $name, $in, $as ) = $pair->@*;
-        $TYPES{$name} = Chalk::MOP::Type->new( name => $name, parent => $TYPES{$in}, kinds => $has{$name}, plain => $as ? $TYPES{$as} : undef );
+        $TYPES{$name} = Chalk::MOP::Type->new( name => $name, parent => $TYPES{$in}, atoms => $has{$name}, plain => $as ? $TYPES{$as} : undef );
     }
     # (Int before Boolean: the two together are False|Int)
     @WIDEST = map { $TYPES{$_} } qw(Unknown List Scalar Ref BlessedRef ScalarRef Str Num Int Boolean);
