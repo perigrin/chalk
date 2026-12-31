@@ -1,6 +1,6 @@
 # The LLVM builder, redesigned
 
-**Status: APPROVED by perigrin, 2026-12-31. Nothing is built.** Plan for stages
+**Status: APPROVED by perigrin, 2026-12-31. Stages 0 and 1 are built.** Plan for stages
 0 and 1: `docs/plans/2026-12-31-llvm-builder-stages-0-and-1.md`.
 
 Scope: `lib/Chalk/Target/LLVM/Builder.pm` and `lib/Chalk/Target/LLVM/Builder/*.pm`,
@@ -100,7 +100,7 @@ modules.
 |---|---|---|
 | 0 | Perl 5.44, perl5-son and the counting tool in one place; a baseline count of today's builder | The count and the T2 tests run on today's builder |
 | 1 | Beside the old builder: the piece, the assembler, arithmetic and comparisons | Same behaviour as today on programs that use only these |
-| 2 | Values, Shape, Variables, Containers | As stage 1, on their tests |
+| 2 | Values, Shape, Variables, Containers, in parts: `docs/plans/2026-12-31-llvm-builder-stage-2a.md` | As stage 1, on their tests |
 | 3 | Control and Regex | As stage 1, on their tests |
 | 4 | Calls, and the queue of subs | All T2 tests, and T2 compiles itself |
 | 5 | The old builder deleted | The builder and `Lower.pm` are off the list in `style-every-module-is-a-class.t` |
