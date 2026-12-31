@@ -15,8 +15,12 @@ use experimental 'class';
 class K {
     method m ($a, $b, $c, $d, $e = 5, %o) { return join ',', $a, $b, $c, $d, $e, map { "$_$o{$_}" } sort keys %o }
 }
+class L { method n { 1 } }
+class M { method n { 2 } }
+class N { method n { 3 } }
 our %h = (a => 1, b => 2, c => 3);
 sub g ($x) { local $h{a} = $x; local $h{b} = $x; local $h{c} = $x; return join ',', map { $h{$_} } sort keys %h }
+print map({ $_->new->n } qw(L M N)), "\n";
 print K->new->m(1, 2, 3, 4, 6, z => 7), "\n", g(9), "\n", g(8), "\n";
 P
 close $pfh;

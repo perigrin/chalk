@@ -129,8 +129,8 @@ sub build ($b, $ret) {
         || ( $b->{mop} && grep { my %o = $_->overloads; %o } $b->{mop}->classes );
     # (an object of one is an OBJECT, to reftype, isa and a string of it)
     if ( $b->{mop} ) {
-        my @native = grep { $_->is_feature_class } $b->{mop}->classes;
-        $b->emit(op => 'ObjectClass', type => 'void', inputs => [ $b->const_str( $_->name ) ]) for @native;
+        my @native = map { $_->name } grep { $_->is_feature_class } $b->{mop}->classes;
+        $b->emit(op => 'ObjectClass', type => 'void', inputs => [ $b->const_str($_) ]) for sort @native;
     }
     $b->special_startup;
     $b->glob_stashes;
