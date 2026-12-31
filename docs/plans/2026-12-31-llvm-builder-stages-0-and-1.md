@@ -259,7 +259,7 @@ q{my $z = 0; print "before\n"; print 1 % $z; print "after\n";},
 **Interfaces:**
 - Consumes: the tools and baseline (Task 1), the new files (Tasks 2 to 6).
 
-- [ ] **Step 1:** Write `drive-new.pl`: the graph of `drive-old.pl`, through `Assembler`. No loader has seen that graph, so call `Chalk::IR::Analysis::Ranges::integer_intervals` on it first, as `Builder::build` does; without it the new path boxes what the old one keeps in machine numbers. Check that `lli` prints the same for both, and that both texts hold the same operations in `main` (`add i64`, `t2_div`, `icmp slt`).
+- [ ] **Step 1:** Write `drive-new.pl`: the graph of `drive-old.pl`, through `Assembler`. No loader has seen that graph, so call `Chalk::IR::Analysis::Ranges::integer_intervals` on it first, as `Builder::build` does; without it the new path boxes what the old one keeps in machine numbers. Check that `lli` prints the same for both, and that in both texts `@program` calls `t2_div`, has an `icmp slt` and calls no `t2_slot_` function.
 - [ ] **Step 2:** Count it as in Task 1, with `--own '^Chalk::Target::LLVM::(Piece|Lowering|Order|Repr|Assembler)'`, and run `groups.pl` on the new files.
 - [ ] **Step 3:** Run every test: `prove -j4 -Ilib t/bootstrap/*.t t/bootstrap/ir/*.t`. Compare failures and skips with the same run on the commit before Task 2. Expected: no file fails or skips that passed before.
 - [ ] **Step 4:** Write the result, old and new side by side: whether Rhei read the program to its end and in what time; `overlap` and `tested` for each sub; the largest group; what is still hard and why; and how the new code was to write and to read.
