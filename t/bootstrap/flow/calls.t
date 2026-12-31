@@ -93,13 +93,13 @@ gives( 'Scalar',       'an element shifted off a tied array',  "$tie tie my \@a,
 gives( 'Scalar',       'an element of a tied array by place',  "$tie tie my \@a, 'H'; my (\$x) = \@a;\n$see" );
 gives( 'Scalar',       'an element in a foreach over one',     "$tie tie my \@a, 'H'; my \$x; for my \$e (\@a) { \$x = \$e }\n$see" );
 gives( 'Scalar',       'a value of a tied hash',               "$tie tie my \%h, 'H'; my (\$x) = values \%h;\n$see" );
-gives( 'Scalar',       'what print gives',                     "my \$x = print 1;\n$see" );
+gives( 'Boolean|Undef', 'what print gives',                    "my \$x = print 1;\n$see" );
 
 # --- what a builtin puts in its operands
 gives( 'GlobRef|Undef', 'open puts a handle',                  "my \%h; open \$h{f}, '<', 'f'; my \$x = \$h{f};\n$see" );
 gives( 'GlobRef|Undef', 'opendir too',                         "my \%h; opendir \$h{f}, 'f'; my \$x = \$h{f};\n$see" );
 gives( 'GlobRef|Undef', 'pipe puts two',                       "my \%h; pipe \$h{f}, \$h{g}; my \$x = \$h{g};\n$see" );
-gives( 'Str|Undef',    'read puts text',                      "my \%h = (f => 1); read *STDIN, \$h{f}, 1; my \$x = \$h{f};\n$see" );
+gives( 'Str',          'read puts text',                      "my \%h = (f => 1); read *STDIN, \$h{f}, 1; my \$x = \$h{f};\n$see" );
 gives( 'Str|Undef',    'a key that each gives of a plain hash', "my \%h = (a => 1); my \$x = each \%h;\n$see" );
 
 # --- a method, by the class of the object
