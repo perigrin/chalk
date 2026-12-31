@@ -386,8 +386,12 @@ class Chalk::Grammar::Perl::TypeLibrary {
     sub its_method ($test) { return $ITS_METHOD{$test} }
 
     # reference_named($text) -> the kind of reference that `ref` and `reftype` give that name, or undef: `ref \my @a` is ARRAY.
-    my %REFERENCE = ( ARRAY => 'Array', HASH => 'Hash', CODE => 'Code', GLOB => 'Glob' );
+    # (those of one kind have several names: a Scalar is a SCALAR, a REF, an LVALUE or a VSTRING)
+    my %REFERENCE = ( ARRAY => 'Array', HASH => 'Hash', CODE => 'Code', GLOB => 'Glob', map { ( $_ => 'Scalar' ) } qw(SCALAR REF LVALUE VSTRING) );
     sub reference_named ($text) { return $REFERENCE{$text} }
+    # may_be_a_reference($text) -> may `$x isa` that name be true of an object of any class, by what it refers to?
+    my %OF_ANY_CLASS = map { ( $_ => true ) } keys %REFERENCE, qw(OBJECT REGEXP FORMAT IO);
+    sub may_be_a_reference ($text) { return $OF_ANY_CLASS{$text} // false }
 
     # WHAT PERL FILLS a variable of its own with, by its name; undef for one that a program names.
     my %FILLED = (

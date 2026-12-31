@@ -3644,7 +3644,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         if ( $asked eq 'reference eq' || $asked eq 'reftype eq' ) {
             return $is->proved( 'reference', !$holds, $self->_may_be_odd($is) ) if $name eq '' && $asked eq 'reference eq';
             my $kind = Chalk::Grammar::Perl::TypeLibrary::reference_named($name);
-            return $is->proved_kind( $kind, $asked eq 'reftype eq', $holds ) if $kind;
+            # (what is no SCALAR may be a REF, which is of the same kind)
+            return !$holds && $kind eq 'Scalar' ? $is : $is->proved_kind( $kind, $asked eq 'reftype eq', $holds ) if $kind;
             return $holds ? $is->proved( 'reference', true, false ) : $is if $asked eq 'reftype eq' || !defined $self->_class_place($name);
         }
         # (a class may be asked through a method that the program wrote for it)
@@ -3687,6 +3688,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return defined $sub && $sub ne $NOT_READ ? 'yes' : 'maybe';
         }
         return 'yes' if $class eq $name;
+        return 'maybe' if Chalk::Grammar::Perl::TypeLibrary::may_be_a_reference($name);
         my $at = $self->_class($class) // return 'maybe';
         while ( $at->name ne $name ) {
             # (B::SoN does not say that a package has two parents, so one with none known may have some)

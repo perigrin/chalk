@@ -17,4 +17,5 @@ They come from the test programs of a paper that is not public yet, at its commi
 `refused.tsv` lists each program Chalk refuses, and why.
 `differs.tsv` lists each program whose compiled form does not print what perl prints, and why:
 "silent" is a wrong answer, "stops" ends the program with a message.
+`narrower.tsv` lists each mark whose type is too narrow, which is an error, and its cause.
 `t/lib/Chalk/Test/FlowCase.pm` reads the programs.

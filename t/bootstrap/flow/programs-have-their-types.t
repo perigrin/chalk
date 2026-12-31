@@ -16,12 +16,9 @@ my sub rows ($file) {
     return map { [ split /\t/ ] } @line;
 }
 my %listed = map { ( "$_->[0]\t$_->[1]" => $_->[3] ) } rows('wider.tsv');
-# What B::SoN's graph has wrong, no analysis of it has right; nor what the graph does not show: that a match
-# writes %+, that a write to an argument may die and a STORE too, the code of a format and of a pattern made
-# at run time. T2 refuses these five by name.
-my %differs = map { ( $_->[0] => 1 ) } rows('differs.tsv');
-$differs{$_} = 1 for qw(278-a-copy-of-a-named-capture-is-a-key-of-its-own 296-a-write-to-an-argument-may-die
-    417-a-store-that-dies-ends-the-path 439-the-code-in-a-format-may-write 441-a-pattern-made-at-run-time-may-run-code);
+# What the graph does not show, no analysis of it has right: each such mark, and what is not shown.
+my %narrower = map { ( "$_->[0]\t$_->[1]" => 1 ) } rows('narrower.tsv');
+my %met;
 
 # (the same shuffles every time)
 my $seed = 42;
@@ -49,16 +46,18 @@ for my $case (@cases) {
         my $at    = "$case->{name}\t$mark->{line}";
         my $was   = delete $listed{$at};
         $found[$n] = join '|', map { $_ eq 'List' ? ( 'Scalar', 'List[Scalar...]' ) : $_ } split /\|/, $found->text;
-        if    ( !$found->holds( $want->{type} ) && !$mark->{wide} && !$differs{ $case->{name} } ) { push @narrow, "$at: marked $mark->{type}, found " . $found->text }
+        if    ( !$found->holds( $want->{type} ) && !$mark->{wide} ) { $met{$at} = 1; push @narrow, "$at: marked $mark->{type}, found " . $found->text if !$narrower{$at} }
         # (one that says a position is always there says more than its mark)
         elsif ( $mark->{type} =~ /\AList\[/ && ( $list{$n} eq $mark->{type} =~ s/ //gr || $list{$n} eq $mark->{type} =~ s/[ ?]//gr ) ) { $right++; push @other, "$at is right now" if defined $was }
         elsif ( $want->{whole} && ( $found == $want->{type} || $mark->{wide} && $want->{type}->holds($found) ) ) { $right++; push @other, "$at is right now" if defined $was }
         elsif ( ( $was // '' ) ne $found->text ) { push @other, join "\t", $at, $mark->{type}, $found->text }
     }
 
-    if ( !$differs{ $case->{name} } ) {
-        for my $run ( $case->{runs}->@* ) {
-            push @lost, map { "$case->{name}\t$case->{marks}[ $_->[0] ]{line}: found $found[ $_->[0] ], perl has $_->[2]" } grep { !$_->[1] } values_under_perl( $case, $run, @found );
+    for my $run ( $case->{runs}->@* ) {
+        for my $value ( grep { !$_->[1] } values_under_perl( $case, $run, @found ) ) {
+            my $at = "$case->{name}\t$case->{marks}[ $value->[0] ]{line}";
+            $met{$at} = 1;
+            push @lost, "$at: found $found[ $value->[0] ], perl has $value->[2]" if !$narrower{$at};
         }
     }
 
@@ -81,6 +80,7 @@ is( join( ', ', @order ),   '', 'the order of the work changes no type' );
 is( join( ', ', @certain ), '', "less certain input makes no type narrower ($blurred tried)" );
 is( join( "\n", @other ),   '', 'wider.tsv lists each type that is wider, as it is' );
 is( join( ', ', sort keys %listed ), '', '... and nothing else' );
+is( join( ', ', grep { !$met{$_} } sort keys %narrower ), '', 'narrower.tsv lists only what is too narrow, each with its cause' );
 ok( $right > 0 && $blurred > 100, "$right marks have the marked type" );
 
 done_testing;

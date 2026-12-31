@@ -1,0 +1,14 @@
+096-a-my-that-did-not-run-keeps-what-it-had	6	a `my` under a condition that does not run keeps its last value: not in the graph
+171-a-sub-that-is-assigned-while-the-program-runs-is-not-there-b	8	a sub assigned as the program runs is not the one a plain call reaches: not in the graph
+199-an-undef-that-perl-makes-an-array-of-is-no-error	5	a push through an undef argument makes an array: not in the graph
+224-an-accessor-called-as-a-function-makes-a-container	6	a read through $_[0] of undef makes a container for the caller: not in the graph
+278-a-copy-of-a-named-capture-is-a-key-of-its-own	10	a match writes %+: not in the graph; T2 refuses it
+296-a-write-to-an-argument-may-die	6	a write to an argument may die: not in the graph; T2 refuses it
+339-use-with-a-version-calls-version	7	`use P VERSION` calls the VERSION method: not in the graph
+387-an-element-is-made-through-a-choice	7	which arm of a choice, or what a `do` gives, an element is made through: B::SoN and Flow
+387-an-element-is-made-through-a-choice	15	which arm of a choice, or what a `do` gives, an element is made through: B::SoN and Flow
+399-tied-and-lock-make-the-element	6	`tied` and `lock` make the element: not in the graph
+399-tied-and-lock-make-the-element	10	`tied` and `lock` make the element: not in the graph
+417-a-store-that-dies-ends-the-path	13	a STORE may die: not in the graph; T2 refuses it
+439-the-code-in-a-format-may-write	9	the code in a format may write: not in the graph; T2 refuses it
+441-a-pattern-made-at-run-time-may-run-code	7	a pattern made at run time may run code: not in the graph; T2 refuses it

@@ -1,12 +1,9 @@
 076-substr-past-the-end-is-undef	stops: substr past the end
 096-a-my-that-did-not-run-keeps-what-it-had	silent: `my $v = 1 if $n` that does not run keeps the last value in perl
 171-a-sub-that-is-assigned-while-the-program-runs-is-not-there-b	stops: AUTOLOAD for a plain call
-177-import-need-not-exist-and-a-sub-may-be-named-by-a-string-aft	stops: a class method `import` that no class has
 178-an-argument-that-the-sub-cannot-use-is-an-error-at-the-call	the same: the program prints a number made from an address
 199-an-undef-that-perl-makes-an-array-of-is-no-error	stops: an array dereference of a value that may be undef makes no array
-222-the-names-that-ref-gives-a-plain-reference	silent: `isa HASH` of an object whose class is Dog
 224-an-accessor-called-as-a-function-makes-a-container	silent: a read through $_[0] of undef makes no container for the caller
-273-every-class-can-import	silent: can('import') of a class that has none
 299-classes-are-looked-through-depth-first	stops: `use parent -norequire` over more than one level (new is not found)
 316-next-method-follows-the-order-of-the-object-s-class	stops: `use parent -norequire` over more than one level (new is not found)
 323-a-sub-called-as-a-method-takes-anything	stops: a method named at run time
@@ -15,9 +12,7 @@
 335-super-follows-the-package-it-is-written-in	stops: `use parent -norequire` over more than one level (new is not found)
 339-use-with-a-version-calls-version	stops: a store into %INC
 350-an-element-that-is-picked-before-the-array-moves	silent: `$b[0] //= shift @b` stores into the element picked before the shift
-377-looking-inside-an-element-makes-it	silent: `$a[2]{k}` read makes the element $a[2]
 387-an-element-is-made-through-a-choice	silent: a foreach over `$t ? $a[2] : 0` or `do { $c[2] }` makes the element
 397-an-empty-pattern-stands-for-the-last-one-that-matched	silent: an empty pattern is the last one that matched
 399-tied-and-lock-make-the-element	silent: `tied $a[1]` and `lock $b[1]` make the element
 404-an-empty-string-is-an-empty-pattern	silent: an empty string as a pattern is an empty pattern
-425-a-bless-into-a-class-that-is-not-known	silent: bless into a class named by undef or "" is main

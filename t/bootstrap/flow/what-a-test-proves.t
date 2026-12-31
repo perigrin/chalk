@@ -57,6 +57,15 @@ of_classes( 'ref $x eq "P"',    '(blessed)',                    '(blessed)|Bless
 # (either may be what failed)
 of_classes( '$x && $x->can("m")', '(blessed)|(str)|Blessed[Ref[Hash]]', '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
 
+of_classes( '$x isa HASH',      '(blessed)|Blessed[Ref[Hash]]', '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
+of_classes( '$x isa OBJECT',    '(blessed)|Blessed[Ref[Hash]]', '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
+
+# the names of the kinds of reference that are no array, hash or code, where the program has an object too
+for my $name (qw(SCALAR REF LVALUE VSTRING)) {
+    arms( qq{ref \$x eq "$name"}, 'ScalarRef', 'ScalarRef|Str|Undef', 'undef, "a", \$::n, \\$::n; my $o = bless {}, "H"' );
+}
+arms( 'ref $x eq "Regexp"',      'Regex',                          'Regex|Str|Undef', 'undef, "a", qr/a/; my $o = bless {}, "H"' );
+
 # an object whose class is no package of the program, or is named 0
 my $odd = 'undef, (bless [], "Zed"), (bless {}, "0")';
 arms( '$x isa Zed',              'Blessed[Ref[Array]]|Blessed[Ref[Hash]]',    'Blessed[Ref[Hash]]|Undef', $odd );

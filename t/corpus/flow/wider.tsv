@@ -1,10 +1,8 @@
 009-a-list-assignment-reads-before-it-writes	5	ArrayRef	ArrayRef|Int
 009-a-list-assignment-reads-before-it-writes	6	Int	ArrayRef|Int
-199-an-undef-that-perl-makes-an-array-of-is-no-error	5	ArrayRef	None
 209-asking-for-a-method-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
 213-code-that-cannot-be-read-may-write-what-it-is-given	5	Int	Scalar
 218-asking-for-a-class-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
-222-the-names-that-ref-gives-a-plain-reference	7	ScalarRef	None
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	6	ArrayRef	Scalar
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	9	Int	Scalar
 277-infinity-less-infinity	4	Inf	Str
@@ -21,11 +19,6 @@
 350-an-element-that-is-picked-before-the-array-moves	10	ArrayRef | Undef	ArrayRef|Int|Undef
 366-a-foreach-sees-what-is-pushed-while-it-runs	6	ArrayRef | Int	ArrayRef|Int|Undef
 372-the-word-inf-is-text	8	Inf	Str
-377-looking-inside-an-element-makes-it	6	Undef	Str
-377-looking-inside-an-element-makes-it	7	HashRef	Undef
-377-looking-inside-an-element-makes-it	8	Str	Undef
-399-tied-and-lock-make-the-element	6	Undef	ArrayRef
-399-tied-and-lock-make-the-element	10	Undef	ArrayRef
 417-a-store-that-dies-ends-the-path	13	Int	ArrayRef
 424-a-class-may-have-a-number-for-a-name	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
 425-a-bless-into-a-class-that-is-not-known	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]

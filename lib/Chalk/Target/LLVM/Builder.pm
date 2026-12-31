@@ -127,6 +127,8 @@ sub build ($b, $ret) {
     my @destroys = $b->destroys;
     $b->make_mop if @destroys || $b->special_containers->%* || ( grep { $_->operation eq 'IsaOp' || $_->operation eq 'Call' && ( ( $_->dispatch_kind // '' ) =~ /\A(?:method|dynamic_method)\z/ || ( $_->builtin_kind // '' ) =~ /\A(?:binds|sub_defined|overloaded_op)\z/ ) } _all_nodes($b->{mop}, $ret) )
         || ( $b->{mop} && grep { my %o = $_->overloads; %o } $b->{mop}->classes );
+    # (an object of one is an OBJECT, to reftype, isa and a string of it)
+    $b->emit(op => 'ObjectClass', type => 'void', inputs => [ $b->const_str( $_->name ) ]) for grep { $_->is_feature_class } $b->{mop} ? $b->{mop}->classes : ();
     $b->special_startup;
     $b->glob_stashes;
     # (a DESTROY that dies is a warning where warnings are on there)

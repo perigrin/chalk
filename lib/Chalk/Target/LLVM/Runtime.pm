@@ -4732,8 +4732,14 @@ none:
   ret i64 -1
 }
 @msg_blessnot = private unnamed_addr constant [78 x i8] c"chalk: refused at run time: a bless of what is not a hash or array reference\0A\00"
-define internal %Slot @t2_bless(%Slot %h, %Str %c) {
+; (an empty name, which an undef one is too, is main)
+@lit_bless_main = private unnamed_addr constant [5 x i8] c"main\00"
+define internal %Slot @t2_bless(%Slot %h, %Str %named) {
 entry:
+  %nl = extractvalue %Str %named, 1
+  %nameless = icmp eq i64 %nl, 0
+  %main = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_bless_main, i64 0, i64 0), i64 4)
+  %c = select i1 %nameless, %Str %main, %Str %named
   %t = extractvalue %Slot %h, 0
   %ish = icmp eq i8 %t, 5
   %isa = icmp eq i8 %t, 6
@@ -5245,6 +5251,15 @@ plain:
 }
 ; t2_basetype(s) -> what s refers to, blessed or not: HASH, ARRAY, CODE,
 ; SCALAR, or "" for no reference.
+; (OBJECT for an object of a class of the class feature)
+@t2_object_classes = internal global %Slot zeroinitializer
+@lit_kind_object = private unnamed_addr constant [7 x i8] c"OBJECT\00"
+define internal void @t2_object_class(%Str %c) {
+  %tb = call %Slot @t2_ghash(%Slot* @t2_object_classes)
+  %one = call %Slot @t2_box_i64(i64 1)
+  call void @t2_hset(%Slot %tb, %Str %c, %Slot %one)
+  ret void
+}
 define internal %Str @t2_basetype(%Slot %s) {
 entry:
   %t = extractvalue %Slot %s, 0
@@ -5254,6 +5269,21 @@ entry:
                               i8 9, label %sc
                               i8 11, label %glob ]
 hash:
+  %cl = call %Slot @t2_class_of(%Slot %s)
+  %clt = extractvalue %Slot %cl, 0
+  %blessed = icmp eq i8 %clt, 3
+  br i1 %blessed, label %classed, label %plain_hash
+classed:
+  %cn = call %Str @t2_slot_str(%Slot %cl)
+  %tb = call %Slot @t2_ghash(%Slot* @t2_object_classes)
+  %oc = call %Slot @t2_hget(%Slot %tb, %Str %cn)
+  %oct = extractvalue %Slot %oc, 0
+  %object = icmp ne i8 %oct, 0
+  br i1 %object, label %obj, label %plain_hash
+obj:
+  %o = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_kind_object, i64 0, i64 0), i64 6)
+  ret %Str %o
+plain_hash:
   %h = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_hash, i64 0, i64 0), i64 4)
   ret %Str %h
 arr:
@@ -6734,10 +6764,12 @@ none:
   ret i8* null
 }
 ; UNIVERSAL: perl\'s stash at the root of every method lookup, holding isa,
-; can, DOES and VERSION. t2_universal_setup makes it.
+; can, DOES, VERSION, import and unimport. t2_universal_setup makes it.
 @lit_universal = private unnamed_addr constant [10 x i8] c"UNIVERSAL\00"
 @lit_u_isa = private unnamed_addr constant [4 x i8] c"isa\00"
 @lit_u_can = private unnamed_addr constant [4 x i8] c"can\00"
+@lit_u_import = private unnamed_addr constant [7 x i8] c"import\00"
+@lit_u_unimport = private unnamed_addr constant [9 x i8] c"unimport\00"
 @lit_u_does = private unnamed_addr constant [5 x i8] c"DOES\00"
 define internal %Str @t2_universal_key() {
   %k = call %Str @t2_str(i8* getelementptr ([10 x i8], [10 x i8]* @lit_universal, i64 0, i64 0), i64 9)
@@ -6754,6 +6786,10 @@ define internal void @t2_universal_setup() {
   call void @t2_mop_def(%Str %u, %Str %d, i8* bitcast (%Slot (%Array*)* @t2_u_isa_w to i8*))
   %v = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @lit_vname, i64 0, i64 0), i64 7)
   call void @t2_mop_def(%Str %u, %Str %v, i8* bitcast (%Slot (%Array*)* @t2_u_version_w to i8*))
+  %im = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @lit_u_import, i64 0, i64 0), i64 6)
+  call void @t2_mop_def(%Str %u, %Str %im, i8* bitcast (%Slot (%Array*)* @t2_u_import_w to i8*))
+  %un = call %Str @t2_str(i8* getelementptr ([9 x i8], [9 x i8]* @lit_u_unimport, i64 0, i64 0), i64 8)
+  call void @t2_mop_def(%Str %u, %Str %un, i8* bitcast (%Slot (%Array*)* @t2_u_import_w to i8*))
   ret void
 }
 ; t2_mfind_u(class, m, skip) -> as t2_mfind1, and failing that UNIVERSAL\'s.
@@ -6775,7 +6811,11 @@ entry:
   %t = extractvalue %Slot %inv, 0
   %ish = icmp eq i8 %t, 5
   %isa = icmp eq i8 %t, 6
-  %isref = or i1 %ish, %isa
+  %isc = icmp eq i8 %t, 8
+  %iss = icmp eq i8 %t, 9
+  %agg = or i1 %ish, %isa
+  %side = or i1 %isc, %iss
+  %isref = or i1 %agg, %side
   br i1 %isref, label %ref, label %name
 ref:
   %cl = call %Slot @t2_class_of(%Slot %inv)
@@ -6837,6 +6877,40 @@ f:
   %no = call %Slot @t2_box_str(%Str %e)
   ret %Slot %no
 }
+; t2_is_a(o, class, target) -> class, which is o\'s, is or inherits from target,
+; or o refers to what target names (HASH, ARRAY ...).
+define internal i1 @t2_is_a(%Slot %o, %Str %c, %Str %target) {
+entry:
+  %r = call i1 @t2_isa_walk(%Str %c, %Str %target)
+  br i1 %r, label %yes, label %kind
+kind:
+  %k = call %Slot @t2_referent_type(%Slot %o)
+  %kt = extractvalue %Slot %k, 0
+  %isref = icmp eq i8 %kt, 3
+  br i1 %isref, label %ref, label %no
+ref:
+  %ks = call %Str @t2_slot_str(%Slot %k)
+  %d = call i64 @t2_strcmp(%Str %ks, %Str %target)
+  call void @t2_drop(%Slot %k)
+  %same = icmp eq i64 %d, 0
+  ret i1 %same
+yes:
+  ret i1 1
+no:
+  ret i1 0
+}
+; UNIVERSAL::import and unimport: nothing done, nothing given
+define internal %Slot @t2_u_import_w(%Array* %args) {
+entry:
+  %w = load i1, i1* @t2_want
+  br i1 %w, label %list, label %one
+list:
+  %a = call %Array* @t2_new_array()
+  %r = call %Slot @t2_aref(%Array* %a)
+  ret %Slot %r
+one:
+  ret %Slot zeroinitializer
+}
 ; UNIVERSAL::isa (and DOES): method isa ($other) { $self isa $other }
 define internal %Slot @t2_u_isa_w(%Array* %args) {
 entry:
@@ -6845,7 +6919,7 @@ entry:
   %o = call %Slot @t2_aget(%Array* %args, i64 1)
   %c = call %Str @t2_inv_class(%Slot %inv)
   %os = call %Str @t2_slot_str(%Slot %o)
-  %b = call i1 @t2_isa_walk(%Str %c, %Str %os)
+  %b = call i1 @t2_is_a(%Slot %inv, %Str %c, %Str %os)
   %r = call %Slot @t2_bool(i1 %b)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
@@ -12713,7 +12787,7 @@ entry:
   br i1 %none, label %no, label %walk
 walk:
   %cs = call %Str @t2_slot_str(%Slot %cl)
-  %r = call i1 @t2_isa_walk(%Str %cs, %Str %c)
+  %r = call i1 @t2_is_a(%Slot %o, %Str %cs, %Str %c)
   ret i1 %r
 no:
   ret i1 0
