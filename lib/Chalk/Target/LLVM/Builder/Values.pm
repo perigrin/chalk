@@ -58,6 +58,12 @@ sub ustr ($b, $n) {
     return $v->type eq '%Slot' ? $b->emit(op => 'SlotUstr', type => '%Str', inputs => [$v]) : $b->as($v, '%Str');
 }
 
+# _is_read_here($CellParam) -> does its closure use the cell, other than to hand it to a closure it makes?
+sub _is_read_here ($param) {
+    my @users = $param->consumers->@*;
+    return scalar grep { $_->operation ne 'AnonSub' } @users;
+}
+
 # of_strings($op, $type, $node) -> $op of $node's two strings: of bytes, or
 # (the op's S form) of what may be tagged utf8, where either is a %Slot's.
 sub of_strings ($b, $op, $type, $v) {
@@ -364,11 +370,12 @@ sub _value ($b, $v) {
         # as the closure does). A variable a loop renews, captured in it, is a
         # new one each pass: not this (one storage per call).
         # (A LEXICAL SUB perl captures, `&_f`, that no closure reads -- each
-        # calls it directly, as a named sub: a cell that holds nothing)
+        # calls it directly, as a named sub: a cell that holds nothing. One that
+        # only hands it to a closure of its own does not read it.)
         my $nm = $v->can('cell_name') ? $v->cell_name // '' : '';
         my $var = _cell_variable( $b, $v );
         if ( !$var && $nm =~ /\A&/
-            && !grep { $_->operation eq 'CellParam' && ( $_->name // '' ) eq $nm } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) {
+            && !grep { $_->operation eq 'CellParam' && ( $_->name // '' ) eq $nm && _is_read_here($_) } _all_nodes( $b->{mop}, $b->{root_ret} // $b->{fn}{ret} ) ) {
             return $b->emit_entry_end(op => 'HeapCell', type => '%Slot*', attr => { name => $nm });
         }
         # (A METHOD'S $self it reads nowhere itself: the invocant, in a cell)
