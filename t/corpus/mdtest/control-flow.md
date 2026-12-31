@@ -674,16 +674,16 @@ context: scalar
 %rn0   = LexicalAccess(%vn, "$n") :Int
 %rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
-%n_phi = Phi(%rn0, region: %loop) :Int
-%s_phi = Phi(%rs0, region: %loop) :Int
+%n_phi = Phi(%rn0, region: %loop) :Num
+%s_phi = Phi(%rs0, region: %loop) :Num
 %cmp   = NumGt(%n_phi, %c0b) :Boolean
-%s_new = Add(%s_phi, %n_phi) :Int
-%n_new = Subtract(%n_phi, %one) :Int
+%s_new = Add(%s_phi, %n_phi) :Num
+%n_new = Subtract(%n_phi, %one) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %n_phi -> %n_new
@@ -731,16 +731,16 @@ context: scalar
 %rn0   = LexicalAccess(%vn, "$n") :Int
 %rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
-%n_phi = Phi(%rn0, region: %loop) :Int
-%s_phi = Phi(%rs0, region: %loop) :Int
+%n_phi = Phi(%rn0, region: %loop) :Num
+%s_phi = Phi(%rs0, region: %loop) :Num
 %cmp   = NumGt(%n_phi, %c0b) :Boolean
-%s_new = Add(%s_phi, %n_phi) :Int
-%n_new = Subtract(%n_phi, %one) :Int
+%s_new = Add(%s_phi, %n_phi) :Num
+%n_new = Subtract(%n_phi, %one) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %n_phi -> %n_new
@@ -790,16 +790,16 @@ context: scalar
 %rn0   = LexicalAccess(%vn, "$n") :Int
 %rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
-%n_phi = Phi(%rn0, region: %loop) :Int
-%s_phi = Phi(%rs0, region: %loop) :Int
+%n_phi = Phi(%rn0, region: %loop) :Num
+%s_phi = Phi(%rs0, region: %loop) :Num
 %cmp   = NumNe(%n_phi, %zero) :Boolean
-%s_new = Add(%s_phi, %n_phi) :Int
-%n_new = Subtract(%n_phi, %one) :Int
+%s_new = Add(%s_phi, %n_phi) :Num
+%n_new = Subtract(%n_phi, %one) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %n_phi -> %n_new
@@ -846,14 +846,14 @@ context: scalar
 %vi    = VarDecl(%in, %c3) :Int
 %ri0   = LexicalAccess(%vi, "$i") :Int
 %loop  = Loop(%vi)
-%i_phi = Phi(%ri0, region: %loop) :Int
+%i_phi = Phi(%ri0, region: %loop) :Num
 %cmp   = NumGt(%i_phi, %zero) :Boolean
-%i_new = Subtract(%i_phi, %one) :Int
+%i_new = Subtract(%i_phi, %one) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%i_new : Int -> Str) :Str
+%co_p  = Coerce(%i_new : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -901,16 +901,16 @@ context: scalar
 %rn0   = LexicalAccess(%vn, "$n") :Int
 %rt0   = LexicalAccess(%vt, "$t") :Int
 %loop  = Loop(%vt)
-%n_phi = Phi(%rn0, region: %loop) :Int
-%t_phi = Phi(%rt0, region: %loop) :Int
+%n_phi = Phi(%rn0, region: %loop) :Num
+%t_phi = Phi(%rt0, region: %loop) :Num
 %cmp   = NumGt(%n_phi, %zero) :Boolean
-%t_new = Add(%t_phi, %n_phi) :Int
-%n_new = Subtract(%n_phi, %one) :Int
+%t_new = Add(%t_phi, %n_phi) :Num
+%n_new = Subtract(%n_phi, %one) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%t_phi : Int -> Str) :Str
+%co_p  = Coerce(%t_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %n_phi -> %n_new
@@ -950,16 +950,16 @@ context: scalar
 %vs    = VarDecl(%sn, %c0) :Int
 %rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
-%i_phi = Phi(%c1, region: %loop) :Int
-%s_phi = Phi(%rs0, region: %loop) :Int
+%i_phi = Phi(%c1, region: %loop) :Num
+%s_phi = Phi(%rs0, region: %loop) :Num
 %cmp   = NumGt(%c4, %i_phi) :Boolean
-%s_new = Add(%s_phi, %i_phi) :Int
-%i_new = Add(%i_phi, %c1) :Int
+%s_new = Add(%s_phi, %i_phi) :Num
+%i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -999,18 +999,18 @@ context: scalar
 %c0    = Constant(0) :Int
 %c1    = Constant(1) :Int
 %cn    = Constant(3) :Int
-%bound = Add(%cn, %c1) :Int
+%bound = Add(%cn, %c1) :Num
 %loop  = Loop(%c0)
-%i_phi = Phi(%c0, region: %loop) :Int
-%s_phi = Phi(%c0, region: %loop) :Int
+%i_phi = Phi(%c0, region: %loop) :Num
+%s_phi = Phi(%c0, region: %loop) :Num
 %cmp   = NumGt(%bound, %i_phi) :Boolean
-%s_new = Add(%s_phi, %i_phi) :Int
-%i_new = Add(%i_phi, %c1) :Int
+%s_new = Add(%s_phi, %i_phi) :Num
+%i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -1047,9 +1047,9 @@ context: scalar
 %arr   = ArrayLiteral(%c10, %c20, %c30) :Array
 %len   = Count(%arr) :Int
 %c1    = Constant(1) :Int
-%last  = Subtract(%len, %c1) :Int
+%last  = Subtract(%len, %c1) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%last : Int -> Str) :Str
+%co_p  = Coerce(%last : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -1092,21 +1092,21 @@ context: scalar
 %arr   = ArrayLiteral(%c10, %c20, %c30) :Array
 %len   = Length(%arr) :Int
 %c1    = Constant(1) :Int
-%last  = Subtract(%len, %c1) :Int
-%bound = Add(%last, %c1) :Int
+%last  = Subtract(%len, %c1) :Num
+%bound = Add(%last, %c1) :Num
 %c0    = Constant(0) :Int
 %loop  = Loop(%c0)
-%i_phi = Phi(%c0, region: %loop) :Int
-%s_phi = Phi(%c0, region: %loop) :Int
+%i_phi = Phi(%c0, region: %loop) :Num
+%s_phi = Phi(%c0, region: %loop) :Num
 %cmp   = NumGt(%bound, %i_phi) :Boolean
 %elem  = Subscript(%arr, %i_phi) :Int
-%s_new = Add(%s_phi, %elem) :Int
-%i_new = Add(%i_phi, %c1) :Int
+%s_new = Add(%s_phi, %elem) :Num
+%i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -1150,17 +1150,17 @@ context: scalar
 %c0    = Constant(0) :Int
 %c1    = Constant(1) :Int
 %loop  = Loop(%c0)
-%i_phi = Phi(%c0, region: %loop) :Int
-%s_phi = Phi(%c0, region: %loop) :Int
+%i_phi = Phi(%c0, region: %loop) :Num
+%s_phi = Phi(%c0, region: %loop) :Num
 %cmp   = NumGt(%len, %i_phi) :Boolean
 %elem  = Subscript(%arr, %i_phi) :Int
-%s_new = Add(%s_phi, %elem) :Int
-%i_new = Add(%i_phi, %c1) :Int
+%s_new = Add(%s_phi, %elem) :Num
+%i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -1321,16 +1321,16 @@ context: scalar
 %rn0   = LexicalAccess(%vn, "$n") :Int
 %rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
-%n_phi = Phi(%rn0, region: %loop) :Int
-%s_phi = Phi(%rs0, region: %loop) :Int
+%n_phi = Phi(%rn0, region: %loop) :Num
+%s_phi = Phi(%rs0, region: %loop) :Num
 %cmp   = NumGt(%n_phi, %c0b) :Boolean
-%s_new = Add(%s_phi, %n_phi) :Int
-%n_new = Subtract(%n_phi, %one) :Int
+%s_new = Add(%s_phi, %n_phi) :Num
+%n_new = Subtract(%n_phi, %one) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %n_phi -> %n_new
@@ -1579,9 +1579,9 @@ context: scalar
 %start = Start()
 %five = Constant(5) :Int
 %one  = Constant(1) :Int
-%sum  = Add(%five, %one) :Int
+%sum  = Add(%five, %one) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%sum : Int -> Str) :Str
+%co_p  = Coerce(%sum : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -1790,18 +1790,18 @@ context: scalar
 %ri0   = LexicalAccess(%vi, "$i") :Int
 %rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
-%i_phi = Phi(%ri0, region: %loop) :Int
-%s_phi = Phi(%rs0, region: %loop) :Int
+%i_phi = Phi(%ri0, region: %loop) :Num
+%s_phi = Phi(%rs0, region: %loop) :Num
 %cmp   = NumLt(%i_phi, %c3) :Boolean
 %gt    = NumGt(%i_phi, %c1) :Boolean
 %tern  = TernaryExpr(%gt, %c10, %one) :Int
-%s_new = Add(%s_phi, %tern) :Int
-%i_new = Add(%i_phi, %one) :Int
+%s_new = Add(%s_phi, %tern) :Num
+%i_new = Add(%i_phi, %one) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -1845,16 +1845,16 @@ context: scalar
 %c1    = Constant(1) :Int
 %c3    = Constant(3) :Int
 %loop  = Loop(%start)
-%s_phi = Phi(%c0, region: %loop) :Int
-%i_phi = Phi(%c0, region: %loop) :Int
+%s_phi = Phi(%c0, region: %loop) :Num
+%i_phi = Phi(%c0, region: %loop) :Num
 %cmp   = NumLt(%i_phi, %c3) :Boolean
-%s_new = Add(%s_phi, %i_phi) :Int
-%i_new = Add(%i_phi, %c1) :Int
+%s_new = Add(%s_phi, %i_phi) :Num
+%i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -1896,16 +1896,16 @@ context: scalar
 %c1    = Constant(1) :Int
 %c4    = Constant(4) :Int
 %loop  = Loop(%start)
-%s_phi = Phi(%c0, region: %loop) :Int
-%i_phi = Phi(%c0, region: %loop) :Int
+%s_phi = Phi(%c0, region: %loop) :Num
+%i_phi = Phi(%c0, region: %loop) :Num
 %cmp   = NumNe(%i_phi, %c4) :Boolean
-%s_new = Add(%s_phi, %i_phi) :Int
-%i_new = Add(%i_phi, %c1) :Int
+%s_new = Add(%s_phi, %i_phi) :Num
+%i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -1978,18 +1978,18 @@ context: scalar
 %c3    = Constant(3) :Int
 %c100  = Constant(100) :Int
 %loop  = Loop(%start)
-%x_phi = Phi(%c0, region: %loop) :Int
+%x_phi = Phi(%c0, region: %loop) :Num
 %hcond = NumLt(%x_phi, %c100) :Boolean
-%x_new = Add(%x_phi, %c1) :Int
+%x_new = Add(%x_phi, %c1) :Num
 %bcond = NumEq(%x_new, %c3) :Boolean
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %if    = If(%lp0, %bcond)
 %brk   = Proj(%if, index: 0)
-%xexit = Phi(%x_phi, %x_new, region: %loop) :Int
+%xexit = Phi(%x_phi, %x_new, region: %loop) :Num
 %lreg  = Region(%lp1, %brk)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%xexit : Int -> Str) :Str
+%co_p  = Coerce(%xexit : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %x_phi -> %x_new
@@ -2066,18 +2066,18 @@ context: scalar
 %c3    = Constant(3) :Int
 %c5    = Constant(5) :Int
 %loop  = Loop(%start)
-%i_phi = Phi(%c0, region: %loop) :Int
-%s_phi = Phi(%c0, region: %loop) :Int
+%i_phi = Phi(%c0, region: %loop) :Num
+%s_phi = Phi(%c0, region: %loop) :Num
 %cmp   = NumLt(%i_phi, %c5) :Boolean
-%i_new = Add(%i_phi, %c1) :Int
+%i_new = Add(%i_phi, %c1) :Num
 %brk   = NumEq(%i_new, %c3) :Boolean
 %if    = If(%brk)
-%s_new = Add(%s_phi, %i_new) :Int
+%s_new = Add(%s_phi, %i_new) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new
@@ -2119,18 +2119,18 @@ context: scalar
 %c2    = Constant(2) :Int
 %c4    = Constant(4) :Int
 %loop  = Loop(%start)
-%i_phi = Phi(%c1, region: %loop) :Int
-%s_phi = Phi(%c0, region: %loop) :Int
+%i_phi = Phi(%c1, region: %loop) :Num
+%s_phi = Phi(%c0, region: %loop) :Num
 %cont  = NumGt(%c4, %i_phi) :Boolean
 %skip  = NumEq(%i_phi, %c2) :Boolean
 %if    = If(%skip)
-%s_add = Add(%s_phi, %i_phi) :Int
-%i_new = Add(%i_phi, %c1) :Int
+%s_add = Add(%s_phi, %i_phi) :Num
+%i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
 %lp1   = Proj(%loop, index: 1)
 %lreg  = Region(%lp1)
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%s_phi : Int -> Str) :Str
+%co_p  = Coerce(%s_phi : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 loop_backedge: %i_phi -> %i_new

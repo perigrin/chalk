@@ -175,6 +175,9 @@ class Chalk::IR::Analysis::Flow::Type {
     # holds($other) -> every value of $other is of a kind in this.
     method holds ($other) { return ( $other->bits | $bits ) == $bits }
 
+    # may_be_an_object -> is an object of a `class` in it?
+    method may_be_an_object () { return $bits & $BIT{blessed} ? true : false }
+
     # may_be(@names) -> is a value of one of these types in it?
     method may_be (@names) { return $bits & $self->named(@names)->bits ? true : false }
 

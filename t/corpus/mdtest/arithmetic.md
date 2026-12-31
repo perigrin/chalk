@@ -365,9 +365,7 @@ context: scalar
 %vy   = VarDecl(%yn, %c4) :Int
 %rx   = LexicalAccess(%vx, "$x") :Int
 %ry   = LexicalAccess(%vy, "$y") :Int
-%dx   = Coerce(%rx : Int -> Num) :Num
-%dy   = Coerce(%ry : Int -> Num) :Num
-%div  = Divide(%dx, %dy) :Num
+%div  = Divide(%rx, %ry) :Num
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%div : Num -> Str) :Str
 %p  = Print(%co_p, %nl)

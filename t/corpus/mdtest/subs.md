@@ -219,9 +219,9 @@ context: scalar
 
 ```ir
 %start = Start()
-%call = Call(dispatch_kind: "direct", name: "main::f") :Int
+%call = Call(dispatch_kind: "direct", name: "main::f") :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%call : Int -> Str) :Str
+%co_p  = Coerce(%call : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -312,9 +312,9 @@ context: scalar
 
 ```ir
 %start = Start()
-%call = Call(dispatch_kind: "direct", name: "main::f") :Int
+%call = Call(dispatch_kind: "direct", name: "main::f") :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%call : Int -> Str) :Str
+%co_p  = Coerce(%call : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -431,9 +431,9 @@ context: scalar
 %start = Start()
 %call1 = Call(dispatch_kind: "direct", name: "main::f") :Int
 %call2 = Call(dispatch_kind: "direct", name: "main::f") :Int
-%sum   = Add(%call1, %call2) :Int
+%sum   = Add(%call1, %call2) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%sum : Int -> Str) :Str
+%co_p  = Coerce(%sum : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -539,11 +539,11 @@ context: scalar
 ```ir
 %start = Start()
 %c1   = Constant(1) :Int
-%f1   = Call(%c1, dispatch_kind: "direct", name: "main::f") :Int
+%f1   = Call(%c1, dispatch_kind: "direct", name: "main::f") :Num
 %c2   = Constant(2) :Int
-%f2   = Call(%c2, dispatch_kind: "direct", name: "main::f") :Int
-%sum  = Add(%f1, %f2) :Int
-%co   = Coerce(%sum : Int -> Str) :Str
+%f2   = Call(%c2, dispatch_kind: "direct", name: "main::f") :Num
+%sum  = Add(%f1, %f2) :Num
+%co   = Coerce(%sum : Num -> Str) :Str
 %nl   = Constant("\n") :Str
 %p    = Print(%co, %nl)
 return %p
@@ -585,9 +585,9 @@ context: scalar
 ```ir
 %start = Start()
 %c1   = Constant(1) :Int
-%inner = Call(%c1, dispatch_kind: "direct", name: "main::f") :Int
-%outer = Call(%inner, dispatch_kind: "direct", name: "main::f") :Int
-%co   = Coerce(%outer : Int -> Str) :Str
+%inner = Call(%c1, dispatch_kind: "direct", name: "main::f") :Num
+%outer = Call(%inner, dispatch_kind: "direct", name: "main::f") :Num
+%co   = Coerce(%outer : Num -> Str) :Str
 %nl   = Constant("\n") :Str
 %p    = Print(%co, %nl)
 return %p
@@ -677,8 +677,8 @@ context: scalar
 ```ir
 %start = Start()
 %c41  = Constant(41) :Int
-%call = Call(%c41, dispatch_kind: "direct", name: "main::f") :Int
-%co   = Coerce(%call : Int -> Str) :Str
+%call = Call(%c41, dispatch_kind: "direct", name: "main::f") :Num
+%co   = Coerce(%call : Num -> Str) :Str
 %nl   = Constant("\n") :Str
 %p    = Print(%co, %nl)
 return %p
@@ -803,12 +803,12 @@ context: scalar
 %src   = ArrayLiteral(%c3, %c1, %c2) :Array
 %acc0  = ArrayLiteral() :Array
 %loop  = Loop(%start)
-%i     = Phi(%zero) :Int
+%i     = Phi(%zero) :Num
 %acc   = Phi(%acc0) :Array
 %elem  = Subscript(%src, %i) :Int
 %keep  = NumGt(%elem, %c1) :Boolean
 %app   = ListAppend(%acc, %elem, %keep) :Array
-%inext = Add(%i, %c1) :Int
+%inext = Add(%i, %c1) :Num
 %n     = Count(%acc) :Int
 %co    = Coerce(%n : Int -> Str) :Str
 %nl    = Constant("\n") :Str
@@ -864,12 +864,12 @@ context: scalar
 %src   = ArrayLiteral(%c1, %c2) :Array
 %acc0  = ArrayLiteral() :Array
 %loop  = Loop(%start)
-%i     = Phi(%zero) :Int
+%i     = Phi(%zero) :Num
 %acc   = Phi(%acc0) :Array
 %elem  = Subscript(%src, %i) :Int
-%doubled = Multiply(%elem, %c2) :Int
+%doubled = Multiply(%elem, %c2) :Num
 %app   = ListAppend(%acc, %doubled) :Array
-%inext = Add(%i, %c1) :Int
+%inext = Add(%i, %c1) :Num
 # `say($m[1])` -- an INDEXED READ of the result, not a count. The read is
 # `:Scalar` because an element out of the accumulator is a tagged cell: which
 # reading lands at index 1 is decided by what the loop appended, so it is

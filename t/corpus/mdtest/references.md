@@ -694,9 +694,9 @@ context: scalar
 %i0   = Constant(0) :Int
 %rd1  = Subscript(%arr, %i0) :Int
 %rd2  = Subscript(%arr, %i0) :Int
-%sum  = Add(%rd1, %rd2) :Int
+%sum  = Add(%rd1, %rd2) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%sum : Int -> Str) :Str
+%co_p  = Coerce(%sum : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p

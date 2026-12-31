@@ -209,12 +209,12 @@ context: scalar
 %vx    = VarDecl(%xname, %one) :Int
 %two   = Constant(2) :Int
 %read  = LexicalAccess(%vx, "$x_r") :Int
-%sum   = Add(%read, %two) :Int
+%sum   = Add(%read, %two) :Num
 %lhs   = LexicalAccess(%vx, "$x_l") :Int
-%ca    = CompoundAssign(%lhs, %sum, op: "+=") :Int
-%rx    = LexicalAccess(%vx, "$x") :Int
+%ca    = CompoundAssign(%lhs, %sum, op: "+=") :Num
+%rx    = LexicalAccess(%vx, "$x") :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%rx : Int -> Str) :Str
+%co_p  = Coerce(%rx : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -652,9 +652,9 @@ context: scalar
 %start = Start()
 %g   = Constant(5) :Int
 %h   = Constant(7) :Int
-%sum = Add(%g, %h) :Int
+%sum = Add(%g, %h) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%sum : Int -> Str) :Str
+%co_p  = Coerce(%sum : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -691,9 +691,9 @@ context: scalar
 %start = Start()
 %g   = Constant(5) :Int
 %one = Constant(1) :Int
-%new = Add(%g, %one) :Int
+%new = Add(%g, %one) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%new : Int -> Str) :Str
+%co_p  = Coerce(%new : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p

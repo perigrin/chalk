@@ -166,9 +166,9 @@ context: scalar
 %new_p  = Call(%lval, %rval, dispatch_kind: "method", name: "new", class: "Pair", param_names: "left,right") :Object[Pair]
 %lr     = Call(%new_p, dispatch_kind: "method", name: "left", class: "Pair")  :Int
 %rr     = Call(%new_p, dispatch_kind: "method", name: "right", class: "Pair") :Int
-%result = Add(%lr, %rr) :Int
+%result = Add(%lr, %rr) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -215,9 +215,9 @@ context: scalar
 %new_p  = Call(%lval, %rval, dispatch_kind: "method", name: "new", class: "Pair", param_names: "alpha,beta") :Object[Pair]
 %lr     = Call(%new_p, dispatch_kind: "method", name: "left", class: "Pair")  :Int
 %rr     = Call(%new_p, dispatch_kind: "method", name: "right", class: "Pair") :Int
-%result = Subtract(%lr, %rr) :Int
+%result = Subtract(%lr, %rr) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -313,18 +313,18 @@ context: scalar
 %fa_n_lv   = FieldAccess(field_index: 0, field_stash: "Counter") :Int
 %fa_n_rd   = FieldAccess(field_index: 0, field_stash: "Counter") :Int
 %one       = Constant(1) :Int
-%n_plus1   = Add(%fa_n_rd, %one) :Int
-%fw_n      = Assign(%fa_n_lv, %n_plus1) :Int
+%n_plus1   = Add(%fa_n_rd, %one) :Num
+%fw_n      = Assign(%fa_n_lv, %n_plus1) :Num
 %mi_inc    = MOP::Method(class: %cls, name: "inc", body: %fw_n, return_repr: "Int")
 %fa_n2     = FieldAccess(field_index: 0, field_stash: "Counter") :Int
 %mi_val    = MOP::Method(class: %cls, name: "val", body: %fa_n2, return_repr: "Int")
 %ten       = Constant(10) :Int
 %new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
 %inc_call  = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Void
-%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
+%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Num
 control: %inc_call -> %result
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 L: GREEN
@@ -367,10 +367,10 @@ context: scalar
 %new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
 %inc1      = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Void
 %inc2      = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Void
-%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
+%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Num
 control: %inc1 -> %inc2 -> %result
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 L: GREEN
@@ -522,9 +522,9 @@ context: scalar
 %proj1     = Proj(%if, index: 1)
 %inc       = Call(%new_c, dispatch_kind: "method", name: "inc", class: "Counter") :Void
 %region    = Region(%proj1, %inc)
-%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
+%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 branch_control: %proj0 -> %inc
@@ -574,13 +574,13 @@ context: scalar
 %proj0     = Proj(%if, index: 0)
 %proj1     = Proj(%if, index: 1)
 %five      = Constant(5) :Int
-%sum_t     = Add(%fa_rd, %five) :Int
+%sum_t     = Add(%fa_rd, %five) :Num
 %fa_lv_t   = FieldAccess(field_index: 0, field_stash: "Counter") :Int
-%store_t   = Assign(%fa_lv_t, %sum_t) :Int
+%store_t   = Assign(%fa_lv_t, %sum_t) :Num
 %one       = Constant(1) :Int
-%sum_f     = Add(%fa_rd, %one) :Int
+%sum_f     = Add(%fa_rd, %one) :Num
 %fa_lv_f   = FieldAccess(field_index: 0, field_stash: "Counter") :Int
-%store_f   = Assign(%fa_lv_f, %sum_f) :Int
+%store_f   = Assign(%fa_lv_f, %sum_f) :Num
 %region    = Region(%store_t, %store_f)
 %mi_bump   = MOP::Method(class: %cls, name: "bump", body: %region, return_repr: "Undef")
 %fa_val    = FieldAccess(field_index: 0, field_stash: "Counter") :Int
@@ -588,11 +588,11 @@ context: scalar
 %ten       = Constant(10) :Int
 %new_c     = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
 %bump_call = Call(%new_c, dispatch_kind: "method", name: "bump", class: "Counter") :Void
-%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
+%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Num
 control: %bump_call -> %result
 branch_control: %proj0 -> %store_t
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 L: GREEN
@@ -638,13 +638,13 @@ context: scalar
 %proj0     = Proj(%if, index: 0)
 %proj1     = Proj(%if, index: 1)
 %five      = Constant(5) :Int
-%sum_t     = Add(%fa_rd, %five) :Int
+%sum_t     = Add(%fa_rd, %five) :Num
 %fa_lv_t   = FieldAccess(field_index: 0, field_stash: "Counter") :Int
-%store_t   = Assign(%fa_lv_t, %sum_t) :Int
+%store_t   = Assign(%fa_lv_t, %sum_t) :Num
 %one       = Constant(1) :Int
-%sum_f     = Add(%fa_rd, %one) :Int
+%sum_f     = Add(%fa_rd, %one) :Num
 %fa_lv_f   = FieldAccess(field_index: 0, field_stash: "Counter") :Int
-%store_f   = Assign(%fa_lv_f, %sum_f) :Int
+%store_f   = Assign(%fa_lv_f, %sum_f) :Num
 %region    = Region(%store_t, %store_f)
 %mi_bump   = MOP::Method(class: %cls, name: "bump", body: %region, return_repr: "Undef")
 %fa_val    = FieldAccess(field_index: 0, field_stash: "Counter") :Int
@@ -652,11 +652,11 @@ context: scalar
 %c200      = Constant(200) :Int
 %new_c     = Call(%c200, dispatch_kind: "method", name: "new", class: "Counter", param_names: "n") :Object[Counter]
 %bump_call = Call(%new_c, dispatch_kind: "method", name: "bump", class: "Counter") :Void
-%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Int
+%result    = Call(%new_c, dispatch_kind: "method", name: "val", class: "Counter") :Num
 control: %bump_call -> %result
 branch_control: %proj1 -> %store_f
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 L: GREEN
@@ -734,9 +734,9 @@ context: scalar
 %start = Start()
 %cls    = MOP::Class(name: "Adder")
 %new_a  = Call(dispatch_kind: "method", name: "new", class: "Adder") :Object[Adder]
-%result = Call(%new_a, dispatch_kind: "method", name: "plus_one", class: "Adder") :Int
+%result = Call(%new_a, dispatch_kind: "method", name: "plus_one", class: "Adder") :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -855,9 +855,9 @@ context: scalar
 %start = Start()
 %cls    = MOP::Class(name: "Bag")
 %new_b  = Call(dispatch_kind: "method", name: "new", class: "Bag") :Object[Bag]
-%result = Call(%new_b, dispatch_kind: "method", name: "total", class: "Bag") :Int
+%result = Call(%new_b, dispatch_kind: "method", name: "total", class: "Bag") :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -945,8 +945,8 @@ context: scalar
 %ten  = Constant(10) :Int
 %new  = Call(%ten, dispatch_kind: "method", name: "new", class: "Counter") :Object[Counter]
 %k    = Constant(32) :Int
-%plus = Call(%new, %k, dispatch_kind: "method", name: "plus", class: "Counter") :Int
-%sp   = Coerce(%plus, from_repr: "Int", to_repr: "Str") :Str
+%plus = Call(%new, %k, dispatch_kind: "method", name: "plus", class: "Counter") :Num
+%sp   = Coerce(%plus, from_repr: "Num", to_repr: "Str") :Str
 %nl   = Constant("\n") :Str
 %p    = Print(%sp, %nl)
 return %p

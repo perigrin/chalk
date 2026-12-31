@@ -41,14 +41,11 @@ my %OP_REQUIRED_REPR = (
 # whose result stays in Int, and `add i64` is the representation chosen for it —
 # an optimization, not a second integer-specific operator.
 #
-# Their operands are therefore required to match the NODE'S OWN representation,
-# exactly. A mixed application is where the representations genuinely differ, and
-# the producer bridges it with an explicit Coerce(Int->Num) at the build site
-# (FromOptree, alongside Divide's), so by the time the graph is checked the
-# operands are uniform and no relaxation is needed:
+# Their operands are therefore required to fit the NODE'S OWN representation. An
+# Int fits a Num as it is, and needs no Coerce:
 #
 #   Add:Int over (Int, Int)            -> conforms, emits add i64
-#   Add:Num over (Coerce->Num, Num)    -> conforms via the Coerce bridge
+#   Add:Num over (Int, Num)            -> conforms
 #   Add:Int over (Int, Num)            -> VIOLATION: an Add carrying a Num
 #                                         operand cannot be stamped Int without
 #                                         dropping the fraction
@@ -59,9 +56,9 @@ my %OP_REQUIRES_OWN_REPR = map { $_ => 1 } qw(Add Subtract Multiply);
 
 # _conforms($actual_repr, $op, \@allowed, $node_repr) -> bool
 sub _conforms ($actual, $op, $allowed, $node_repr) {
-    return $actual eq ($node_repr // $allowed->[0]) ? true : false
-        if $OP_REQUIRES_OWN_REPR{$op};
-    return ( grep { $actual eq $_ } $allowed->@* ) ? true : false;
+    my @may = $OP_REQUIRES_OWN_REPR{$op} ? $node_repr // $allowed->[0] : $allowed->@*;
+    # (an Int is a Num as it is: Transform::Coercions converts none)
+    return ( grep { $actual eq $_ || $_ eq 'Num' && $actual eq 'Int' } @may ) ? true : false;
 }
 
 # _arm_proj_of($control) -> the Proj this arm hangs off, or undef.

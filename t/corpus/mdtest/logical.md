@@ -242,8 +242,8 @@ context: scalar
 %p1  = Proj(%if, index: 1)
 %c99 = Constant(99) :Int
 %c1  = Constant(1) :Int
-%add = Add(%a, %c1) :Int
-%co  = Coerce(%add : Int -> Str) :Str
+%add = Add(%a, %c1) :Num
+%co  = Coerce(%add : Num -> Str) :Str
 %nl  = Constant("\n") :Str
 %p   = Print(%co, %nl)
 %reg = Region(%p)

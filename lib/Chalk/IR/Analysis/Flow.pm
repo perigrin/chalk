@@ -248,7 +248,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
 
     # _objects($type) -> the type of each `class` that an object of it may be of, none where that is not known.
     method _objects ($is) {
-        return () if !$is->may_be('blessed');
+        return () if !$is->may_be_an_object;
         my @of;
         for my $place ( ( $self->_classes($is) // return () )->@* ) {
             my $class = $self->_class( $class_at{$place} ) // next;

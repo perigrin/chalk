@@ -128,7 +128,7 @@ use Chalk::IR::Graph::TypedInvariant;
         'no violations for well-typed float division graph');
 }
 
-# H2-7: Divide with bare Int inputs (no Coerce) fails the invariant.
+# H2-7: Divide takes an Int as it is: an Int is a Num. Text (no Coerce) fails the invariant.
 {
     my $f = Chalk::IR::NodeFactory->new;
 
@@ -140,8 +140,9 @@ use Chalk::IR::Graph::TypedInvariant;
     $div->set_stamp( Chalk::MOP::Type->named('Num') );
 
     my $result = Chalk::IR::Graph::TypedInvariant->check_nodes([$lhs, $rhs, $div]);
-    ok(!$result->{ok}, 'Divide(Int, Int) without Coerce fails the invariant');
-    ok(scalar @{ $result->{violations} } > 0, 'violations reported for bare-Int Divide');
+    ok($result->{ok}, 'Divide(Int, Int) conforms with no Coerce');
+    $rhs->set_stamp( Chalk::MOP::Type->named('Str') );
+    ok(!Chalk::IR::Graph::TypedInvariant->check_nodes([$lhs, $rhs, $div])->{ok}, 'Divide(Int, Str) without Coerce fails the invariant');
 }
 
 

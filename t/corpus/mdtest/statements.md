@@ -67,9 +67,9 @@ context: scalar
 %vy   = VarDecl(%yn, %c2) :Int
 %rx   = LexicalAccess(%vx, "$x") :Int
 %ry   = LexicalAccess(%vy, "$y") :Int
-%sum  = Add(%rx, %ry) :Int
+%sum  = Add(%rx, %ry) :Num
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%sum : Int -> Str) :Str
+%co_p  = Coerce(%sum : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p

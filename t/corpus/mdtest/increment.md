@@ -38,12 +38,12 @@ context: scalar
 %vd    = VarDecl(%iname, %c0) :Int
 %c1    = Constant(1) :Int
 %read  = LexicalAccess(%vd, "$i_r") :Int    # RMW internal read — distinct node from final read
-%add   = Add(%read, %c1) :Int
+%add   = Add(%read, %c1) :Num
 %lhs   = LexicalAccess(%vd, "$i_l") :Int    # lhs slot for write-back — distinct from read nodes
-%ca    = CompoundAssign(%lhs, %add, op: "+=") :Int   # write-back: ++$i is a += 1
-%ret_r = LexicalAccess(%vd, "$i") :Int      # final return read — distinct from RMW read
+%ca    = CompoundAssign(%lhs, %add, op: "+=") :Num   # write-back: ++$i is a += 1
+%ret_r = LexicalAccess(%vd, "$i") :Num      # final return read — distinct from RMW read
 %nl = Constant("\n") :Str
-%co_p = Coerce(%ret_r : Int -> Str) :Str
+%co_p = Coerce(%ret_r : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %vd -> %ca -> %p
@@ -75,12 +75,12 @@ context: scalar
 %vd    = VarDecl(%iname, %c0) :Int
 %c1    = Constant(1) :Int
 %read  = LexicalAccess(%vd, "$i_r") :Int    # RMW internal read — distinct node from final read
-%add   = Add(%read, %c1) :Int
+%add   = Add(%read, %c1) :Num
 %lhs   = LexicalAccess(%vd, "$i_l") :Int    # lhs slot for write-back
-%ca    = CompoundAssign(%lhs, %add, op: "+=") :Int   # write-back: $i++ side-effect is += 1
-%ret_r = LexicalAccess(%vd, "$i") :Int      # final return read — distinct from RMW read
+%ca    = CompoundAssign(%lhs, %add, op: "+=") :Num   # write-back: $i++ side-effect is += 1
+%ret_r = LexicalAccess(%vd, "$i") :Num      # final return read — distinct from RMW read
 %nl = Constant("\n") :Str
-%co_p = Coerce(%ret_r : Int -> Str) :Str
+%co_p = Coerce(%ret_r : Num -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %vd -> %ca -> %p
