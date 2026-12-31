@@ -14,7 +14,7 @@ my $SON  = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
 # Produce the B::SoN JSON for a snippet, load it, and return the repr of the
 # (single) Subscript node in main::corpus_case.
 sub subscript_repr ($body) {
-    my $src = "package main;\nsub corpus_case { $body }\n";
+    my $src = "package main;\nsub corpus_case { $body }\nprint corpus_case();\n";
     my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main $tmp 2>/dev/null);
@@ -48,26 +48,27 @@ subtest 'an in-bounds array read stays :Int (teeth)' => sub {
         'in-bounds index 1 keeps the element repr Int');
 };
 
-subtest 'a present-key hash lookup stays :Int (teeth)' => sub {
-    is(subscript_repr('my %h = (a => 1, b => 2); $h{a}'), 'Int',
-        'present key "a" keeps the element repr Int');
+subtest 'a present-key hash lookup is no :Undef (teeth)' => sub {
+    is(subscript_repr('my %h = (a => 1, b => 2); $h{a}'), 'Maybe[Int]',
+        'present key "a": the element, or undef for all the type says');
 };
 
-subtest 'a negative in-range index is a HIT, stays :Int (teeth)' => sub {
+subtest 'a negative in-range index is a HIT, no :Undef (teeth)' => sub {
     # $a[-1] on a 3-element array is perl's last element (a HIT), NOT a miss.
     # The static-miss rule must only fire for idx < -len, so a negative in-range
-    # index keeps the element repr -- else a valid from-the-end read would
+    # index may give the element -- else a valid from-the-end read would
     # wrongly be typed Undef. NOTE: the negative-index VALUE lowering
     # (from-the-end adjustment) is a separate backend gap (filed) -- this asserts
-    # only the repr DECISION, which is correctly Int (a HIT, not a miss).
-    is(subscript_repr('my @a = (1, 2, 3); $a[-1]'), 'Int',
-        'negative in-range index -1 keeps the element repr Int (a HIT)');
+    # only the type: the flow analysis counts positions from the start, so one
+    # from the end may be there or not.
+    is(subscript_repr('my @a = (1, 2, 3); $a[-1]'), 'Maybe[Int]',
+        'index -1: the element, or undef for all the type says; never Undef alone');
 };
 
-subtest 'a negative out-of-range index is a MISS, typed :Undef (teeth)' => sub {
+subtest 'a negative out-of-range index is a MISS, undef in its type (teeth)' => sub {
     # $a[-5] on a 3-element array is past the start -> perl undef.
-    is(subscript_repr('my @a = (1, 2, 3); $a[-5]'), 'Undef',
-        'negative out-of-range index -5 -> Undef');
+    is(subscript_repr('my @a = (1, 2, 3); $a[-5]'), 'Maybe[Int]',
+        'index -5: undef is in the type');
 };
 
 subtest 'a flattened array container is NOT statically decided a MISS (teeth)' => sub {

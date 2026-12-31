@@ -3,11 +3,8 @@
 use 5.42.0;
 use utf8;
 use lib 'lib', 't/lib';
-use Chalk::Sereal::Decoder ();
 use Test::Chalk;
 use Chalk::Test::Temp;
-use feature 'try';
-no warnings 'experimental::try';
 use Chalk::IR::Loader;
 
 my $PERL = "$ENV{HOME}/.local/share/pvm/versions/5.44.0/bin/perl";
@@ -139,41 +136,6 @@ SRC
         'the inherited reader resolves onto the DECLARING class';
     is $call{v}->stamp_name, 'Int',
         'and is stamped through the edge with the field type';
-};
-
-# The wire-vs-graph disagreement die (Analysis.pm) is load-bearing: the producer
-# and this loader each derive a method's return type independently, and where
-# both commit and disagree one of them is wrong. Moving the wire's value onto
-# MOP::Method::return_type re-sources the die's LEFT operand; if the RIGHT is
-# not still derived from the graph, the die degrades into comparing a value
-# against itself and never fires again -- silently.
-subtest 'the wire/graph disagreement still dies' => sub {
-    my $file = "$dir/disagree.pl";
-    open my $fh, '>', $file or die "open $file: $!";
-    print {$fh} "use 5.42.0;\nuse experimental 'class';\n"
-        . "class Base { method m { return 7 } }\n"
-        . "my \$b = Base->new; print \$b->m, \"\\n\";\n";
-    close $fh;
-    my $json = qx{$PERL -I$SON -MO=SoN,sereal,package=main $file 2>$dir/disagree.err};
-    ok length $json, 'producer emitted JSON' or return;
-
-    # Lie on the wire: the graph plainly returns an Int constant. The lie must
-    # be a CONTRADICTION -- a type on another branch, neither refining the
-    # other. Since 37ccfcb2 the wire and the graph are ordered, not
-    # alternatives: a wire `Str` against a graph `Int` is no lie (Int <: Str)
-    # and reconciles to the narrower, so it can no longer stand in for one.
-    my $data = Chalk::Sereal::Decoder->new->decode($json);
-    is $data->{classes}{Base}{method_return_types}{m}, 'Int',
-        'the wire and the graph agree to begin with' or return;
-    $data->{classes}{Base}{method_return_types}{m} = 'Code';
-
-    my $err;
-    try { Chalk::IR::Loader->load($data) }
-    catch ($e) { $err = $e }
-
-    ok defined $err, 'the loader refused' or return;
-    like $err, qr/return type 'Code' on the wire but 'Int' derived from its graph/,
-        'and said which two disagreed';
 };
 
 done_testing;

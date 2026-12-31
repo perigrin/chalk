@@ -1,5 +1,5 @@
 # ABOUTME: Guards the constructor-argument field-type inference (019f0597).
-# ABOUTME: Int/Str :param fields infer their type; Num (mis-typing risk) does NOT.
+# ABOUTME: A field with a :param has the type of what the constructors give it: text, a whole number, a fraction.
 
 use 5.42.0;
 use lib 't/lib';
@@ -20,18 +20,16 @@ no warnings 'experimental::class';
 class $class { field \$$field :param; method get { \$$field } }
 package main;
 sub corpus_case { my \$o = $class->new($field => $literal); \$o->get }
+corpus_case();
 PL
     my ($fh, $tmp) = Chalk::Test::Temp->file('.pl');
     print $fh $src; close $fh;
     my $json = qx($PERL -I$SON -MO=SoN,sereal,package=main,package=$class $tmp 2>/dev/null);
     return undef unless $json =~ /\S/;
     my $graphs = Chalk::IR::Loader->load($json);
-    my $mop = (values %$graphs)[0]->mop;
-    return undef unless $mop;
-    my ($cls) = grep { $_->name eq $class } $mop->classes;
-    return undef unless $cls;
-    my ($f) = grep { $_->param_name eq $field } $cls->fields;
-    return $f ? $f->type : undef;
+    # (what its accessor reads: the types are the graph's, no field keeps one of its own)
+    my ($read) = grep { $_->operation eq 'FieldAccess' } $graphs->{"${class}::get"}->nodes->@*;
+    return $read ? $read->stamp_name : undef;
 }
 
 subtest 'a Str :param field infers Str from the constructor arg' => sub {
@@ -44,14 +42,9 @@ subtest 'an Int :param field infers Int from the constructor arg' => sub {
         'Int construction types the field Int');
 };
 
-subtest 'a Num-literal :param field is NOT inferred (would mis-lower)' => sub {
-    # `new(v => 3.0)` gives the arg a Num repr, but perl treats 3.0 as the
-    # integer 3; typing the field Num lowers an i64 value into a double slot
-    # (malformed IR). The inference must skip Num and leave the field untyped,
-    # matching the constant-default path's Num refusal. Untyped is Scalar, the
-    # un-narrowed top the producer sends for such a field (d630c27b).
-    is(field_type_for('FNum', 'v', '3.0'), 'Scalar',
-        'Num construction does NOT narrow the field (stays Scalar)');
+subtest 'a field given a fraction is a Num, and one given 3.0 a whole number' => sub {
+    is(field_type_for('FNum', 'v', '1.5'), 'Num', 'a fraction');
+    is(field_type_for('FWhole', 'v', '3.0'), 'Int', 'Int is a whole number, however it is written');
 };
 
 done_testing();
