@@ -34,7 +34,8 @@ class Chalk::Target::LLVM::Repr {
         return '%Slot'                            if $op eq 'EntryDef' || $op eq 'EntryWrite';
         # (a string made of what a scalar holds may be tagged utf8)
         return ( grep { $_ eq '%Slot' } @in[ 0, $op eq 'Concat' ? 1 : 0 ] ) ? '%Slot' : '%Str' if $op eq 'Concat' || $op eq 'Repeat';
-        return $self->_length( $node, $in[0] )    if $op eq 'Length';
+        # (of undef, undef: what may be undef is a %Slot)
+        return $in[0] eq '%Slot' ? '%Slot' : 'i64' if $op eq 'Length';
         # (of a UV, an NV or a string, the runtime's)
         return '%Slot' if $op eq 'Modulo' && grep { $_ ne 'i64' } @in;
         # (a NaN is neither less, greater nor equal: undef)
@@ -55,11 +56,6 @@ class Chalk::Target::LLVM::Repr {
 
     # A MERGE is what every way in is, each known by now as there are no loops; else a scalar.
     method _merge (@in) { return ( grep { $_ ne $in[0] } @in ) ? '%Slot' : $in[0] }
-
-    # (of undef, undef)
-    method _length ( $node, $in ) {
-        return $in eq '%Slot' || $node->inputs->[0]->stamp_name =~ /\A(?:Undef|Maybe\[|Scalar\z|Unknown\z)/ ? '%Slot' : 'i64';    # static type
-    }
 
     method _constant ($node) {
         # (1e15, whole as it is, is an NV: perl prints 1e+15)

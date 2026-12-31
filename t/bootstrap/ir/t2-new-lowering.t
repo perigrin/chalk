@@ -123,6 +123,8 @@ subtest 'variables' => sub {
     my $write = $variables->lower( $f->make( 'EntryWrite', inputs => [ $variable->( '$', 'x' ), constant( 'integer', 7, 'Int' ) ] ), '%Slot', $i7 );
     is_deeply ops($write), [ 'Convert', 'GAddr', 'MopStore' ], 'a store';
     is $write->result->op, 'Convert', '... whose value is what was stored';
+    my $glob = $f->make( 'EntryWrite', inputs => [ $variable->( '$', 'x' ), constant( 'integer', 7, 'Int' ) ], binds => 1 );
+    like dies { $variables->lower( $glob, '%Slot', $slot ) }, qr/${REFUSED}a glob assigned a reference: \$main::x\)/, 'a glob assigned is refused';
     like dies { $variables->lower( $variable->( '$', 'x' ), '%Slot' ) }, qr/$REFUSED\$main::x read at no one point/, 'a read that no store is known to come before or after';
     for my $case ( [ '$', '_', '$_' ], [ '$', '@', '$@' ], [ '$', "\x17", '$^W' ], [ '$', 'ENV', '$ENV' ] ) {
         my ( $sigil, $symbol, $name ) = @$case;

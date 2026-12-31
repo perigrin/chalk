@@ -6,6 +6,7 @@ use lib 'lib', 't/lib';
 use Test::Chalk;
 use Chalk::CodeGen::Harness::LLI;
 use Chalk::Test::NewPath;
+use Chalk::IR::NodeFactory;
 use Chalk::Target::LLVM::Assembler;    # (which loads the families)
 use Chalk::Target::LLVM::Order;
 
@@ -94,5 +95,39 @@ like dies { order_of('my $d = 0; my $i = 1; while ($i) { $i = 0 } print "x";') }
 like dies { order_of('my $d = 0; eval { print 1 / $d }; print "x";') }, qr/$REFUSED.*eval/, 'an eval is refused';
 like dies { order_of('our $x = 1; eval { $x = 2; print "a" }; print $x;') }, qr/$REFUSED.*eval/, '... one that cannot die, too';
 like dies { order_of('my $c = shift; my ( $x, $y ) = ( 1, 2 ); ( $c ? $x : $y ) = 5; print $x, $y;') }, qr/$REFUSED/, 'a choice of variables is refused';
+like dies { order_of('print "a"; die "x";') }, qr/${REFUSED}a die\)/, 'a die is refused';
+like dies { order_of('my $d = 0; if ($d) { print 1 / $d } print "a"; if ($d) { print 1 / $d } print "b";') }, qr/${REFUSED}a \w+ with no one place/, 'a value of two arms that Schedule cannot place is refused';
+
+like dies { order_of('our $c = 1; my $m = 0; if ($c) { $m = $c } print "end";') }, qr/${REFUSED}a TernaryExpr that is no branch/, 'a choice Choices leaves alone is refused';
+
+# WHAT MAY STOP THE PROGRAM, written in two arms: T1 has one node for it, whose place is above both, where perl does not run it.
+for my $case (
+    [ Divide => 'my $d = 0; print $d ? 1 / $d : 5; print $d ? 1 / $d : 6;' ],
+    [ Divide => 'my $n = 0; my $t = 3; my $avg = $n ? $t / $n : 0; my $pct = $n ? 100 * ( $t / $n ) : 0; print "$avg $pct\n";' ],
+    [ Modulo => 'my $d = 0; print $d ? 10 % $d : 5; print $d ? 10 % $d : 6;' ],
+    [ Repeat => 'my $n = 1e15; print $n < 10 ? "a" x $n : "b"; print $n < 10 ? "a" x $n : "c";' ],
+    [ Negate => 'my $n = "-x"; my $c = 0; print $c ? -$n : "b"; print $c ? -$n : "c";' ],
+) {
+    like dies { order_of( $case->[1] ) }, qr/${REFUSED}a $case->[0] wanted only on some ways from its place/, "not run where perl does not: $case->[1]";
+}
+like dies { order_of('our $g = "00"; my $r = $g ? 1 / $g : 0; print "end";') }, qr/${REFUSED}a Divide whose value nothing uses/, 'a division perl runs for its death alone is refused';
+for my $source ( 'my $d = 4; print 1 / $d; print $d ? 1 / $d : 6;', 'my $d = 4; my $q = 8 / $d; print $q, $d ? $q : 1, $d ? $q + 1 : 2;', 'my $d = 4; my $q = $d ? 8 / $d : 0; print $q, $q + 1;' ) {
+    is eval { $path->run($source)->{out} }, $path->perl($source)->{out}, "run on every way anyway: $source" or diag $@;
+}
+
+subtest 'control that does not reach the Return' => sub {
+    my $f     = Chalk::IR::NodeFactory->new;
+    my $one   = $f->make( 'Constant', value => 1, const_type => 'integer' );
+    my $first = $f->make( 'Print', inputs => [$one] );
+    $first->set_control_in( $f->make('Start') );
+    my $if = $f->make( 'If', inputs => [ $first, $one ] );
+    $if->set_control_in($first);
+    my ( $yes, $no ) = map { $f->make( 'Proj', inputs => [$if], index => $_ ) } 0, 1;
+    my $lost = $f->make( 'Print', inputs => [$one] );
+    $lost->set_control_in($no);
+    my $ret = $f->make( 'Return', inputs => [$one] );
+    $ret->set_control_in($yes);
+    like dies { Chalk::Target::LLVM::Order->new( ret => $ret, ops => \%ops ) }, qr/${REFUSED}a Proj that control does not come back from/, 'is refused';
+};
 
 done_testing;

@@ -21,7 +21,8 @@ class Chalk::Target::LLVM::Order {
     my $NUMERIC = qr/\A(?:Add|Subtract|Multiply|Divide|Modulo|Num\w+)\z/;
     my $NO_CODE = qr/\A(?:Start|MemStart|Return|If|Proj|Region|Phi|PackageMark)\z/;
     my $CHOICE  = qr/\A(?:TernaryExpr|DefinedOr|And|Or)\z/;
-    my %CONTROL = ( Loop => 'a loop', Exc => 'an eval or a try, which may catch a die', Unwind => 'a die that is caught' );
+    my $MAY_DIE = qr/\A(?:Divide|Modulo|Negate|Repeat)\z/;    # (or, of a huge count, run out of memory)
+    my %CONTROL = ( Loop => 'a loop', Exc => 'an eval or a try, which may catch a die', Unwind => 'a die' );
 
     ADJUST {
         for my $phase (@Chalk::IR::Loader::PHASE_GRAPHS) { $self->_refuse("a $phase->[0] block") }
@@ -32,9 +33,15 @@ class Chalk::Target::LLVM::Order {
             $self->_refuse('`local`') if $node->operation eq 'EntryWrite' && $node->local;
             $self->_refuse('an eval') if $node->operation eq 'Region' && blessed( $node->eval_entry );
         }
+        my %used;
         for my $node ( $self->_reached( $self->_points ) ) {
             my $op = $node->operation;
             $self->_refuse("the operation $op") unless $ops->{$op} || $op =~ $NO_CODE || $op =~ $CHOICE;
+            $used{ refaddr($node) } = true;
+        }
+        # (perl runs it, and it may die there: nothing in the graph says where)
+        for my $node (@nodes) {
+            $self->_refuse( 'a ' . $node->operation . ' whose value nothing uses' ) if $node->operation =~ $MAY_DIE && !$used{ refaddr($node) };
         }
         # A CHOICE BECOMES A BRANCH: from here on the graph is another one.
         my @branched = Chalk::Target::LLVM::Choices->new( nodes => \@nodes )->branched;
@@ -80,7 +87,7 @@ class Chalk::Target::LLVM::Order {
         my ( %phis, %after );    # refaddr of a point -> the merges there; what else is lowered just after it
         for my $node (@reached) {
             my $op = $node->operation;
-            $self->_refuse("a $op that picks a variable") if $op =~ $CHOICE;
+            $self->_refuse("a $op that is no branch") if $op =~ $CHOICE;
             push $phis{ refaddr( $node->region ) }->@*, $node if $op eq 'Phi';
             next if $op =~ $NO_CODE || $point{ refaddr($node) };
             my $place = $schedule->place($node);
@@ -105,6 +112,42 @@ class Chalk::Target::LLVM::Order {
             unshift @blocks, $made;
             @run = ();
         }
+        $self->_refuse_early(@reached);
+    }
+
+    # WHAT MAY DIE runs only where perl runs it. T1 has one node for a value however often it is
+    # written, and its place is above all its uses: with one in each of two arms, above both, where
+    # perl may run neither. So every way on from its place must come to a use of it.
+    method _refuse_early (@reached) {
+        my ( %in, %wanted );    # refaddr of a node -> the block it runs in; the blocks it is wanted in
+        for my $its (@blocks) {
+            for my $node ( $its->nodes ) { $in{ refaddr($node) } = refaddr($its) }
+            for my $next ( $its->next ) {
+                for my $phi ( $next->phis ) { $wanted{ refaddr( $self->way( $phi, $its ) ) }{ refaddr($its) } = true }
+            }
+        }
+        # Users first. One that is itself wanted only further down wants nothing here.
+        for my $node ( reverse @reached ) {
+            next if $node->operation eq 'Phi';
+            my $its    = $block{ refaddr($node) };
+            my $where  = $its ? refaddr($its) : $in{ refaddr($node) };
+            my $wanted = $its || $self->_on_every_way( $where, $wanted{ refaddr($node) } );
+            $self->_refuse( 'a ' . $node->operation . ' wanted only on some ways from its place' ) if !$wanted && $node->operation =~ $MAY_DIE;
+            next unless $wanted;
+            for my $operand ( $self->operands($node) ) { $wanted{ refaddr($operand) }{$where} = true }
+        }
+    }
+
+    # _on_every_way($where, $in) -> does every way on from the block $where come to one of $in?
+    # (both by refaddr)
+    method _on_every_way ( $where, $in ) {
+        my %comes;
+        for my $its ( reverse @blocks ) {
+            my @next = $its->next;
+            my $does = $in->{ refaddr($its) } || @next && !grep { !$comes{ refaddr($_) } } @next;
+            $comes{ refaddr($its) } = $does;
+        }
+        return $comes{$where};
     }
 
     # _reached(@points) -> the nodes whose values they need, themselves too, operands first.
