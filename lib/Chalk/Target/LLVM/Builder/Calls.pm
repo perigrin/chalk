@@ -680,10 +680,12 @@ sub args_array ($b, @args) {
     my $writes = $b->{fn}{alias_writes};
     my $at     = ref $writes ? 0 : undef;    # its place in @_, until a list comes before it
     for my $arg (@args) {
-        local $b->{fn}{alias_writes} = defined $at ? exists $writes->{$at} : $writes;
+        my $many = defined $at && ( _is_list($arg) || $arg->operation eq 'TernaryExpr' );
+        # (a list is this argument and any after it)
+        local $b->{fn}{alias_writes} = !defined $at ? $writes : $many ? scalar( grep { $_ >= $at } keys %$writes ) : exists $writes->{$at};
         $b->push_arg( $arr, $arg );
         next if !defined $at;
-        $at = _is_list($arg) || $arg->operation eq 'TernaryExpr' ? undef : $at + 1;
+        $at = $many ? undef : $at + 1;
     }
     return $arr;
 }
