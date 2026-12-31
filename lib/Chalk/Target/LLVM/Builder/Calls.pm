@@ -732,8 +732,10 @@ sub _uncoerced ($n) {
 # _args_written(@nodes) -> { index => 1 } of the arguments these store into, or
 # undef where that is not known: an index not a constant, or @_ itself changed.
 sub _args_written (@n) {
+    my $stores = _args_stores(@n);
+    return {} if !$stores->@*;    # (then a shift moves none of them)
     my %at;
-    for my $n ( _args_stores(@n)->@* ) {
+    for my $n ( $stores->@* ) {
         my $to = _uncoerced( $n->inputs->[0] );
         return if $to->operation ne 'Subscript';
         my $i = $to->inputs->[1];
