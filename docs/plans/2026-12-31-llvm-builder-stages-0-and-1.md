@@ -229,7 +229,7 @@ q{my $z = 0; print "before\n"; print 1 / $z; print "after\n";},
 q{my $z = 0; print "before\n"; print 1 % $z; print "after\n";},
 ```
 
-  On 2026-12-31 each of these, and Task 5's, held only stage 1's operations and gave perl's output through today's builder.
+  On 2026-12-31 each of these held only stage 1's operations and gave perl's output through today's builder.
 
   Also: `err` matches `qr/\AIllegal division by zero at .* line \d+\.\n/` for the division; and the text of the first program is byte-identical from two processes with `PERL_HASH_SEED=1` and `PERL_HASH_SEED=2`.
 
