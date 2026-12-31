@@ -5,6 +5,8 @@ the newer one where they differ. perigrin decides what is under "Decisions that 
 below is perigrin. The order of the work: the speed fixes in today's analysis, then this in B::SoN,
 then parity of Chalk's own front end.
 
+**Decided since (perigrin, 2026-12-31):** the wire may carry union types and real booleans.
+
 It replaces parts of [types by flow analysis](2026-12-29-flow-types-design.md), which says how it is
 done today. "The paper" is published on pvm.tools; its repository is private for now. Its text is not copied here.
 
