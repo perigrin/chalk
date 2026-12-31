@@ -1,4 +1,4 @@
-# ABOUTME: The LLVM type each node of a straight-line program is lowered to: a machine number where
+# ABOUTME: The LLVM type each node of a program is lowered to: a machine number where
 # ABOUTME: that is exact, else a %Slot, read by its tag at run time. Worked out once; T1 is only read.
 use 5.42.0;
 use utf8;
@@ -25,6 +25,7 @@ class Chalk::Target::LLVM::Repr {
         my $op = $node->operation;
         my @in = map { $self->type($_) } $order->operands($node);
         return $self->_constant($node)            if $op eq 'Constant';
+        return $self->_merge(@in)                 if $op eq 'Phi';
         return $self->_arithmetic( $node, @in )   if $op =~ /\A(?:Add|Subtract|Multiply)\z/;
         return $self->_divide( $node, @in )       if $op eq 'Divide';
         return 'i64'                              if $op eq 'Print';
@@ -45,6 +46,9 @@ class Chalk::Target::LLVM::Repr {
         }
         return $self->_of_stamp($node);
     }
+
+    # A MERGE is what every way in is, each known by now as there are no loops; else a scalar.
+    method _merge (@in) { return ( grep { $_ ne $in[0] } @in ) ? '%Slot' : $in[0] }
 
     method _constant ($node) {
         # (1e15, whole as it is, is an NV: perl prints 1e+15)

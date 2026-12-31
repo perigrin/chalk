@@ -1,4 +1,4 @@
-# ABOUTME: Chalk::Target::LLVM::Order: a straight-line program's nodes in the order they are lowered:
+# ABOUTME: Chalk::Target::LLVM::Order: a program's nodes in the order they are lowered (blocks: t2-new-blocks.t):
 # ABOUTME: operands first, what is pinned where it runs, and what no family lowers refused by name.
 use 5.42.0;
 use utf8;
@@ -41,7 +41,6 @@ is_deeply [ map { $_->operation } $order->operands($sum) ], [ 'Constant', 'Const
 
 my $REFUSED = 'T2: out of its slices \(';
 like dies { order_of('my $x = 7; print $x + 1; my @a = (1); print $a[0];') }, qr/$REFUSED/, 'one unsupported node refuses the program';
-like dies { order_of('my $x = shift; if ($x) { print 1 } else { print 2 } print 3;') }, qr/$REFUSED/, 'so does a branch';
 like dies { order_of('BEGIN { print 1 } print 2;') }, qr/$REFUSED.*BEGIN/, 'a phase block refuses it';
 
 # CONTROL THAT FORKS with no If (B::SoN makes none of a straight line): a graph made by hand.

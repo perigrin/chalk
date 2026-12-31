@@ -11,6 +11,7 @@ use Chalk::Target::LLVM::Lowering::Arithmetic;
 use Chalk::Target::LLVM::Lowering::Comparisons;
 use Chalk::Target::LLVM::Lowering::Constants;
 use Chalk::Target::LLVM::Lowering::Convert;
+use Chalk::Target::LLVM::Lowering::Logic;
 use Chalk::Target::LLVM::Lowering::Print;
 
 my $f = Chalk::IR::NodeFactory->new;
@@ -100,6 +101,13 @@ subtest 'constants' => sub {
     }
 };
 
+subtest 'defined' => sub {
+    my $defined = $f->make( 'Defined', inputs => [ constant( 'undef', undef, 'Undef' ) ] );
+    my $piece   = Chalk::Target::LLVM::Lowering::Logic->new->lower( $defined, 'i1', $i7 );
+    is_deeply ops($piece), [ 'Convert', 'Defined' ], 'of a scalar';
+    is $piece->result->type, 'i1', '... a truth';
+};
+
 subtest 'print' => sub {
     my $print = Chalk::Target::LLVM::Lowering::Print->new;
     my $node  = $f->make( 'Print', inputs => [ constant( 'integer', 7, 'Int' ), constant( 'string', 'ab', 'Str' ) ] );
@@ -111,7 +119,7 @@ subtest 'print' => sub {
 };
 
 # THE FAMILIES DO NOT CALL EACH OTHER, nor what calls them: that circle is what the old builder is.
-for my $family (qw(Convert Constants Arithmetic Comparisons Print)) {
+for my $family (qw(Convert Constants Arithmetic Comparisons Logic Print)) {
     open my $fh, '<:utf8', "lib/Chalk/Target/LLVM/Lowering/$family.pm" or die $!;
     my $text = join '', <$fh>;
     my @named = sort grep { $_ ne $family && $_ ne 'Convert' } $text =~ /Lowering::(\w+)/g;
