@@ -636,6 +636,13 @@ sub method_call ($b, $c) {
         if $dyn && ( $Chalk::IR::Loader::USED_MODULES{parent} || $Chalk::IR::Loader::USED_MODULES{base} );
     out('a method call with no invocant') unless @args && blessed($args[0]);
     out('a method call on a list') if _is_list($args[0]);
+    # A METHOD OF STDOUT OR STDERR BY NAME: T2 writes each print at once, so autoflush has nothing to do.
+    if ( $args[0]->operation eq 'Constant' && $args[0]->stamp_is('Glob') ) {    # static type
+        out( ( $dyn ? 'a method named at run time,' : 'the method ' . $c->name ) . ' of a file handle' )
+            if $dyn || $c->name ne 'autoflush' || $args[0]->value !~ /\ASTD(?:OUT|ERR)\z/ || $b->_value_read($c);
+        $b->value($_) for @args[ 1 .. $#args ];
+        return $b->emit( op => 'Undef', type => '%Slot' );
+    }
     # @_, the invocant and the arguments, aliased.
     my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
     # (A PLACE invocant is read through its alias, @_'s first, as it is now)

@@ -13,7 +13,6 @@
 299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
 316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	ArrayRef|Int
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
-334-a-sub-without-a-body-and-no-autoload	7	Undef	Int|Undef
 335-super-follows-the-package-it-is-written-in	10	ArrayRef	ArrayRef|Int
 350-an-element-that-is-picked-before-the-array-moves	9	Int | Undef	ArrayRef|Int|Undef
 350-an-element-that-is-picked-before-the-array-moves	10	ArrayRef | Undef	ArrayRef|Int|Undef

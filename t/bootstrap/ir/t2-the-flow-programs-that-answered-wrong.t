@@ -81,6 +81,28 @@ no warnings;
 my $is = 'y' =~ /(x)|y/; my ($got) = 'y' =~ //; say defined $got ? "[$got]" : 'undef'; 'x' =~ /(x)|y/; my ($g) = 'x' =~ ''; say defined $g ? "[$g]" : 'undef';
 "zz" =~ /(c)/; my @l = "zz" =~ //; say scalar @l; my $n = () = "abab" =~ /b/; say "10 ", ( "ab" =~ // ? 1 : 0 );
 EOP
+same q~329: a method on STDOUT or STDERR by name~ => <<'EOP';
+my $n = 1; say eval { STDERR->autoflush(1); $n = 2; 1 } // $@; say $n; STDOUT->say("hi"); STDOUT->printf("%d-%s\n", 5, "x"); STDOUT->print("a", 1.5, "\n");
+my @l = ( 3, 4 ); STDOUT->say(@l); STDERR->print("to err\n"); my $ok = STDOUT->print("v\n"); say $ok ? 'ok' : 'no'; STDOUT->autoflush; sub f { STDOUT->say(@_) } f( 7, 8 );
+package P { sub g { STDOUT->say('in P') } } P::g(); package STDX { sub say { CORE::say 'mine' } } STDX->say;
+my $v = "var"; my %h = ( k => "el" ); our $g = "pkg"; STDOUT->say( $v, $h{k}, $g ); STDOUT->print( $h{none} // "none", "\n" ); STDOUT->printf( "%s\n", $v ); say scalar keys %h;
+EOP
+same q~334: a sub with no body dies, and hides its parent's~ => <<'EOP';
+package Top { sub m { return 1 } }
+package Lazy { use parent -norequire, 'Top'; sub m; }
+package main;
+my $got = eval { Lazy->m }; say $got // "died: $@"; say Lazy->can('m') ? 'can' : 'no'; say defined &Lazy::m ? 'def' : 'undef';
+EOP
+same q~334: one called on an object, and as a sub~ => <<'EOP';
+package Top { sub new { bless {}, shift } sub m { return 1 } sub n { return 'n' } }
+package Lazy { our @ISA = ('Top'); sub m; sub n { return 'lazy n' } sub defd; sub defd { 'd' } }
+package main;
+my $o = Lazy->new; say $o->n, $o->defd;
+sub try_it ($x) {
+    my $r = eval { $x->m }; return $r // "died: $@";
+}
+print try_it($o); print try_it( Top->new ), "\n"; sub gone; eval { gone(1) }; print $@; say defined &gone ? 1 : 0;
+EOP
 
 # (perl dies there, "Modification of a read-only value"; T2 stops with its own message)
 {

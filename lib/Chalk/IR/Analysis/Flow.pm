@@ -1124,14 +1124,25 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _makes_elements($array, $m, $how): an operand that is an element of it is there from then on.
     method _makes_elements ( $array, $m, $how ) {
         my @did;
-        for my $in ( $m->inputs->@* ) {
-            next if !blessed($in) || $in->operation ne 'Subscript' || ( $in->kind // '' ) ne 'array' || $m->operation eq 'ArrayLiteral' && !$in->place;
+        my @look = map { [ $_, $how ] } grep { blessed($_) } $m->inputs->@*;
+        while (@look) {
+            my ( $in, $so ) = ( shift @look )->@*;
+            # (of a choice, the arm that it takes)
+            if ( $in->operation eq 'TernaryExpr' ) {
+                my @arm = grep { $_->operation =~ /\A(?:TernaryExpr|Subscript)\z/ } map { _untested($_) } $in->inputs->@[ 1, 2 ];
+                next if !@arm;
+                my $arms = $self->_arms( $in->inputs->[0] ) || return [ ['later'] ];
+                my $may  = $arms == 3 ? 'maybe reaching' : $so;
+                for my $k ( 1, 2 ) { push @look, [ _untested( $in->inputs->[$k] ), $may ] if $arms & $k }
+                next;
+            }
+            next if $in->operation ne 'Subscript' || ( $in->kind // '' ) ne 'array' || $m->operation eq 'ArrayLiteral' && !$in->place;
             my $is = $self->_is_it( $array, $in->inputs->[0] );
             next if $is eq 'no';
             return [ [$is] ] if $is ne 'yes';
             my $n = $self->_key( $in, $in->inputs->[1] );
             return [ ['any'] ] if !defined $n || $n >= $POSITIONS;
-            push @did, [ $how, $n ];
+            push @did, [ $so, $n ];
         }
         return \@did;
     }
@@ -1673,6 +1684,15 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $op = $node->operation;
         return $self->_list_if_matched($node)->join( Chalk::IR::Analysis::Flow::List->of( 0, [], $NONE ) ) if $op eq 'RegexMatch' || $op eq 'Match';
         return Chalk::IR::Analysis::Flow::List->of( 0, [], $STR ) if $op eq 'BacktickExpr';
+        if ( $op eq 'TernaryExpr' ) {
+            my $arms = $self->_arms( $node->inputs->[0] );
+            my $list = Chalk::IR::Analysis::Flow::List->none;
+            for my $k ( 1, 2 ) {
+                my $one = $self->_list_given( $node->inputs->[$k], $of ) // return;
+                $list = $list->join($one) if $arms & $k;
+            }
+            return $list;
+        }
         my $sorts = $op eq 'Call' && $node->is_builtin && Chalk::Grammar::Perl::BuiltinTable::fact( $node->name, 'reorders' );
         return if !$sorts && $op ne 'Repeat' && $op ne 'Slice';
         # (a slice of an array names it last; of a list, the numbers are counted)
@@ -2581,19 +2601,28 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # _gone_at($node) -> the same for a node, which may have no memory of its own and stand right after such an operation.
     method _gone_at ($node) { return $node->operation eq 'Assign' && $node->record ? 0 : $self->_shifted_off( $node->mem_in // $node->control_in ) }
     # _shifted_off($memory) -> how many arguments were shifted off @_ there, where nothing but that and stores to
-    # the sub's own variables come before; else undef.
+    # the sub's own variables and to elements come before, on every way there; else undef.
     method _shifted_off ($m) {
         return if !blessed($m);
         my $i = $self->_number($m);
         return $taken{$i} if exists $taken{$i};
         my $n = 0;
         while ( $m->operation ne 'MemStart' ) {
+            if ( $m->operation eq 'Phi' && $m->region->operation ne 'Loop' ) {
+                my ( $one, @other ) = map { $self->_shifted_off($_) // -1 } $m->inputs->@*;
+                $n = $one < 0 || grep( { $_ != $one } @other ) ? undef : $n + $one;
+                last;
+            }
             if ( $self->_shifts_args($m) ) { $n++ }
-            elsif ( $m->operation ne 'Pi' && ( $m->operation ne 'Assign' || grep { $_->operation ne 'LexicalAccess' || $_->shared } $m->inputs->@[ 0 .. ( $m->targets // 1 ) - 1 ] ) ) { $n = undef; last }
+            elsif ( $m->operation ne 'Pi' && ( $m->operation ne 'Assign' || grep { !$self->_moves_nothing( $m, $_ ) } $m->inputs->@[ 0 .. ( $m->targets // 1 ) - 1 ] ) ) { $n = undef; last }
             $m = $m->mem_in;
             if ( !blessed($m) ) { $n = undef; last }
         }
         return $taken{$i} = $n;
+    }
+    # _moves_nothing($assign, $target) -> is the store to a variable of the sub's own, or to one element?
+    method _moves_nothing ( $m, $target ) {
+        return $target->operation eq 'LexicalAccess' ? !$target->shared : !defined $m->targets && $target->operation eq 'Subscript';
     }
     method _shifts_args ($node) { return $node->operation eq 'Call' && ( $node->builtin_kind // '' ) eq 'takes_first' && $node->inputs->[0]->operation eq 'ArgsSource' }
 
