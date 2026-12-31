@@ -87,7 +87,7 @@ As in `docs/plans/2026-12-31-llvm-builder-stages-0-and-1.md`, with these changes
 - Consumes: `Chalk::Test::NewPath` (`text`, `run`, `perl`); `t/data/audit-probes/*.pl`, `BASELINE.tsv` (name, verdict of the old builder).
 - Produces: `tools/t2-new-probes.pl [--jobs N] [--every N] [--out FILE] [NAME ...]`. A line per probe, `NAME TAB VERDICT TAB WHY`, sorted by name; then the counts, and the ten most frequent refusals. Verdicts: `SAME`; `LOUD` (it stopped with a message where perl did not); `WRONG` (any other difference in stdout or exit status); `REFUSED` (`T2: out of its slices (WHY)`); `NO GRAPH` (`load: ...`); `BROKE` (any other death, or `lli` rejecting the module). Exit 1 on any `BROKE`, and on any `WRONG` or `LOUD` that `BASELINE.tsv` does not have too.
 
-- [ ] **Step 1: Write the failing test.** `t2-new-probes.t` runs the tool on `ag10 ag11` (taken today) and `ag1` (refused today); asserts the verdicts `SAME`, `SAME`, `REFUSED` with `the operation EntryWrite`, and exit 0.
+- [ ] **Step 1: Write the failing test.** `t2-new-probes.t` runs the tool on `ag10 ag11` (taken today) and `ag1` (refused today); asserts the verdicts `SAME`, `SAME`, `REFUSED` with some reason (later tasks change which), and exit 0.
 - [ ] **Step 2:** Run `prove -Ilib t/bootstrap/ir/t2-new-probes.t`. Expected: fails, no such tool.
 - [ ] **Step 3: Write the tool.** Fork `--jobs` children, each a share of the names. Compile first; run perl and `lli` only on what is taken, each under a 20 s limit.
 - [ ] **Step 4:** The test passes. Then `perl -Ilib -It/lib tools/t2-new-probes.pl --jobs 4 --every 26`: note the counts. The sample behind this plan took 9 of 997; it compiled them and did not run them.
@@ -124,9 +124,9 @@ A family's `lower` makes a `Sequence`, returns its piece, and hands it to nobody
 - `Order->way($phi, $block) -> T1 node`: the value `$phi` has when control comes from `$block`.
 - `Lowering::Convert->truth($node) -> Piece`: an `i1`.
 
-How it is made, in this order. **Every refusal looks only at nodes that are reached**: from the pinned nodes, the `If` tests and the phis that are read.
+How it is made, in this order. **A refusal of an operation, a choice or a place looks only at nodes that are reached**: from the pinned nodes, the `If` tests and the phis that are read.
 
-1. Refuse what no family lowers, any `Loop`, `Exc` or `Unwind`, and phase blocks. Let the control nodes, `Phi`, and the choices (`TernaryExpr`, `DefinedOr`, `And`, `Or`) through.
+1. Refuse phase blocks, and a `Loop`, `Exc` or `Unwind` anywhere in the graph: no value leads to one. Refuse what no family lowers. Let the control nodes, `Phi`, and the choices (`TernaryExpr`, `DefinedOr`, `And`, `Or`) through.
 2. Run `Choices->new( nodes => \@nodes )->branched`.
 3. Refuse a choice it left alone: that one picks a variable.
 4. Build the blocks along the control nodes. A floating node goes just after the control node that `Schedule->place` names, operands first among those at one point. Refuse one that has no place. `phis` leaves out the phis of memory.
