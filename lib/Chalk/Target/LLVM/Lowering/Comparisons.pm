@@ -5,8 +5,7 @@ use utf8;
 use experimental 'class';
 
 use Chalk::Target::LLVM::Lowering::Convert ();
-use Chalk::Target::LLVM::Node ();
-use Chalk::Target::LLVM::Piece ();
+use Chalk::Target::LLVM::Sequence          ();
 
 class Chalk::Target::LLVM::Lowering::Comparisons {
     field $convert = Chalk::Target::LLVM::Lowering::Convert->new;
@@ -46,30 +45,31 @@ class Chalk::Target::LLVM::Lowering::Comparisons {
 
     # $piece's value compared with the 0 of its type.
     method _against_zero ( $piece, $how ) {
-        my $type = $piece->result->type;
-        my $zero = $convert->make( $type, [], op => 'Const', type => $type, attr => { value => 0 } );
-        return $piece->then($zero)->then( $convert->make( $type, [ $piece->result, $zero->result ], op => 'Cmp', type => 'i1', attr => { op => $how } ) );
+        my $sequence = Chalk::Target::LLVM::Sequence->new;
+        my $value    = $sequence->take($piece);
+        my $zero     = $sequence->add( op => 'Const', type => $value->type, attr => { value => 0 } );
+        return $sequence->piece( $sequence->add( op => 'Cmp', type => 'i1', inputs => [ $value, $zero ], attr => { op => $how } ) );
     }
 
     # <=>: (x > y) - (x < y); where a scalar takes the answer, undef for a NaN, of which `ne`
     # holds and neither < nor >.
     method _num_cmp ( $may_be_undef, @operands ) {
-        my $as    = $self->_common(@operands);
-        my $piece = Chalk::Target::LLVM::Piece->new;
-        my $add   = sub ($next) { $piece = $piece->then($next); return $next->result };
-        my $minus = sub ( $x, $y ) { $add->( $convert->make( 'i64', [ $x, $y ], op => 'Arith', type => 'i64', attr => { op => 'sub' } ) ) };
-        my @in    = map { $add->( $convert->as( $_, $as ) ) } @operands;
-        my ( $gt, $lt ) = map { $add->( $convert->to( $self->_compare( $as, $_, @in ), 'i64' ) ) } qw(gt lt);
-        my $order = $minus->( $gt, $lt );
-        return $piece if !$may_be_undef || $as eq 'i64';
-        my $ne    = $add->( $convert->to( $self->_compare( $as, 'ne', @in ), 'i64' ) );
-        my $one   = $add->( $convert->make( 'i64', [], op => 'Const', type => 'i64', attr => { value => 1 } ) );
-        my $nan   = $add->( $self->_compare( 'i64', 'eq', $minus->( $minus->( $ne, $gt ), $lt ), $one ) );
-        my $undef = $add->( $convert->make( '%Slot', [], op => 'Undef', type => '%Slot' ) );
-        my $boxed = $add->( $convert->as( $order, '%Slot' ) );
-        my $either = Chalk::Target::LLVM::Node::_n( op => 'Select', type => '%Slot', inputs => [ $nan, $undef, $boxed ] );
-        return $piece->then( Chalk::Target::LLVM::Piece->new( nodes => [$either], result => $either ) );
+        my $as       = $self->_common(@operands);
+        my $sequence = Chalk::Target::LLVM::Sequence->new;
+        my @in       = map { $sequence->take( $convert->as( $_, $as ) ) } @operands;
+        my ( $gt, $lt ) = map { $sequence->take( $convert->to( $self->_compare( $as, $_, @in ), 'i64' ) ) } qw(gt lt);
+        my $order = $sequence->add( $self->_minus( $gt, $lt ) );
+        return $sequence->piece($order) if !$may_be_undef || $as eq 'i64';
+        my $ne    = $sequence->take( $convert->to( $self->_compare( $as, 'ne', @in ), 'i64' ) );
+        my $not   = $sequence->add( $self->_minus( $sequence->add( $self->_minus( $ne, $gt ) ), $lt ) );
+        my $one   = $sequence->add( op => 'Const', type => 'i64', attr => { value => 1 } );
+        my $nan   = $sequence->add( op => 'Cmp', type => 'i1', inputs => [ $not, $one ], attr => { op => 'eq' } );
+        my $undef = $sequence->add( op => 'Undef', type => '%Slot' );
+        my $boxed = $sequence->take( $convert->as( $order, '%Slot' ) );
+        return $sequence->piece( $sequence->add( op => 'Select', type => '%Slot', inputs => [ $nan, $undef, $boxed ] ) );
     }
+
+    method _minus ( $x, $y ) { return ( op => 'Arith', type => 'i64', inputs => [ $x, $y ], attr => { op => 'sub' } ) }
 }
 
 1;

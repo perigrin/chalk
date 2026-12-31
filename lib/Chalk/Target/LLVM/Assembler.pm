@@ -58,10 +58,10 @@ class Chalk::Target::LLVM::Assembler {
     method _append ($piece) {
         push @nodes, $piece->nodes->@*;
         for my $wanted ( $piece->strings->@* ) {
-            my ( $node, $text, $box ) = @$wanted;
+            my ( $node, $attribute, $text, $box ) = @$wanted;
             $string{$text} //= keys %string;
             $boxed{$text} = true if $box;
-            $node->set_string_id( $string{$text} );
+            $node->set_string_id( $attribute, $string{$text} );
         }
         return;
     }

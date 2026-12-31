@@ -5,6 +5,7 @@ use utf8;
 use experimental 'class';
 
 use Chalk::Target::LLVM::Lowering::Convert ();
+use Chalk::Target::LLVM::Sequence          ();
 
 class Chalk::Target::LLVM::Lowering::Arithmetic {
     field $convert = Chalk::Target::LLVM::Lowering::Convert->new;
@@ -41,8 +42,9 @@ class Chalk::Target::LLVM::Lowering::Arithmetic {
 
     method _negate ( $type, $operand ) {
         return $convert->to( $convert->make( '%Slot', [$operand], op => 'SlotNeg', type => '%Slot' ), $type ) if $type ne 'i64';
-        my $zero = $convert->make( 'i64', [], op => 'Const', type => 'i64', attr => { value => 0 } );
-        return $zero->then( $convert->make( 'i64', [ $zero->result, $operand ], op => 'Arith', type => 'i64', attr => { op => 'sub' } ) );
+        my $sequence = Chalk::Target::LLVM::Sequence->new;
+        my $zero     = $sequence->add( op => 'Const', type => 'i64', attr => { value => 0 } );
+        return $sequence->piece( $sequence->take( $convert->make( 'i64', [ $zero, $operand ], op => 'Arith', type => 'i64', attr => { op => 'sub' } ) ) );
     }
 
     method _coerce ( $node, $type, $operand ) {

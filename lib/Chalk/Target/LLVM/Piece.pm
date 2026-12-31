@@ -7,16 +7,7 @@ use experimental 'class';
 class Chalk::Target::LLVM::Piece {
     field $nodes   :param :reader = [];
     field $result  :param :reader = undef;
-    field $strings :param :reader = [];    # [ node, text, is the string's box wanted ], ...
-
-    # then($next) -> both, this one first, with $next's value.
-    method then ($next) {
-        my @nodes   = $nodes->@*;
-        my @strings = $strings->@*;
-        push @nodes,   $next->nodes->@*;
-        push @strings, $next->strings->@*;
-        return Chalk::Target::LLVM::Piece->new( nodes => \@nodes, result => $next->result, strings => \@strings );
-    }
+    field $strings :param :reader = [];    # [ node, the attribute its number goes in, text, is its box wanted ], ...
 }
 
 1;

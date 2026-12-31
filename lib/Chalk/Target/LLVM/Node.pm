@@ -18,7 +18,7 @@ class Chalk::Target::LLVM::Node {
     field $attr   :param :reader = {};
     field $name   :reader;                  # its SSA name, given by the printer
     method set_name ($n) { $name = $n }
-    method set_string_id ($n) { $attr->{id} = $n }    # the number of its string constant, given by the Assembler
+    method set_string_id ($attribute, $n) { $attr->{$attribute} = $n }    # the number of a string constant it prints, given by the Assembler
 
     # Each op is a subclass (Node::<op>, in Node/*.pm, by family) whose
     # to_ll is its line of .ll. What they share: nodes as `type name`

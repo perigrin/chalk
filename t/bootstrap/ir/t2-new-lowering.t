@@ -35,7 +35,7 @@ subtest 'conversions' => sub {
     is refaddr( $convert->as( $i7, 'i64' )->result ), refaddr($i7), '... and the value itself';
     my $boxed = $convert->as( $str, '%Slot' );
     is_deeply ops($boxed), ['ConstBox'], 'a string constant as a scalar is its one box';
-    is_deeply [ $boxed->strings->[0]->@[ 1, 2 ] ], [ 'ab', true ], '... which is asked for';
+    is_deeply [ $boxed->strings->[0]->@[ 2, 3 ] ], [ 'ab', true ], '... which is asked for';
     like dies { $convert->as( t2( 'NewArray', '%Array*' ), 'i64' ) }, qr/$REFUSED.*a conversion %Array\* -> i64/, 'an unknown one is refused';
 };
 
@@ -47,11 +47,11 @@ subtest 'arithmetic' => sub {
     is_deeply ops( $arith->lower( $add, '%Slot',  $i7, $i2 ) ), [ 'Convert', 'Convert', 'SlotArith' ], 'boxed, then added';
     my $div = $arith->lower( of_two('Divide'), 'double', $i7, $i2 );
     is_deeply ops($div), [ 'Convert', 'Convert', 'Div' ], 'a division of doubles';
-    like $div->strings->[0][1], qr/\AIllegal division by zero at /, 'its message is asked for';
+    like $div->strings->[0][2], qr/\AIllegal division by zero at /, 'its message is asked for';
     is_deeply ops( $arith->lower( of_two('Divide'), '%Slot', $slot, $slot ) ), ['SlotDiv'], 'a division of scalars';
     my $mod = $arith->lower( of_two('Modulo'), 'i64', $i7, $i2 );
     is_deeply ops($mod), ['Mod'], 'a modulus of i64s';
-    like $mod->strings->[0][1], qr/\AIllegal modulus zero at /, '... its message';
+    like $mod->strings->[0][2], qr/\AIllegal modulus zero at /, '... its message';
     is_deeply ops( $arith->lower( of_two('Modulo'), '%Slot', $slot, $slot ) ), ['SlotMod'], 'a modulus of scalars';
     my $neg = $f->make( 'Negate', inputs => [ constant( 'integer', 7, 'Int' ) ] );
     is_deeply ops( $arith->lower( $neg, 'i64',   $i7 ) ), [ 'Const', 'Arith' ], '-x of an i64: 0 - x';
@@ -90,9 +90,9 @@ subtest 'constants' => sub {
     is_deeply ops( $consts->lower( constant( 'integer', '18446744073709551615', 'Int' ), '%Slot' ) ), ['ConstUV'], 'past IV_MAX';
     is_deeply ops( $consts->lower( constant( 'undef', undef, 'Undef' ), '%Slot' ) ), ['Undef'], 'undef';
     my $s = $consts->lower( constant( 'string', 'ab', 'Str' ), '%Str' );
-    is_deeply [ ops($s)->@*, $s->strings->[0]->@[ 1, 2 ] ], [ 'ConstStr', 'ab', false ], 'a string, its text asked for';
+    is_deeply [ ops($s)->@*, $s->strings->[0]->@[ 2, 3 ] ], [ 'ConstStr', 'ab', false ], 'a string, its text asked for';
     my $wide = $consts->lower( constant( 'string', "\x{263a}", 'Str' ), '%Slot' );
-    is_deeply [ ops($wide)->@*, $wide->strings->[0][1] ], [ 'ConstUtf8', "\xe2\x98\xba" ], 'a UTF-8 one: its bytes';
+    is_deeply [ ops($wide)->@*, $wide->strings->[0][2] ], [ 'ConstUtf8', "\xe2\x98\xba" ], 'a UTF-8 one: its bytes';
     like dies { $consts->lower( constant( 'integer', '99999999999999999999999', 'Int' ), 'i64' ) }, qr/$REFUSED.*past what an i64 holds/, 'too large for an i64';
     like dies { $consts->lower( constant( 'integer', 7, 'Int' ), '%Slot' ) }, qr/$REFUSED/, 'a value typed a scalar is not made undef';
     for my $type (qw(regex ref glob code)) {

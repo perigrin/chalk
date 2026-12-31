@@ -6,8 +6,7 @@ use experimental 'class';
 
 use Chalk::IR::Analysis::Ranges             ();
 use Chalk::Target::LLVM::Lowering::Convert ();
-use Chalk::Target::LLVM::Node              ();
-use Chalk::Target::LLVM::Piece             ();
+use Chalk::Target::LLVM::Sequence          ();
 
 class Chalk::Target::LLVM::Lowering::Constants {
     field $convert = Chalk::Target::LLVM::Lowering::Convert->new;
@@ -48,8 +47,9 @@ class Chalk::Target::LLVM::Lowering::Constants {
     }
 
     method _string ( $op, $type, $text ) {
-        my $node = Chalk::Target::LLVM::Node::_n( op => $op, type => $type, attr => { value => $text } );
-        return Chalk::Target::LLVM::Piece->new( nodes => [$node], result => $node, strings => [ [ $node, $text, false ] ] );
+        my $sequence = Chalk::Target::LLVM::Sequence->new;
+        my $node     = $sequence->add( op => $op, type => $type, attr => { value => $text } );
+        return $sequence->piece( $sequence->string( $node, 'id', $text ) );
     }
 }
 
