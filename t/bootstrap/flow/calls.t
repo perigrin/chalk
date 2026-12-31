@@ -200,6 +200,12 @@ gives( 'Int|Undef',    'one read before it is set',             class( 'field $y
 gives( 'Int',          'an object above it',                    "class P { field \$x :param :reader } class Q :isa(P) { field \$z :param }\nmy \$x = Q->new(x => 1, z => [])->x;\n$see" );
 gives( 'ArrayRef|Undef', 'what delete takes out',               "my \%h = (n => []); my \$x = delete \$h{n};\n$see" );
 
+# --- code that is not seen: it may put anything where a reference leads, and call any sub
+gives( 'Scalar',       'shifted off what it was given',         "my \@a = (1); Unseen::fill(\\\@a); my \$x = shift \@a;\n$see" );
+gives( 'Scalar',       '... popped off',                        "my \@a = (1); Unseen::fill(\\\@a); my \$x = pop \@a;\n$see" );
+gives( 'Scalar',       '... deleted',                           "my \%h = (n => 1); Unseen::fill(\\\%h); my \$x = delete \$h{n};\n$see" );
+gives( 'Scalar',       'a parameter, where a text is run',      "sub f (\$x) {\n$see\n} f(1); eval \$ARGV[0];" );
+
 # --- a rule that reads what another call is made on is run again when that grows, in whatever order they ran
 {
     my $graphs = graphs( wire_of("use v5.42;\nopen my \$in, '<', \\'hello';\nmy \$x = 1;\n\$in->read(\$x, 5);\n$see\n") );
