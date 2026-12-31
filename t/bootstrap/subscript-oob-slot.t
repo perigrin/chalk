@@ -48,9 +48,9 @@ subtest 'an in-bounds array read stays :Int (teeth)' => sub {
         'in-bounds index 1 keeps the element repr Int');
 };
 
-subtest 'a present-key hash lookup is no :Undef (teeth)' => sub {
-    is(subscript_repr('my %h = (a => 1, b => 2); $h{a}'), 'Maybe[Int]',
-        'present key "a": the element, or undef for all the type says');
+subtest 'a present-key hash lookup stays :Int (teeth)' => sub {
+    is(subscript_repr('my %h = (a => 1, b => 2); $h{a}'), 'Int',
+        'present key "a" keeps the element repr Int');
 };
 
 subtest 'a negative in-range index is a HIT, no :Undef (teeth)' => sub {
