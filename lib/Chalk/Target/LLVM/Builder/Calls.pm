@@ -2013,7 +2013,8 @@ sub void_return ($b, $void, $ret) {
         unshift @left, $v unless $own{ refaddr($v) }++;
     }
     push @left, grep { !$own{ refaddr($_) } } reverse @item;
-    my @v = map { _is_list($_) ? $b->array_of($_) : $b->as( $b->value($_), '%Slot' ) } @left;
+    # (the last item's call was given this sub's context: where that is void its value is no list)
+    my @v = map { _is_list($_) && !_of_both_faces($_) ? $b->array_of($_) : $b->as( $b->value($_), '%Slot' ) } @left;
     my $from = $b->{fn}{cur};
     my ( $none, $given ) = ( $b->new_block('void_ret'), $b->new_block('ret') );
     $from->{term} = [ 'condbr', $void, $none, $given ];

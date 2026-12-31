@@ -23,6 +23,7 @@ my %case = (
     'its own variables'         => 'sub f { my $a = D->new("a"); my $b = D->new("b"); return ($a, $b) } f(); print "| ";',
     'what the statement made'   => 'sub f { return (D->new("a"), D->new("b"), D->new("c")) } f(); print "| ";',
     'both'                      => 'sub f { my $x = D->new("x"); return ($x, D->new("t"), D->new("u")) } f(); print "| ";',
+    'both, in three contexts'   => 'sub f { my $x = D->new("x"); return ($x, D->new("t"), D->new("u")) } f(); print "| "; { my @l = f(); print scalar(@l), " " } print "| "; { my $s = f(); print "$s->{n}. " } print "| ";',
     'what calls gave'           => 'sub g { D->new($_[0]) } sub f { return (g("a"), g("b"), g("c")) } f(); print "| ";',
     'an element and a variable' => 'sub f { my %h = (a => D->new("a")); my $z = D->new("z"); return ($h{a}, $z) } f(); print "| ";',
     'one held elsewhere'        => 'our $k; sub f { my $a = D->new("a"); my $b = $k = D->new("b"); return ($a, $b) } f(); print "| "; undef $k; print "| ";',
