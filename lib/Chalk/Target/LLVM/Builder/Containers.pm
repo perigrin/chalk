@@ -617,7 +617,7 @@ sub array_value ($b, $v, $op) {
             if ( my $why = $v->hash_element_ref_unsound ) { out($why) }
             my ($c, $k) = $v->hash_element_subscript->inputs->@[0, 1];
             out('a reference to an element through an element not made a hash first')
-                if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) };
+                if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) } && !blessed( $c->mem_in );    # (one read: a value)
             my $key = $b->hash_key($k);
             my $h = $b->hash_of($c);
             # (taking it may make the key: a read of the hash still to be made,
@@ -633,7 +633,7 @@ sub array_value ($b, $v, $op) {
             out('a reference to each element taken as a scalar') unless $v->element_subscript;
             my ($c, $k) = $v->element_subscript->inputs->@[0, 1];
             out('a reference to an element through an element not made an array first')
-                if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) };
+                if blessed($c) && $c->operation eq 'Subscript' && !$b->{fn}{args}{ refaddr($c) } && !blessed( $c->mem_in );    # (one read: a value)
             my $ix = $b->as($b->value($k), 'i64');
             # (an element of a list written out is its item's own: of the list's aliases)
             my $arr = blessed($c) && $c->operation eq 'ArrayLiteral' && !defined $c->symbol && _is_list($c)

@@ -69,7 +69,7 @@ for my $case (@cases) {
     if (defined $got) { is($got, $want, "$op: lli prints what perl prints") }
     else {
         unlike($@, qr/Unknown data node operation/, "$op: loads") or diag $@;
-        like($@, qr/^(?:load|lower): .*(?:GAP|LLVM backend:)/, "$op: refused, naming why") or diag $@;
+        like($@, qr/^(?:load|lower): .*(?:GAP|LLVM backend:)|chalk: refused at run time: /, "$op: refused, naming why") or diag $@;
     }
 }
 

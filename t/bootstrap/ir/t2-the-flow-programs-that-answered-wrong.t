@@ -103,6 +103,18 @@ sub try_it ($x) {
 }
 print try_it($o); print try_it( Top->new ), "\n"; sub gone; eval { gone(1) }; print $@; say defined &gone ? 1 : 0;
 EOP
+same q{224: an argument beside the one that is made a hash} => <<'EOP';
+sub g { $_[0][ $_[1] ] = $_[0][ $_[1] ] . '!' } sub f { my $l = [qw(a b)]; my $i = 0; for my $x (@$l) { g( $l, $i++ ) } return "@$l" } say f();
+sub h { my $n = $_[1]{n}; $_[1]{seen}++; return $n } my ( $c, $v ) = ( 1, 5 ); my $u; h( $c ? $v : 0, $u ); say $u->{seen}, $v;
+sub k { shift; $_[0]{z} = 1 } my ( $p, $q ); k( $p, $q ); say defined $p ? 'p' : '-', $q->{z};
+EOP
+same q{350: an element of an element, picked before a call that may move it} => <<'EOP';
+sub k ( $o, $n ) { delete $o->{fn}{x}; return "k$n" }
+sub by ( $o, $n ) { if ( my $g = $o->{fn} ) { return $g->{$n} //= k( $o, $n ) } return 'none' }
+sub at ( $o, $n ) { if ( my $g = $o->{l} ) { return $g->[$n] //= k( $o, $n ) } return 'none' }
+my $o = { fn => { x => 1 }, l => [] }; say by( $o, 1 ), by( $o, 1 ), at( $o, 1 ), at( $o, 1 ), by( {}, 1 ); say join ',', sort keys $o->{fn}->%*;
+my %h; my $n = 0; sub make { $n++; delete $h{z}; return "v$n" } $h{a}{k} //= make(); $h{a}{k} //= make(); $h{b}[2] .= make(); say "$h{a}{k} $h{b}[2]";
+EOP
 
 # (perl dies there, "Modification of a read-only value"; T2 stops with its own message)
 {

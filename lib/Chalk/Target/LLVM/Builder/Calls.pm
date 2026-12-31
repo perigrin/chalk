@@ -677,7 +677,14 @@ sub args_array ($b, @args) {
     # argument perl aliases and T2 cannot reach is refused)
     local $b->{fn}{walked} = 0;
     my $arr = $b->emit(op => 'NewArgs', type => '%Array*');
-    $b->push_arg( $arr, $_ ) for @args;
+    my $writes = $b->{fn}{alias_writes};
+    my $at     = ref $writes ? 0 : undef;    # its place in @_, until a list comes before it
+    for my $arg (@args) {
+        local $b->{fn}{alias_writes} = defined $at ? exists $writes->{$at} : $writes;
+        $b->push_arg( $arr, $arg );
+        next if !defined $at;
+        $at = _is_list($arg) || $arg->operation eq 'TernaryExpr' ? undef : $at + 1;
+    }
     return $arr;
 }
 
@@ -705,16 +712,36 @@ sub _of_args ($n) {
     return blessed($n) && ( $n->operation eq 'ArgsSource'
         || $n->operation eq 'Subscript' && blessed( $n->inputs->[0] ) && $n->inputs->[0]->operation eq 'ArgsSource' );
 }
-sub _writes_args_in (@n) {
-    return scalar grep {
+sub _writes_args_in (@n) { return scalar _args_stores(@n)->@* }
+# _args_stores(@nodes) -> [those that store into @_ or an element of it]
+sub _args_stores (@n) {
+    return [ grep {
         my $n = $_;
         my $op = $n->operation;
         $op eq 'Assign' && _of_args( $n->inputs->[0] )
             || $op =~ /\A(?:Ref|RegexSubst|Transliterate|Chomp|Chop)\z/ && _of_args( $n->inputs->[0] )
             # (a 4-argument substr replaces part of its string in place)
             || $op eq 'Call' && ( $n->writes_first_argument || $n->decodes_utf8 || $n->encodes_utf8 )
-               && do { my $t = $n->inputs->[0]; $t = $t->inputs->[0] while blessed($t) && $t->operation eq 'Coerce'; _of_args($t) }
-    } @n;   # (a shift, a push: @_ itself changes, no caller's variable)
+               && _of_args( _uncoerced( $n->inputs->[0] ) )
+    } @n ];   # (a shift, a push: @_ itself changes, no caller's variable)
+}
+sub _uncoerced ($n) {
+    $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Coerce';
+    return $n;
+}
+# _args_written(@nodes) -> { index => 1 } of the arguments these store into, or
+# undef where that is not known: an index not a constant, or @_ itself changed.
+sub _args_written (@n) {
+    my %at;
+    for my $n ( _args_stores(@n)->@* ) {
+        my $to = _uncoerced( $n->inputs->[0] );
+        return if $to->operation ne 'Subscript';
+        my $i = $to->inputs->[1];
+        return if $i->operation ne 'Constant' || $i->value !~ /\A[0-9]+\z/;
+        $at{ $i->value } = 1;
+    }
+    return if grep { $_->operation eq 'Call' && $_->is_builtin && blessed( $_->inputs->[0] ) && $_->inputs->[0]->operation eq 'ArgsSource' } @n;
+    return \%at;
 }
 # writes_args -> some sub of the program stores into @_ (`$_[N] = ...`, an
 # op-assign, a substitution on it) or takes a reference into it: an
@@ -822,14 +849,17 @@ sub may_write_args ($b) {
 # call_writes_args($Call) -> what it calls may write its @_: a sub it may
 # run writes it (call_targets), or hands it on (`&g`, `g(@_)`, `g($_[0])`)
 # where any sub writes; a call whose subs T2 cannot tell, where any sub writes.
+# { index => 1 } where it is known which arguments.
 sub call_writes_args ($b, $c) {
     my @t = $b->call_targets($c) or return $b->writes_args;
+    my %at;
     for my $t (@t) {
         my @gn = $t->graph->component;
-        return 1 if _writes_args_in(@gn);
-        return $b->writes_args if _hands_args_on(@gn);
+        return 1 if _hands_args_on(@gn) && $b->writes_args;
+        my $one = _args_written(@gn) // return 1;
+        $at{$_} = 1 for keys %$one;
     }
-    return 0;
+    return %at ? \%at : 0;
 }
 
 # _chosen_alias($n, $type, $arm) -> what $arm->(X) makes, of $type, for the arm

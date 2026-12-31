@@ -78,8 +78,18 @@ class Chalk::Target::LLVM::Choices {
     # _stays($choice) -> true for one a merge, one value, is not: it picks a
     # variable, or what it returns is its caller's context's to say.
     method _stays ($c) {
-        return $c->operation eq 'TernaryExpr' && ( $c->is_alias_guard || $c->chooses_a_place || $c->is_pinned && blessed( $c->inputs->[1] ) && $c->inputs->[1]->operation eq 'Ref' )
+        return $c->operation eq 'TernaryExpr' && ( $c->is_alias_guard || $c->chooses_a_place && !$self->_only_copied($c) || $c->is_pinned && blessed( $c->inputs->[1] ) && $c->inputs->[1]->operation eq 'Ref' )
             || $self->_names_a_variable($c) || !_called_for_a_list($c) && $self->_returned($c) && $in_context->($c);
+    }
+
+    # _only_copied($choice) -> true where each use hands it, itself or in a
+    # list, to a sub that only copies its arguments.
+    method _only_copied ($c) {
+        for my $u ( map { $_->[0] } $s->uses($c) ) {
+            next if $u->operation eq 'Call' && $u->is_sub_call && !$takes_aliases->($u);
+            return false if !( $u->_is_choice || $u->operation eq 'AliasList' || $u->operation eq 'ArrayLiteral' && _is_list($u) ) || !$self->_only_copied($u);
+        }
+        return true;
     }
 
     # _called_for_a_list($choice) -> true where an arm is a call perl made for
