@@ -212,6 +212,20 @@ gives( 'ArrayRef|Undef', 'what delete takes out',               "my \%h = (n => 
     is( join( ', ', sort keys %got ), 'Str', 'a method of a file handle may write what it is given' );
 }
 
+# --- a parameter that is only read as a number is one, whoever calls; the call converts what is none
+my $number = 'Inf|NaN|Num';
+my $n      = 'main::PROBE(0, $n);';
+gives( $number, 'only read as a number',                    "sub area (\$w, \$h) { return \$w * \$h } my \$n = area(2, 3);\n$n" );
+gives( $number, '... out of \@_',                           "sub area { my (\$w, \$h) = \@_; return \$w * \$h } my \$n = area('3.0', 4);\n$n" );
+gives( $number, '... shifted off it',                       "sub twice { my \$w = shift; return 2 * \$w } my \$n = twice(3);\n$n" );
+gives( $number, '... by a sub that it is handed to',        "sub area (\$w, \$h) { return \$w * \$h } sub square (\$w) { return area(\$w, \$w) } my \$n = square(3);\n$n" );
+gives( $number, '... by the sub itself',                    "sub down (\$k) { return \$k > 0 ? down(\$k - 1) : \$k * 2 } my \$n = down(3);\n$n" );
+gives( 'Int',   'one that is returned too is what it was',  "sub both (\$w) { my \$m = \$w + 1; return \$w } my \$n = both(3);\n$n" );
+gives( 'Inf|Int|NaN', 'one that is written is',                   "sub up (\$w) { \$w++; return \$w * 1 } my \$n = up(3);\n$n" );
+gives( 'Inf|Int', 'one that is converted by hand is',         "sub num (\$w) { return 0 + \$w } my \$n = num(3);\n$n" );
+gives( 'Inf|Int', 'one that is read through \@_ is',          "sub two { return \$_[0] * 2 } my \$n = two(3);\n$n" );
+gives( 'Inf|Int', 'one that a closure reads is',              "sub late (\$w) { return sub { \$w * 2 } } my \$n = late(3)->();\n$n" );
+
 # --- a method called through a reference, its object in a list: that is the first value, and the others its arguments
 my $method = "class P { field \$n :param; method j (\$o) {\nmain::PROBE(0, \$o); main::PROBE(1, \$self);\n return 1 } } sub two { return (P->new( n => 1 ), 2) } my \$m = \\&P::j;";
 gives( 'Int',    'the argument after an object of an array',   "$method my \@a = (P->new( n => 1 ), 2); \$m->(\@a);" );
@@ -222,5 +236,19 @@ gives( 'Int',    'a list of that object and more, by position', "class P { field
 
 # --- a list among the values that a class's new is given by name: any name may have any of them
 gives( 'Str|Undef', 'a field that a list may give', "class S { field \$a :param; field \$c :param = 'd'; method t {\nmain::PROBE(0, \$c);\n} } sub two { return (1, c => 2) } S->new( a => two() )->t;" );
+
+# asked(SOURCE) -> what the calls convert: the sub's name, which argument, to what.
+my sub asked ($source) {
+    my $graphs = graphs( wire_of("use v5.42; no warnings; use feature 'class';\n$source\n") );
+    return join ', ', sort map { $_->[0]->name . " $_->[1] $_->[2]" } Chalk::IR::Analysis::Flow->run( $graphs, numerals => false )->conversions->@*;
+}
+is( asked('sub area ($w, $h) { return $w * $h } area(2, "3.0");'),                       'main::area 1 Num', 'text for a number is converted, a number is not' );
+is( asked('sub area ($w, $h) { return $w * $h } area($ARGV[0], undef);'),                'main::area 0 Num, main::area 1 Num', 'so is what may be undef' );
+is( asked('sub hi ($w) { return "hi $w" . $w } hi(2); hi(undef);'),                        'main::hi 0 Str', 'and undef for text; a number is text, too' );
+is( asked('sub f ($w) { return $w * 2 } f([]);'),                                        '', 'a reference is not: the sub converts it while it is there' );
+is( asked('sub f ($w) { return $w * 2 } my @a = ("1"); f(@a);'),                         '', 'nor is what an array gives' );
+is( asked('sub f ($w //= 1) { return $w * 2 } f("1");'),                                 '', 'nor what a default looks at' );
+is( asked('sub f ($w) { return $w * 2 } sub g ($w) { return $w } my $c = @ARGV ? \&f : \&g; $c->("1");'), '', 'nor what another sub of the call takes as it is' );
+is( asked('class K { method area ($w, $h) { return $w * $h } } K->new->area("2", 3);'),  'area 1 Num', 'a method is as a sub' );
 
 done_testing;
