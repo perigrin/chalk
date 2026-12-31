@@ -23,6 +23,14 @@ is_deeply ids( $piece->nodes->@* ), ids( $one, $two, $three ), 'the nodes in the
 is refaddr( $piece->result ), refaddr($three), 'its value';
 is_deeply [ map { [ refaddr( $_->[0] ), $_->@[ 1 .. 3 ] ] } $piece->strings->@* ], [ [ refaddr($two), 'id', 'x', false ] ], "the taken piece's string";
 
+# A GLOBAL: no two names have one symbol.
+my $symbols = Chalk::Target::LLVM::Sequence->new;
+is $symbols->global('a::b_c'), '@g_a_3A_3Ab__c', 'the symbol of $a::b_c';
+is $symbols->global('a_b::c'), '@g_a__b_3A_3Ac', '... and of $a_b::c';
+my $holder = Chalk::Target::LLVM::Sequence->new;
+$holder->take( $symbols->piece );
+is_deeply [ map { $_->[0] } $holder->piece->globals->@* ], [ 'a::b_c', 'a_b::c' ], "a taken piece's globals";
+
 # A NODE WITH TWO NUMBERS: a message and a package's name.
 my $deref = $sequence->add( op => 'SDeref', type => '%Slot', attr => { msg => 'm', pk => 'main', strict => 1 } );
 $sequence->string( $deref, 'id', 'm' );

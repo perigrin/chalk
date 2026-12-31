@@ -11,6 +11,7 @@ use Chalk::Target::LLVM::Lowering::Convert     ();
 use Chalk::Target::LLVM::Lowering::Logic       ();
 use Chalk::Target::LLVM::Lowering::Print       ();
 use Chalk::Target::LLVM::Lowering::Strings     ();
+use Chalk::Target::LLVM::Lowering::Variables   ();
 use Chalk::Target::LLVM::Node                  ();
 use Chalk::Target::LLVM::Order                 ();
 use Chalk::Target::LLVM::Ownership             ();
@@ -28,6 +29,7 @@ class Chalk::Target::LLVM::Assembler {
     field %value;                 # refaddr of a T1 node -> the LLVM node that is its value
     field %string;                # a string constant -> its number
     field %boxed;                 # a string constant -> its box is wanted
+    field %global;                # a package variable's name -> its LLVM symbol
 
     ADJUST {
         for my $family (
@@ -37,6 +39,7 @@ class Chalk::Target::LLVM::Assembler {
             Chalk::Target::LLVM::Lowering::Logic->new,
             Chalk::Target::LLVM::Lowering::Print->new,
             Chalk::Target::LLVM::Lowering::Strings->new,
+            Chalk::Target::LLVM::Lowering::Variables->new,
         ) {
             $family{$_} = $family for $family->ops;
         }
@@ -92,10 +95,10 @@ class Chalk::Target::LLVM::Assembler {
     method text () {
         # (borrows: nothing lowered here runs the program's own code)
         Chalk::Target::LLVM::Ownership->new( blocks => \@blocks, borrows => 1 )->place;
-        return Chalk::Target::LLVM::Printer::print_module( { fn => { blocks => \@blocks }, strs => \%string, boxed => \%boxed } );
+        return Chalk::Target::LLVM::Printer::print_module( { fn => { blocks => \@blocks }, strs => \%string, boxed => \%boxed, globals => \%global } );
     }
 
-    # _put($from, $piece) -> its value: the piece is next in $from's LLVM block, its strings numbered.
+    # _put($from, $piece) -> its value: the piece is next in $from's LLVM block, its strings numbered and its globals noted.
     method _put ( $from, $piece ) {
         $self->_append( $block{ refaddr($from) }, $piece->nodes->@* );
         for my $wanted ( $piece->strings->@* ) {
@@ -104,6 +107,7 @@ class Chalk::Target::LLVM::Assembler {
             $boxed{$text} = true if $box;
             $node->set_string_id( $attribute, $string{$text} );
         }
+        for my $its ( $piece->globals->@* ) { $global{ $its->[0] } = $its->[1] }
         return $piece->result;
     }
 

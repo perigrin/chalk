@@ -14,6 +14,7 @@ use Chalk::Target::LLVM::Lowering::Convert;
 use Chalk::Target::LLVM::Lowering::Logic;
 use Chalk::Target::LLVM::Lowering::Print;
 use Chalk::Target::LLVM::Lowering::Strings;
+use Chalk::Target::LLVM::Lowering::Variables;
 
 my $f = Chalk::IR::NodeFactory->new;
 sub t2 ( $op, $type, %attr ) { Chalk::Target::LLVM::Node::_n( op => $op, type => $type, attr => \%attr ) }
@@ -112,6 +113,24 @@ subtest 'strings' => sub {
     like dies { $strings->lower( $of->( 'Repeat', 'List' ), '%Array*', $slot, $i2 ) }, qr/$REFUSED.*a list repeated/, 'a list repeated is refused';
 };
 
+subtest 'variables' => sub {
+    my $variables = Chalk::Target::LLVM::Lowering::Variables->new;
+    my $start     = $f->make('MemStart');
+    my $variable  = sub ( $sigil, $symbol, %more ) { $f->make( 'EntryDef', package => 'main', sigil => $sigil, symbol => $symbol, %more ) };
+    my $read      = $variables->lower( $variable->( '$', 'x_y', mem_in => $start ), '%Slot' );
+    is_deeply ops($read), [ 'GAddr', 'MopLoad' ], 'a read';
+    is_deeply $read->globals, [ [ 'main::x_y', '@g_main_3A_3Ax__y' ] ], '... its global asked for';
+    my $write = $variables->lower( $f->make( 'EntryWrite', inputs => [ $variable->( '$', 'x' ), constant( 'integer', 7, 'Int' ) ] ), '%Slot', $i7 );
+    is_deeply ops($write), [ 'Convert', 'GAddr', 'MopStore' ], 'a store';
+    is $write->result->op, 'Convert', '... whose value is what was stored';
+    like dies { $variables->lower( $variable->( '$', 'x' ), '%Slot' ) }, qr/$REFUSED\$main::x read at no one point/, 'a read that no store is known to come before or after';
+    for my $case ( [ '$', '_', '$_' ], [ '$', '@', '$@' ], [ '$', "\x17", '$^W' ], [ '$', 'ENV', '$ENV' ] ) {
+        my ( $sigil, $symbol, $name ) = @$case;
+        like dies { $variables->lower( $variable->( $sigil, $symbol, mem_in => $start ), '%Slot' ) }, qr/${REFUSED}the special variable \Q$name\E\)/, "$name refused";
+    }
+    like dies { $variables->lower( $variable->( '@', 'x', mem_in => $start ), '%Slot' ) }, qr/$REFUSED\@main::x\)/, 'an array refused';
+};
+
 subtest 'defined' => sub {
     my $defined = $f->make( 'Defined', inputs => [ constant( 'undef', undef, 'Undef' ) ] );
     my $piece   = Chalk::Target::LLVM::Lowering::Logic->new->lower( $defined, 'i1', $i7 );
@@ -130,7 +149,7 @@ subtest 'print' => sub {
 };
 
 # THE FAMILIES DO NOT CALL EACH OTHER, nor what calls them: that circle is what the old builder is.
-for my $family (qw(Convert Constants Arithmetic Comparisons Logic Print Strings)) {
+for my $family (qw(Convert Constants Arithmetic Comparisons Logic Print Strings Variables)) {
     open my $fh, '<:utf8', "lib/Chalk/Target/LLVM/Lowering/$family.pm" or die $!;
     my $text = join '', <$fh>;
     my @named = sort grep { $_ ne $family && $_ ne 'Convert' } $text =~ /Lowering::(\w+)/g;

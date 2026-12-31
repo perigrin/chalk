@@ -30,6 +30,8 @@ class Chalk::Target::LLVM::Repr {
         return $self->_divide( $node, @in )       if $op eq 'Divide';
         return 'i64'                              if $op eq 'Print';
         return '%Slot'                            if $op eq 'Power' || $op eq 'Increment';
+        # (what a variable holds is what was stored last, by any part of the program)
+        return '%Slot'                            if $op eq 'EntryDef' || $op eq 'EntryWrite';
         # (a string made of what a scalar holds may be tagged utf8)
         return ( grep { $_ eq '%Slot' } @in[ 0, $op eq 'Concat' ? 1 : 0 ] ) ? '%Slot' : '%Str' if $op eq 'Concat' || $op eq 'Repeat';
         return $self->_length( $node, $in[0] )    if $op eq 'Length';

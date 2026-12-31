@@ -15,7 +15,7 @@ use Chalk::Target::LLVM::Repr;
 my $path = Chalk::Test::NewPath->new;
 plan skip_all => 'perl5-son not found at ' . $path->son . ' (set PERL5_SON_LIB)' unless -f $path->son . '/B/SoN.pm';
 
-my %ops = map { ( $_ => 1 ) } map { "Chalk::Target::LLVM::Lowering::$_"->new->ops } qw(Arithmetic Comparisons Constants Logic Print Strings);
+my %ops = map { ( $_ => 1 ) } map { "Chalk::Target::LLVM::Lowering::$_"->new->ops } qw(Arithmetic Comparisons Constants Logic Print Strings Variables);
 my $compared = 0;
 
 # WHERE THE TWO DIFFER, and why the new one is right: a merge is typed by what each way in is, not by
@@ -33,6 +33,7 @@ for my $source (
     q{no warnings; my $n = "nan"; my $m = $n + 0; my $u; print $m <=> 1, 0.5 <=> 1, 1e15 <=> 2, 7.5 % 2, $u + 1, -$n, -7.5;},
     q{my $x = 0; my $u; print $x ? 1 : 2, $x ? 1 : 0.5, $x ? 0.25 : 0.5, $x ? "a" : 3, $x ? "a" : "b", $u // 5, $x || $x == 0, $x && $u, ( $x ? 1 : 2 ) + 1;},
     q{no warnings; my $s = "ab"; my $n = 3; my $u; print $s . $n, $s x $n, length $s, length $n, length $u, $s . $u, "\x{263a}" . $s, $n ** 2; my $t = $s; $t++; print $t x 2;},
+    q{no warnings; our $x = 5; my $was = $x; $x = $x . "a"; our $u; print $was, $x, length $u, $x x 2; if ($was) { $x = 1 } print $x + 1;},
     q{my $x = 3; my $y = 1; if ( $x > 2 ) { $y = 4 } else { $y = $y + 1 } print $y * 2, $y;},
     q{my $s = "\x{e9}"; my $t = "\x{263a}"; print 18446744073709551615, $s cmp $t, $t eq "x", 1 == 1, (1 < 2) + 1, 1.5 + 1, 1e15 / 2, 9007199254740993 / 3;},
 ) {

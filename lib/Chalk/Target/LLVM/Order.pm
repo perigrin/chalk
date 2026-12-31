@@ -19,7 +19,7 @@ class Chalk::Target::LLVM::Order {
     field %block;                 # refaddr of a point -> its block
 
     my $NUMERIC = qr/\A(?:Add|Subtract|Multiply|Divide|Modulo|Num\w+)\z/;
-    my $NO_CODE = qr/\A(?:Start|MemStart|Return|If|Proj|Region|Phi)\z/;
+    my $NO_CODE = qr/\A(?:Start|MemStart|Return|If|Proj|Region|Phi|PackageMark)\z/;
     my $CHOICE  = qr/\A(?:TernaryExpr|DefinedOr|And|Or)\z/;
     my %CONTROL = ( Loop => 'a loop', Exc => 'an eval or a try, which may catch a die', Unwind => 'a die that is caught' );
 
@@ -29,6 +29,7 @@ class Chalk::Target::LLVM::Order {
         # (looked for everywhere, as no value may lead to one)
         for my $node (@nodes) {
             $self->_refuse( $CONTROL{ $node->operation } ) if $CONTROL{ $node->operation };
+            $self->_refuse('`local`') if $node->operation eq 'EntryWrite' && $node->local;
             $self->_refuse('an eval') if $node->operation eq 'Region' && blessed( $node->eval_entry );
         }
         for my $node ( $self->_reached( $self->_points ) ) {
@@ -55,7 +56,8 @@ class Chalk::Target::LLVM::Order {
     method operands ($node) {
         my $op = $node->operation;
         return () if $op eq 'Proj' || $op eq 'Region';
-        return $node->inputs->[1] if $op eq 'If';
+        # (a store's target is a place, not a value)
+        return $node->inputs->[1] if $op eq 'If' || $op eq 'EntryWrite';
         return $node->inputs->@* unless $op =~ $NUMERIC;
         my @operands;
         for my $input ( $node->inputs->@* ) {
