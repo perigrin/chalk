@@ -40,7 +40,7 @@ Both sides stop at `&of`, a sub in the middle of T1's types that holds outside v
 ## How it was to write and to read
 
 - **Better:** each family was written and tested alone, with two or three nodes made by hand. Types are settled before anything is lowered, so no lowering asks for a type and sets off another. One object changes; the rest answer.
-- **Worse:** pieces are threaded by hand. `<=>` is the worst: 17 lines and two small closures, to keep what has been made so far. What stage 2 takes on (branches, loops, calls) makes longer sequences; it wants a better way to write such a sequence before it takes them on.
+- **Worse:** pieces are threaded by hand. `<=>` is the worst: 17 lines and two small closures, to keep what has been made so far. What stage 2 takes on (values, variables, containers, and the branches inside `?:` and `//`) makes longer sequences; it wants a better way to write such a sequence before it takes them on.
 - **A cost until it replaces the old:** the rules now exist twice. A fix to the types or arithmetic in `Shape.pm` or `Values.pm` must be made in both. `t2-new-repr.t` compares the two over five programs and will catch some of that, not all.
 
 ## Wrong answers found that were there before
@@ -68,6 +68,8 @@ Two more stop at run time by name, where they could be refused at build time: pr
 
 ## The choice
 
-1. **Go on to stage 2** (branches, loops, calls), settling first how a long sequence of nodes is written, and how a node gets two string numbers.
+1. **Go on to stage 2** (values, shape, variables, containers), settling first how a long sequence of nodes is written, and how a node gets two string numbers.
 2. **Go on, but let today's builder call the new path** for what it can take, so the copied rules are used and the old ones deleted as each family moves.
 3. **Stop:** delete the new files in the commit that says so. Kept unused, they would drift.
+
+**perigrin chose the first, 2026-12-31**: go on with the paths separate. Plan: `docs/plans/2026-12-31-llvm-builder-stage-2a.md`.
