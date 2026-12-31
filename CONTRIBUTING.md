@@ -25,6 +25,10 @@ and coding standards.
 - **Small commits.** Each commit should be independently testable and
   reversible.
 
+## Assessments
+
+Assessments of plans live in `docs/assessments/`: [LLVM builder, stages 0 and 1](docs/assessments/2026-12-31-llvm-builder-stages-0-and-1.md).
+
 ## Where to Put Fixes
 
 | Problem | Fix belongs in |
