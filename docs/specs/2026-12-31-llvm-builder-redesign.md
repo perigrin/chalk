@@ -1,8 +1,8 @@
 # The LLVM builder, redesigned
 
-**Status: DRAFT, 2026-12-31. Not approved; nothing is built.** The approach
-below is a recommendation. The decision it turns on (may the instruction order
-change?) is open: see "Open".
+**Status: DRAFT, 2026-12-31. Not approved; nothing is built.** The question
+the approach turned on is answered (see "Decided"). The design as a whole waits
+for perigrin's approval.
 
 Scope: `lib/Chalk/Target/LLVM/Builder.pm` and `lib/Chalk/Target/LLVM/Builder/*.pm`,
 and what blesses or reads the builder (`Lower.pm`, `Printer.pm`, `Choices.pm`).
@@ -49,7 +49,7 @@ Three causes, not one:
 
 ## Approaches
 
-| | A. Keep on-demand lowering | B. Place first, then lower (recommended) |
+| | A. Keep on-demand lowering | B. Place first, then lower (proposed) |
 |---|---|---|
 | How | Same recursion; subs return pieces, and the memo with them | Each node gets its place first; one loop lowers each after its operands |
 | Output | Can stay byte-identical | Instruction order changes; tests compare behaviour |
@@ -58,6 +58,14 @@ Three causes, not one:
 
 Returning pieces of IR (perigrin's idea) is part of both. Alone it removes
 cause 2 but not cause 3, and the memo must then be passed and returned too.
+
+## Decided
+
+- **The new builder may reorder LLVM instructions, as long as compiled programs
+  behave the same** (perigrin, 2026-12-31). So B is possible, and each stage is
+  checked by what compiled programs do, not by comparing the LLVM text with the
+  old builder's. Two runs of the new builder on one program must still give
+  byte-identical text (CLAUDE.md, determinism).
 
 ## The design (B)
 
@@ -83,7 +91,7 @@ modules.
 
 | Stage | Work | Passes when |
 |---|---|---|
-| 0 | Perl 5.44, perl5-son and the counting tool in one place; today's figures reproduced | The count and the T2 tests run on today's builder |
+| 0 | Perl 5.44, perl5-son and the counting tool (or a replacement) in one place; a baseline count of today's builder | The count and the T2 tests run on today's builder |
 | 1 | Beside the old builder: the piece, the assembler, arithmetic and comparisons | Same behaviour as today on programs that use only these, **and the count improves** |
 | 2 | Values, Shape, Variables, Containers | As stage 1, on their tests |
 | 3 | Control and Regex | As stage 1, on their tests |
@@ -102,7 +110,11 @@ features in T2, and faster generated code.
 
 ## Open
 
-1. May the order of instructions change, as long as compiled programs behave
-   the same? B needs yes. If no, the choice is A.
-2. Where is the counting tool, and on which commit were its figures taken?
-3. Does B shrink the recursive group enough? Stage 1 gives the first evidence.
+Neither of these is needed to approve the design; stage 0 settles the first and
+stage 1 the second.
+
+1. The counting tool was reported to be a throwaway build outside any
+   repository, and the commit its figures were taken on is not known. If it
+   cannot be had, stage 0 writes a replacement and takes a new baseline; the
+   figures under "Why" are then background, not the yardstick.
+2. Does B shrink the recursive group enough? Stage 1 gives the first evidence.
