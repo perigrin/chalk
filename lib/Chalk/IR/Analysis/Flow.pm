@@ -241,9 +241,23 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             }
             # (B::SoN says Unknown where it does not know if there are several)
             next if $stamp && ( $is->may_be('several') || $is->may_be('container') );
-            $node->set_stamp( $is->may_be('several') || $is->may_be('container') ? Chalk::MOP::Type->named('List') : $is->to_stamp );
+            $node->set_stamp( $is->may_be('several') || $is->may_be('container') ? Chalk::MOP::Type->named('List') : $is->to_stamp( $self->_objects($is) ) );
         }
         return;
+    }
+
+    # _objects($type) -> the type of each `class` that an object of it may be of, none where that is not known.
+    method _objects ($is) {
+        return () if !$is->may_be('blessed');
+        my @of;
+        for my $place ( ( $self->_classes($is) // return () )->@* ) {
+            my $class = $self->_class( $class_at{$place} ) // next;
+            next if !$class->is_class;
+            my ( $above, @above ) = ($class);
+            push @above, $above->name while $above = $above->superclass;
+            push @of, Chalk::MOP::Type->object( $class->name, @above );
+        }
+        return @of;
     }
 
     # is_reached($node) -> does any run get to this node of control, or operation?

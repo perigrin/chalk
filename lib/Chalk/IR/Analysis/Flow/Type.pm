@@ -268,12 +268,17 @@ class Chalk::IR::Analysis::Flow::Type {
         return @in ? join( '|', sort @in ) : 'None';
     }
 
-    # to_stamp -> the Chalk::MOP::Type a finished one is written as: what that lattice cannot say becomes wider.
+    # to_stamp(@objects) -> the Chalk::MOP::Type a finished one is written as: what that lattice cannot say becomes wider.
+    # An object of a `class` is one of @objects, or any where there are none.
     # (a variable that has a glob is a scalar)
     my %STAMP = ( Glob => 'Scalar', True => 'Boolean', False => 'Boolean', Inf => 'Num', NaN => 'Num', 'Blessed[Ref]' => 'BlessedRef' );
-    method to_stamp () {
+    method to_stamp (@objects) {
         my $stamp = Chalk::MOP::Type->named('None');
         for my $name ( split /\|/, $self->text ) {
+            if ( $name eq '(blessed)' && @objects ) {
+                $stamp = $stamp->join($_) for @objects;
+                next;
+            }
             my $is = $STAMP{$name} // ( $name =~ /\ABlessed/ ? 'BlessedRef' : $name eq '(blessed)' ? 'Object' : $name =~ /\A\(/ ? 'Scalar' : $name );
             $stamp = $stamp->join( Chalk::MOP::Type->named($is) ) unless $is eq 'None';
         }

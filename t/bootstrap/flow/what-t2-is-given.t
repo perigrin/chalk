@@ -89,4 +89,29 @@ subtest 'a reference to a hash is a HashRef, whichever hash it is' => sub {
     is join( ' ', sort map { $_->stamp_name } grep { $_->operation eq 'Ref' } $graphs->{'main::both'}->nodes->@* ), 'ArrayRef HashRef', 'one that a parameter leads to';
 };
 
+subtest 'the type of an object names its class' => sub {
+    my $graphs = loaded(<<~'EOP');
+        use v5.42; use feature 'class'; no warnings 'experimental::class';
+        class Top { method me () { return $self } }
+        class Under :isa(Top) { }
+        class Other { }
+        sub one ()    { return Top->new }
+        sub below ()  { return Under->new }
+        sub either () { return @ARGV ? Under->new : Other->new }
+        sub maybe ()  { return @ARGV ? Other->new : undef }
+        sub named ()  { my $class = @ARGV ? "Top" : "Other"; return $class->new }
+        sub plain ()  { return bless {}, "P" }
+        print ref($_), "\n" for one(), below(), either(), maybe(), named(), plain(), Top->new->me, Under->new->me;
+        EOP
+    for ( [ one => 'Object[Top]' ], [ below => 'Object[Under]' ], [ either => 'Object[Other]|Object[Under]' ], [ maybe => 'Maybe[Object[Other]]' ],
+        [ named => 'Object[Other]|Object[Top]' ], [ plain => 'BlessedRef' ] )
+    {
+        my ( $sub, $type ) = $_->@*;
+        my ($call) = grep { $_->operation eq 'Return' } $graphs->{"main::$sub"}->nodes->@*;
+        is $call->inputs->[0]->stamp->name, $type, $sub;
+    }
+    my ($self) = grep { $_->operation eq 'Return' } $graphs->{'Top::me'}->nodes->@*;
+    is $self->inputs->[0]->stamp->name, 'Object[Top]', 'what is of a class and of one under it is of the first';
+};
+
 done_testing;
