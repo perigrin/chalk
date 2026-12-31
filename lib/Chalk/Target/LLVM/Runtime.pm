@@ -4670,7 +4670,8 @@ done:
   ret void
 }
 ; t2_hfind(a, k) -> the index of k\'s key slot, or -1. (One of more than
-; eight pairs by its index; one whose storage is not its own by a walk.)
+; eight pairs by its index, its values in cells or not; one whose storage is
+; not its own by a walk.)
 define internal i64 @t2_hfind(%Array* %a, %Str %k) {
 entry:
   %n = call i64 @t2_alen(%Array* %a)
@@ -4680,7 +4681,9 @@ entry:
   %many = icmp sgt i64 %n, 16
   %meta = call %Meta* @t2_meta(%Array* %a)
   %plain = icmp eq %Meta* %meta, @t2_meta_default
-  %indexed = and i1 %many, %plain
+  %cells = icmp eq %Meta* %meta, @t2_meta_hcells
+  %own = or i1 %plain, %cells
+  %indexed = and i1 %many, %own
   br i1 %indexed, label %index, label %loop
 index:
   %x = call i64* @t2_hindex(%Array* %a, i64 %n)
