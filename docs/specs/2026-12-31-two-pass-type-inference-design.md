@@ -6,7 +6,7 @@ below is perigrin. The order of the work: the speed fixes in today's analysis, t
 then parity of Chalk's own front end.
 
 It replaces parts of [types by flow analysis](2026-12-29-flow-types-design.md), which says how it is
-done today. "The paper" is not public yet, and its text is not copied here.
+done today. "The paper" is published on pvm.tools; its repository is private for now. Its text is not copied here.
 
 2026-12-31 · perigrin
 

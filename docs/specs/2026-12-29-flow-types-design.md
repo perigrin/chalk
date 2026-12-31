@@ -5,8 +5,8 @@
 Points marked **[decided]** are perigrin's. Points marked **[proposal]** are
 Claude's and are open to correction.
 
-The algorithm itself is specified in a paper that is not public yet ("the paper"
-below). This document says how Chalk builds it: which part does what, in which
+The algorithm itself is specified in a paper that is published on pvm.tools ("the paper"
+below; its repository is private for now). This document says how Chalk builds it: which part does what, in which
 order, and how we know that it is right. Where the two disagree about a type, the
 paper is right. Its text is not copied here. Its test programs are, as corpus tests.
 

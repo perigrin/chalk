@@ -1,7 +1,7 @@
 # Programs for flow types
 
 472 programs, one to a file, with the types that flow analysis must find in them.
-They come from the test programs of a paper that is not public yet, at its commit
+They come from the test programs of a paper published on pvm.tools (its repository is private for now), at its commit
 `de566fc`. Do not edit one here: correct it there, and copy it again.
 
 | In a program | Means |
