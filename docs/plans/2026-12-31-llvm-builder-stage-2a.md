@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status: APPROVED by perigrin, 2026-12-31, with the split of stage 2 into parts. Part C's place in the order is decided after part B.** [Assessed](../assessments/2026-12-31-llvm-builder-stage-2a.md): accept, with notes for each task that the builder must read.
+**Status: BUILT; [what came of it](2026-12-31-llvm-builder-stage-2a-result.md). Approved by perigrin, 2026-12-31, with the split of stage 2 into parts. Part C's place in the order is decided after part B.** [Assessed](../assessments/2026-12-31-llvm-builder-stage-2a.md): accept, with notes for each task that the builder must read.
 
 **Goal:** The new path takes programs with branches, strings and scalar variables, and is judged on the 25,900 audit probes instead of programs written for it.
 
