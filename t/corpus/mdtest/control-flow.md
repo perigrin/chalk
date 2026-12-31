@@ -1099,7 +1099,7 @@ context: scalar
 %i_phi = Phi(%c0, region: %loop) :Num
 %s_phi = Phi(%c0, region: %loop) :Num
 %cmp   = NumGt(%bound, %i_phi) :Boolean
-%elem  = Subscript(%arr, %i_phi) :Int
+%elem  = Subscript(%arr, %i_phi) :Maybe[Int]
 %s_new = Add(%s_phi, %elem) :Num
 %i_new = Add(%i_phi, %c1) :Num
 %lp0   = Proj(%loop, index: 0)
@@ -1114,6 +1114,9 @@ loop_backedge: %s_phi -> %s_new
 control: %start -> %p
 L: GREEN
 ```
+
+`Maybe[Int]` is wider than need be: the flow analysis does not yet see that
+`0..$#a` stays inside `@a`.
 
 ## D3b foreach over a lexical array
 

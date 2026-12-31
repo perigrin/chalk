@@ -731,24 +731,18 @@ context: scalar
 %two   = Constant(2) :Int
 %sorted = Call(%three, %one, %two, dispatch_kind: "builtin", name: "sort") :Array
 %idx   = Constant(0) :Int
-%elem  = Subscript(%sorted, %idx) :Scalar
-# `Scalar`, not `Unknown`. The element read out of a runtime-ordered
-# array is a tagged cell -- which reading lands at index 0 is decided at
-# runtime -- and `Scalar` is the name for that. It read `Unknown` until
-# the loader learned to narrow a Coerce whose operand is Scalar;
-# `Unknown` means "nothing ever typed this", which was never true here.
-%co    = Coerce(%elem : Scalar -> Str) :Str
+%elem  = Subscript(%sorted, %idx) :Int
+# `Int`: which element lands at index 0 is decided at run time, but each
+# of the three is an Int, and there are three.
+%co    = Coerce(%elem : Int -> Str) :Str
 %nl    = Constant("\n") :Str
 %p     = Print(%co, %nl)
 return %p
 L: GREEN
 ```
 
-The `Subscript` reads `:Scalar` and its `Coerce` reads `from_repr: Unknown`
-because an element read out of a runtime-ordered array is not statically
-narrowable to the element type -- sort's result is an `%Array` of `%Slot`, and
-which slot lands at index 0 is decided at runtime. The tagged read is the
-correct lowering, not a missing inference.
+Sort's result is an `%Array` of `%Slot`, so T2 still reads a tagged value; the
+type says what it may be, not how it is held.
 
 NOTE ON THE INVARIANT LEG: this case reports `op Call has undef control_in
 (broken effect chain)`. That is the known false positive documented at
@@ -871,12 +865,11 @@ context: scalar
 %app   = ListAppend(%acc, %doubled) :Array
 %inext = Add(%i, %c1) :Num
 # `say($m[1])` -- an INDEXED READ of the result, not a count. The read is
-# `:Scalar` because an element out of the accumulator is a tagged cell: which
-# reading lands at index 1 is decided by what the loop appended, so it is
-# unboxed at the Coerce rather than known statically.
+# `:Maybe[Num]`: each element that the loop appended is a Num, and how many
+# there are is not in the type, so index 1 may be undef.
 %one   = Constant(1) :Int
-%out   = Subscript(%acc, %one) :Scalar
-%co    = Coerce(%out : Scalar -> Str) :Str
+%out   = Subscript(%acc, %one) :Maybe[Num]
+%co    = Coerce(%out : Maybe[Num] -> Str) :Str
 %nl    = Constant("\n") :Str
 %p     = Print(%co, %nl)
 return %p
@@ -924,8 +917,8 @@ context: scalar
 %ref   = HashLiteral(%ka, %v1) :HashRef
 %hash  = PostfixDeref(%ref, sigil: "%") :Hash
 %lk    = Constant("a") :Str
-%r     = Subscript(%hash, %lk) :Scalar
-%co    = Coerce(%r : Scalar -> Str) :Str
+%r     = Subscript(%hash, %lk) :Int
+%co    = Coerce(%r : Int -> Str) :Str
 %nl    = Constant("\n") :Str
 %p     = Print(%co, %nl)
 return %p
@@ -938,9 +931,8 @@ a `PostfixDeref :Hash` (a deref names its die site now), then the Subscript.
 The earlier spec had a bare `:Hash` literal and no deref, because the round trip
 used to propagate away before B::SoN walked. That is no longer the graph.
 
-The element comes back `:Scalar`, not `:Int`. Through the deref the literal's
-value types are not carried to the read. That is wider, not wrong: the case
-prints perl's `1`.
+The element is `:Int`: the flow analysis follows the reference to the literal,
+and the copy has its key `a`.
 
 The PostfixDeref line is enforced: with `sigil: "%"` swapped for `"@"` and
 `:Hash` for `:Array`, the check fails. The spec-invariant leg passes, because

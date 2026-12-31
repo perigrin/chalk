@@ -182,8 +182,8 @@ context: scalar
 ```ir
 %undef = Constant(undef) :Undef
 %seven = Constant(7) :Int
-%dor   = DefinedOr(%undef, %seven) :Maybe[Int]
-%co    = Coerce(%dor : Maybe[Int] -> Str) :Str
+%dor   = DefinedOr(%undef, %seven) :Int
+%co    = Coerce(%dor : Int -> Str) :Str
 %nl    = Constant("\n") :Str
 %p     = Print(%co, %nl)
 return %p
@@ -193,6 +193,9 @@ L: GREEN
 Re-typed 2026-11-09: join(Int, Undef) is Maybe[Int] (Int or undef), the least
 upper bound, below the Scalar it was. Held as the same %Slot; the answer is
 unchanged.
+
+Now `Int`: `//` never gives an undef left side, so the flow analysis leaves
+undef out of the join. "THE RESULT IS `Scalar`" above is what was so then.
 
 ## L3c defined-or with an early-return fallback
 

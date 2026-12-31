@@ -117,12 +117,10 @@ context: scalar
 %fa     = FieldAccess(field_index: 0, field_stash: "Greeter") :Str
 %mi     = MOP::Method(class: %cls, name: "hello", body: %fa, return_repr: "Str")
 %new_g  = Call(dispatch_kind: "method", name: "new", class: "Greeter") :Object[Greeter]
-# `:Scalar`, NOT `:Str`. A `:param` field admits ANYTHING a caller
-# passes -- measured, `P->new(msg => [1,2])` hands back an ArrayRef --
-# so the field's type is the join of its default with what :param
-# accepts, and the method returning it inherits that. The Str is a true
-# fact about the INITIALISER and a false one about the FIELD.
-%result = Call(%new_g, dispatch_kind: "method", name: "hello", class: "Greeter") :Scalar
+# `:Str`: the flow analysis sees the whole program, and no call of `new`
+# in it passes `msg`, so the field holds its default. A `:param` field
+# that a caller sets has the type of what is passed as well.
+%result = Call(%new_g, dispatch_kind: "method", name: "hello", class: "Greeter") :Str
 %nl = Constant("\n") :Str
 %p  = Print(%result, %nl)
 return %p
@@ -459,9 +457,9 @@ context: scalar
 %mi_dbl    = MOP::Method(class: %cls, name: "double", body: %fa_dbl, return_repr: "Int")
 %seven     = Constant(7) :Int
 %new_b     = Call(%seven, dispatch_kind: "method", name: "new", class: "Box", param_names: "val") :Object[Box]
-%result    = Call(%new_b, dispatch_kind: "method", name: "double", class: "Box") :List
+%result    = Call(%new_b, dispatch_kind: "method", name: "double", class: "Box") :Maybe[Num]
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : List -> Str) :Str
+%co_p  = Coerce(%result : Maybe[Num] -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
@@ -472,8 +470,9 @@ Re-measured 2026-11-08. B::SoN no longer guesses `Int` here. `$val :param = 0`
 is `Scalar`, because a caller can pass any value; so `$val * 2` is `Num`.
 `$double` has no default and is written only in ADJUST, so B::SoN leaves it
 `Unknown`, and `double()` returns `Unknown`. All wider than before, none wrong:
-the case prints perl's `14` through T2. Open: `$double` could be narrowed to
-`Num`, since ADJUST is its only writer. The MOP::Field lines are not checked
+the case prints perl's `14` through T2. The flow analysis then finds what the
+call gives: `Maybe[Num]`, since ADJUST is the only writer of `$double`, and a
+field is undef before its first write. The MOP::Field lines are not checked
 by the shape leg; they are kept to the wire anyway.
 
 ## conditional-void-call
@@ -813,14 +812,17 @@ context: scalar
 %start = Start()
 %cls    = MOP::Class(name: "Bag")
 %new_b  = Call(dispatch_kind: "method", name: "new", class: "Bag") :Object[Bag]
-%result = Call(%new_b, dispatch_kind: "method", name: "first", class: "Bag") :Int
+%result = Call(%new_b, dispatch_kind: "method", name: "first", class: "Bag") :Maybe[Int]
 %nl = Constant("\n") :Str
-%co_p  = Coerce(%result : Int -> Str) :Str
+%co_p  = Coerce(%result : Maybe[Int] -> Str) :Str
 %p  = Print(%co_p, %nl)
 return %p
 control: %start -> %p
 L: GREEN
 ```
+
+`Maybe[Int]` is wider than need be: the flow analysis does not yet see that
+element 0 of a field's default is there when a method reads it.
 
 ## foreach over an arrayref field
 
