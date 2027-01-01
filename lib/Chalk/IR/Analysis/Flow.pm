@@ -141,7 +141,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     my $ANY_NAME = '(any name)';
     my $NOT_READ = '';                                      # a sub that is in no graph
     my ( $SAME, $MAY, $GONE ) = 1 .. 3;                     # _effect's answers
-    my ( $EVERY, $CELL, $NAMELESS, $MAKES ) = qw(every cell nameless element);    # _files' words
+    my ( $EVERY, $CELL, $NAMELESS, $MAKES, $WAY ) = qw(every cell nameless element came);    # _files' words
     my $BY_ANY     = [$EVERY];
     my $BY_NO_NAME = [$NAMELESS];
     my $OF_ARRAYS  = [ $NAMELESS, $MAKES ];
@@ -895,9 +895,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _path ($node) {
         my $op = $node->operation;
         # (what a reference that is made on the spot leads to is what it was made to)
-        if ( _is_to_a_place($node) && $self->_is_place( $node->inputs->[0]->inputs->[0] ) ) {
-            return $self->_path( $node->inputs->[0]->inputs->[0] );
-        }
+        my $to = $self->_made_to($node);
+        return $self->_path($to) if $to;
         my ( $id, $key, $arg, @parts );
         if ( $op eq 'Subscript' ) {
             my ( $base, $by ) = $node->inputs->@*;
@@ -994,7 +993,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         while ( blessed( $m = $self->_last_that( $OF_ARRAYS, $m ) ) && $m->operation ne 'MemStart' ) {
             my $name = "$array->{id} " . $self->_number($m);
             if ( $m->operation eq 'Phi' ) {
-                if ( !$self->_may_change( $array, $OF_ARRAYS, $m ) || !$self->_is_so( $changed{$name} //= $self->_job( '_array_change', $array, $m ) ) ) {
+                # (of two arms, the list before them may be that of neither: it is not read while it is not known that one changes it)
+                if ( !$self->_may_change( $array, $OF_ARRAYS, $m ) || $m->region->operation eq 'Loop' && !$self->_is_so( $changed{$name} //= $self->_job( '_array_change', $array, $m ) ) ) {
                     $m = $self->_above($m);
                     next;
                 }
@@ -1091,7 +1091,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return [] if $op eq 'Pi';
         my @did;
         for my $w ( $self->_written($m) ) {
-            my ( $target, $has, undef, $maybe ) = $w->@*;
+            my ( $named, $has, undef, $maybe ) = $w->@*;
+            my $target = $self->_made_to($named) // $named;
             if ( $target->operation eq 'Subscript' && ( $target->kind // '' ) eq 'array' ) {
                 my $base = $self->_base( $target->inputs->[0] ) // return [ ['later'] ];
                 next if $self->_are_two( $base, $array->{base} );
@@ -1104,7 +1105,15 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                         push @did, [ 'touched', undef, $has ];
                         next;
                     }
-                    return [ ['any'] ] if $n >= $POSITIONS || !$self->_is_there_still( $array, $target, $m );
+                    return [ ['any'] ] if $n >= $POSITIONS;
+                    if ( $target != $named ) {
+                        my $now = $self->_index_now( $array, $n, _untested( $named->inputs->[0] ), $m );
+                        return [ ['any'] ]   if !defined $now;
+                        return [ ['later'] ] if $now eq 'later';
+                        next if $now < 0;
+                        $n = $now;
+                    }
+                    elsif ( !$self->_is_there_still( $array, $target, $m ) ) { return [ ['any'] ] }
                     push @did, [ $maybe ? 'maybe' : 'with', $n, $has ];
                     next;
                 }
@@ -1206,6 +1215,21 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         return true;
     }
+    # _index_now($array, $n, $ref, $store) -> the index at a store of the element that was $n where the reference to it was
+    # made, below 0 if it was shifted off; undef where that is not known, and `later` while there is no answer.
+    method _index_now ( $array, $n, $ref, $store ) {
+        my $m = $store->mem_in;
+        while ( blessed($m) && $m != $ref ) {
+            return if $m->operation eq 'MemStart' || $m->operation eq 'Phi';
+            for my $did ( $self->_done( $array, $m )->@* ) {
+                if    ( $did->[0] eq 'later' )         { return 'later' }
+                elsif ( $did->[0] eq 'without_first' ) { $n-- }
+                elsif ( $did->[0] !~ /\A(?:with|maybe|touched|reaching|maybe reaching|then)\z/ ) { return }
+            }
+            $m = $m->mem_in;
+        }
+        return blessed($m) ? $n : undef;
+    }
     # _array_called($array, \@subs) -> not None if one of them may write an element of it, or move them.
     method _array_called ( $array, $run ) {
         my @at = $self->_ask( $array->{at} )->places;
@@ -1219,10 +1243,15 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _tests_element ( $array, $pi ) {
         my $of = $pi->inputs->[0];
         $of = $of->inputs->[0] while $of->operation eq 'Pi';
+        my $named = $of;
+        $of = $self->_made_to($named) // $named;
         # (or that may turn out to be one of it)
         return if $of->operation ne 'Subscript' || ( $of->kind // '' ) ne 'array' || ( $self->_base( $of->inputs->[0] ) // $array->{base} ) ne $array->{base};
         my $n = $self->_key( $of, $of->inputs->[1] );
-        return defined $n && $n < $POSITIONS ? $of : undef;
+        return if !defined $n || $n >= $POSITIONS;
+        return $of if $of == $named;
+        my $now = $self->_index_now( $array, $n, _untested( $named->inputs->[0] ), $pi ) // return;
+        return $now eq 'later' || $now == $n ? $of : undef;
     }
     # _items_tested($array, $pi, $sub) -> its list in an arm of a test of one of its elements: there, or absent, or what is left.
     method _items_tested ( $array, $pi, $sub ) {
@@ -1292,9 +1321,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $is = $NONE;
         my $by = $self->_written_as($path);
         my $from;
+        my %came;    # number of a merge -> the way that control took there
         while ( blessed( $m = $self->_last_that( $by, $m ) ) && $m->operation ne 'MemStart' ) {
             if ( $m->operation eq 'Phi' ) {
                 my $i = $self->_number($m);
+                my $way = $came{ $self->_number( $m->region ) };
+                if ( defined $way ) { $m = $m->inputs->[$way]; next }
                 if ( !$self->_may_change( $path, $by, $m ) || !$self->_is_so( $changed{"$path->{id} $i"} //= $self->_job( '_change', $path, $m ) ) ) {
                     $m = $self->_above($m);
                     next;
@@ -1304,6 +1336,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             }
             # (what was tested is what the path has: the value, and so what the test left of it)
             if ( $m->operation eq 'Pi' ) {
+                if ( _says_the_way($m) ) {
+                    $came{ $self->_number( _itself($m)->region ) } //= $m->way;
+                    $m = $m->mem_in;
+                    next;
+                }
                 if ( $m->test eq 'given' ) {
                     my $group = $self->_path( _itself($m) );
                     return [ $is->join( $self->_given_by_match($m) ), $from // $self->_version( $path, $m->mem_in, $sub )->[1] ] if $group && $group == $path;
@@ -1436,6 +1473,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _change ( $path, $phi ) {
         my $region = $phi->region;
         return $INT if $region->operation eq 'Loop' && grep { $self->_varies( $_, $region ) } $path->{parts}->@*;
+        return $INT if $self->_within($phi)->{$WAY};
         my $by = $self->_written_as($path);
         for my $m ( $self->_that_may( $by, $phi )->@* ) {
             if ( $m->operation eq 'Phi' ) {
@@ -1453,13 +1491,25 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # own ($NAMELESS: an element, what a reference leads to, what a sub does). A search looks only at those that may
     # write what it is for.
 
-    # _is_to_a_place($node) -> is it `${ \... }`?
-    sub _is_to_a_place ($node) { return $node->operation eq 'PostfixDeref' && $node->sigil eq '$' && $node->inputs->[0]->operation eq 'Ref' }
+    # _made_to($node) -> the place in `${ \... }`, or undef. What a foreach is at is written `${ T ? \$a[$i] : undef }`, where T
+    # is known to hold: it is the element, for the loop is at $i still.
+    method _made_to ($node) {
+        return if $node->operation ne 'PostfixDeref' || $node->sigil ne '$';
+        my $by = _untested( $node->inputs->[0] );
+        if ( $by->operation eq 'TernaryExpr' && $node->inputs->[0]->operation eq 'Pi' && $by->inputs->[1]->operation eq 'Ref' && $by->inputs->[2]->operation eq 'Constant' ) {
+            $by = $by->inputs->[1];
+            my $at = $by->inputs->[0];
+            return if $at->operation ne 'Subscript' || !$counted{ join ' ', map { $self->_number($_) } $at->inputs->@* };
+        }
+        return if $by->operation ne 'Ref' || !$self->_is_place( $by->inputs->[0] );
+        return $by->inputs->[0];
+    }
 
     # _files($m) -> [ what it may write, in those words ]; none for one that only reads.
     method _files ($m) {
         my $op = $m->operation;
         if ( $op eq 'Pi' ) {
+            return [ $EVERY, $WAY ] if _says_the_way($m);
             # (what a match gave is a variable's by its name, or a group's)
             my $shapes = $m->test eq 'given' ? [ $self->_shape( _itself($m) ) ] : ( $tested[ $self->_number($m) ] //= $self->_shapes_of($m) );
             my %as     = ( $EVERY => true );
@@ -1483,7 +1533,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             my $to = $target;
             # (as _path has it: what is written there is the variable's for sure, and a search that went by it would give
             # what the variable had before)
-            $to = $to->inputs->[0]->inputs->[0] while _is_to_a_place($to) && $self->_is_place( $to->inputs->[0]->inputs->[0] );
+            while ( my $made = $self->_made_to($to) ) { $to = $made }
             my $kind  = $to->operation;
             my $named = $kind =~ /\A(?:LexicalAccess|EntryDef|FieldAccess|FieldInit|MakeCell)\z/ && ( $to == $m || $self->_is_place($to) ) && !( $kind eq 'MakeCell' && $to->of_element );
             my $p = $named ? $self->_variable($to) : undef;
@@ -1509,11 +1559,14 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $by = $self->_has( $at[0], $OTHERS )->is_none ? $CELL : $NAMELESS;
         return $path->{by}{$by} //= [ $path->{shape}, $by ];
     }
+    # _says_the_way($m) -> is it a Pi that says which way control came to a merge? All that is read there is as it was on
+    # that way, so every search stops at it.
+    sub _says_the_way ($m) { return $m->operation eq 'Pi' && $m->test eq 'came by' }
     # _last_that(\@words, $m) -> $m, or the last memory above it that may write one of these; or one where ways meet, or the start.
     method _last_that ( $by, $m ) {
         while ( blessed($m) ) {
             my $op = $m->operation;
-            return $m if $op eq 'Phi' || $op eq 'MemStart';
+            return $m if $op eq 'Phi' || $op eq 'MemStart' || _says_the_way($m);
             my $i     = $self->_number($m);
             my $run   = $run_of[$i] // $self->_find_run($m);
             my $here  = $nth_of[$i];
@@ -1538,7 +1591,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     method _find_run ($m) {
         my @look;
         my $at = $m;
-        while ( blessed($at) && $at->operation ne 'Phi' && $at->operation ne 'MemStart' && !$run_of[ $self->_number($at) ] ) {
+        while ( blessed($at) && $at->operation ne 'Phi' && $at->operation ne 'MemStart' && !_says_the_way($at) && !$run_of[ $self->_number($at) ] ) {
             push @look, $at;
             $at = $at->mem_in;
         }
@@ -1592,6 +1645,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # part of it made anew by the loop?
     method _may_change ( $path, $by, $phi ) {
         my $in = $self->_within($phi);
+        # (where an arm knows which way it came, the path may have less there than above, whatever writes it)
+        return true if $in->{$WAY};
         for my $word ( $by->@* ) { return true if $in->{$word} }
         my $region = $phi->region;
         return false if $region->operation ne 'Loop';
@@ -3932,6 +3987,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $name = $pi->against;
         return $is if $uncertain && $name && $uncertain == $name;
         my $asked = $pi->test;
+        return $is if $asked eq 'came by';
         return $self->_given_by_match($pi) if $asked eq 'given';
         if ( $asked =~ /class\z| eq\z|sub\z/ ) { return $self->_left_by_class( $pi, $is, $name->operation eq 'Constant' ? $name->value : undef ) }
         # (an object is false for `ref` and `blessed` where its class is named 0)

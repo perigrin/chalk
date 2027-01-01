@@ -123,7 +123,7 @@ gives( 'ArrayRef|Int', 'what a DESTROY writes is in every version', "our \$g; su
 
 # --- what bless marks
 gives( 'Blessed[Ref[Hash]]',         'what bless gives',                 "main::PROBE(0, bless {}, 'K');" );
-gives( 'ArrayRef|Blessed[Ref[Array]]', 'every reference to it sees that', "my \$r = []; my \$q = \$r; bless \$q, 'K';\nmain::PROBE(0, \$r);" );
+gives( 'Blessed[Ref[Array]]',        'every reference to it sees that', "my \$r = []; my \$q = \$r; bless \$q, 'K';\nmain::PROBE(0, \$r);" );
 gives( 'HashRef',                    'and no other does',                "my \$r = []; my \$q = {}; bless \$r, 'K';\nmain::PROBE(0, \$q);" );
 
 # --- without strict refs, text names a variable of the program

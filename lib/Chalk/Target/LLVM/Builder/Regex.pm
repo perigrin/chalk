@@ -485,7 +485,9 @@ sub regex_capture ($b, $c) {
     # the way here, it is read where that succeeded, and a failed one stops
     # the program at run time -- refused there, not answered wrong.
     unless ( ( $b->{fn}{rx_ok} // {} )->{ refaddr($m) } ) {
-        my $r = $b->{fn}{memo}{ 'rx' . refaddr($m) }
+        # (one with no place of its own, whose value nothing has wanted yet, is made here)
+        my $floats = !blessed( $m->control_in ) && ( $m->flags // '' ) !~ /g/ && !( $m->can('code_bodies') && $m->code_bodies && $m->code_bodies->@* );
+        my $r = $b->{fn}{memo}{ 'rx' . refaddr($m) } // ( $floats ? $b->regex_result($m) : undef )
             // out('a capture read where its match may have failed (perl reads the last match that succeeded)');
         $b->emit(op => 'StopUnless', type => 'void', inputs => [ $b->emit(op => 'Defined', type => 'i1', inputs => [$r]),
             $b->const_str("a capture read where its match failed (perl reads the last match that succeeded): stopped (chalk, T2)\n") ]);

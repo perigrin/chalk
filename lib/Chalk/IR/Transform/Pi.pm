@@ -150,11 +150,14 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
                 $p = $self->idom($p) // return [];
             }
             next if grep { refaddr( _tested( $_->{of} ) ) == refaddr( _tested($value) ) && $_->{test} eq 'true' && !!$_->{holds} ne !!$holds } @so;
-            push @left, [ $value, \@so ];
+            # (`eval { ...; 1 }` gives 1 or undef)
+            next if $value->operation eq 'Constant' && $value->const_type =~ /\A(?:undef|integer|boolean)\z/ && ( $value->value ? true : false ) ne !!$holds;
+            push @left, [ $value, \@so, $k ];
         }
         return [] if @left != 1;
-        my ( $value, $so ) = $left[0]->@*;
+        my ( $value, $so, $k ) = $left[0]->@*;
         push $so->@*, $self->_facts( $value, $holds )->@*;
+        push $so->@*, { of => $phi, test => 'came by', holds => true, against => undef, way => $k } if $region->memory_phis;
         return $so;
     }
     # _is_arm($proj) -> is it one of a branch that tests a value?
@@ -172,6 +175,7 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         elsif ( $op eq 'Call' ) {
             my $kind = $n->dispatch_kind // '';
             my $name = $n->inputs->[1];
+            $shows = 'defined blessed' if $n->blesses;
             $shows = 'has methods' if $kind eq 'method' && $n->has_receiver || $kind eq 'dynamic_method' && $name isa Chalk::IR::Value && $name->operation eq 'Constant';
             $shows = 'is called' if $kind eq 'indirect';
         }
@@ -193,6 +197,8 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
             for my $given ( $self->_given_to($value)->@* ) { $self->_in_arm( $arm, $given ) }
         }
         my $of    = $value;
+        # (it says of memory which way control came, and nothing of the value)
+        my $came  = $fact->{test} eq 'came by';
         for my $by ( ( $proved{ refaddr($value) } // [] )->@* ) {
             my ( $its, $pi ) = $by->@*;
             next if !$self->dominates( $its, $arm );
@@ -201,12 +207,12 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         }
         return if $fact->{test} ne 'given' && !$self->_is_one_value($of);
         $self->_groups_within( $of, sub ( $user, $i ) { $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) }, $arm );
-        my @use = grep { my ( $user, $i ) = $_->@*; $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) } $self->_uses($of)->@*;
+        my @use = $came ? () : grep { my ( $user, $i ) = $_->@*; $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) } $self->_uses($of)->@*;
         my $m   = $self->_memory_there($arm);
-        my @mem = $self->_is_kept($of) ? grep { my ( $user, $i ) = $_->@*; $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) } $self->_memory_uses($m)->@* : ();
+        my @mem = $came || $self->_is_kept($of) ? grep { my ( $user, $i ) = $_->@*; $self->_is_within( $arm, $self->_place_of_use( $user, $i ) ) } $self->_memory_uses($m)->@* : ();
         return if !@use && !@mem;
         my $pi = $self->_pi( { $fact->%*, of => $of }, $arm );
-        push $proved{ refaddr($value) }->@*, [ $arm, $pi ];
+        push $proved{ refaddr($value) }->@*, [ $arm, $pi ] if !$came;
         for my $u (@use) { my ( $user, $i ) = $u->@*; $user->rewire_input( $i, $pi ) }
         return if !@mem;
         $pi->set_mem_in($m);
@@ -236,7 +242,7 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
     }
     method _pi ( $fact, $arm = undef ) {
         my $pi = $factory->make_unique( 'Pi', inputs => [ $fact->{of} ], arm => $arm, test => $fact->{test}, holds => $fact->{holds},
-            against => $fact->{against}, given => $fact->{given} );
+            against => $fact->{against}, given => $fact->{given}, way => $fact->{way} );
         $pi->set_stamp( $fact->{of}->stamp );
         $is_here{ refaddr($pi) } = true;
         return $pi;
@@ -383,6 +389,12 @@ class Chalk::IR::Transform::Pi :isa(Chalk::IR::ControlTree) {
         if ( $op eq 'TernaryExpr' ) {
             $self->_in_its_arm( $choice, 1, $_ ) for $self->_facts( $test, true )->@*;
             $self->_in_its_arm( $choice, 2, $_ ) for $self->_facts( $test, false )->@*;
+            # (`T ? ${ T ? \$x : undef } : ...`, what a foreach is at: the inner one is the reference)
+            my %done = ( refaddr($choice) => true );
+            for my $other ( grep { blessed($_) && $_->operation eq 'TernaryExpr' } $test->consumers->@* ) {
+                next if $done{ refaddr($other) }++ || refaddr( $other->inputs->[0] ) != refaddr($test) || $other->inputs->[1]->operation ne 'Ref';
+                $self->_in_its_arm( $choice, 1, { of => $other, test => 'defined', holds => true, against => undef } );
+            }
         }
         elsif ( $op eq 'DefinedOr' ) { $self->_in_its_arm( $choice, 1, { of => $test, test => 'defined', holds => false, against => undef } ) }
         else                         { $self->_in_its_arm( $choice, 1, $_ ) for $self->_facts( $test, $op eq 'And' )->@* }

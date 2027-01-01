@@ -158,6 +158,7 @@ class Chalk::IR::Analysis::Flow::Type {
     sub literal ( $class, $kind, $value ) {
         return $class->named( $value ? 'True' : 'False' ) if $kind eq 'boolean';
         return $class->named( $LITERAL{$kind} // die "no type for a constant of kind $kind\n" ) if $kind ne 'string' && $kind ne 'number';
+        return $class->named( $value eq 'NaN' ? 'NaN' : 'Inf' ) if $kind eq 'number' && $value =~ /\A(?:-?Inf|NaN)\z/;
         return $class->named('Str') if $value !~ /\A-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:e[-+][0-9]+)?\z/;
         my $n = 0 + $value;
         return $class->named('Str') if $kind ne 'number' && "$n" ne $value;

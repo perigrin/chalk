@@ -1,27 +1,13 @@
-009-a-list-assignment-reads-before-it-writes	5	ArrayRef	ArrayRef|Int
-009-a-list-assignment-reads-before-it-writes	6	Int	ArrayRef|Int
 209-asking-for-a-method-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
 213-code-that-cannot-be-read-may-write-what-it-is-given	5	Int	Scalar
 218-asking-for-a-class-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	6	ArrayRef	Scalar
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	9	Int	Scalar
-277-infinity-less-infinity	4	Inf	Str
-277-infinity-less-infinity	7	Inf	Inf|NaN|Num
-277-infinity-less-infinity	9	Inf | NaN	Inf|NaN|Num
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef
 299-classes-are-looked-through-depth-first	10	Int	ArrayRef|Int
 299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
 316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	ArrayRef|Int
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
 335-super-follows-the-package-it-is-written-in	10	ArrayRef	ArrayRef|Int
-350-an-element-that-is-picked-before-the-array-moves	9	Int | Undef	ArrayRef|Int|Undef
-350-an-element-that-is-picked-before-the-array-moves	10	ArrayRef | Undef	ArrayRef|Int|Undef
-366-a-foreach-sees-what-is-pushed-while-it-runs	6	ArrayRef | Int	ArrayRef|Int|Undef
-372-the-word-inf-is-text	8	Inf	Str
 417-a-store-that-dies-ends-the-path	13	Int	ArrayRef
-424-a-class-may-have-a-number-for-a-name	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
-425-a-bless-into-a-class-that-is-not-known	7	Blessed[Ref[Array]]	ArrayRef|Blessed[Ref[Array]]
-428-a-catch-has-what-the-variables-had-where-the-body-died	8	ArrayRef	ArrayRef|Str
 441-a-pattern-made-at-run-time-may-run-code	7	Scalar	Int
-447-a-match-that-failed-leaves-what-was-there	7	Str	Str|Undef
-447-a-match-that-failed-leaves-what-was-there	8	Undef	Str|Undef

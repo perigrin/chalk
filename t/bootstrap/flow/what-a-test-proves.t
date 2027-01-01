@@ -116,11 +116,25 @@ after( 'my %y = %$x',  'Blessed[Ref[Array]]|HashRef',  $all );
 after( '$x->()',       'Blessed[Ref[Array]]|CodeRef', $all =~ s/1, "K", //r );
 after( '$x->m',        'Blessed[Ref[Array]]|Str', $all );
 after( 'no strict "refs"; my @y = @$x', 'ArrayRef|Blessed[Ref[Array]]|CodeRef|HashRef|Str|Undef', $all );
+gives( 'Blessed[Ref[Array]]', 'after bless, by another name too', "my \$x = []; my \$y = \$x; bless \$y, \$ARGV[0];\nmain::PROBE(0, \$x);" );
+gives( 'ArrayRef|Blessed[Ref[Array]]', 'nor where it may not have run', "my \$x = []; bless \$x, 'K' if \@ARGV;\nmain::PROBE(0, \$x);" );
 gives( 'ArrayRef|Undef', 'not where it may have died', "my \$x = \@ARGV ? [1] : undef; eval { my \@y = \@\$x; 1 };\nmain::PROBE(0, \$x);" );
 
 # a pattern that only a number matches
 gives( 'Str', "after $_", "my \$x = \$ARGV[0]; if (\$x =~ $_) {\nmain::PROBE(0, \$x);\n}" ) for '/^[0-9]+$/', '/\A-?\d+(?:\.\d+)?\z/a';
 gives( 'Str|Undef', "not after $_", "my \$x = \$ARGV[0]; if (\$x =~ $_) {\nmain::PROBE(0, \$x);\n}" ) for '/^[0-9]*$/', '/^\d+$/m', '/[0-9]+$/';
+
+# WHICH WAY IT CAME: a value that only one way to a merge can have brought says what the variables have as well
+my sub came ( $type, $what, $source ) { gives( $type, $what, "use feature 'try'; my \$x = 1; $source" ); return }
+came( 'ArrayRef', 'in a catch',             "try { \$x = []; die 1 if \@ARGV; \$x = 'a' } catch (\$e) {\nmain::PROBE(0, \$x);\n}" );
+came( 'ArrayRef', 'where an eval failed',   "my \$ok = eval { \$x = []; die 1 if \@ARGV; \$x = 'a'; 1 }; if (!\$ok) {\nmain::PROBE(0, \$x);\n}" );
+came( 'Str',      'where it came back',     "my \$ok = eval { \$x = []; die 1 if \@ARGV; \$x = 'a'; 1 }; if (\$ok) {\nmain::PROBE(0, \$x);\n}" );
+came( 'HashRef',  'not before a later write', "my \$ok = eval { \$x = []; die 1 if \@ARGV; \$x = 'a'; 1 }; \$x = {}; if (!\$ok) {\nmain::PROBE(0, \$x);\n}" );
+came( 'ArrayRef|Str', 'nor after the arms', "my \$ok = eval { die 2 if \@ARGV > 1; \$x = []; die 1 if \@ARGV; \$x = 'a'; 1 }; if (!\$ok) { print 1 }\nmain::PROBE(0, \$x);" );
+came( 'Str', 'in a loop it is the last turn that counts', "for my \$n (1, 2) { my \$ok = eval { \$x = []; die 1 if \$n > 1; \$x = 'a'; 1 }; if (\$ok) { next if \$n > 1 } else { \$x = 2 }\nmain::PROBE(0, \$x); }" );
+
+# one element, looked for and then read through a reference to it
+gives( 'ArrayRef|Int', 'what a foreach is at, while the array grows', "my \@t = (1); for my \$n (\@t) { push \@t, [] if \@t < 3;\nmain::PROBE(0, \$n);\n}" );
 
 # an arm that no value takes
 gives( 'ArrayRef', 'what is never defined',  "sub f (\$x) { return defined \$x ? 'd' : [] } my \$y = f(undef);\nmain::PROBE(0, \$y);" );

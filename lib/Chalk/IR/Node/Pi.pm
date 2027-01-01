@@ -16,6 +16,9 @@ class Chalk::IR::Node::Pi :isa(Chalk::IR::Value) {
     # matched here.
     field $given   :param :reader = undef;
 
+    # For the test `came by`, of a merge: the number of the way in that control took there.
+    field $way     :param :reader = undef;
+
     # The Proj of the arm that it is in; undef for one in an arm of a choice, that is a value.
     field $arm     :param :reader = undef;
     method operation() { 'Pi' }

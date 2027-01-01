@@ -150,7 +150,7 @@ gives( 'Str',          'what read fills',                      "open my \$h, '<'
 gives( 'Int',          'what print is given',                  "my \$x = 1; STDERR->print(\$x);\n$see" );
 
 # --- an element of what a list assignment to new variables gave, by a key that it gave
-gives( 'Int|Undef',    'an element of a record\'s hash',        "my (\$h, \$k) = ({a => 1}, 'a'); my \$x = \$h->{\$k};\n$see" );
+gives( 'Int',          'an element of a record\'s hash',        "my (\$h, \$k) = ({a => 1}, 'a'); my \$x = \$h->{\$k};\n$see" );
 gives( 'Int|Undef',    '... by a key that is not known',        "my (\$h, \$k) = ({a => 1}, \$ARGV[0]); my \$x = \$h->{\$k};\n$see" );
 gives( 'Int|Undef',    '... in a sub, from its arguments',      "sub f { my (\$h, \$k) = \@_; my \$x = \$h->{\$k};\n$see\nreturn } f({a => 1}, \$ARGV[0]);" );
 gives( 'ArrayRef|HashRef|Str|Undef', '... that is another one each turn', "my %h = (a => 'x', b => 'x'); for my \$i (0, 1) { my (\$u, \$k) = (1, \$ARGV[\$i]); my \$x = \$h{\$k};\n$see\n\$h{a} = {}; \$h{\$k} = [] }" );

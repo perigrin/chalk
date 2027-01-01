@@ -201,4 +201,13 @@ has_all( 'ArrayRef', '... by a sub',                   "sub f { \$_[0] = []; ret
 gives( 'Str', 'a new value that a loop is over', "my \$r = [1]; for my \$k ( ref \$r ) { my \$x = \$k;\n$see }" );
 gives( 'Str', '... that is a constant',          "for my \$k ( lc 'A' ) { my \$x = \$k;\n$see }" );
 
+# --- an element that is written through a reference made before the array moved
+my $seen = 'main::PROBE(0, $b[0]);';
+gives( 'Int',           'an element that was absent, shifted off', "my \@b = (undef, 5, []); my \$o = \\\$b[0]; \$b[0] //= shift \@b;\n$seen" );
+gives( 'Undef',         'written where it is',                     "my \@b = (1, 5); my \$r = \\\$b[0]; \${ \\\$b[0] } = undef;\n$seen" );
+has_all( 'Int|ArrayRef', 'a shift that may not have run',          "my \@b = (undef, 5, []); shift \@b if \@ARGV; my \$o = \\\$b[0]; \$b[0] //= shift \@b;\nmain::PROBE(0, \$b[0]);" );
+has_all( 'Str',          'one put in front',                       "my \@b = (undef, 5, []); my \$o = \\\$b[0]; \$b[0] //= do { unshift \@b, 'a'; [] };\n$seen" );
+has_all( 'ArrayRef',     '... and the element behind it',          "my \@b = (undef, 5); my \$o = \\\$b[0]; \$b[0] //= do { unshift \@b, 'a'; [] };\nmain::PROBE(0, \$b[1]);" );
+has_all( 'Undef',        'an array that was emptied',              "my \@b = (undef, 5); my \$o = \\\$b[0]; \$b[0] //= do { \@b = (); [] };\n$seen" );
+
 done_testing;

@@ -71,22 +71,18 @@ subtest '$1: "ab-cd" =~ /(\\w+)-(\\w+)/ -> "ab"' => sub {
     my $f = _mk();
     my (undef, $cap) = capture_graph($f, 'ab-cd', '(\\w+)-(\\w+)', 1);
     my $ret = print_and_return($f, $cap);
-    # T2 REFUSES IT, by its reason (only the retired fallback lowered this
-    # graph): refused by name, never lowered wrong.
-    my $t2_ll = eval { lli_run($ret) };
-    ok(!defined $t2_ll, 'T2 lowers no module for it');
-    like($@, qr/GAP: T2: out of its slices \(\Qa capture read where its match may have failed (perl reads the last match that succeeded)\E\)/, "refused by T2's reason");
+    # (a match with no place of its own is made where its capture is read; T2 stops the program if it fails)
+    my ($out) = lli_run($ret);
+    is($out, 'ab', 'the text of its group');
 };
 
 subtest '$2: "ab-cd" =~ /(\\w+)-(\\w+)/ -> "cd"' => sub {
     my $f = _mk();
     my (undef, $cap) = capture_graph($f, 'ab-cd', '(\\w+)-(\\w+)', 2);
     my $ret = print_and_return($f, $cap);
-    # T2 REFUSES IT, by its reason (only the retired fallback lowered this
-    # graph): refused by name, never lowered wrong.
-    my $t2_ll = eval { lli_run($ret) };
-    ok(!defined $t2_ll, 'T2 lowers no module for it');
-    like($@, qr/GAP: T2: out of its slices \(\Qa capture read where its match may have failed (perl reads the last match that succeeded)\E\)/, "refused by T2's reason");
+    # (a match with no place of its own is made where its capture is read; T2 stops the program if it fails)
+    my ($out) = lli_run($ret);
+    is($out, 'cd', 'the text of its group');
 };
 
 subtest 'guarded idiom: matched ? length($1) : 0 (the realistic lib/ shape)' => sub {
@@ -116,27 +112,23 @@ subtest 'capture via qr-applied Match also works' => sub {
     my $cap = $f->make('RegexCapture', n => 1, inputs => [$m]);
     $cap->set_stamp( Chalk::MOP::Type->named('Str') );
     my $ret = print_and_return($f, $cap);
-    # T2 REFUSES IT, by its reason (only the retired fallback lowered this
-    # graph): refused by name, never lowered wrong.
-    my $t2_ll = eval { lli_run($ret) };
-    ok(!defined $t2_ll, 'T2 lowers no module for it');
-    like($@, qr/GAP: T2: out of its slices \(\Qa capture read where its match may have failed (perl reads the last match that succeeded)\E\)/, "refused by T2's reason");
+    # (a match with no place of its own is made where its capture is read; T2 stops the program if it fails)
+    my ($out) = lli_run($ret);
+    is($out, '42', 'the text of its group');
 };
 
-# These are GUARDS, not GAPs. `$3` against a 2-group pattern and a capture read
-# from something that never matched have no right answer to produce -- refusing
+# A GUARD, not a GAP. A capture read
+# from something that is no match has no right answer to produce -- refusing
 # is the correct behaviour permanently, not a feature awaiting implementation.
-# So they assert the DIE and what it names, not the `GAP:` prefix: that prefix
+# So it asserts the DIE and what it names, not the `GAP:` prefix: that prefix
 # means "perl does this, Chalk does not yet", and it is what puts a construct on
 # the worklist. A guard on the worklist reads as unbuilt work that nobody will
 # ever build.
-subtest 'guards: out-of-range n and a non-match input are refused by name' => sub {
+subtest 'an out-of-range n is undef, a non-match input is refused by name' => sub {
     my $f = _mk();
     my (undef, $cap) = capture_graph($f, 'ab-cd', '(\\w+)-(\\w+)', 3);
-    # (printed: a value the program never reads is no part of what T2 builds)
-    my $ll = eval { Chalk::Target::LLVM->lower(rooted(print_and_return($f, $cap)), program_mode => 1) };
-    ok(!defined $ll, '$3 with a 2-group pattern: T2 lowers no module for it');
-    like($@, qr/GAP: T2: out of its slices \(\Qa capture read where its match may have failed (perl reads the last match that succeeded)\E\)/, '$3 with a 2-group pattern: refused by T2\'s reason');
+    my ($out) = lli_run( print_and_return($f, $cap) );
+    is($out, '', '$3 with a 2-group pattern is undef, as in perl');
 
     my $f2 = _mk();
     my $c = $f2->make('Constant', value => 'x', const_type => 'string');
