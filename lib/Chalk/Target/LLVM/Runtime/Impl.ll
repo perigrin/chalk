@@ -3864,7 +3864,7 @@ define internal %Slot @fi_Chalk_Impl_Scalar_new_w(%Array* %args) {
 @si_Chalk_MOP_Class_39.box = private constant %Str { i8* getelementptr ([6 x i8], [6 x i8]* @si_Chalk_MOP_Class_39, i64 0, i64 0), i64 5, i8 0 }
 @si_Chalk_MOP_Class_40 = private unnamed_addr constant [29 x i8] c"construction ended at seal()\00"
 @si_Chalk_MOP_Class_40.box = private constant %Str { i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_40, i64 0, i64 0), i64 28, i8 0 }
-@si_Chalk_MOP_Class_41 = private unnamed_addr constant [37 x i8] c" at lib/Chalk/MOP/Class.pm line 42.\0A\00"
+@si_Chalk_MOP_Class_41 = private unnamed_addr constant [37 x i8] c" at lib/Chalk/MOP/Class.pm line 44.\0A\00"
 @si_Chalk_MOP_Class_42 = private unnamed_addr constant [5 x i8] c"name\00"
 @si_Chalk_MOP_Class_43 = private unnamed_addr constant [77 x i8] c"Required parameter 'name' is missing for \22Chalk::MOP::Class\22 constructor at \00"
 @si_Chalk_MOP_Class_43.box = private constant %Str { i8* getelementptr ([77 x i8], [77 x i8]* @si_Chalk_MOP_Class_43, i64 0, i64 0), i64 76, i8 0 }
@@ -3877,33 +3877,35 @@ define internal %Slot @fi_Chalk_Impl_Scalar_new_w(%Array* %args) {
 @si_Chalk_MOP_Class_48 = private unnamed_addr constant [31 x i8] c"Chalk::MOP::Class::$superclass\00"
 @si_Chalk_MOP_Class_49 = private unnamed_addr constant [12 x i8] c"parent_name\00"
 @si_Chalk_MOP_Class_50 = private unnamed_addr constant [32 x i8] c"Chalk::MOP::Class::$parent_name\00"
-@si_Chalk_MOP_Class_51 = private unnamed_addr constant [4 x i8] c"mop\00"
-@si_Chalk_MOP_Class_52 = private unnamed_addr constant [76 x i8] c"Required parameter 'mop' is missing for \22Chalk::MOP::Class\22 constructor at \00"
-@si_Chalk_MOP_Class_52.box = private constant %Str { i8* getelementptr ([76 x i8], [76 x i8]* @si_Chalk_MOP_Class_52, i64 0, i64 0), i64 75, i8 0 }
-@si_Chalk_MOP_Class_53 = private unnamed_addr constant [45 x i8] c" at Chalk::MOP::Class::__INITFIELDS line 7.\0A\00"
-@si_Chalk_MOP_Class_54 = private unnamed_addr constant [24 x i8] c"Chalk::MOP::Class::$mop\00"
-@si_Chalk_MOP_Class_55 = private unnamed_addr constant [9 x i8] c"is_class\00"
-@si_Chalk_MOP_Class_56 = private unnamed_addr constant [29 x i8] c"Chalk::MOP::Class::$is_class\00"
-@si_Chalk_MOP_Class_57 = private unnamed_addr constant [27 x i8] c"Chalk::MOP::Class::@fields\00"
-@si_Chalk_MOP_Class_58 = private unnamed_addr constant [28 x i8] c"Chalk::MOP::Class::@methods\00"
-@si_Chalk_MOP_Class_59 = private unnamed_addr constant [25 x i8] c"Chalk::MOP::Class::@subs\00"
-@si_Chalk_MOP_Class_60 = private unnamed_addr constant [28 x i8] c"Chalk::MOP::Class::@imports\00"
-@si_Chalk_MOP_Class_61 = private unnamed_addr constant [34 x i8] c"Chalk::MOP::Class::@adjust_blocks\00"
-@si_Chalk_MOP_Class_62 = private unnamed_addr constant [37 x i8] c"Chalk::MOP::Class::@class_scope_vars\00"
-@si_Chalk_MOP_Class_63 = private unnamed_addr constant [31 x i8] c"Chalk::MOP::Class::@statements\00"
-@si_Chalk_MOP_Class_64 = private unnamed_addr constant [34 x i8] c"Chalk::MOP::Class::@use_constants\00"
-@si_Chalk_MOP_Class_65 = private unnamed_addr constant [29 x i8] c"Chalk::MOP::Class::@unloaded\00"
-@si_Chalk_MOP_Class_66 = private unnamed_addr constant [30 x i8] c"Chalk::MOP::Class::%overloads\00"
-@si_Chalk_MOP_Class_67 = private unnamed_addr constant [38 x i8] c"Chalk::MOP::Class::$overload_fallback\00"
-@si_Chalk_MOP_Class_68 = private unnamed_addr constant [32 x i8] c"Chalk::MOP::Class::$constructor\00"
-@si_Chalk_MOP_Class_69 = private unnamed_addr constant [32 x i8] c"Chalk::MOP::Class::$field_setup\00"
-@si_Chalk_MOP_Class_70 = private unnamed_addr constant [62 x i8] c"Unrecognized parameters for \22Chalk::MOP::Class\22 constructor: \00"
-@si_Chalk_MOP_Class_70.box = private constant %Str { i8* getelementptr ([62 x i8], [62 x i8]* @si_Chalk_MOP_Class_70, i64 0, i64 0), i64 61, i8 0 }
-@si_Chalk_MOP_Class_71 = private unnamed_addr constant [3 x i8] c", \00"
-@si_Chalk_MOP_Class_71.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_71, i64 0, i64 0), i64 2, i8 0 }
-@si_Chalk_MOP_Class_72 = private unnamed_addr constant [5 x i8] c" at \00"
-@si_Chalk_MOP_Class_72.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_MOP_Class_72, i64 0, i64 0), i64 4, i8 0 }
-@si_Chalk_MOP_Class_73 = private unnamed_addr constant [36 x i8] c" at Chalk::MOP::Class::new line 6.\0A\00"
+@si_Chalk_MOP_Class_51 = private unnamed_addr constant [8 x i8] c"parents\00"
+@si_Chalk_MOP_Class_52 = private unnamed_addr constant [28 x i8] c"Chalk::MOP::Class::$parents\00"
+@si_Chalk_MOP_Class_53 = private unnamed_addr constant [4 x i8] c"mop\00"
+@si_Chalk_MOP_Class_54 = private unnamed_addr constant [76 x i8] c"Required parameter 'mop' is missing for \22Chalk::MOP::Class\22 constructor at \00"
+@si_Chalk_MOP_Class_54.box = private constant %Str { i8* getelementptr ([76 x i8], [76 x i8]* @si_Chalk_MOP_Class_54, i64 0, i64 0), i64 75, i8 0 }
+@si_Chalk_MOP_Class_55 = private unnamed_addr constant [45 x i8] c" at Chalk::MOP::Class::__INITFIELDS line 8.\0A\00"
+@si_Chalk_MOP_Class_56 = private unnamed_addr constant [24 x i8] c"Chalk::MOP::Class::$mop\00"
+@si_Chalk_MOP_Class_57 = private unnamed_addr constant [9 x i8] c"is_class\00"
+@si_Chalk_MOP_Class_58 = private unnamed_addr constant [29 x i8] c"Chalk::MOP::Class::$is_class\00"
+@si_Chalk_MOP_Class_59 = private unnamed_addr constant [27 x i8] c"Chalk::MOP::Class::@fields\00"
+@si_Chalk_MOP_Class_60 = private unnamed_addr constant [28 x i8] c"Chalk::MOP::Class::@methods\00"
+@si_Chalk_MOP_Class_61 = private unnamed_addr constant [25 x i8] c"Chalk::MOP::Class::@subs\00"
+@si_Chalk_MOP_Class_62 = private unnamed_addr constant [28 x i8] c"Chalk::MOP::Class::@imports\00"
+@si_Chalk_MOP_Class_63 = private unnamed_addr constant [34 x i8] c"Chalk::MOP::Class::@adjust_blocks\00"
+@si_Chalk_MOP_Class_64 = private unnamed_addr constant [37 x i8] c"Chalk::MOP::Class::@class_scope_vars\00"
+@si_Chalk_MOP_Class_65 = private unnamed_addr constant [31 x i8] c"Chalk::MOP::Class::@statements\00"
+@si_Chalk_MOP_Class_66 = private unnamed_addr constant [34 x i8] c"Chalk::MOP::Class::@use_constants\00"
+@si_Chalk_MOP_Class_67 = private unnamed_addr constant [29 x i8] c"Chalk::MOP::Class::@unloaded\00"
+@si_Chalk_MOP_Class_68 = private unnamed_addr constant [30 x i8] c"Chalk::MOP::Class::%overloads\00"
+@si_Chalk_MOP_Class_69 = private unnamed_addr constant [38 x i8] c"Chalk::MOP::Class::$overload_fallback\00"
+@si_Chalk_MOP_Class_70 = private unnamed_addr constant [32 x i8] c"Chalk::MOP::Class::$constructor\00"
+@si_Chalk_MOP_Class_71 = private unnamed_addr constant [32 x i8] c"Chalk::MOP::Class::$field_setup\00"
+@si_Chalk_MOP_Class_72 = private unnamed_addr constant [62 x i8] c"Unrecognized parameters for \22Chalk::MOP::Class\22 constructor: \00"
+@si_Chalk_MOP_Class_72.box = private constant %Str { i8* getelementptr ([62 x i8], [62 x i8]* @si_Chalk_MOP_Class_72, i64 0, i64 0), i64 61, i8 0 }
+@si_Chalk_MOP_Class_73 = private unnamed_addr constant [3 x i8] c", \00"
+@si_Chalk_MOP_Class_73.box = private constant %Str { i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_73, i64 0, i64 0), i64 2, i8 0 }
+@si_Chalk_MOP_Class_74 = private unnamed_addr constant [5 x i8] c" at \00"
+@si_Chalk_MOP_Class_74.box = private constant %Str { i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_MOP_Class_74, i64 0, i64 0), i64 4, i8 0 }
+@si_Chalk_MOP_Class_75 = private unnamed_addr constant [36 x i8] c" at Chalk::MOP::Class::new line 6.\0A\00"
 define internal %Slot @fi_Chalk_MOP_Class_CLEAR(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
@@ -4417,7 +4419,7 @@ define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_1_w(%Array* %args) {
   ret %Slot %rn
 }
 
-define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_13(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_14(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -4426,30 +4428,11 @@ entry0:
   ret %Slot %v3
 }
 
-define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_13_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_14_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   call void @t2_dup(%Slot %a0)
-  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_13(%Slot %a0)
-  call void @t2_drop(%Slot %a0)
-  %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
-  ret %Slot %rn
-}
-
-define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_16(%Slot %a0) {
-entry0:
-  %v0 = load i1, i1* @t2_want
-  %v1 = load i1, i1* @t2_void
-  %v2 = add i1 0, 0
-  %v3 = call %Slot @t2_box_bool(i1 %v2)
-  ret %Slot %v3
-}
-
-define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_16_w(%Array* %args) {
-  %w = load i1, i1* @t2_want
-  %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
-  call void @t2_dup(%Slot %a0)
-  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_16(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_14(%Slot %a0)
   call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
@@ -4459,9 +4442,9 @@ define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_17(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
-  %v2 = call %Slot @t2_slot(i8 0, i64 0)
-  call void @t2_dup(%Slot %v2)
-  ret %Slot %v2
+  %v2 = add i1 0, 0
+  %v3 = call %Slot @t2_box_bool(i1 %v2)
+  ret %Slot %v3
 }
 
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_17_w(%Array* %args) {
@@ -4493,6 +4476,25 @@ define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_18_w(%Array* %args) {
   ret %Slot %rn
 }
 
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_19(%Slot %a0) {
+entry0:
+  %v0 = load i1, i1* @t2_want
+  %v1 = load i1, i1* @t2_void
+  %v2 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v2)
+  ret %Slot %v2
+}
+
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_19_w(%Array* %args) {
+  %w = load i1, i1* @t2_want
+  %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_19(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
+  %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
+  ret %Slot %rn
+}
+
 define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_2(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
@@ -4512,7 +4514,7 @@ define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_2_w(%Array* %args) {
   ret %Slot %rn
 }
 
-define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_20(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_21(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -4520,17 +4522,36 @@ entry0:
   ret %Slot %v2
 }
 
-define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_20_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_21_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   call void @t2_dup(%Slot %a0)
-  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_20(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_21(%Slot %a0)
   call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
 }
 
-define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_4(%Slot %a0) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_3(%Slot %a0) {
+entry0:
+  %v0 = load i1, i1* @t2_want
+  %v1 = load i1, i1* @t2_void
+  %v2 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v2)
+  ret %Slot %v2
+}
+
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_3_w(%Array* %args) {
+  %w = load i1, i1* @t2_want
+  %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
+  call void @t2_dup(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_3(%Slot %a0)
+  call void @t2_drop(%Slot %a0)
+  %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
+  ret %Slot %rn
+}
+
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_5(%Slot %a0) {
 entry0:
   %v0 = load i1, i1* @t2_want
   %v1 = load i1, i1* @t2_void
@@ -4539,11 +4560,11 @@ entry0:
   ret %Slot %v3
 }
 
-define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_4_w(%Array* %args) {
+define internal %Slot @fi_Chalk_MOP_Class___DEFAULT_5_w(%Array* %args) {
   %w = load i1, i1* @t2_want
   %a0 = call %Slot @t2_aget(%Array* %args, i64 0)
   call void @t2_dup(%Slot %a0)
-  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_4(%Slot %a0)
+  %r = call %Slot @fi_Chalk_MOP_Class___DEFAULT_5(%Slot %a0)
   call void @t2_drop(%Slot %a0)
   %rn = call %Slot @t2_list_of(%Slot %r, i1 %w)
   ret %Slot %rn
@@ -4696,240 +4717,268 @@ join14:
   %v112 = call %Str @t2_str(i8* getelementptr ([32 x i8], [32 x i8]* @si_Chalk_MOP_Class_50, i64 0, i64 0), i64 31)
   call void @t2_hset(%Slot %v74, %Str %v112, %Slot %v111)
   call void @t2_drop(%Slot %v111)
-  %v115 = call %Str @t2_str(i8* getelementptr ([4 x i8], [4 x i8]* @si_Chalk_MOP_Class_51, i64 0, i64 0), i64 3)
+  %v115 = call %Str @t2_str(i8* getelementptr ([8 x i8], [8 x i8]* @si_Chalk_MOP_Class_51, i64 0, i64 0), i64 7)
   %v116 = call i1 @t2_hexists(%Slot %v10, %Str %v115)
   br i1 %v116, label %then15, label %else16
 then15:
-  call void @t2_drop(%Slot %v7)
-  call void @t2_drop(%Slot %v4)
-  br label %join18
+  %v117 = call %Slot @t2_hdelete(%Slot %v10, %Str %v115)
+  br label %join19
 else16:
+  %v118 = load %Slot, %Slot* %v0
+  %v119 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_3(%Slot %v118)
+  %v120 = load i1, i1* @t2_dying
+  br i1 %v120, label %unwind17, label %cont18
+unwind17:
+  call void @t2_drop(%Slot %v119)
   call void @t2_drop(%Slot %v74)
   call void @t2_drop(%Slot %v10)
-  %v121 = call %Str @t2_str(i8* getelementptr ([76 x i8], [76 x i8]* @si_Chalk_MOP_Class_52, i64 0, i64 0), i64 75)
-  %v122 = call %Slot @t2_stringify(%Slot %v7)
   call void @t2_drop(%Slot %v7)
-  %v124 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_52.box to i64))
-  %v125 = call %Slot @t2_concat_s(%Slot %v124, %Slot %v122)
-  call void @t2_drop(%Slot %v122)
-  %v127 = call %Slot @t2_stringify(%Slot %v125)
-  call void @t2_drop(%Slot %v125)
-  %v129 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_MOP_Class_44, i64 0, i64 0), i64 6)
-  %v130 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_44.box to i64))
-  %v131 = call %Slot @t2_concat_s(%Slot %v127, %Slot %v130)
-  call void @t2_drop(%Slot %v127)
-  %v133 = call %Slot @t2_stringify(%Slot %v131)
-  call void @t2_drop(%Slot %v131)
-  %v135 = call %Slot @t2_stringify(%Slot %v4)
   call void @t2_drop(%Slot %v4)
-  %v137 = call %Slot @t2_concat_s(%Slot %v133, %Slot %v135)
-  call void @t2_drop(%Slot %v133)
-  call void @t2_drop(%Slot %v135)
-  %v140 = call %Slot @t2_stringify(%Slot %v137)
-  call void @t2_drop(%Slot %v137)
-  %v142 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_45, i64 0, i64 0), i64 2)
-  %v143 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_45.box to i64))
-  %v144 = call %Slot @t2_concat_s(%Slot %v140, %Slot %v143)
+  %v126 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v126)
+  call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
+  ret %Slot %v126
+cont18:
+  br label %join19
+join19:
+  %v129 = phi %Slot [ %v117, %then15 ], [ %v119, %cont18 ]
+  %v130 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_52, i64 0, i64 0), i64 27)
+  call void @t2_hset(%Slot %v74, %Str %v130, %Slot %v129)
+  call void @t2_drop(%Slot %v129)
+  %v133 = call %Str @t2_str(i8* getelementptr ([4 x i8], [4 x i8]* @si_Chalk_MOP_Class_53, i64 0, i64 0), i64 3)
+  %v134 = call i1 @t2_hexists(%Slot %v10, %Str %v133)
+  br i1 %v134, label %then20, label %else21
+then20:
+  call void @t2_drop(%Slot %v7)
+  call void @t2_drop(%Slot %v4)
+  br label %join23
+else21:
+  call void @t2_drop(%Slot %v74)
+  call void @t2_drop(%Slot %v10)
+  %v139 = call %Str @t2_str(i8* getelementptr ([76 x i8], [76 x i8]* @si_Chalk_MOP_Class_54, i64 0, i64 0), i64 75)
+  %v140 = call %Slot @t2_stringify(%Slot %v7)
+  call void @t2_drop(%Slot %v7)
+  %v142 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_54.box to i64))
+  %v143 = call %Slot @t2_concat_s(%Slot %v142, %Slot %v140)
   call void @t2_drop(%Slot %v140)
-  %v146 = call %Str @t2_str(i8* getelementptr ([45 x i8], [45 x i8]* @si_Chalk_MOP_Class_53, i64 0, i64 0), i64 44)
-  %v147 = call %Slot @t2_die_value(%Slot %v144, %Str %v146)
-  call void @t2_drop(%Slot %v144)
-  call void @t2_die_unwind_slot(%Slot %v147)
-  call void @t2_drop(%Slot %v147)
-  %v151 = call %Slot @t2_slot(i8 0, i64 0)
-  call void @t2_dup(%Slot %v151)
+  %v145 = call %Slot @t2_stringify(%Slot %v143)
+  call void @t2_drop(%Slot %v143)
+  %v147 = call %Str @t2_str(i8* getelementptr ([7 x i8], [7 x i8]* @si_Chalk_MOP_Class_44, i64 0, i64 0), i64 6)
+  %v148 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_44.box to i64))
+  %v149 = call %Slot @t2_concat_s(%Slot %v145, %Slot %v148)
+  call void @t2_drop(%Slot %v145)
+  %v151 = call %Slot @t2_stringify(%Slot %v149)
+  call void @t2_drop(%Slot %v149)
+  %v153 = call %Slot @t2_stringify(%Slot %v4)
+  call void @t2_drop(%Slot %v4)
+  %v155 = call %Slot @t2_concat_s(%Slot %v151, %Slot %v153)
+  call void @t2_drop(%Slot %v151)
+  call void @t2_drop(%Slot %v153)
+  %v158 = call %Slot @t2_stringify(%Slot %v155)
+  call void @t2_drop(%Slot %v155)
+  %v160 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_45, i64 0, i64 0), i64 2)
+  %v161 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_45.box to i64))
+  %v162 = call %Slot @t2_concat_s(%Slot %v158, %Slot %v161)
+  call void @t2_drop(%Slot %v158)
+  %v164 = call %Str @t2_str(i8* getelementptr ([45 x i8], [45 x i8]* @si_Chalk_MOP_Class_55, i64 0, i64 0), i64 44)
+  %v165 = call %Slot @t2_die_value(%Slot %v162, %Str %v164)
+  call void @t2_drop(%Slot %v162)
+  call void @t2_die_unwind_slot(%Slot %v165)
+  call void @t2_drop(%Slot %v165)
+  %v169 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v169)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
-  ret %Slot %v151
-dead17:
+  ret %Slot %v169
+dead22:
   unreachable
-join18:
-  %v154 = call %Slot @t2_hdelete(%Slot %v10, %Str %v115)
-  %v155 = call %Str @t2_str(i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_MOP_Class_54, i64 0, i64 0), i64 23)
-  call void @t2_hset(%Slot %v74, %Str %v155, %Slot %v154)
-  call void @t2_drop(%Slot %v154)
-  %v158 = call %Str @t2_str(i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_MOP_Class_55, i64 0, i64 0), i64 8)
-  %v159 = call i1 @t2_hexists(%Slot %v10, %Str %v158)
-  br i1 %v159, label %then19, label %else20
-then19:
-  %v160 = call %Slot @t2_hdelete(%Slot %v10, %Str %v158)
-  call void @t2_drop(%Slot %v10)
-  br label %join23
-else20:
-  call void @t2_drop(%Slot %v10)
-  %v163 = load %Slot, %Slot* %v0
-  %v164 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_4(%Slot %v163)
-  %v165 = load i1, i1* @t2_dying
-  br i1 %v165, label %unwind21, label %cont22
-unwind21:
-  call void @t2_drop(%Slot %v164)
-  call void @t2_drop(%Slot %v74)
-  %v168 = call %Slot @t2_slot(i8 0, i64 0)
-  call void @t2_dup(%Slot %v168)
-  call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
-  ret %Slot %v168
-cont22:
-  br label %join23
 join23:
-  %v171 = phi %Slot [ %v160, %then19 ], [ %v164, %cont22 ]
-  %v172 = call %Str @t2_str(i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_56, i64 0, i64 0), i64 28)
-  call void @t2_hset(%Slot %v74, %Str %v172, %Slot %v171)
-  call void @t2_drop(%Slot %v171)
-  %v175 = call %Array* @t2_new_array()
-  %v176 = call %Slot @t2_aref(%Array* %v175)
-  call void @t2_dup(%Slot %v176)
-  call void @t2_drop_array(%Array* %v175)
-  %v179 = call %Str @t2_str(i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_MOP_Class_57, i64 0, i64 0), i64 26)
-  call void @t2_hset(%Slot %v74, %Str %v179, %Slot %v176)
-  call void @t2_drop(%Slot %v176)
-  %v182 = call %Array* @t2_new_array()
-  %v183 = call %Slot @t2_aref(%Array* %v182)
-  call void @t2_dup(%Slot %v183)
-  call void @t2_drop_array(%Array* %v182)
-  %v186 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_58, i64 0, i64 0), i64 27)
-  call void @t2_hset(%Slot %v74, %Str %v186, %Slot %v183)
-  call void @t2_drop(%Slot %v183)
-  %v189 = call %Array* @t2_new_array()
-  %v190 = call %Slot @t2_aref(%Array* %v189)
-  call void @t2_dup(%Slot %v190)
-  call void @t2_drop_array(%Array* %v189)
-  %v193 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_59, i64 0, i64 0), i64 24)
-  call void @t2_hset(%Slot %v74, %Str %v193, %Slot %v190)
-  call void @t2_drop(%Slot %v190)
-  %v196 = call %Array* @t2_new_array()
-  %v197 = call %Slot @t2_aref(%Array* %v196)
-  call void @t2_dup(%Slot %v197)
-  call void @t2_drop_array(%Array* %v196)
-  %v200 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_60, i64 0, i64 0), i64 27)
-  call void @t2_hset(%Slot %v74, %Str %v200, %Slot %v197)
-  call void @t2_drop(%Slot %v197)
-  %v203 = call %Array* @t2_new_array()
-  %v204 = call %Slot @t2_aref(%Array* %v203)
-  call void @t2_dup(%Slot %v204)
-  call void @t2_drop_array(%Array* %v203)
-  %v207 = call %Str @t2_str(i8* getelementptr ([34 x i8], [34 x i8]* @si_Chalk_MOP_Class_61, i64 0, i64 0), i64 33)
-  call void @t2_hset(%Slot %v74, %Str %v207, %Slot %v204)
-  call void @t2_drop(%Slot %v204)
-  %v210 = call %Array* @t2_new_array()
-  %v211 = call %Slot @t2_aref(%Array* %v210)
-  call void @t2_dup(%Slot %v211)
-  call void @t2_drop_array(%Array* %v210)
-  %v214 = call %Str @t2_str(i8* getelementptr ([37 x i8], [37 x i8]* @si_Chalk_MOP_Class_62, i64 0, i64 0), i64 36)
-  call void @t2_hset(%Slot %v74, %Str %v214, %Slot %v211)
-  call void @t2_drop(%Slot %v211)
-  %v217 = call %Array* @t2_new_array()
-  %v218 = call %Slot @t2_aref(%Array* %v217)
-  call void @t2_dup(%Slot %v218)
-  call void @t2_drop_array(%Array* %v217)
-  %v221 = call %Str @t2_str(i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_MOP_Class_63, i64 0, i64 0), i64 30)
-  call void @t2_hset(%Slot %v74, %Str %v221, %Slot %v218)
-  call void @t2_drop(%Slot %v218)
-  %v224 = call %Array* @t2_new_array()
-  %v225 = call %Slot @t2_aref(%Array* %v224)
-  call void @t2_dup(%Slot %v225)
-  call void @t2_drop_array(%Array* %v224)
-  %v228 = call %Str @t2_str(i8* getelementptr ([34 x i8], [34 x i8]* @si_Chalk_MOP_Class_64, i64 0, i64 0), i64 33)
-  call void @t2_hset(%Slot %v74, %Str %v228, %Slot %v225)
-  call void @t2_drop(%Slot %v225)
-  %v231 = load %Slot, %Slot* %v0
-  %v232 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_13(%Slot %v231)
-  %v233 = load i1, i1* @t2_dying
-  br i1 %v233, label %unwind24, label %cont25
-unwind24:
-  call void @t2_drop(%Slot %v232)
+  %v172 = call %Slot @t2_hdelete(%Slot %v10, %Str %v133)
+  %v173 = call %Str @t2_str(i8* getelementptr ([24 x i8], [24 x i8]* @si_Chalk_MOP_Class_56, i64 0, i64 0), i64 23)
+  call void @t2_hset(%Slot %v74, %Str %v173, %Slot %v172)
+  call void @t2_drop(%Slot %v172)
+  %v176 = call %Str @t2_str(i8* getelementptr ([9 x i8], [9 x i8]* @si_Chalk_MOP_Class_57, i64 0, i64 0), i64 8)
+  %v177 = call i1 @t2_hexists(%Slot %v10, %Str %v176)
+  br i1 %v177, label %then24, label %else25
+then24:
+  %v178 = call %Slot @t2_hdelete(%Slot %v10, %Str %v176)
+  call void @t2_drop(%Slot %v10)
+  br label %join28
+else25:
+  call void @t2_drop(%Slot %v10)
+  %v181 = load %Slot, %Slot* %v0
+  %v182 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_5(%Slot %v181)
+  %v183 = load i1, i1* @t2_dying
+  br i1 %v183, label %unwind26, label %cont27
+unwind26:
+  call void @t2_drop(%Slot %v182)
   call void @t2_drop(%Slot %v74)
-  %v236 = call %Slot @t2_slot(i8 0, i64 0)
-  call void @t2_dup(%Slot %v236)
+  %v186 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v186)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
-  ret %Slot %v236
-cont25:
-  %v239 = call %Str @t2_str(i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_MOP_Class_36, i64 0, i64 0), i64 26)
-  call void @t2_hset(%Slot %v74, %Str %v239, %Slot %v232)
-  call void @t2_drop(%Slot %v232)
+  ret %Slot %v186
+cont27:
+  br label %join28
+join28:
+  %v189 = phi %Slot [ %v178, %then24 ], [ %v182, %cont27 ]
+  %v190 = call %Str @t2_str(i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_58, i64 0, i64 0), i64 28)
+  call void @t2_hset(%Slot %v74, %Str %v190, %Slot %v189)
+  call void @t2_drop(%Slot %v189)
+  %v193 = call %Array* @t2_new_array()
+  %v194 = call %Slot @t2_aref(%Array* %v193)
+  call void @t2_dup(%Slot %v194)
+  call void @t2_drop_array(%Array* %v193)
+  %v197 = call %Str @t2_str(i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_MOP_Class_59, i64 0, i64 0), i64 26)
+  call void @t2_hset(%Slot %v74, %Str %v197, %Slot %v194)
+  call void @t2_drop(%Slot %v194)
+  %v200 = call %Array* @t2_new_array()
+  %v201 = call %Slot @t2_aref(%Array* %v200)
+  call void @t2_dup(%Slot %v201)
+  call void @t2_drop_array(%Array* %v200)
+  %v204 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_60, i64 0, i64 0), i64 27)
+  call void @t2_hset(%Slot %v74, %Str %v204, %Slot %v201)
+  call void @t2_drop(%Slot %v201)
+  %v207 = call %Array* @t2_new_array()
+  %v208 = call %Slot @t2_aref(%Array* %v207)
+  call void @t2_dup(%Slot %v208)
+  call void @t2_drop_array(%Array* %v207)
+  %v211 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @si_Chalk_MOP_Class_61, i64 0, i64 0), i64 24)
+  call void @t2_hset(%Slot %v74, %Str %v211, %Slot %v208)
+  call void @t2_drop(%Slot %v208)
+  %v214 = call %Array* @t2_new_array()
+  %v215 = call %Slot @t2_aref(%Array* %v214)
+  call void @t2_dup(%Slot %v215)
+  call void @t2_drop_array(%Array* %v214)
+  %v218 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_62, i64 0, i64 0), i64 27)
+  call void @t2_hset(%Slot %v74, %Str %v218, %Slot %v215)
+  call void @t2_drop(%Slot %v215)
+  %v221 = call %Array* @t2_new_array()
+  %v222 = call %Slot @t2_aref(%Array* %v221)
+  call void @t2_dup(%Slot %v222)
+  call void @t2_drop_array(%Array* %v221)
+  %v225 = call %Str @t2_str(i8* getelementptr ([34 x i8], [34 x i8]* @si_Chalk_MOP_Class_63, i64 0, i64 0), i64 33)
+  call void @t2_hset(%Slot %v74, %Str %v225, %Slot %v222)
+  call void @t2_drop(%Slot %v222)
+  %v228 = call %Array* @t2_new_array()
+  %v229 = call %Slot @t2_aref(%Array* %v228)
+  call void @t2_dup(%Slot %v229)
+  call void @t2_drop_array(%Array* %v228)
+  %v232 = call %Str @t2_str(i8* getelementptr ([37 x i8], [37 x i8]* @si_Chalk_MOP_Class_64, i64 0, i64 0), i64 36)
+  call void @t2_hset(%Slot %v74, %Str %v232, %Slot %v229)
+  call void @t2_drop(%Slot %v229)
+  %v235 = call %Array* @t2_new_array()
+  %v236 = call %Slot @t2_aref(%Array* %v235)
+  call void @t2_dup(%Slot %v236)
+  call void @t2_drop_array(%Array* %v235)
+  %v239 = call %Str @t2_str(i8* getelementptr ([31 x i8], [31 x i8]* @si_Chalk_MOP_Class_65, i64 0, i64 0), i64 30)
+  call void @t2_hset(%Slot %v74, %Str %v239, %Slot %v236)
+  call void @t2_drop(%Slot %v236)
   %v242 = call %Array* @t2_new_array()
   %v243 = call %Slot @t2_aref(%Array* %v242)
   call void @t2_dup(%Slot %v243)
   call void @t2_drop_array(%Array* %v242)
-  %v246 = call %Str @t2_str(i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_65, i64 0, i64 0), i64 28)
+  %v246 = call %Str @t2_str(i8* getelementptr ([34 x i8], [34 x i8]* @si_Chalk_MOP_Class_66, i64 0, i64 0), i64 33)
   call void @t2_hset(%Slot %v74, %Str %v246, %Slot %v243)
   call void @t2_drop(%Slot %v243)
-  %v249 = call %Slot @t2_hnew()
-  %v250 = call %Str @t2_str(i8* getelementptr ([30 x i8], [30 x i8]* @si_Chalk_MOP_Class_66, i64 0, i64 0), i64 29)
-  call void @t2_hset(%Slot %v74, %Str %v250, %Slot %v249)
-  call void @t2_drop(%Slot %v249)
-  %v253 = load %Slot, %Slot* %v0
-  %v254 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_16(%Slot %v253)
-  %v255 = load i1, i1* @t2_dying
-  br i1 %v255, label %unwind26, label %cont27
-unwind26:
-  call void @t2_drop(%Slot %v254)
+  %v249 = load %Slot, %Slot* %v0
+  %v250 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_14(%Slot %v249)
+  %v251 = load i1, i1* @t2_dying
+  br i1 %v251, label %unwind29, label %cont30
+unwind29:
+  call void @t2_drop(%Slot %v250)
   call void @t2_drop(%Slot %v74)
-  %v258 = call %Slot @t2_slot(i8 0, i64 0)
-  call void @t2_dup(%Slot %v258)
+  %v254 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v254)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
-  ret %Slot %v258
-cont27:
-  %v261 = call %Str @t2_str(i8* getelementptr ([38 x i8], [38 x i8]* @si_Chalk_MOP_Class_67, i64 0, i64 0), i64 37)
-  call void @t2_hset(%Slot %v74, %Str %v261, %Slot %v254)
-  call void @t2_drop(%Slot %v254)
-  %v264 = load %Slot, %Slot* %v0
-  %v265 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_17(%Slot %v264)
-  %v266 = load i1, i1* @t2_dying
-  br i1 %v266, label %unwind28, label %cont29
-unwind28:
-  call void @t2_drop(%Slot %v265)
+  ret %Slot %v254
+cont30:
+  %v257 = call %Str @t2_str(i8* getelementptr ([27 x i8], [27 x i8]* @si_Chalk_MOP_Class_36, i64 0, i64 0), i64 26)
+  call void @t2_hset(%Slot %v74, %Str %v257, %Slot %v250)
+  call void @t2_drop(%Slot %v250)
+  %v260 = call %Array* @t2_new_array()
+  %v261 = call %Slot @t2_aref(%Array* %v260)
+  call void @t2_dup(%Slot %v261)
+  call void @t2_drop_array(%Array* %v260)
+  %v264 = call %Str @t2_str(i8* getelementptr ([29 x i8], [29 x i8]* @si_Chalk_MOP_Class_67, i64 0, i64 0), i64 28)
+  call void @t2_hset(%Slot %v74, %Str %v264, %Slot %v261)
+  call void @t2_drop(%Slot %v261)
+  %v267 = call %Slot @t2_hnew()
+  %v268 = call %Str @t2_str(i8* getelementptr ([30 x i8], [30 x i8]* @si_Chalk_MOP_Class_68, i64 0, i64 0), i64 29)
+  call void @t2_hset(%Slot %v74, %Str %v268, %Slot %v267)
+  call void @t2_drop(%Slot %v267)
+  %v271 = load %Slot, %Slot* %v0
+  %v272 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_17(%Slot %v271)
+  %v273 = load i1, i1* @t2_dying
+  br i1 %v273, label %unwind31, label %cont32
+unwind31:
+  call void @t2_drop(%Slot %v272)
   call void @t2_drop(%Slot %v74)
-  %v269 = call %Slot @t2_slot(i8 0, i64 0)
-  call void @t2_dup(%Slot %v269)
+  %v276 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v276)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
-  ret %Slot %v269
-cont29:
-  %v272 = call %Str @t2_str(i8* getelementptr ([32 x i8], [32 x i8]* @si_Chalk_MOP_Class_68, i64 0, i64 0), i64 31)
-  call void @t2_hset(%Slot %v74, %Str %v272, %Slot %v265)
-  call void @t2_drop(%Slot %v265)
-  %v275 = load %Slot, %Slot* %v0
-  %v276 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_18(%Slot %v275)
-  %v277 = load i1, i1* @t2_dying
-  br i1 %v277, label %unwind30, label %cont31
-unwind30:
-  call void @t2_drop(%Slot %v276)
+  ret %Slot %v276
+cont32:
+  %v279 = call %Str @t2_str(i8* getelementptr ([38 x i8], [38 x i8]* @si_Chalk_MOP_Class_69, i64 0, i64 0), i64 37)
+  call void @t2_hset(%Slot %v74, %Str %v279, %Slot %v272)
+  call void @t2_drop(%Slot %v272)
+  %v282 = load %Slot, %Slot* %v0
+  %v283 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_18(%Slot %v282)
+  %v284 = load i1, i1* @t2_dying
+  br i1 %v284, label %unwind33, label %cont34
+unwind33:
+  call void @t2_drop(%Slot %v283)
   call void @t2_drop(%Slot %v74)
-  %v280 = call %Slot @t2_slot(i8 0, i64 0)
-  call void @t2_dup(%Slot %v280)
+  %v287 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v287)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
-  ret %Slot %v280
-cont31:
-  %v283 = call %Str @t2_str(i8* getelementptr ([32 x i8], [32 x i8]* @si_Chalk_MOP_Class_69, i64 0, i64 0), i64 31)
-  call void @t2_hset(%Slot %v74, %Str %v283, %Slot %v276)
-  call void @t2_drop(%Slot %v276)
-  %v286 = call %Slot @t2_slot(i8 0, i64 0)
-  %v287 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_17, i64 0, i64 0), i64 27)
-  call void @t2_hset(%Slot %v74, %Str %v287, %Slot %v286)
-  %v289 = load %Slot, %Slot* %v0
-  %v290 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_20(%Slot %v289)
-  %v291 = load i1, i1* @t2_dying
-  br i1 %v291, label %unwind32, label %cont33
-unwind32:
-  call void @t2_drop(%Slot %v290)
+  ret %Slot %v287
+cont34:
+  %v290 = call %Str @t2_str(i8* getelementptr ([32 x i8], [32 x i8]* @si_Chalk_MOP_Class_70, i64 0, i64 0), i64 31)
+  call void @t2_hset(%Slot %v74, %Str %v290, %Slot %v283)
+  call void @t2_drop(%Slot %v283)
+  %v293 = load %Slot, %Slot* %v0
+  %v294 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_19(%Slot %v293)
+  %v295 = load i1, i1* @t2_dying
+  br i1 %v295, label %unwind35, label %cont36
+unwind35:
+  call void @t2_drop(%Slot %v294)
   call void @t2_drop(%Slot %v74)
-  %v294 = call %Slot @t2_slot(i8 0, i64 0)
-  call void @t2_dup(%Slot %v294)
+  %v298 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v298)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
-  ret %Slot %v294
-cont33:
-  %v297 = call %Str @t2_str(i8* getelementptr ([36 x i8], [36 x i8]* @si_Chalk_MOP_Class_18, i64 0, i64 0), i64 35)
-  call void @t2_hset(%Slot %v74, %Str %v297, %Slot %v290)
+  ret %Slot %v298
+cont36:
+  %v301 = call %Str @t2_str(i8* getelementptr ([32 x i8], [32 x i8]* @si_Chalk_MOP_Class_71, i64 0, i64 0), i64 31)
+  call void @t2_hset(%Slot %v74, %Str %v301, %Slot %v294)
+  call void @t2_drop(%Slot %v294)
+  %v304 = call %Slot @t2_slot(i8 0, i64 0)
+  %v305 = call %Str @t2_str(i8* getelementptr ([28 x i8], [28 x i8]* @si_Chalk_MOP_Class_17, i64 0, i64 0), i64 27)
+  call void @t2_hset(%Slot %v74, %Str %v305, %Slot %v304)
+  %v307 = load %Slot, %Slot* %v0
+  %v308 = call %Slot @fi_Chalk_MOP_Class___DEFAULT_21(%Slot %v307)
+  %v309 = load i1, i1* @t2_dying
+  br i1 %v309, label %unwind37, label %cont38
+unwind37:
+  call void @t2_drop(%Slot %v308)
   call void @t2_drop(%Slot %v74)
-  call void @t2_drop(%Slot %v290)
-  %v301 = call %Array* @t2_new_array()
-  %v302 = call %Array* @t2_new_array()
-  call void @t2_aappend(%Array* %v301, %Array* %v302)
-  call void @t2_drop_array(%Array* %v302)
-  %v305 = call %Slot @t2_aref(%Array* %v301)
-  %v306 = select i1 %v1, %Slot %v305, %Slot %v286
-  call void @t2_dup(%Slot %v306)
-  call void @t2_drop_array(%Array* %v301)
+  %v312 = call %Slot @t2_slot(i8 0, i64 0)
+  call void @t2_dup(%Slot %v312)
   call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
-  ret %Slot %v306
+  ret %Slot %v312
+cont38:
+  %v315 = call %Str @t2_str(i8* getelementptr ([36 x i8], [36 x i8]* @si_Chalk_MOP_Class_18, i64 0, i64 0), i64 35)
+  call void @t2_hset(%Slot %v74, %Str %v315, %Slot %v308)
+  call void @t2_drop(%Slot %v74)
+  call void @t2_drop(%Slot %v308)
+  %v319 = call %Array* @t2_new_array()
+  %v320 = call %Array* @t2_new_array()
+  call void @t2_aappend(%Array* %v319, %Array* %v320)
+  call void @t2_drop_array(%Array* %v320)
+  %v323 = call %Slot @t2_aref(%Array* %v319)
+  %v324 = select i1 %v1, %Slot %v323, %Slot %v304
+  call void @t2_dup(%Slot %v324)
+  call void @t2_drop_array(%Array* %v319)
+  call void @t2_cell_give(%Slot* %v0, %Slot zeroinitializer)
+  ret %Slot %v324
 }
 
 define internal %Slot @fi_Chalk_MOP_Class___INITFIELDS_w(%Array* %args) {
@@ -5351,18 +5400,18 @@ cont2:
   %v61 = call i1 @t2_truth_i64(i64 %v60)
   br i1 %v61, label %then3, label %else5
 then3:
-  %v62 = call %Str @t2_str(i8* getelementptr ([62 x i8], [62 x i8]* @si_Chalk_MOP_Class_70, i64 0, i64 0), i64 61)
+  %v62 = call %Str @t2_str(i8* getelementptr ([62 x i8], [62 x i8]* @si_Chalk_MOP_Class_72, i64 0, i64 0), i64 61)
   %v63 = call %Array* @t2_hkeys(%Slot %v11)
   call void @t2_drop(%Slot %v11)
-  %v65 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_71, i64 0, i64 0), i64 2)
-  %v66 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_71.box to i64))
+  %v65 = call %Str @t2_str(i8* getelementptr ([3 x i8], [3 x i8]* @si_Chalk_MOP_Class_73, i64 0, i64 0), i64 2)
+  %v66 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_73.box to i64))
   %v67 = call %Slot @t2_join_s(%Slot %v66, %Array* %v63)
   call void @t2_drop_array(%Array* %v63)
-  %v69 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_70.box to i64))
+  %v69 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_72.box to i64))
   %v70 = call %Slot @t2_concat_s(%Slot %v69, %Slot %v67)
   call void @t2_drop(%Slot %v67)
-  %v72 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_MOP_Class_72, i64 0, i64 0), i64 4)
-  %v73 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_72.box to i64))
+  %v72 = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @si_Chalk_MOP_Class_74, i64 0, i64 0), i64 4)
+  %v73 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_74.box to i64))
   %v74 = call %Slot @t2_concat_s(%Slot %v70, %Slot %v73)
   call void @t2_drop(%Slot %v70)
   %v76 = load %Slot, %Slot* %v1
@@ -5389,7 +5438,7 @@ then3:
   %v97 = call %Slot @t2_slot(i8 3, i64 ptrtoint (%Str* @si_Chalk_MOP_Class_45.box to i64))
   %v98 = call %Slot @t2_concat_s(%Slot %v94, %Slot %v97)
   call void @t2_drop(%Slot %v94)
-  %v100 = call %Str @t2_str(i8* getelementptr ([36 x i8], [36 x i8]* @si_Chalk_MOP_Class_73, i64 0, i64 0), i64 35)
+  %v100 = call %Str @t2_str(i8* getelementptr ([36 x i8], [36 x i8]* @si_Chalk_MOP_Class_75, i64 0, i64 0), i64 35)
   %v101 = call %Slot @t2_die_value(%Slot %v98, %Str %v100)
   call void @t2_drop(%Slot %v98)
   call void @t2_die_unwind_slot(%Slot %v101)
