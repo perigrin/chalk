@@ -3891,10 +3891,27 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return $self->_widest($node);
     }
 
+    # _gives_one($call) -> is it of a builtin that gives one value in a list, too, by the declarations that take so many
+    # operands? (T1 may leave out a block. One of no type may give anything.)
+    method _gives_one ($call) {
+        return false if !$call->is_builtin;
+        my $declared = $self->_declarations($call);
+        return defined Chalk::Grammar::Perl::BuiltinTable::fact( $call->name, 'return_type' ) if !$declared;
+        for my $d ( $declared->@* ) {
+            next if $d->{returns} && !Chalk::IR::Analysis::Flow::Type->declared( $d->{returns} )->may_be('several');
+            my $needs = 0;
+            for my $param ( ( $d->{params} // [] )->@* ) {
+                $needs++ if !defined $param->{default} && !grep { ref $_ ? $_->[0] eq 'Optional' : $_ =~ /\A(?:Code|List)\z/ } $param->{type}->@*;
+            }
+            return false if $needs <= $call->inputs->@*;
+        }
+        return true;
+    }
+
     # _widest($node) -> what a value there can be: one, or several where T1 has a list.
     method _widest ($node) {
         # (B::SoN does not say how many a sub gives, though its call does)
-        return $SCALAR if $self->_is_place($node) || $node->operation eq 'Call' && ( $node->want // '' ) eq 'scalar';
+        return $SCALAR if $self->_is_place($node) || $node->operation eq 'Call' && ( ( $node->want // '' ) eq 'scalar' || $self->_gives_one($node) );
         my $stamp = $node->stamp;
         return $SCALAR if !$MAY_GIVE_SEVERAL{ $node->operation } && ( !$stamp || $stamp->is('Unknown') );
         return !$stamp || $stamp->is_subtype( Chalk::MOP::Type->named('Scalar') ) ? $SCALAR : $LIST;
@@ -4401,6 +4418,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return $self->_may_lack( $args, $gone ) ? $value->join($UNDEF) : $value;
         }
         return $LIST if !$is->is_none && $self->_is_list($node);
+        # (the one selected before is given by its name, or is the handle itself where it has none)
+        $is = $is->join($HANDLE) if $kind eq 'selects_output';
         $is = $is->join($tied);
         return Chalk::Grammar::Perl::BuiltinTable::fact( $node->name, 'may_be_undef' ) ? $is->join($UNDEF) : $is;
     }

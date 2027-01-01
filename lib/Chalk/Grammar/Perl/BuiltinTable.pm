@@ -111,8 +111,8 @@ class Chalk::Grammar::Perl::BuiltinTable {
             # 1 (a file already loaded, or one B::SoN followed), -s, and yes or no
             # of -d -e -f -x (1 or ''). blessed's class name, the kind of thing
             # `ref \$x` names (B::SoN's reftype_of_ref), the kind of thing a
-            # reference refers to (Scalar::Util's reftype).
-            require => q{Int}, ftsize => q{Int},
+            # reference refers to (Scalar::Util's reftype), and where that is (its refaddr).
+            require => q{Int}, ftsize => q{Int}, refaddr => q{Int},
             ( map { ( $_ => 'Boolean' ) } qw(ftdir ftis ftfile fteexec) ),
             blessed => 'Str', reftype_of_ref => 'Str', reftype => 'Str',
             sub_defined => 'Boolean', overload_binop => 'Scalar',
@@ -123,7 +123,7 @@ class Chalk::Grammar::Perl::BuiltinTable {
         # nothing there.
         # THE NAME CORE.tpm DECLARES IT BY, where B::SoN gives it perl's name of the op.
         declared_as => { open_dir => 'opendir', pipe_op => 'pipe', sockpair => 'socketpair', gsockopt => 'getsockopt', ssockopt => 'setsockopt', prtf => 'printf', tms => 'times' },
-        may_be_undef => { map { ( $_ => 1 ) } qw(substr blessed reftype ftdir ftis ftfile fteexec ftsize) },
+        may_be_undef => { map { ( $_ => 1 ) } qw(substr blessed reftype refaddr ftdir ftis ftfile fteexec ftsize) },
 
         # THE KIND OF BUILTIN IT IS (after perlfunc's "Perl Functions by
         # Category", one each):

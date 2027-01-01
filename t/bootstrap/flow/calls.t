@@ -218,6 +218,11 @@ gives( 'Scalar',       'a parameter, where a text is run',      "sub f (\$x) {\n
     is( join( ', ', sort keys %got ), 'Str', 'a method of a file handle may write what it is given' );
 }
 
+# --- a builtin that gives one value gives one, also where T1 does not know it
+gives( 'Int|Undef',   'an address, or undef for what is no reference', "my \$x = builtin::refaddr(\$ARGV[0]);\n$see" );
+gives( 'GlobRef|Str', 'the handle that was selected, by name or itself', "my \$x = select(STDERR);\n$see" );
+gives( 'Scalar',      'what select waits for is a list',               "my (\$x) = select(undef, undef, undef, 0);\n$see" );
+
 # --- a parameter that is only read as a number is one, whoever calls; the call converts what is none
 my $number = 'Inf|NaN|Num';
 my $n      = 'main::PROBE(0, $n);';
