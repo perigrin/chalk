@@ -1,6 +1,7 @@
 # Types by flow analysis
 
-**Status:** 2026-12-29. perigrin has answered every question. Stages 1 to 4 are done; the numbers of stage 1 are under "Before the work".
+**Status:** 2027-01-01. All ten stages are on `pu`. The numbers of stage 1 are under "Before the work", and
+what was built otherwise than this document first said is under "Changed since".
 
 Points marked **[decided]** are perigrin's. Points marked **[proposal]** are
 Claude's and are open to correction.
@@ -344,6 +345,21 @@ So at 69 marks today's type is wrong, not only vague.
 
 What the compiled programs print, against perl: 26 print something else or stop, and
 `t/corpus/flow/differs.tsv` says why for each. 78 more are refused by T2.
+
+## Changed since
+
+perigrin approved each of these after the document was written. Where the text above says otherwise, this is right.
+
+- **A type on the graph can be a union**, such as `Int | ArrayRef`, and `True`, `False`, `Inf` and `NaN` are types of
+  `Chalk::MOP::Type`. So the table under "On the graph" no longer holds for those, and the wire carries them
+  (2026-12-31).
+- **The wire names the parents of each class**, as `@ISA` has them (2026-12-31). So the narrow form is not the only
+  change to the wire.
+- **`CORE.tpm` is pvm's as of 2026-12-30.** pvm has since marked `exec` with `:may_exit`. Chalk does not take that:
+  a new `CORE.tpm` is being written (2027-01-01).
+
+An object held in a variable still has every class of its place. Only one that a constructor just made has the class
+its call names. That is wider than the paper, and never narrower.
 
 ## How we know it is right
 
