@@ -1,8 +1,8 @@
 # ABOUTME: A sub that stores into $_[1], handed one list of two elements, stores into the list's second:
 # ABOUTME: what perl aliases there T2 aliases too, or it refuses the call by name. It never prints the old value.
 use 5.42.0;
-use Test2::V0;
-use lib 't/lib';
+use lib 'lib', 't/lib';
+use Test::Chalk;
 use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";

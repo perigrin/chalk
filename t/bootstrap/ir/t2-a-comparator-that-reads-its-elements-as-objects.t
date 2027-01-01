@@ -1,8 +1,8 @@
 # ABOUTME: `sort { $a->cmp($b) }` where cmp reads `$_[1]{v}` runs: a read makes a hash only of an undef element.
 # ABOUTME: Where the list does hold one, perl makes that element a hash, and T2 stops with a message.
 use 5.42.0;
-use Test2::V0;
-use lib 't/lib';
+use lib 'lib', 't/lib';
+use Test::Chalk;
 use Chalk::Test::Temp;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
