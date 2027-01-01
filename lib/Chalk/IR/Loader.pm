@@ -1085,7 +1085,7 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
             push $above{$class}->@*, $c;
             push $below{$c}->@*, $class if $c ne $class;
             my $parents = ( $classes->{$c} // {} )->{parents} // [];
-            unshift @next, $parents->@*;
+            @next = ( $parents->@*, @next );
         }
     }
     # A CALL OF A METHOD NAMED BY A VALUE (`$self->$how(...)`) may run any sub
