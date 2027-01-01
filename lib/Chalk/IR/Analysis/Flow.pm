@@ -266,8 +266,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 next if $stamp && !$stamp->is(qw(Unknown None));
                 $is = $self->_widest($node);
             }
-            # (B::SoN says Unknown where it does not know if there are several)
-            next if $stamp && ( $is->may_be('several') || $is->may_be('container') );
+            # (B::SoN says Unknown where it does not know if there are several: that is a List)
+            next if $stamp && !$stamp->is('Unknown') && ( $is->may_be('several') || $is->may_be('container') );
             $node->set_stamp( $is->may_be('several') || $is->may_be('container') ? Chalk::MOP::Type->named('List') : $is->to_stamp( $self->_objects($is) ) );
         }
         return;

@@ -114,4 +114,18 @@ subtest 'the type of an object names its class' => sub {
     is $self->inputs->[0]->stamp->name, 'Object[Top]', 'what is of a class and of one under it is of the first';
 };
 
+subtest 'no value is Unknown' => sub {
+    my $graphs = loaded(<<~'EOP');
+        use feature 'class'; no warnings 'experimental::class';
+        class K { field @x; field %h; method go ($v) { @x = (); %h = (); push @x, $v; return scalar @x } }
+        print K->new->go(3);
+        EOP
+    my @cleared = grep { $_->operation eq 'Assign' } $graphs->{'K::go'}->nodes->@*;
+    is scalar(@cleared), 2, 'found what empties the fields';
+    is $_->stamp->name, 'List', '...which is a list' for @cleared;
+    my @unknown = grep { $_ isa Chalk::IR::Value && !( $_->operation eq 'Phi' && $_->memory ) && $_->stamp && $_->stamp->is('Unknown') }
+        map { $_->nodes->@* } values $graphs->%*;
+    is scalar(@unknown), 0, 'nor is any other value (a merge of memory is none)';
+};
+
 done_testing;
