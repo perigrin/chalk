@@ -257,4 +257,8 @@ is( asked('sub f ($w //= 1) { return $w * 2 } f("1");'),                        
 is( asked('sub f ($w) { return $w * 2 } sub g ($w) { return $w } my $c = @ARGV ? \&f : \&g; $c->("1");'), '', 'nor what another sub of the call takes as it is' );
 is( asked('class K { method area ($w, $h) { return $w * $h } } K->new->area("2", 3);'),  'area 1 Num', 'a method is as a sub' );
 
+# --- a sub that its package imports, or that is a constant, is found before a parent's
+gives( 'Int', 'an imported sub is the class\'s own method', "package Low { sub fl { 3 } } package Top { sub fl { 'top' } } package Kid { BEGIN { our \@ISA = ('Top'); *fl = \\&Low::fl } } package main; my \$x = Kid->fl;\n$see" );
+gives( 'Int', 'a constant too', "package Top { sub fl { 'top' } } package Kid { our \@ISA = ('Top'); use constant fl => 3 } package main; my \$x = Kid->fl;\n$see" );
+
 done_testing;

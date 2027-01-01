@@ -165,6 +165,8 @@ of_two( '$x isa Real',      $real, 'one that has two others',                 'p
 of_two( '$x isa Real',      $both, 'one whose @ISA a sub may write',          'sub late { push @Fake::ISA, "Real" } late();' );
 of_two( '$x->can("run")',   $both, 'a sub put there as the program runs',     '*Fake::run = sub { 1 };' );
 of_two( '$x->can("run")',   $both, 'a constant is a sub',                     'package Fake { use constant run => 1 }' );
+of_two( '$x->can("run")',   $real, '... of its own name alone',                'package Fake { use constant walk => 1 }' );
+of_two( '$x->can("run")',   $both, 'an imported sub is one',                  'package Low { sub low { 1 } } package Fake { BEGIN { *run = \&Low::low } }' );
 of_two( '$x->can("run")',   $both, 'a sub that is declared alone',            'package Fake { sub run; }' );
 of_two( '$x->can("isa")',   $both, 'a method of every class' );
 of_two( '$x->can("import")', $both, 'one that perl gives every class' );

@@ -831,7 +831,12 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $class = $self->_class($name);
         while ($class) {
             my $sub = $class->name . "::$method";
-            return $sub      if $graphs->{$sub};
+            return $sub if $graphs->{$sub};
+            # (one it imports has the graph of the sub it is, under that one's name)
+            for my $own ( grep { $_->name eq $method } $class->subs ) {
+                my $graph = refaddr( $own->graph );
+                for my $known ( sort keys $graphs->%* ) { return $known if refaddr( $graphs->{$known} ) == $graph }
+            }
             return $NOT_READ if $class->knows_symbols && $class->has_symbol($method);
             $class = $class->superclass;
         }
@@ -4078,8 +4083,6 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     # _has_no_sub($class, $name) -> is it known to have none of that name, in itself?
     method _has_no_sub ( $class, $name ) {
-        # (a module may have given it subs of its own, and a constant is one: the wire does not say)
-        return false if grep { Chalk::Grammar::Perl::TypeLibrary::gives_subs($_) } keys %Chalk::IR::Loader::USED_MODULES;
         my @named = ( $class->unloaded, map { $_->name } $class->subs, $class->methods );
         push @named, map { $_->name =~ s/\A\W//r } $class->fields;
         return !grep { $_ eq $name } @named;
