@@ -128,4 +128,16 @@ subtest 'no value is Unknown' => sub {
     is scalar(@unknown), 0, 'nor is any other value (a merge of memory is none)';
 };
 
+subtest 'a field of a class with a parent is its own' => sub {
+    my $graphs = loaded(<<~'EOP');
+        use v5.42; use feature 'class'; no warnings 'experimental::class';
+        class P { field $p = 1; field $q = 2; method sum () { return $p + $q } }
+        class C :isa(P) { field $one = 5; field $two = 6; field @many = (7, 8); field %by = (k => 3); field $last = 9;
+            method set ($v) { $one = $v; return $one } }
+        print C->new->set('x'), C->new->sum;
+        EOP
+    my ($store) = grep { $_->operation eq 'Assign' } $graphs->{'C::set'}->nodes->@*;
+    is $store->stamp->name, 'Str', 'what is stored in one that perl numbers as the parent numbers none';
+};
+
 done_testing;

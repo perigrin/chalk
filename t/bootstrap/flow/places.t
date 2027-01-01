@@ -205,4 +205,10 @@ gives( 'Scalar',   'a glob in the symbol table',     "sub f { return [1] }\nmy \
 gives( 'Int',      '... or by that of a glob in a variable', "sub f (\$x) {\n$see\nreturn [1] }\nmy \$g = \\*f; my \$y = *{\$g}{CODE}->(1);" );
 gives( 'Int',      'a call by such a slot runs the sub', "sub f (\$x) {\n$see\nreturn [1] }\nmy \$y = *f{CODE}->(1);" );
 
+# --- perl numbers the fields of a class after those of its parent
+my $child = 'class P { field $p = 1; field $q = 2; method sum { return $p + $q } } class C :isa(P) { field $one = 5; field $two; field @many; field %by; field $last = 9;';
+gives( 'Int',         'the first field of a class with a parent', "$child method set (\$v) { \$last = \$v; \@many = (\$v) } method get {\nmain::PROBE(0, \$one);\n} } C->new->get; C->new->set('x')" );
+gives( 'ArrayRef|Int', '... a scalar where the parent has none',  "$child method set (\$v) { \$last = \$v; return } method get {\nmain::PROBE(0, \$last);\n} } C->new->set([]); C->new->get" );
+gives( 'Int|Undef',   '... an element of its array',              "$child method set (\$v) { \@many = (\$v); return } method get {\nmain::PROBE(0, \$many[0]);\n} } my \$c = C->new; \$c->set(3); \$c->get" );
+
 done_testing;

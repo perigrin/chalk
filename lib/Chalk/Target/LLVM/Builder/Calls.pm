@@ -2125,7 +2125,7 @@ sub _caller_way ($w, $seen = undef) {
     # (a slice: its elements, or its last element's scalar)
     return 'slice' if $op eq 'Slice';
     # (keys, values or a sort an arm of a choice gives: no context of its own on the wire)
-    return 'builtin' if $op eq 'Call' && ( $w->lists_a_hash || ( $w->builtin_kind // '' ) eq 'sorted' && !_is_list($w) ) && !defined( $w->can('want') ? $w->want : undef );
+    return 'builtin' if $op eq 'Call' && ( $w->lists_a_hash || ( $w->builtin_kind // '' ) eq 'sorted' && !$w->stamp_is('Array') ) && !defined( $w->can('want') ? $w->want : undef );   # static type (Array: of a list, whoever calls)
     return 'call' if $SCALAR_COPY && $op eq 'Call' && $w->is_sub_call && _scalar_call($w);
     return undef unless $op eq 'Call' && ( ( $w->can('want') ? $w->want : undef ) // '' ) eq 'caller';
     return ( $w->dispatch_kind // '' ) eq 'builtin' ? 'builtin' : 'call';

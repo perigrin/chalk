@@ -3463,7 +3463,8 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         }
         my ($program) = values $graphs->%*;
         for my $class ( $program && $program->mop ? $program->mop->classes : () ) {
-            for my $field ( $class->fields ) { $whole_field{ $class->name . ' ' . $field->fieldix } = true if $field->sigil ne '$' }
+            my $above = $class->fields_above;
+            for my $field ( $class->fields ) { $whole_field{ $class->name . ' ' . ( $above + $field->fieldix ) } = true if $field->sigil ne '$' }
         }
         $any_class = true if grep { $_->operation eq 'EntryDef' && $_->sigil eq '@' && $_->symbol =~ /(?:\A|::)ISA\z/ && !$self->_knows_parents( $_->package ) } @nodes;
         for my $i ( 0 .. $#nodes ) {

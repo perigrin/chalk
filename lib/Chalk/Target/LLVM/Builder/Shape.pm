@@ -384,6 +384,8 @@ sub _type_rule ($b, $v) {
     # readline IN A LIST: every line left.
     return $v->stamp_is(qw(List Array)) ? '%Array*' : '%Slot'   # static type
         if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'reads_lines';
+    # splice IN A LIST: an array of what it takes out.
+    return '%Array*' if $op eq 'Call' && ( $v->builtin_kind // '' ) eq 'spliced' && $v->stamp_is(qw(List Array));   # static type
     # A BITWISE OP's result is a number, or (perl's choice, on two strings) bytes.
     return '%Slot' if $op =~ /\A(?:BitAnd|BitOr|BitXor|Complement|LeftShift|RightShift)\z/;
     # (LIST) x N: a list.

@@ -49,6 +49,13 @@ class Chalk::MOP::Class {
     }
 
     method fields()        { return @fields }
+
+    # fields_above() -> how many fields its parents have: perl numbers a class's own after them.
+    method fields_above() {
+        return 0 if !defined $parent_name || !length $parent_name;
+        my $parent = $mop->for_class($parent_name) // return 0;
+        return $parent->fields_above + scalar( $parent->fields );
+    }
     method methods()       { return @methods }
     method subs()          { return @subs }
     method imports()       { return @imports }

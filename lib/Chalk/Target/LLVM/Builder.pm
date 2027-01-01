@@ -217,11 +217,7 @@ sub field_of ($b, $n) {
     my $cls = defined $stash && $b->{mop} ? $b->{mop}->for_class($stash) : undef;
     out('a field of no known class') unless $cls;
     # perl numbers a class's fields after its parents' (the MOP from 0 in each)
-    my $off = 0;
-    for (my $p = $cls; defined $p->parent_name && length $p->parent_name; ) {
-        $p = $b->{mop}->for_class( $p->parent_name ) // last;
-        $off += scalar $p->fields;
-    }
+    my $off = $cls->fields_above;
     my ($f) = grep { $_->fieldix + $off == ( $n->field_index // -1 ) } $cls->fields;
     out('a field of no known index') unless $f;
     return ( "$stash\::" . $f->name, $f->sigil );
