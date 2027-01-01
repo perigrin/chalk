@@ -127,6 +127,7 @@ subtest 'capture via qr-applied Match also works' => sub {
 subtest 'an out-of-range n is undef, a non-match input is refused by name' => sub {
     my $f = _mk();
     my (undef, $cap) = capture_graph($f, 'ab-cd', '(\\w+)-(\\w+)', 3);
+    $cap->set_stamp( Chalk::MOP::Type->either( map { Chalk::MOP::Type->named($_) } qw(Str Undef) ) );
     my ($out) = lli_run( print_and_return($f, $cap) );
     is($out, '', '$3 with a 2-group pattern is undef, as in perl');
 
