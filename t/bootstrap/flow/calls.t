@@ -261,4 +261,19 @@ is( asked('class K { method area ($w, $h) { return $w * $h } } K->new->area("2",
 gives( 'Int', 'an imported sub is the class\'s own method', "package Low { sub fl { 3 } } package Top { sub fl { 'top' } } package Kid { BEGIN { our \@ISA = ('Top'); *fl = \\&Low::fl } } package main; my \$x = Kid->fl;\n$see" );
 gives( 'Int', 'a constant too', "package Top { sub fl { 'top' } } package Kid { our \@ISA = ('Top'); use constant fl => 3 } package main; my \$x = Kid->fl;\n$see" );
 
+# --- one inherited constructor makes the objects of two classes: each call's own has the class that it names
+for my $case (
+    [ 'Int',          'an object of the class named here',       'sub new { my $class = shift; return bless {}, $class }',                                'Kid->new->m' ],
+    [ 'ArrayRef',     'and of the other there',                  'sub new { my $class = shift; return bless {}, $class }',                                'Top->new->m' ],
+    [ 'Int',          'by a signature',                          'sub new ($class) { return bless [], $class }',                                         'Kid->new->m' ],
+    [ 'ArrayRef|Int', 'of either, where the name may be either', 'sub new { my $class = shift; return bless {}, $class }',                                '(@ARGV ? "Kid" : "Top")->new->m' ],
+    [ 'ArrayRef|Int', 'not where the sub may take another name', 'sub new { my $class = shift; $class = "Top" if @ARGV; return bless {}, $class }',        'Kid->new->m' ],
+    [ 'ArrayRef|Int', 'nor the second argument',                 'sub new { shift; my $class = shift; return bless {}, $class }',                         'Kid->new("Top")->m' ],
+    [ 'ArrayRef|Int', 'nor for one that it keeps',               'my $one; sub new { my $class = shift; return $one if $one; return $one = bless {}, $class }', 'Kid->new->m' ],
+) {
+    my ( $type, $name, $new, $call ) = $case->@*;
+    gives( $type, $name, "package Top { $new sub m { [] } } package Kid { our \@ISA = ('Top'); sub m { 1 } } package main;\n"
+            . "my \@all = ( Top->new('Kid'), Kid->new('Top') ); my \$x = $call;\n$see" );
+}
+
 done_testing;

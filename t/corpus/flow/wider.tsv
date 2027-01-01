@@ -2,8 +2,6 @@
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	6	ArrayRef	Scalar
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	9	Int	Scalar
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef
-299-classes-are-looked-through-depth-first	10	Int	ArrayRef|Int
-299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
 339-use-with-a-version-calls-version	7	ArrayRef | Undef	Scalar
 417-a-store-that-dies-ends-the-path	13	Int	ArrayRef

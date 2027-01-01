@@ -37,6 +37,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     # What the program does somewhere, or code out of sight may:
     field $overloads = false;    # a class overloads an operator
     field %overloading;          # key of `use overload` -> { class -> the name of its method }
+    field %constructs;           # sub => is it a constructor (_is_constructor)
     field $blesses   = false;    # a reference is blessed, after it was made
     field $ties      = false;    # a variable is tied: it need not give the same when it is read again
 
@@ -800,6 +801,41 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $class = $self->_class( $call->class_name // return false ) // return false;
         return $class->constructor && $call->name eq 'new' ? true : false;
     }
+    # _classes_called($call) -> the same for what a method is called on. An object that a constructor just made, as in
+    # K->new->m, has the class that this call of it names, and not each that the constructor makes objects of.
+    # shortcut: only an object that no variable held; one in a variable has all the classes of its place
+    method _classes_called ($call) {
+        my $new = $call->inputs->[0];
+        if ( blessed($new) && $new->operation eq 'Call' && ( $new->dispatch_kind // '' ) eq 'method' && $call->has_receiver ) {
+            my $by   = $self->_receiver($new);
+            my $subs = $self->_found($new);
+            return $self->_classes($by)
+                if $subs && $by->if_ref->is_none && !$by->may_be( 'Undef', 'Glob' ) && !grep { !$self->_is_constructor($_) } $subs->@*;
+        }
+        return $self->_classes( $self->_receiver($call) );
+    }
+    # _is_constructor($sub) -> is all it returns a new container, blessed there into its first argument as it was given?
+    method _is_constructor ($sub) {
+        if ( !defined $constructs{$sub} ) {
+            my ( $own, $other ) = ( 0, 0 );
+            if ( my $graph = $graphs->{$sub} ) {
+                for my $return ( $graph->returns->@* ) {
+                    next if $return->operation ne 'Return';
+                    if ( $self->_makes_its_own( $return->value ) ) { $own++ }
+                    else                                           { $other++ }
+                }
+            }
+            $constructs{$sub} = $own && !$other ? true : false;
+        }
+        return $constructs{$sub};
+    }
+    method _makes_its_own ($of) {
+        return false if !blessed($of) || $of->operation ne 'Call' || !$of->blesses;
+        my ( $new, $class ) = $of->inputs->@*;
+        return false if !blessed($class) || $new->operation ne 'HashLiteral' && $new->operation ne 'ArrayLiteral';
+        return $class->index == 0 if $class->operation eq 'Parameter';
+        return $self->_shifts_args($class) && ( $self->_gone_at($class) // 1 ) == 0;
+    }
     # _found($call) -> [ the subs that a method call runs, by the class of what it is called on ], or undef where that
     # is not known.
     method _found ($call) {
@@ -814,7 +850,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my $above = defined $how && $how eq 'SUPER';
         my @class;
         if ($above) { @class = ($in) }
-        else        { @class = map { $class_at{$_} } ( $self->_classes($on) // return )->@* }
+        else        { @class = map { $class_at{$_} } ( $self->_classes_called($call) // return )->@* }
         my %run;
         for my $class (@class) {
             my $sub = defined $how ? $self->_find_after( $class, $in, $above, $method ) : $self->_find( $class, $method );
@@ -3056,7 +3092,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my @subs;
         if ( $what->operation ne 'Constant' || $uncertain && $uncertain == $what || $assigned{ $what->value } ) { @subs = $self->_named_subs->@* }
         else {
-            my $classes = $self->_classes( $self->_receiver($call) );
+            my $classes = $self->_classes_called($call);
             @subs = map { $self->_find( $class_at{$_}, $what->value ) // () } $classes->@* if $classes;
             @subs = ( $methods{ $what->value } // [] )->@* if !$classes || @subs < $classes->@*;
             push @subs, $PERLS if Chalk::Grammar::Perl::TypeLibrary::universal( $what->value );
