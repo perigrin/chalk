@@ -319,17 +319,18 @@ class Chalk::MOP::Class {
     # stands for what a class of parents not known may have next.
     method order () { return $is_c3 ? $self->c3_order : $self->depth_first }
     method depth_first () {
-        my ( @next, %seen, @order ) = ($name);
-        while (@next) {
-            my $at = shift @next;
-            if ( !defined $at ) { push @order, undef; next }
+        my @next = ($name);
+        my ( %seen, @order );
+        while ( defined( my $at = shift @next ) ) {
             next if $seen{$at}++;
+            # ('' stands for what is not known, until the end)
             push @order, $at;
-            my $class = $mop->for_class($at);
-            my $above = ( $class ? $class->parents : undef ) // [undef];
+            my $class = length $at ? $mop->for_class($at) : undef;
+            my $above = $class ? $class->parents : undef;
+            $above //= length $at ? [''] : [];
             @next = ( $above->@*, @next );
         }
-        return \@order;
+        return [ map { length $_ ? $_ : undef } @order ];
     }
     # c3_order() -> the same by C3, whatever its parents ask for. (perl dies of classes that have no such order)
     method c3_order () {
