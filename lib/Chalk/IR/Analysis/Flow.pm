@@ -812,7 +812,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         my ( $in, $how ) = defined $from && $from =~ /\A(?:(.*)::)?(SUPER|next::method)\z/s ? ( $1 // $call->site_package, $2 ) : ();
         return if $graphs->{"UNIVERSAL::$method"} || $assigned{$method} || $methods{AUTOLOAD} || defined $from && !defined $how;
         my $above = defined $how && $how eq 'SUPER';
-        my @class = $above ? $in : map { $class_at{$_} } ( $self->_classes($on) // return )->@*;
+        my @class;
+        if ($above) { @class = ($in) }
+        else        { @class = map { $class_at{$_} } ( $self->_classes($on) // return )->@* }
         my %run;
         for my $class (@class) {
             my $sub = defined $how ? $self->_find_after( $class, $in, $above, $method ) : $self->_find( $class, $method );
