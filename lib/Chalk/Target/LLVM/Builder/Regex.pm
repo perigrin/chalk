@@ -459,13 +459,19 @@ sub regex_fn ($b, $pat, $flags, $flavor = undef, %o) {
 # neither it nor a merge of it is read but where that match is known to have
 # succeeded (value).
 sub carried_capture ($b, $c) {
+    my $m = $c->inputs->[0];
+    $b->{fn}{memo}{ refaddr($c) } = $b->capture_or_undef($c);
+    $b->{fn}{carried}{ refaddr($_) } = refaddr($m) for $c, grep { $_->operation eq 'Phi' } ( $c->consumers // [] )->@*;
+}
+
+# capture_or_undef($RegexCapture) -> $N, and undef where its match failed: for what is not read there.
+sub capture_or_undef ($b, $c) {
     my $m  = $c->inputs->[0];
     my $rx = $b->regex_result($m);
     my $none = $b->emit(op => 'ARef', type => '%Slot', inputs => [ $b->emit(op => 'NewArray', type => '%Array*') ]);
     local $b->{fn}{memo}{ 'rx' . refaddr($m) } = $b->emit(op => 'Select', type => '%Slot', inputs => [ $b->emit(op => 'Defined', type => 'i1', inputs => [$rx]), $rx, $none ]);
     local $b->{fn}{rx_ok} = { ( $b->{fn}{rx_ok} // {} )->%*, refaddr($m) => 1 };
-    $b->{fn}{memo}{ refaddr($c) } = $b->regex_capture($c);
-    $b->{fn}{carried}{ refaddr($_) } = refaddr($m) for $c, grep { $_->operation eq 'Phi' } ( $c->consumers // [] )->@*;
+    return $b->regex_capture($c);
 }
 
 # regex_capture($RegexCapture) -> $N of the match it names: undef where its

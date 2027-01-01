@@ -758,6 +758,11 @@ sub _at_first ( $n, $v ) { return blessed( $n->inputs->[0] ) && refaddr( $n->inp
 sub phi_input ($b, $p, $in, $ty) {
     if ( my $want = ( $b->{fn}{ret_phi} // {} )->{ refaddr($p) } ) { return $b->ret_way($want, $in) }
     return $b->emit(op => 'Undef', type => '%Slot') if ( $b->{fn}{unread_phi} // {} )->{ refaddr($p) };
+    # (A CAPTURE OF AN EARLIER MATCH, merged with one carried out of its arm: the merge is read only where the later match
+    # succeeded, so never by this way, where the earlier one may have failed)
+    return $b->as( $b->capture_or_undef($in), $ty )
+        if ( $b->{fn}{carried} // {} )->{ refaddr($p) } && blessed($in) && $in->operation eq 'RegexCapture' && !$b->{fn}{carried}{ refaddr($in) }
+        && $b->{fn}{memo}{ 'rx' . refaddr( $in->inputs->[0] ) };
     local $b->{fn}{carrying} = blessed($in) && ( $b->{fn}{carried} // {} )->{ refaddr($in) };   # (carried_capture)
     return $b->as($b->value($in), $ty) unless $ty eq '%Array*';
     # (AN EVAL'S VALUE IS OF COPIES, made as it is left: `(eval { $x }, c())`,
