@@ -42,7 +42,7 @@ arms( 'builtin::blessed($x)',    'Blessed[Ref[Array]]',            'ArrayRef|Str
 arms( 'defined builtin::blessed($x)', 'Blessed[Ref[Array]]',       'ArrayRef|Str|Undef', 'undef, "a", [1], (bless [], "A")' );
 arms( 'ref $x eq ""',            'Str|Undef',                      'ArrayRef|HashRef' );
 
-# the class of an object: B::SoN does not say that a package has two parents, so only a `class` surely has none
+# the class of an object
 my $classes = 'class P { method m { 1 } } class Q :isa(P) {} class R {} package H { sub m { 2 } }';
 my $objects = 'undef, "R", P->new, Q->new, R->new, (bless {}, "H")';
 my sub of_classes ( $test, $holds, $fails ) {
@@ -51,7 +51,7 @@ my sub of_classes ( $test, $holds, $fails ) {
     gives( $fails, "$test fails", $sub =~ s/THERE/main::PROBE(0, \$x);/r =~ s/HERE//r );
     return;
 }
-of_classes( '$x isa P',         '(blessed)|Blessed[Ref[Hash]]', '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
+of_classes( '$x isa P',         '(blessed)',                     '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
 of_classes( 'ref $x eq "H"',    'Blessed[Ref[Hash]]',         '(blessed)|Str|Undef' );
 of_classes( 'ref $x eq "P"',    '(blessed)',                    '(blessed)|Blessed[Ref[Hash]]|Str|Undef' );
 # (either may be what failed)
@@ -148,5 +148,25 @@ subtest 'a variable that is written after its test is written, not what the test
         is scalar( grep { $_ eq 'Pi' } @written ), 0, $_;
     }
 };
+
+# A package whose @ISA is known and does not lead to a class is out where the test for that class holds.
+my sub of_two ( $test, $holds, $what, $more = '' ) {
+    gives( $holds, $what, "package Fake { sub new { return bless {}, shift } } package Real { sub new { return bless [], shift } sub run { 1 } } $more
+        package main; my \$x = \@ARGV ? Fake->new : Real->new; if ($test) {\nmain::PROBE(0, \$x);\n}" );
+    return;
+}
+my ( $real, $both ) = ( 'Blessed[Ref[Array]]', 'Blessed[Ref[Array]]|Blessed[Ref[Hash]]' );
+of_two( '$x isa Real',      $real, 'a class that one has no parent of' );
+of_two( '$x->isa("Real")',  $real, '... asked by a method' );
+of_two( '$x->can("run")',   $real, 'a method that one has none of' );
+of_two( '$x isa Real',      $both, 'one that has it as its second parent',    'package Top { sub t { 1 } } package Fake { our @ISA = ("Top", "Real") }' );
+of_two( '$x->can("run")',   $both, '... and its method',                      'package Top { sub t { 1 } } package Fake { our @ISA = ("Top", "Real") }' );
+of_two( '$x isa Real',      $real, 'one that has two others',                 'package Top { sub t { 1 } } package Two { sub u { 1 } } package Fake { our @ISA = ("Top", "Two") }' );
+of_two( '$x isa Real',      $both, 'one whose @ISA a sub may write',          'sub late { push @Fake::ISA, "Real" } late();' );
+of_two( '$x->can("run")',   $both, 'a sub put there as the program runs',     '*Fake::run = sub { 1 };' );
+of_two( '$x->can("run")',   $both, 'a constant is a sub',                     'package Fake { use constant run => 1 }' );
+of_two( '$x->can("run")',   $both, 'a sub that is declared alone',            'package Fake { sub run; }' );
+of_two( '$x->can("isa")',   $both, 'a method of every class' );
+of_two( '$x->can("import")', $both, 'one that perl gives every class' );
 
 done_testing;

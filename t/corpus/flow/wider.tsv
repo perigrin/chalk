@@ -1,6 +1,4 @@
-209-asking-for-a-method-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
 213-code-that-cannot-be-read-may-write-what-it-is-given	5	Int	Scalar
-218-asking-for-a-class-first-is-no-error	9	Blessed[Ref[Array]]	Blessed[Ref[Array]]|Blessed[Ref[Hash]]
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	6	ArrayRef	Scalar
 235-a-write-before-the-variable-is-given-out-is-not-seen-by-othe	9	Int	Scalar
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef

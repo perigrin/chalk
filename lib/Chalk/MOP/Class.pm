@@ -15,6 +15,8 @@ class Chalk::MOP::Class {
     field $name        :param :reader;
     field $superclass  :param :reader = undef;
     field $parent_name :param :reader = undef;
+    # [ the names in its @ISA, in order ]; undef where they are not known
+    field $parents     :param :reader = undef;
     field $mop         :param :reader;
     # A class of the class feature (`class Name { }`), told from a plain
     # package: one with no fields and no methods of its own (an empty

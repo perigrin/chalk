@@ -1076,11 +1076,17 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
         my ($sub) = $name =~ /::(\w+)\z/ or next;
         push $by_sub{$sub}->@*, $name;
     }
-    # %below: a class => the classes under it, by `parent`.
-    my %below;
+    # %above: a class => [ it and the classes above it ], depth first; %below: a class => the classes under it.
+    my ( %above, %below );
     for my $class ( sort keys %$classes ) {
-        my ( $c, %up ) = ($class);
-        while ( defined( $c = ( $classes->{$c} // {} )->{parent} ) && !$up{$c}++ ) { push $below{$c}->@*, $class }
+        my ( @next, %up ) = ($class);
+        while ( defined( my $c = shift @next ) ) {
+            next if $up{$c}++;
+            push $above{$class}->@*, $c;
+            push $below{$c}->@*, $class if $c ne $class;
+            my $parents = Chalk::IR::Analysis::Calls::parents_of( $classes->{$c} // {} ) // [];
+            unshift @next, $parents->@*;
+        }
     }
     # A CALL OF A METHOD NAMED BY A VALUE (`$self->$how(...)`) may run any sub
     # whose name a string in running code spells: loaded once there is one.
@@ -1107,12 +1113,11 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
             # chain; the first sub of the name there is the one it runs.
             my $hit;
             if ( ( $f->{dispatch_kind} // '' ) eq 'method' && defined( my $c = $f->{class_name} ) ) {
-                my %walked;
-                while ( defined $c && !$walked{$c}++ ) {
-                    my $k = "${c}::$name";
-                    if ( $methods->{$k} || $refused->{$k} ) { $hit = $k; last }
-                    $c = ( $classes->{$c} // {} )->{parent};
-                }
+                my $above = $above{$c} // [$c];
+                my @has   = grep { $methods->{$_} || $refused->{$_} } map { "${_}::$name" } $above->@*;
+                # (past several parents, another than the first may be first in the order that the class asks for)
+                ( $hit, my @later ) = @has;
+                push @maybe, @later;
             }
             # ON AN OBJECT (`$self->$name`), of that class or one under it: an
             # override of one under it may run. (On a class written out, not.)

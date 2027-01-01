@@ -30,12 +30,17 @@ ok $r{'M::speak'},   'a method call on an unknown invocant may reach any sub of 
 # the object's own class's: Base's, or one of any class below it that has its
 # own. `Base->kind`, the class written out, runs Base's.
 my $invocant = sub ($on) { ( { id => 1, $on->%* }, { op => 'Call', inputs => [1], fields => { name => 'kind', class_name => 'Base', dispatch_kind => 'method' } } ) };
-my %below = ( Base => { name => 'Base' }, Mid => { name => 'Mid', parent => 'Base' }, Leaf => { name => 'Leaf', parent => 'Mid' }, Other => { name => 'Other' } );
+my %below = ( Base => { name => 'Base' }, Mid => { name => 'Mid', parents => ['Base'] }, Leaf => { name => 'Leaf', parents => ['Mid'] }, Other => { name => 'Other' } );
 my %kinds = map { ( "${_}::kind" => { nodes => [], module => $_ } ) } qw(Base Leaf Other);
 %r = map { $_ => 1 } Chalk::IR::Loader::_reachable_methods( { %kinds, 'main::__PROGRAM__' => { nodes => [ $invocant->( { op => 'Parameter' } ) ] } }, \%below );
 is join( ' ', sort grep { /kind/ } keys %r ), 'Base::kind Leaf::kind', 'a method call on an object reaches the overrides below its class';
 %r = map { $_ => 1 } Chalk::IR::Loader::_reachable_methods( { %kinds, 'main::__PROGRAM__' => { nodes => [ $invocant->( { op => 'Constant', fields => { const_type => 'string', value => 'Base' } } ) ] } }, \%below );
 is join( ' ', sort grep { /kind/ } keys %r ), 'Base::kind', '... and one on a class written out, only that class\'s';
+
+# WITH TWO PARENTS, each that has the sub is loaded: which one runs is the order of the object's class.
+my %two = ( %below, Both => { name => 'Both', parents => [ 'Mid', 'Other' ] } );
+%r = map { $_ => 1 } Chalk::IR::Loader::_reachable_methods( { %kinds, 'main::__PROGRAM__' => { nodes => [ { id => 1, op => 'Constant', fields => { const_type => 'string', value => 'Both' } }, { op => 'Call', inputs => [1], fields => { name => 'kind', class_name => 'Both', dispatch_kind => 'method' } } ] } }, \%two );
+is join( ' ', sort grep { /kind/ } keys %r ), 'Base::kind Other::kind', 'a method call on a class of two parents reaches the sub of each';
 
 # A MODULE SUB B::SoN REFUSED (wire `refused`) is absent; reaching it refuses
 # the program in the module's own words, not as a call to an unknown sub.

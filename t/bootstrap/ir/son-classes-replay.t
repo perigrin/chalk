@@ -34,7 +34,7 @@ my $json = {
     classes => {
         Counter => {
             name    => 'Counter',
-            parent  => undef,
+            parents => [],
             fields  => [
                 # `type` matches the stamp on the FieldAccess above: the field
                 # IS the thing being read, so a document where they disagree is

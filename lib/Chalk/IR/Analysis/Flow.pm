@@ -3405,7 +3405,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         for my $class ( $program && $program->mop ? $program->mop->classes : () ) {
             for my $field ( $class->fields ) { $whole_field{ $class->name . ' ' . $field->fieldix } = true if $field->sigil ne '$' }
         }
-        $any_class = true if grep { $_->operation eq 'EntryDef' && $_->sigil eq '@' && $_->symbol =~ /(?:\A|::)ISA\z/ } @nodes;
+        $any_class = true if grep { $_->operation eq 'EntryDef' && $_->sigil eq '@' && $_->symbol =~ /(?:\A|::)ISA\z/ && !$self->_knows_parents( $_->package ) } @nodes;
         for my $i ( 0 .. $#nodes ) {
             my $node = $nodes[$i];
             my $op   = $node->operation;
@@ -4046,16 +4046,43 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return 'maybe' if $self->_find( $class, Chalk::Grammar::Perl::TypeLibrary::its_method($asked) );
         if ( $asked eq '->sub' ) {
             my $sub = $self->_find( $class, $name );
-            return defined $sub && $sub ne $NOT_READ ? 'yes' : 'maybe';
+            return $sub ne $NOT_READ ? 'yes' : 'maybe' if defined $sub;
+            return 'maybe' if $assigned{$name} || Chalk::Grammar::Perl::TypeLibrary::universal($name) || $graphs->{"UNIVERSAL::$name"};
+            return $self->_ancestors( $class, sub ($at) { return $self->_has_no_sub( $at, $name ) } ) ? 'no' : 'maybe';
         }
         return 'yes' if $class eq $name;
         return 'maybe' if Chalk::Grammar::Perl::TypeLibrary::may_be_a_reference($name);
-        my $at = $self->_class($class) // return 'maybe';
-        while ( $at->name ne $name ) {
-            # (B::SoN does not say that a package has two parents, so one with none known may have some)
-            $at = $at->superclass // return $at->is_class && !defined $at->parent_name ? 'no' : 'maybe';
+        my $is_one = false;
+        my $own    = Chalk::Grammar::Perl::TypeLibrary::its_method($asked);
+        my $known  = $self->_ancestors( $class, sub ($at) {
+            $is_one = true if $at->name eq $name;
+            return !defined $self->_find( $at->name, $own );
+        } );
+        return $is_one ? 'yes' : $known ? 'no' : 'maybe';
+    }
+    method _knows_parents ($name) {
+        my $class = $self->_class( $name // 'main' ) // return false;
+        return defined $class->parents;
+    }
+    # _ancestors($class, $each) -> is $each true of it and of every class above it, and are those all known?
+    method _ancestors ( $name, $each ) {
+        my ( @next, %seen ) = ($name);
+        while ( defined( my $at = shift @next ) ) {
+            next if $seen{$at}++;
+            my $class = $self->_class($at) // return false;
+            return false if !$each->($class);
+            my $parents = $class->parents // return false;
+            push @next, $parents->@*;
         }
-        return 'yes';
+        return true;
+    }
+    # _has_no_sub($class, $name) -> is it known to have none of that name, in itself?
+    method _has_no_sub ( $class, $name ) {
+        # (a module may have given it subs of its own, and a constant is one: the wire does not say)
+        return false if grep { Chalk::Grammar::Perl::TypeLibrary::gives_subs($_) } keys %Chalk::IR::Loader::USED_MODULES;
+        my @named = ( $class->unloaded, map { $_->name } $class->subs, $class->methods );
+        push @named, map { $_->name =~ s/\A\W//r } $class->fields;
+        return !grep { $_ eq $name } @named;
     }
 
     # What each way in brings that is reached: a memory Phi has no value.

@@ -302,6 +302,9 @@ class Chalk::Grammar::Perl::TypeLibrary {
     # THE METHODS THAT EVERY CLASS HAS, and what each gives; one that gives nothing is called by `use`.
     my %UNIVERSAL = ( can => [qw(CodeRef Undef False)], isa => ['Boolean'], DOES => ['Boolean'], VERSION => ['Scalar'], import => ['Undef'], unimport => ['Undef'] );
     sub universal ($name)       { return $UNIVERSAL{$name} }
+    # WHICH MODULES GIVE THE PACKAGE THAT USES THEM NO SUB, of those that a program may use.
+    my %NO_SUBS = map { ( $_ => true ) } qw(strict warnings utf8 feature experimental parent base mro);
+    sub gives_subs ($module) { return !$NO_SUBS{$module} }
     sub finds_a_method ($name)  { return $name eq 'can' }
 
     # WHAT ONLY CONVERTS AN OBJECT, of the keys of `use overload`: an operator without a sub of its own then does what it
