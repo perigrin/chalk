@@ -458,6 +458,9 @@ sub is_glob_call ($b, $c) {
 sub glob_call ($b, $c) {
     out('an & call of a sub a glob is given at run time') if $c->can('shares_args') && $c->shares_args;
     my ( $pkg, $name ) = ( $c->name // '' ) =~ /\A(.*)::([^:]+)\z/ or out('a call of a glob\'s sub of no package');
+    # (before the glob is given it, perl runs its package's AUTOLOAD)
+    out('a call of a sub a glob is given at run time, in a package with an AUTOLOAD')
+        if grep { $_->name eq 'AUTOLOAD' } map { $_->subs } grep { $_->name eq $pkg } $b->{mop}->classes;
     my @args = $c->inputs->@*;
     my $arr = do { local $b->{fn}{arg_call} = $c; local $b->{fn}{alias_writes} = $b->call_writes_args($c); local $b->{fn}{alias_refs} = $b->call_refs_args($c); $b->args_array(@args) };
     $b->set_want($c);
@@ -481,6 +484,8 @@ sub make_mop ($b) {
     my %called = map { ( $_->name =~ s/\A.*:://r => 1 ) }
         grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'method' } _all_nodes($mop, $b->{fn}{ret});
     # A METHOD NAMED AT RUN TIME (`$o->$m`) may be any of them.
+    # (`next::method` and its like: each asks for the order of the object's class)
+    my $nexts = grep { $_->operation eq 'Call' && ( $_->name // '' ) =~ /::next::method::/ } _all_nodes($mop, $b->{fn}{ret});
     my $dynamic = grep { $_->operation eq 'Call' && ( $_->dispatch_kind // '' ) eq 'dynamic_method' } _all_nodes($mop, $b->{fn}{ret});
     # `defined &{EXPR}` may ask of any sub by its name: every one in its stash, as for can().
     $called{can} = 1 if grep { $_->operation eq 'Call' && ( $_->builtin_kind // '' ) eq 'sub_defined' } _all_nodes($mop, $b->{fn}{ret});
@@ -521,8 +526,18 @@ sub make_mop ($b) {
         my $cs = $b->const_str($cls->name);
         $b->emit(op => 'MopClass', type => 'void', inputs => [$cs]);
         $b->{mop_classes}{ $cls->name } = 1;
-        $b->emit(op => 'MopIsa', type => 'void', inputs => [ $cs, $b->const_str($cls->parent_name) ])
-            if defined $cls->parent_name && length $cls->parent_name;
+        $b->emit(op => 'MopIsa', type => 'void', inputs => [ $cs, $b->const_str('@ISA'), $b->const_str($_) ])
+            for defined $cls->parent_name && length $cls->parent_name ? $cls->parent_name : ( $cls->parents // [] )->@*;
+        # (the order of a class that asks for C3, and for next::method every class's: kept apart from its @ISA)
+        my $order = $cls->is_c3 || $nexts ? $cls->c3_order : [];
+        my $known = !grep { !defined } $order->@*;
+        out( 'a class that asks for C3, whose parents are not known or have no such order (' . $cls->name . ')' ) if $cls->is_c3 && !$known;
+        if ($known) {
+            my @in = ( $cls->is_c3 ? '@c3' : (), $nexts ? '@next' : () );
+            for my $key (@in) {
+                $b->emit(op => 'MopIsa', type => 'void', inputs => [ $cs, $b->const_str($key), $b->const_str($_) ]) for $order->@*;
+            }
+        }
         if ( $new_looked_up && $cls->constructor ) {
             my $fn = $b->func( $cls->constructor, $cls->name . '::new' );
             out('a constructor not taking @_ as a list') unless $fn->{list};
@@ -657,6 +672,8 @@ sub method_call ($b, $c) {
     my ($start, $mode, $m) = ( '', 0, $c->name );
     if ($dyn) { $m = undef }
     elsif ($m =~ /\A(.+)::SUPER::(\w+)\z/) { ( $start, $mode, $m ) = ( $1, 2, $2 ) }
+    elsif ($m =~ /\A(.+)::next::method::(\w+)\z/) { ( $start, $mode, $m ) = ( $1, 3, $2 ) }
+    elsif ($m =~ /\A(?:next|maybe::next)::\w+\z/) { out("$m") }
     elsif ($m =~ /\A(.+)::(\w+)\z/)     { ( $start, $mode, $m ) = ( $1, 1, $2 ) }
     out('a method name T2 cannot split') if defined $m && $m =~ /::|'/;
     my $mn = $dyn ? $b->emit(op => 'DynName', type => '%Str', inputs => [ $b->as( $b->value($dyn), '%Slot' ) ]) : $b->const_str($m);

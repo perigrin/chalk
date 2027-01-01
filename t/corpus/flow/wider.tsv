@@ -4,8 +4,7 @@
 296-a-write-to-an-argument-may-die	6	Int | ArrayRef	ArrayRef
 299-classes-are-looked-through-depth-first	10	Int	ArrayRef|Int
 299-classes-are-looked-through-depth-first	12	ArrayRef	ArrayRef|Int
-316-next-method-follows-the-order-of-the-object-s-class	10	ArrayRef	ArrayRef|Int
 333-a-sub-without-a-body-hides-the-one-above-it	7	ArrayRef	ArrayRef|Int
-335-super-follows-the-package-it-is-written-in	10	ArrayRef	ArrayRef|Int
+339-use-with-a-version-calls-version	7	ArrayRef | Undef	Scalar
 417-a-store-that-dies-ends-the-path	13	Int	ArrayRef
 441-a-pattern-made-at-run-time-may-run-code	7	Scalar	Int

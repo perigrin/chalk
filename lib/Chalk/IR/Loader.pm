@@ -1042,6 +1042,18 @@ sub _deserialize_graph ($method_data) {
 
 
 
+# _name_next_methods(\%methods) -- `$self->next::method` in P::m is P::next::method::m, as B::SoN writes P::SUPER::m.
+sub _name_next_methods ($methods) {
+    for my $in ( sort keys %$methods ) {
+        my $of = $in =~ s/::__ANON__:.*//sr;
+        my ( $package, $sub ) = $of =~ /\A(.+)::([^:]+)\z/ or next;
+        for my $n ( _wire_nodes( $methods->{$in} ) ) {
+            my $f = $n->{fields} // next;
+            $f->{name} = "${package}::next::method::$sub" if ( $n->{op} // '' ) eq 'Call' && ( $f->{name} // '' ) eq 'next::method';
+        }
+    }
+    return;
+}
 # THE GRAPHS THE PROGRAM MAY RUN (_reachable_methods), all the wire carried, the module subs B::SoN
 # refused, and those of them a graph that runs calls -- for the passes that ask
 # which code runs (Analysis::_answer_sub_defined).
@@ -1339,6 +1351,8 @@ sub untyped ($class, $wire) {
     # The perl versions a `use VERSION` names (5.036): v5.35 and later turn
     # warnings on.
     our %USED_VERSIONS = ();
+    # The packages that ask for C3 (`use mro 'c3'` in them).
+    our %C3 = ();
     # PERL'S WARNING SWITCHES for the run, B::SoN's `dowarn`: { on => -w or
     # $^W, all_on => -W, all_off => -X }, each true or false; undef where the
     # wire does not say (a B::SoN before 2026-11-15).
@@ -1380,8 +1394,11 @@ sub untyped ($class, $wire) {
         # `use v5.42` requires a perl version: a number, and nothing else.
         my $is_version = @calls == 1 && @req == 1 && defined $file
             && $file =~ /\A\d+(?:\.\d+)*\z/;
+        # (a VERSION of the program's own is code that runs there, as any other in a BEGIN block)
+        my $own_version = grep { /::VERSION\z/ } keys +( $data->{methods} // {} )->%*;
         my $is_use = $is_version || defined $module && !grep {
             my $f = $_->{fields} // {};
+            ( $f->{name} // '' ) eq 'VERSION' && $own_version ||
             ( $f->{name} // '' ) ne 'require'
                 && !( ( $f->{name} // '' ) =~ /\A(?:import|unimport|VERSION)\z/
                       && ( $f->{class_name} // '' ) eq $module )
@@ -1401,9 +1418,14 @@ sub untyped ($class, $wire) {
         die "GAP: a $p->{phase} block with effects of its own is not lowered "
           . "(a BEGIN or END block runs outside the main program)\n" if @effects;
         $USED_MODULES{$module} = 1 if $is_use && defined $module;
+        if ( $is_use && ( $module // '' ) eq 'mro' ) {
+            my ($how) = grep { ( $_ // '' ) =~ /\A(?:c3|dfs)\z/ } map { ( $_->{fields} // {} )->{value} } @nodes;
+            $C3{ $p->{package} // 'main' } = $how eq 'c3' if defined $how;
+        }
         $USED_VERSIONS{$file} = 1 if $is_version;
     }
     # A FOLLOWED MODULE'S SUB the program never reaches is not loaded.
+    _name_next_methods( $data->{methods} // {} );
     my %run = map { $_ => 1 } _reachable_methods( $data->{methods} // {}, $data->{classes} // {}, $data->{refused} // {} );
     my @gone = grep { !$run{$_} } keys +($data->{methods} // {})->%*;
     # (what runs, for the passes that ask: Analysis::_answer_sub_defined)

@@ -54,6 +54,7 @@ sub _replay_classes ($classes, $graphs) {
             (defined $super  ? (superclass  => $super)  : ()),
             (defined $parent ? (parent_name => $parent) : ()),
             parents  => $parents,
+            is_c3    => ( $Chalk::IR::Loader::C3{$name} ? true : false ),
             is_class => ( $cd->{is_class} ? true : false ),
         );
         # Recorded so a post-seal pass can tell a DECLARED class from the

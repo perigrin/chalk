@@ -5377,6 +5377,8 @@ ref:
 @lit_unbl = private unnamed_addr constant [25 x i8] c"\22 on unblessed reference\00"
 @lit_nopkg = private unnamed_addr constant [40 x i8] c"\22 without a package or object reference\00"
 @lit_lom = private unnamed_addr constant [29 x i8] c"Can\'t locate object method \22\00"
+@lit_nonext = private unnamed_addr constant [18 x i8] c"No next::method \'\00"
+@lit_nextfor = private unnamed_addr constant [13 x i8] c"\' found for \00"
 @lit_via = private unnamed_addr constant [16 x i8] c"\22 via package \22\00"
 @lit_q = private unnamed_addr constant [2 x i8] c"\22\00"
 @lit_forgot = private unnamed_addr constant [32 x i8] c"\22 (perhaps you forgot to load \22\00"
@@ -6315,12 +6317,12 @@ define internal %Str @t2_isa_key() {
   %k = call %Str @t2_str(i8* getelementptr ([5 x i8], [5 x i8]* @lit_isa, i64 0, i64 0), i64 4)
   ret %Str %k
 }
-; t2_mop_isa(class, parent): push parent onto class\'s @ISA.
-define internal void @t2_mop_isa(%Str %c, %Str %p) {
+; t2_mop_push(class, list, name): push name onto class\'s @ISA, or onto another list its stash keeps: "@c3", the
+; order of a class that asks for C3, and "@next", the C3 order of any, for next::method.
+define internal void @t2_mop_push(%Str %c, %Str %k, %Str %p) {
 entry:
   %t = call %Slot @t2_stash_table()
   %s = call %Slot @t2_hget(%Slot %t, %Str %c)
-  %k = call %Str @t2_isa_key()
   %isa = call %Slot @t2_hget(%Slot %s, %Str %k)
   %tag = extractvalue %Slot %isa, 0
   %has = icmp eq i8 %tag, 6
@@ -6714,9 +6716,110 @@ none:
   call void @t2_die_unwind(%Str %full)
   ret i8* bitcast (%Slot (%Array*)* @t2_nomethod to i8*)
 }
-; t2_mfind1(class, m, skip) -> m\'s code in class (unless skip) or, depth first,
-; its @ISA; null.
+@lit_c3 = private unnamed_addr constant [4 x i8] c"@c3\00"
+@lit_next = private unnamed_addr constant [6 x i8] c"@next\00"
+@msg_next = private unnamed_addr constant [74 x i8] c"chalk: refused at run time: next::method in a class of parents not known\0A\00"
+; t2_order(class, key) -> the order its stash keeps under key; null.
+define internal %Array* @t2_order(%Str %c, %Str %k) {
+entry:
+  %t = call %Slot @t2_stash_table()
+  %s = call %Slot @t2_hget(%Slot %t, %Str %c)
+  %st = extractvalue %Slot %s, 0
+  %known = icmp eq i8 %st, 5
+  br i1 %known, label %ask, label %none
+ask:
+  %o = call %Slot @t2_hget(%Slot %s, %Str %k)
+  %ot = extractvalue %Slot %o, 0
+  %has = icmp eq i8 %ot, 6
+  br i1 %has, label %ok, label %none
+ok:
+  %ov = extractvalue %Slot %o, 1
+  %a = inttoptr i64 %ov to %Array*
+  ret %Array* %a
+none:
+  ret %Array* null
+}
+; t2_in_order(order, from, m) -> m\'s code in the first class of order, from that one on, that has it; null.
+define internal i8* @t2_in_order(%Array* %o, i64 %from, %Str %m) {
+entry:
+  %t = call %Slot @t2_stash_table()
+  %n = call i64 @t2_alen(%Array* %o)
+  br label %loop
+loop:
+  %i = phi i64 [ %from, %entry ], [ %i2, %next ]
+  %more = icmp slt i64 %i, %n
+  br i1 %more, label %body, label %none
+body:
+  %cs = call %Slot @t2_aget(%Array* %o, i64 %i)
+  %c = call %Str @t2_slot_str(%Slot %cs)
+  %s = call %Slot @t2_hget(%Slot %t, %Str %c)
+  %st = extractvalue %Slot %s, 0
+  %known = icmp eq i8 %st, 5
+  br i1 %known, label %look, label %next
+look:
+  %f = call %Slot @t2_hget(%Slot %s, %Str %m)
+  %ft = extractvalue %Slot %f, 0
+  %code = icmp eq i8 %ft, 7
+  br i1 %code, label %found, label %next
+found:
+  %fv = extractvalue %Slot %f, 1
+  %fp = inttoptr i64 %fv to i8*
+  ret i8* %fp
+next:
+  %i2 = add i64 %i, 1
+  br label %loop
+none:
+  ret i8* null
+}
+; t2_mnext(class, package, m) -> the code next::method in package\'s m runs for an object of class; null.
+define internal i8* @t2_mnext(%Str %c, %Str %p, %Str %m) {
+entry:
+  %k = call %Str @t2_str(i8* getelementptr ([6 x i8], [6 x i8]* @lit_next, i64 0, i64 0), i64 5)
+  %o = call %Array* @t2_order(%Str %c, %Str %k)
+  %no = icmp eq %Array* %o, null
+  br i1 %no, label %stop, label %count
+stop:
+  call void @t2_stop(i8* getelementptr ([74 x i8], [74 x i8]* @msg_next, i64 0, i64 0), i64 73)
+  unreachable
+count:
+  %n = call i64 @t2_alen(%Array* %o)
+  br label %loop
+loop:
+  %i = phi i64 [ 0, %count ], [ %i2, %next ]
+  %more = icmp slt i64 %i, %n
+  br i1 %more, label %body, label %none
+body:
+  %cs = call %Slot @t2_aget(%Array* %o, i64 %i)
+  %at = call %Str @t2_slot_str(%Slot %cs)
+  %is = call i1 @t2_hsame(%Str %at, %Str %p)
+  br i1 %is, label %here, label %next
+here:
+  %j = add i64 %i, 1
+  %r = call i8* @t2_in_order(%Array* %o, i64 %j, %Str %m)
+  ret i8* %r
+next:
+  %i2 = add i64 %i, 1
+  br label %loop
+none:
+  ret i8* null
+}
+; t2_mfind1(class, m, skip) -> m\'s code in class (unless skip) or the classes above it, in the order it asks for; null.
 define internal i8* @t2_mfind1(%Str %c, %Str %m, i1 %skip) {
+entry:
+  %k = call %Str @t2_str(i8* getelementptr ([4 x i8], [4 x i8]* @lit_c3, i64 0, i64 0), i64 3)
+  %o = call %Array* @t2_order(%Str %c, %Str %k)
+  %no = icmp eq %Array* %o, null
+  br i1 %no, label %deep, label %c3
+c3:
+  %from = zext i1 %skip to i64
+  %r3 = call i8* @t2_in_order(%Array* %o, i64 %from, %Str %m)
+  ret i8* %r3
+deep:
+  %rd = call i8* @t2_mfind_deep(%Str %c, %Str %m, i1 %skip)
+  ret i8* %rd
+}
+; t2_mfind_deep(class, m, skip) -> the same depth first through @ISA, as perl does above a class that asks for no C3.
+define internal i8* @t2_mfind_deep(%Str %c, %Str %m, i1 %skip) {
 entry:
   %t = call %Slot @t2_stash_table()
   %s = call %Slot @t2_hget(%Slot %t, %Str %c)
@@ -6752,7 +6855,7 @@ loop:
 body:
   %ps = call %Slot @t2_aget(%Array* %arr, i64 %i)
   %pn = call %Str @t2_slot_str(%Slot %ps)
-  %r = call i8* @t2_mfind1(%Str %pn, %Str %m, i1 0)
+  %r = call i8* @t2_mfind_deep(%Str %pn, %Str %m, i1 0)
   %got = icmp ne i8* %r, null
   br i1 %got, label %ret, label %next
 ret:
@@ -10533,9 +10636,10 @@ tied:
   call void @t2_hfroma(%Slot %h, %Array* %c)
   ret void
 }
+@msg_io = private unnamed_addr constant [55 x i8] c"chalk: refused at run time: a method of a file handle\0A\00"
 ; t2_mresolve(invocant, method, " at FILE line N.\n", start, mode) -> the method\'s code,
 ; looked up from (mode 0) the invocant\'s class, (1) start, a qualified name\'s
-; package, or (2) start\'s @ISA, a SUPER:: call\'s; where perl dies (no class,
+; package, or (2) start\'s @ISA, a SUPER:: call\'s, or (3) past start in the class\'s C3 order, next::method; where perl dies (no class,
 ; no method), a die naming that class, and t2_nomethod\'s code.
 define internal i8* @t2_mresolve(%Slot %inv, %Str %m, %Str %at, %Str %start, i8 %mode) {
 entry:
@@ -10557,6 +10661,13 @@ obj:
   %cn = call %Str @t2_slot_str(%Slot %cl)
   br label %look
 unbl:
+  ; (perl finds a file handle\'s in IO::File, which T2 has none of: no die that an eval takes for perl\'s)
+  %handle = icmp eq i8 %t, 11
+  br i1 %handle, label %io, label %unblessed
+io:
+  call void @t2_stop(i8* getelementptr ([55 x i8], [55 x i8]* @msg_io, i64 0, i64 0), i64 54)
+  unreachable
+unblessed:
   %b0 = call %Str @t2_str(i8* getelementptr ([20 x i8], [20 x i8]* @lit_cm, i64 0, i64 0), i64 19)
   %b1 = call %Str @t2_concat(%Str %b0, %Str %m)
   %b2 = call %Str @t2_str(i8* getelementptr ([25 x i8], [25 x i8]* @lit_unbl, i64 0, i64 0), i64 24)
@@ -10575,6 +10686,22 @@ nopkg:
   br label %die
 look:
   %own = phi %Str [ %cn, %obj ], [ %nn, %named ]
+  %isnext = icmp eq i8 %mode, 3
+  br i1 %isnext, label %after, label %first
+after:
+  %rn = call i8* @t2_mnext(%Str %own, %Str %start, %Str %m)
+  %gn = icmp ne i8* %rn, null
+  br i1 %gn, label %okn, label %nonext
+okn:
+  ret i8* %rn
+nonext:
+  %n0 = call %Str @t2_str(i8* getelementptr ([18 x i8], [18 x i8]* @lit_nonext, i64 0, i64 0), i64 17)
+  %n1 = call %Str @t2_concat(%Str %n0, %Str %m)
+  %n2 = call %Str @t2_str(i8* getelementptr ([13 x i8], [13 x i8]* @lit_nextfor, i64 0, i64 0), i64 12)
+  %n3 = call %Str @t2_concat(%Str %n1, %Str %n2)
+  %n4 = call %Str @t2_concat(%Str %n3, %Str %own)
+  br label %die
+first:
   %fromown = icmp eq i8 %mode, 0
   %c = select i1 %fromown, %Str %own, %Str %start
   %super = icmp eq i8 %mode, 2
@@ -10606,7 +10733,7 @@ forgot:
   %f4 = call %Str @t2_concat(%Str %f2, %Str %f3)
   br label %die
 die:
-  %msg = phi %Str [ %u3, %undef ], [ %b3, %unbl ], [ %p3, %nopkg ], [ %k1, %quote ], [ %f4, %forgot ]
+  %msg = phi %Str [ %u3, %undef ], [ %b3, %unblessed ], [ %p3, %nopkg ], [ %k1, %quote ], [ %f4, %forgot ], [ %n4, %nonext ]
   %full = call %Str @t2_concat(%Str %msg, %Str %at)
   call void @t2_die_unwind(%Str %full)
   ret i8* bitcast (%Slot (%Array*)* @t2_nomethod to i8*)

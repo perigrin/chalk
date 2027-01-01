@@ -759,6 +759,9 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             @of = $self->_code_of( $self->_ask($given) )->@* if defined $given;
             my $own = $call->target && $call->target->can('graph') && $call->target->graph ? $graph_name{ refaddr( $call->target->graph ) } : undef;
             push @of, $own // $call->name if defined $own || $graphs->{ $call->name };
+            # (one that the program assigns may not be there yet: perl runs the AUTOLOAD of its package)
+            my $instead = $call->name =~ s/[^:]*\z/AUTOLOAD/r;
+            push @of, $instead if defined $given && !defined $own && !$graphs->{ $call->name } && $graphs->{$instead};
             push @of, $NOT_READ   if !@of && !defined $given && !$call->xs;
         }
         elsif ( $kind eq 'method' ) {
@@ -805,17 +808,14 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
         return [] if $on->is_none;
         my ( $from, $method ) = $name =~ /\A(.*)::([^:]+)\z/s ? ( $1, $2 ) : ( undef, $name );
         # (one in UNIVERSAL is every class's, also of those that no name here is of)
-        return if $graphs->{"UNIVERSAL::$method"} || $assigned{$method} || $methods{AUTOLOAD} || defined $from && $from ne 'SUPER';
-        my @class;
-        if ( defined $from ) {
-            my $class = $self->_class( $call->site_package ) // return;
-            my $above = $class->superclass // return;
-            @class = ( $above->name );
-        }
-        else { @class = map { $class_at{$_} } ( $self->_classes($on) // return )->@* }
+        # (P::SUPER::m looks above P, and P::next::method::m past P in the order of the object's class)
+        my ( $in, $how ) = defined $from && $from =~ /\A(?:(.*)::)?(SUPER|next::method)\z/s ? ( $1 // $call->site_package, $2 ) : ();
+        return if $graphs->{"UNIVERSAL::$method"} || $assigned{$method} || $methods{AUTOLOAD} || defined $from && !defined $how;
+        my $above = defined $how && $how eq 'SUPER';
+        my @class = $above ? $in : map { $class_at{$_} } ( $self->_classes($on) // return )->@*;
         my %run;
         for my $class (@class) {
-            my $sub = $self->_find( $class, $method );
+            my $sub = defined $how ? $self->_find_after( $class, $in, $above, $method ) : $self->_find( $class, $method );
             return if !defined $sub && !$self->_is_universal($method);
             $run{$sub} = true if defined $sub;
         }
@@ -828,9 +828,27 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     # _find($class, $method) -> the sub, in it or the classes above it; undef where none is seen.
     method _find ( $name, $method ) {
-        my $class = $self->_class($name);
-        while ($class) {
-            my $sub = $class->name . "::$method";
+        my $class = $self->_class($name) // return;
+        return $self->_first_in( $class->order, $method );
+    }
+    # _find_after($class, $in, $above, $method) -> the same past the class $in: in its own order ($above, a SUPER) or in
+    # the C3 order of the class of the object.
+    method _find_after ( $name, $in, $above, $method ) {
+        my $class = $self->_class($name) // return;
+        my @order = ( $above ? $class->order : $class->c3_order )->@*;
+        while (@order) {
+            my $at = shift @order;
+            return if !defined $at;
+            return $self->_first_in( \@order, $method ) if $at eq $in;
+        }
+        return;
+    }
+    # _first_in([ class names ], $method) -> the sub that the first of them has; undef where none has, or one is not known.
+    method _first_in ( $order, $method ) {
+        for my $at ( $order->@* ) {
+            return if !defined $at;
+            my $class = $self->_class($at) // return;
+            my $sub   = "${at}::$method";
             return $sub if $graphs->{$sub};
             # (one it imports has the graph of the sub it is, under that one's name)
             for my $own ( grep { $_->name eq $method } $class->subs ) {
@@ -838,7 +856,6 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
                 for my $known ( sort keys $graphs->%* ) { return $known if refaddr( $graphs->{$known} ) == $graph }
             }
             return $NOT_READ if $class->knows_symbols && $class->has_symbol($method);
-            $class = $class->superclass;
         }
         return;
     }
@@ -4241,11 +4258,11 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
     }
     # _overloads($class, $key) -> the name of the method that it, or a class above it, does that with; undef for none.
     method _overloads ( $name, $key ) {
-        my $class = $self->_class($name);
-        while ($class) {
-            my $method = ( $overloading{$key} // {} )->{ $class->name };
+        my $class = $self->_class($name) // return;
+        for my $at ( $class->order->@* ) {
+            return if !defined $at;
+            my $method = ( $overloading{$key} // {} )->{$at};
             return $method if defined $method;
-            $class = $class->superclass;
         }
         return;
     }

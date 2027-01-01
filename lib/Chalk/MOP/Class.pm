@@ -17,6 +17,8 @@ class Chalk::MOP::Class {
     field $parent_name :param :reader = undef;
     # [ the names in its @ISA, in order ]; undef where they are not known
     field $parents     :param :reader = undef;
+    # its methods are looked for by C3 (`use mro 'c3'` in it), not depth first
+    field $is_c3       :param :reader = false;
     field $mop         :param :reader;
     # A class of the class feature (`class Name { }`), told from a plain
     # package: one with no fields and no methods of its own (an empty
@@ -311,6 +313,45 @@ class Chalk::MOP::Class {
             return $superclass->find_method($search_name);
         }
         return;
+    }
+
+    # order() -> [ the names of the classes that perl looks in for its methods, itself first ]; an undef among them
+    # stands for what a class of parents not known may have next.
+    method order () { return $is_c3 ? $self->c3_order : $self->depth_first }
+    method depth_first () {
+        my ( @next, %seen, @order ) = ($name);
+        while (@next) {
+            my $at = shift @next;
+            if ( !defined $at ) { push @order, undef; next }
+            next if $seen{$at}++;
+            push @order, $at;
+            my $class = $mop->for_class($at);
+            my $above = ( $class ? $class->parents : undef ) // [undef];
+            @next = ( $above->@*, @next );
+        }
+        return \@order;
+    }
+    # c3_order() -> the same by C3, whatever its parents ask for. (perl dies of classes that have no such order)
+    method c3_order () {
+        return [ $name, undef ] if !defined $parents;
+        my @ways;
+        for my $above ( $parents->@* ) {
+            my $class = $mop->for_class($above);
+            my $order = $class ? $class->c3_order : [undef];
+            return [ $name, undef ] if grep { !defined } $order->@*;
+            push @ways, [ $order->@* ];
+        }
+        push @ways, [ $parents->@* ];
+        my @order = ($name);
+        while ( my @left = grep { scalar $_->@* } @ways ) {
+            my %later;
+            for my $way (@left) { $later{$_} = true for $way->@[ 1 .. $way->$#* ] }
+            my ($first) = grep { !$later{$_} } map { $_->[0] } @left;
+            return [ $name, undef ] if !defined $first;
+            push @order, $first;
+            for my $way (@left) { shift $way->@* if $way->[0] eq $first }
+        }
+        return \@order;
     }
 
     method ancestors() {

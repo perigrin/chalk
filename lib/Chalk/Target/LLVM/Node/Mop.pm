@@ -16,7 +16,7 @@ class Chalk::Target::LLVM::Node::MopVar :isa(Chalk::Target::LLVM::Node) {
 }
 class Chalk::Target::LLVM::Node::ObjectClass :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_object_class') } }
 class Chalk::Target::LLVM::Node::MopClass :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_mop_class') } }
-class Chalk::Target::LLVM::Node::MopIsa :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_mop_isa') } }
+class Chalk::Target::LLVM::Node::MopIsa :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_mop_push') } }
 class Chalk::Target::LLVM::Node::MopIsaArr :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_call('%Array* @t2_mop_isa_arr') } }
 class Chalk::Target::LLVM::Node::MopIsaSet :isa(Chalk::Target::LLVM::Node) { method to_ll () { $self->_void('@t2_mop_isa_set') } }
 class Chalk::Target::LLVM::Node::MopDef :isa(Chalk::Target::LLVM::Node) {

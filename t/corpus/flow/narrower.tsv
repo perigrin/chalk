@@ -1,8 +1,6 @@
-171-a-sub-that-is-assigned-while-the-program-runs-is-not-there-b	8	a sub assigned as the program runs is not the one a plain call reaches: not in the graph
 199-an-undef-that-perl-makes-an-array-of-is-no-error	5	a push through an undef argument makes an array: not in the graph
 278-a-copy-of-a-named-capture-is-a-key-of-its-own	10	a match writes %+: not in the graph; T2 refuses it
 296-a-write-to-an-argument-may-die	6	a write to an argument may die: not in the graph; T2 refuses it
-339-use-with-a-version-calls-version	7	`use P VERSION` calls the VERSION method: not in the graph
 417-a-store-that-dies-ends-the-path	13	a STORE may die: not in the graph; T2 refuses it
 439-the-code-in-a-format-may-write	9	the code in a format may write: not in the graph; T2 refuses it
 441-a-pattern-made-at-run-time-may-run-code	7	a pattern made at run time may run code: not in the graph; T2 refuses it
