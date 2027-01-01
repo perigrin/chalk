@@ -2034,6 +2034,7 @@ case	compile-phase:1	5c063e9b400460cbc618cbee192258fd	OK
 case	compile-phase:2	326aea134b49b44740767f5d2042508e	OK
 case	compile-phase:3	1511ecd81758dc29bc2635c3461e68ce	OK
 case	compile-phase:4	a9e9778806a6d2ee9e6a75c313c8d69d	OK
+node	compile-phase:4	main::PI|Constant|const_type=integer|value=3#0	iv,e53
 node	compile-phase:4	main::__PROGRAM__|Constant|const_type=integer|value=4#0	iv,e53
 case	compound-assignment:1	03f2135ecf453866157e7ca01571e02f	OK
 node	compound-assignment:1	main::__PROGRAM__|Constant|const_type=integer|value=2#0	iv,e53

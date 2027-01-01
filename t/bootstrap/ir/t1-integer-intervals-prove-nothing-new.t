@@ -40,6 +40,9 @@ use Encode ();
 # the interval arithmetic did not. The 396 new answers, read one by kind:
 # constants, counts, indexes a count bounds, `& N`, `% N`, a length of a
 # defined string, `time() * 0`.
+#
+# One row more, 2027-01-01: a `use constant` has a graph, and compile-phase:4's
+# is the 3 of main::PI.
 my $LOST_ALLOWED = 0;
 
 my $SON = $ENV{PERL5_SON_LIB} // "$ENV{HOME}/dev/perl5-son/lib";
