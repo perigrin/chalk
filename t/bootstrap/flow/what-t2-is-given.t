@@ -128,6 +128,22 @@ subtest 'no value is Unknown' => sub {
     is scalar(@unknown), 0, 'nor is any other value (a merge of memory is none)';
 };
 
+subtest 'what nothing calls gives a list only where it may give several' => sub {
+    my $graphs = loaded(<<~'EOP');
+        use v5.42; no warnings;
+        sub one ($r) { for my $t (qw(A B)) { return $t if $r->isa($t) } return '' }
+        sub two ($x) { my $t = one($x); $t = lc $x if $t; $x =~ s/a/b/ if $x; return $x }
+        sub some ($r) { return $r ? @$r : () }
+        sub never ($x) { my @a = some($x); return two($x) . one($x) . "@a" }
+        print 1;
+        EOP
+    my $of = sub ($name) { return [ map { $_->stamp->name } grep { $_->operation =~ /\A(?:Assign|Phi|TernaryExpr)\z/ && $_->stamp && !( $_->operation eq 'Phi' && $_->memory ) } $graphs->{"main::$name"}->nodes->@* ] };
+    my $two = $of->('two');
+    cmp_ok scalar(@$two), '>=', 2, 'found a store into $x and a choice of a value';
+    is scalar( grep { $_ eq 'List' } @$two ), 0, '...each is one value';
+    ok scalar( grep { $_ eq 'List' } $of->('some')->@* ), 'an array or nothing is a list';
+};
+
 subtest 'a field of a class with a parent is its own' => sub {
     my $graphs = loaded(<<~'EOP');
         use v5.42; use feature 'class'; no warnings 'experimental::class';

@@ -264,7 +264,7 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             # its sub, and what is known of it is true there still)
             if ( $is->is_none && !( $node->operation eq 'Call' && $reached[$i] ) ) {
                 next if $stamp && !$stamp->is(qw(Unknown None));
-                $is = $self->_widest($node);
+                $is = $self->_may_be_list($node) ? $LIST : $SCALAR;
             }
             # (B::SoN says Unknown where it does not know if there are several: that is a List)
             next if $stamp && !$stamp->is('Unknown') && ( $is->may_be('several') || $is->may_be('container') );
@@ -3907,6 +3907,17 @@ class Chalk::IR::Analysis::Flow :isa(Chalk::IR::Analysis) {
             return false if $needs <= $call->inputs->@*;
         }
         return true;
+    }
+
+    # _may_be_list($node) -> may a value of code that nothing calls be several? One of its parts has to be, in a merge or a
+    # choice, and a store is of several into an array, a hash or a list. (%seen: a loop's merge is a part of itself)
+    method _may_be_list ( $node, $seen = {} ) {
+        return false if $seen->{ refaddr($node) }++ || $self->_widest($node) != $LIST;
+        my $op = $node->operation;
+        return defined $node->targets || $self->_is_whole_target( $node->inputs->[0] ) if $op eq 'Assign';
+        return true if $op !~ /\A(?:Phi|TernaryExpr|And|Or|DefinedOr)\z/;
+        my @parts = $op eq 'TernaryExpr' ? ( $node->inputs->[1], $node->inputs->[2] ) : $node->inputs->@*;
+        return scalar( grep { blessed($_) && $self->_may_be_list( $_, $seen ) } @parts ) > 0;
     }
 
     # _widest($node) -> what a value there can be: one, or several where T1 has a list.
