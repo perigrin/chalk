@@ -1084,7 +1084,7 @@ sub _reachable_methods ($methods, $classes = {}, $refused = {}) {
             next if $up{$c}++;
             push $above{$class}->@*, $c;
             push $below{$c}->@*, $class if $c ne $class;
-            my $parents = Chalk::IR::Analysis::Calls::parents_of( $classes->{$c} // {} ) // [];
+            my $parents = ( $classes->{$c} // {} )->{parents} // [];
             unshift @next, $parents->@*;
         }
     }

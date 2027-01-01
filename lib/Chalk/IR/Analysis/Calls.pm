@@ -43,7 +43,7 @@ sub _replay_classes ($classes, $graphs) {
 
     for my $name (_classes_in_parent_order($classes)) {
         my $cd     = $classes->{$name};
-        my $parents = parents_of($cd);
+        my $parents = $cd->{parents};
         # (one that has several is given none here: what looks a method up asks for `parents`)
         my $parent = $parents && $parents->@* == 1 ? $parents->[0] : undef;
         my $super  = (defined $parent && length $parent)
@@ -260,13 +260,6 @@ sub _replay_classes ($classes, $graphs) {
     return $mop;
 }
 
-# parents_of($record) -> [ the names in the @ISA of a class of the wire ], undef where B::SoN does not know them.
-sub parents_of ($record) {
-    return $record->{parents} if exists $record->{parents};
-    # (the older form: one name, or undef for none, for several and for what is not known)
-    return defined $record->{parent} ? [ $record->{parent} ] : undef;
-}
-
 # _classes_in_parent_order($classes) — class names sorted so a parent always
 # precedes its children (a child's superclass must already be declared).
 sub _classes_in_parent_order ($classes) {
@@ -287,7 +280,7 @@ sub _classes_in_parent_order ($classes) {
         # wire records. _stamp_method_call_reprs already guards the same
         # `parents` chain this way.
         return if $placed{$name} || $placing{$name}++;
-        my $parents = parents_of( $classes->{$name} ) // [];
+        my $parents = $classes->{$name}{parents} // [];
         for my $parent ( $parents->@* ) { $place->($parent) if exists $classes->{$parent} }
         $placed{$name} = 1;
         push @order, $name;
