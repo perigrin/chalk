@@ -635,7 +635,7 @@ class Chalk::Grammar::Perl::CoreTable {
             { attributes => { strong => 1 }, params => [{ default => 'select()', invocant => 1, name => '$fh', type => ['FileHandle'] }, { default => '($_)', name => '@args', type => [['List', ['Str']]] }], returns => [['Maybe', ['Boolean']]] },
         ],
         'named exec' => [
-            { attributes => {  }, params => [{ default => '$args[0]', invocant => 1, name => '$program', type => ['Str'] }, { name => '@args', type => [['List', ['Str']]] }], returns => ['Int'] },
+            { attributes => { may_exit => 1 }, params => [{ default => '$args[0]', invocant => 1, name => '$program', type => ['Str'] }, { name => '@args', type => [['List', ['Str']]] }], returns => ['Int'] },
         ],
         'named system' => [
             { attributes => {  }, params => [{ default => '$args[0]', invocant => 1, name => '$program', type => ['Str'] }, { name => '@args', type => [['List', ['Str']]] }], returns => ['Int'] },

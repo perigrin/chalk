@@ -979,7 +979,8 @@ sub say :strong (FileHandle $fh = select(): List[Str] @args = ($_)) Maybe[Boolea
 # 2026-10-07): `exec "ls"` and `system "true"` compile, the program taken
 # from the list, so it defaults to the list's first element -- a default
 # naming a parameter declared after it.
-sub exec (Str $program = $args[0]: List[Str] @args) Int;
+# :may_exit, as an exec that works never comes back.
+sub exec :may_exit (Str $program = $args[0]: List[Str] @args) Int;
 sub system (Str $program = $args[0]: List[Str] @args) Int;
 
 # grep, map and sort keep their own parse (RFC 0001, "Builtins that keep
